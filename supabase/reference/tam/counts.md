@@ -1,6 +1,7 @@
 # Total addressable market counts (read only)
 
-Run 2026-11-30 18:54 UTC in GitHub Actions. Database session `default_transaction_read_only` = `off`; every database statement was a SELECT copied out to CSV, and all counting ran on the runner in DuckDB. Nothing was written to the database.
+Run 2026-11-30 18:58 UTC in GitHub Actions. Database session `default_transaction_read_only` = `SET
+on` (set inside every session); every database statement was a SELECT copied out to CSV, and all counting ran on the runner in DuckDB. Nothing was written to the database.
 
 ## Data read and its date
 
@@ -166,14 +167,67 @@ Distinct clinicians in the file here: 1,218,250; with no group on any row: 92,29
 
 ## 5. Organizations by type (distinct NPI-2 in `clinics`)
 
+Each organization is counted once, under the first type that fits, in this order. NPPES lets an organization register under any taxonomy, so physician practices registered under a physician specialty code are shown beside the two group-practice codes.
+
 | Type | Organizations |
 |---|---|
-| Every other NPI-2 type | 1,570,232 |
+| Every other NPI-2 type (broken down below) | 1,172,044 |
+| Organization under a physician specialty code | 353,126 |
 | Other clinic or center (classification Clinic/Center) | 250,302 |
 | Dental organization (Dentist codes or 261QD0000X) | 137,669 |
+| Organization under a PA or advanced practice nursing code | 45,062 |
 | Hospital (grouping Hospitals) | 25,555 |
 | Urgent care (261QU0200X) | 12,080 |
 | Total | 1,995,838 |
+
+"Every other NPI-2 type", by NUCC grouping:
+
+| NUCC grouping | Organizations |
+|---|---|
+| Agencies | 275,524 |
+| Suppliers | 217,617 |
+| Behavioral Health & Social Service Providers | 169,419 |
+| Nursing & Custodial Care Facilities | 80,156 |
+| Chiropractic Providers | 62,442 |
+| Transportation Services | 56,562 |
+| Other Service Providers | 55,995 |
+| Respiratory, Developmental, Rehabilitative and Restorative Service Providers | 53,875 |
+| Residential Treatment Facilities | 39,763 |
+| Eye and Vision Services Providers | 39,701 |
+| Speech, Language and Hearing Service Providers | 23,716 |
+| Laboratories | 20,510 |
+| Podiatric Medicine & Surgery Service Providers | 15,892 |
+| Nursing Service Related Providers | 13,763 |
+| Managed Care Organizations | 11,938 |
+| Dietary & Nutritional Service Providers | 7,508 |
+| Nursing Service Providers | 6,368 |
+| Hospital Units | 6,339 |
+| Technologists, Technicians & Other Technical Service Providers | 6,117 |
+| Pharmacy Service Providers | 3,599 |
+| Respite Care Facility | 3,368 |
+| Dental Providers | 772 |
+| Emergency Medical Service Providers | 560 |
+| Student, Health Care | 540 |
+
+Organizations under a physician specialty code, top 15 classifications:
+
+| Classification | Organizations |
+|---|---|
+| Internal Medicine | 84,234 |
+| Family Medicine | 58,506 |
+| Psychiatry & Neurology | 25,180 |
+| Obstetrics & Gynecology | 17,459 |
+| Pediatrics | 16,825 |
+| Surgery | 15,883 |
+| Anesthesiology | 15,792 |
+| Orthopaedic Surgery | 15,334 |
+| Radiology | 13,802 |
+| General Practice | 13,285 |
+| Ophthalmology | 11,037 |
+| Emergency Medicine | 10,485 |
+| Physical Medicine & Rehabilitation | 9,445 |
+| Dermatology | 7,985 |
+| Pain Medicine | 5,056 |
 
 ## 6. Multi-site organizations
 
@@ -729,7 +783,7 @@ Top 20 by sites (all 50 in `top50-dental-orgs-southeast8.csv`). Clinician counts
 ### Database (read-only session, exported to CSV)
 
 ```sql
--- data_dates (started 2026-11-30 18:54:49 UTC)
+-- data_dates (started 2026-11-30 18:58:11 UTC)
 select 'provider_individuals' as tbl, max(refreshed_at)::text as newest, count(*)::text as n from provider_individuals
  union all select 'clinics', max(created_at)::text, count(*)::text from clinics
  union all select 'clinic_secondary_locations', max(refreshed_at)::text, count(*)::text from clinic_secondary_locations
@@ -739,25 +793,25 @@ select 'provider_individuals' as tbl, max(refreshed_at)::text as newest, count(*
  union all select 'clinician_medicare_sites release_date', max(release_date)::text, count(*)::text from clinician_medicare_sites
  union all select 'taxonomy_map', max(loaded_at)::text || ' NUCC ' || max(nucc_version), count(*)::text from taxonomy_map;
 
--- taxonomy_map (started 2026-11-30 18:55:15 UTC)
+-- taxonomy_map (started 2026-11-30 18:58:37 UTC)
 select nucc_code, grouping, classification, specialization, section from taxonomy_map;
 
--- individuals (started 2026-11-30 18:55:15 UTC)
+-- individuals (started 2026-11-30 18:58:38 UTC)
 select npi, taxonomy_code, address, zip, state, address_source, nppes_address, nppes_zip, nppes_state from provider_individuals;
 
--- clinics (started 2026-11-30 18:55:29 UTC)
+-- clinics (started 2026-11-30 18:58:52 UTC)
 select npi, name, taxonomy_code, address, zip, state from clinics;
 
--- secondary (started 2026-11-30 18:55:33 UTC)
+-- secondary (started 2026-11-30 18:58:57 UTC)
 select parent_npi, entity_type, taxonomy_code, address, address2, zip, state from clinic_secondary_locations;
 
--- npi_activity (started 2026-11-30 18:55:36 UTC)
+-- npi_activity (started 2026-11-30 18:59:00 UTC)
 select npi, last_medicare_activity_year, pecos_enrolled from npi_activity;
 
--- clinician_status (started 2026-11-30 18:55:38 UTC)
+-- clinician_status (started 2026-11-30 18:59:03 UTC)
 select npi, cardinality(org_pac_ids) as n_groups, sites, release_date from clinician_status;
 
--- clinician_medicare_sites (started 2026-11-30 18:55:39 UTC)
+-- clinician_medicare_sites (started 2026-11-30 18:59:05 UTC)
 select npi, address, zip, state from clinician_medicare_sites;
 ```
 
@@ -1000,13 +1054,26 @@ select count(distinct npi) from ind where kind in ('physician','app') and npi no
 select case
     when c.taxonomy_code = '193200000X' then 'Physician group practice, multi-specialty (193200000X)'
     when c.taxonomy_code = '193400000X' then 'Physician group practice, single specialty (193400000X)'
+    when tm.grouping = 'Allopathic & Osteopathic Physicians' then 'Organization under a physician specialty code'
+    when tm.grouping = 'Physician Assistants & Advanced Practice Nursing Providers' then 'Organization under a PA or advanced practice nursing code'
     when c.taxonomy_code in (select code from dental_codes) then 'Dental organization (Dentist codes or 261QD0000X)'
     when c.taxonomy_code = '261QU0200X' then 'Urgent care (261QU0200X)'
     when tm.grouping = 'Hospitals' then 'Hospital (grouping Hospitals)'
     when tm.classification = 'Clinic/Center' then 'Other clinic or center (classification Clinic/Center)'
     when c.taxonomy_code is null or c.taxonomy_code = '' then 'No taxonomy code'
-    else 'Every other NPI-2 type' end as t, count(distinct c.npi)
+    else 'Every other NPI-2 type (broken down below)' end as t, count(distinct c.npi)
   from cli c left join tm on tm.nucc_code = c.taxonomy_code group by 1 order by 2 desc;
+
+-- Q5 every other, by NUCC grouping
+select coalesce(tm.grouping, 'code not in taxonomy_map'), count(distinct c.npi) from cli c left join tm on tm.nucc_code = c.taxonomy_code
+  where not (c.taxonomy_code in ('193200000X', '193400000X', '261QU0200X') or c.taxonomy_code in (select code from dental_codes)
+    or coalesce(tm.grouping, '') in ('Allopathic & Osteopathic Physicians', 'Physician Assistants & Advanced Practice Nursing Providers', 'Hospitals')
+    or coalesce(tm.classification, '') = 'Clinic/Center' or coalesce(c.taxonomy_code, '') = '')
+  group by 1 order by 2 desc;
+
+-- Q5 physician-code organizations by classification, top 15
+select tm.classification, count(distinct c.npi) from cli c join tm on tm.nucc_code = c.taxonomy_code
+  where tm.grouping = 'Allopathic & Osteopathic Physicians' group by 1 order by 2 desc limit 15;
 
 -- Q6 United States Medicare groups
 create or replace temp table g6 as select org, count(distinct site || '|' || z) as sites, count(distinct npi) as clin,
