@@ -8,7 +8,9 @@ set -euo pipefail
 : "${SUPABASE_DB_URL:?SUPABASE_DB_URL is required}"
 WORK="${WORK:-$(mktemp -d)}"
 mkdir -p "$WORK"
-export PGOPTIONS='-c default_transaction_read_only=on -c statement_timeout=0'
+# The pooler ignores startup options, so every psql call sets read only
+# itself, in the same session as its statement (first run, 2026-11-30, showed off).
+export PGOPTIONS='-c statement_timeout=0'
 Q="$WORK/queries.sql"
 : > "$Q"
 
@@ -16,12 +18,12 @@ run_copy() {   # name, select
   local name="$1" sql="$2"
   printf -- '-- %s (started %s UTC)\n%s;\n\n' "$name" "$(date -u '+%F %T')" "$sql" >> "$Q"
   echo "exporting $name"
-  psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -q -c "\\copy ($sql) to '$WORK/$name.csv' csv header"
+  psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -q -c "set default_transaction_read_only = on" -c "\\copy ($sql) to '$WORK/$name.csv' csv header"
   echo "  $(($(wc -l < "$WORK/$name.csv") - 1)) rows"
 }
 
 # Proof the session is read only, recorded in the report.
-psql "$SUPABASE_DB_URL" -At -c "show default_transaction_read_only" > "$WORK/readonly.txt"
+psql "$SUPABASE_DB_URL" -At -c "set default_transaction_read_only = on" -c "show default_transaction_read_only" > "$WORK/readonly.txt"
 
 run_copy data_dates "select 'provider_individuals' as tbl, max(refreshed_at)::text as newest, count(*)::text as n from provider_individuals
  union all select 'clinics', max(created_at)::text, count(*)::text from clinics

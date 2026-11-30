@@ -113,7 +113,7 @@ dates = list(csv.reader(open(os.path.join(work, 'data_dates.csv'))))[1:]
 state = json.load(open(os.path.join(work, 'nppes-state.json')))
 dac_url, dac_mod = (open(os.path.join(work, 'dac-source.txt')).read().split('\n') + ['', ''])[:2]
 ro = open(os.path.join(work, 'readonly.txt')).read().strip()
-md.append(f'Run {os.environ.get("RUN_DATE", "")} in GitHub Actions. Database session `default_transaction_read_only` = `{ro}`; every database statement was a SELECT copied out to CSV, and all counting ran on the runner in DuckDB. Nothing was written to the database.')
+md.append(f'Run {os.environ.get("RUN_DATE", "")} in GitHub Actions. Database session `default_transaction_read_only` = `{ro}` (set inside every session); every database statement was a SELECT copied out to CSV, and all counting ran on the runner in DuckDB. Nothing was written to the database.')
 md.append('')
 md.append('## Data read and its date')
 md.append('')
@@ -227,17 +227,34 @@ md.append('')
 # ---- Q5 ---------------------------------------------------------------------
 md.append('## 5. Organizations by type (distinct NPI-2 in `clinics`)')
 md.append('')
+md.append('Each organization is counted once, under the first type that fits, in this order. NPPES lets an organization register under any taxonomy, so physician practices registered under a physician specialty code are shown beside the two group-practice codes.')
+md.append('')
 rows = q("""select case
     when c.taxonomy_code = '193200000X' then 'Physician group practice, multi-specialty (193200000X)'
     when c.taxonomy_code = '193400000X' then 'Physician group practice, single specialty (193400000X)'
+    when tm.grouping = 'Allopathic & Osteopathic Physicians' then 'Organization under a physician specialty code'
+    when tm.grouping = 'Physician Assistants & Advanced Practice Nursing Providers' then 'Organization under a PA or advanced practice nursing code'
     when c.taxonomy_code in (select code from dental_codes) then 'Dental organization (Dentist codes or 261QD0000X)'
     when c.taxonomy_code = '261QU0200X' then 'Urgent care (261QU0200X)'
     when tm.grouping = 'Hospitals' then 'Hospital (grouping Hospitals)'
     when tm.classification = 'Clinic/Center' then 'Other clinic or center (classification Clinic/Center)'
     when c.taxonomy_code is null or c.taxonomy_code = '' then 'No taxonomy code'
-    else 'Every other NPI-2 type' end as t, count(distinct c.npi)
+    else 'Every other NPI-2 type (broken down below)' end as t, count(distinct c.npi)
   from cli c left join tm on tm.nucc_code = c.taxonomy_code group by 1 order by 2 desc""", 'Q5')
 table(['Type', 'Organizations'], rows + [('Total', sum(r[1] for r in rows))])
+rows = q("""select coalesce(tm.grouping, 'code not in taxonomy_map'), count(distinct c.npi) from cli c left join tm on tm.nucc_code = c.taxonomy_code
+  where not (c.taxonomy_code in ('193200000X', '193400000X', '261QU0200X') or c.taxonomy_code in (select code from dental_codes)
+    or coalesce(tm.grouping, '') in ('Allopathic & Osteopathic Physicians', 'Physician Assistants & Advanced Practice Nursing Providers', 'Hospitals')
+    or coalesce(tm.classification, '') = 'Clinic/Center' or coalesce(c.taxonomy_code, '') = '')
+  group by 1 order by 2 desc""", 'Q5 every other, by NUCC grouping')
+md.append('"Every other NPI-2 type", by NUCC grouping:')
+md.append('')
+table(['NUCC grouping', 'Organizations'], rows)
+rows = q("""select tm.classification, count(distinct c.npi) from cli c join tm on tm.nucc_code = c.taxonomy_code
+  where tm.grouping = 'Allopathic & Osteopathic Physicians' group by 1 order by 2 desc limit 15""", 'Q5 physician-code organizations by classification, top 15')
+md.append('Organizations under a physician specialty code, top 15 classifications:')
+md.append('')
+table(['Classification', 'Organizations'], rows)
 
 # ---- Q6 ---------------------------------------------------------------------
 def q6_section(sts, name, slug, top_n):
