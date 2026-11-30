@@ -48,13 +48,28 @@ run_copy clinician_medicare_sites "select npi, address, zip, state from clinicia
 
 # CMS Doctors and Clinicians national file (Provider Data Catalog mj5m-pzi6),
 # found the way scripts/dac-load.mjs finds it.
-META=$(curl -fsSL --retry 5 --retry-all-errors -A 'Mozilla/5.0 (compatible; ProviderPulse-loader)' \
-  'https://data.cms.gov/provider-data/api/1/metastore/schemas/dataset/items/mj5m-pzi6?show-reference-ids=false')
-DAC_URL=$(printf '%s' "$META" | python3 -c 'import json,sys; m=json.load(sys.stdin); d=[x for x in m["distribution"] if "csv" in json.dumps(x).lower()] or m["distribution"]; x=d[0]; print(x.get("downloadURL") or x["data"]["downloadURL"])')
-DAC_MOD=$(printf '%s' "$META" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("modified",""))')
-echo "CMS file: $DAC_URL (modified $DAC_MOD)"
-curl -fsSL --retry 5 --retry-all-errors -A 'Mozilla/5.0 (compatible; ProviderPulse-loader)' -o "$WORK/dac.csv" "$DAC_URL"
-printf '%s\n%s\n' "$DAC_URL" "$DAC_MOD" > "$WORK/dac-source.txt"
+# Node's fetch, as dac-load.mjs does: CMS's edge refused curl with 403.
+node --input-type=module - "$WORK" <<'JS'
+import { createWriteStream, writeFileSync } from 'node:fs';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+const work = process.argv[2];
+const HDRS = { 'User-Agent': 'Mozilla/5.0 (compatible; ProviderPulse-loader)', Accept: 'application/json,text/csv,*/*' };
+let meta;
+for (let i = 0; i < 6 && !meta; i++) {
+  const r = await fetch('https://data.cms.gov/provider-data/api/1/metastore/schemas/dataset/items/mj5m-pzi6?show-reference-ids=false', { headers: HDRS });
+  const t = await r.text();
+  try { meta = JSON.parse(t); } catch { console.log(`metastore try ${i + 1}: HTTP ${r.status}`); await new Promise(s => setTimeout(s, 5000 * (i + 1))); }
+}
+if (!meta) throw new Error('CMS metastore did not answer with JSON');
+const dist = (meta.distribution || []).find(d => /csv/i.test(JSON.stringify(d))) || meta.distribution[0];
+const url = dist.downloadURL || (dist.data && dist.data.downloadURL);
+console.log(`CMS file: ${url} (modified ${meta.modified || ''})`);
+const res = await fetch(url, { headers: HDRS });
+if (!res.ok) throw new Error(`CMS file: HTTP ${res.status}`);
+await pipeline(Readable.fromWeb(res.body), createWriteStream(`${work}/dac.csv`));
+writeFileSync(`${work}/dac-source.txt`, `${url}\n${meta.modified || ''}\n`);
+JS
 echo "  $(($(wc -l < "$WORK/dac.csv") - 1)) rows"
 
 # NPPES refresh state (when the directory tables were last refreshed).
