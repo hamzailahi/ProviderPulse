@@ -12,7 +12,7 @@
 
 Live at **https://providerpulse-v2.netlify.app**
 
-*Last updated 2026-11-18. See the [Changelog](#changelog) for what changed and when.*
+*Last updated 2026-11-25. See the [Changelog](#changelog) for what changed and when.*
 
 ## Contents
 
@@ -499,7 +499,7 @@ hand, in the Supabase SQL editor. The latest is
 | `PATIENT_SIGNUP_EMAILS` | comma-separated emails allowed to register as patients while sign-up is otherwise closed, for internal testing with the tester's own information. Everyone else still gets "not open yet" |
 | `DOCUMENT_UPLOAD_ENABLED` | patient document upload endpoints |
 | `CENSUS_API_KEY` | `import-census-acs.yml` and `import-sahie.yml`; a free Census API key (https://api.census.gov/data/key_signup.html, activate it from the email) stored as a GitHub secret. Required: the Census answers data requests without one with "Missing Key" |
-| `SUPABASE_DB_URL` | `schema-snapshot.yml`, `taxonomy-inventory.yml`, `taxonomy-backfill.yml`, `taxonomy-indexes.yml` and `db-size-report.yml` only; the Session pooler connection string from Supabase's Connect button (port 5432, with the database password), stored as a GitHub secret. The direct connection string won't work from GitHub's runners |
+| `SUPABASE_DB_URL` | `schema-snapshot.yml`, `taxonomy-inventory.yml`, `db-size-report.yml` and the other database jobs; the Session pooler connection string from Supabase's Connect button (port 5432, with the database password), stored as a GitHub secret. The direct connection string won't work from GitHub's runners |
 | `HUD_API_TOKEN` | `zip-county-crosswalk-import.yml` only; a free HUD USER token stored as a GitHub secret, not a Netlify variable |
 
 The MapTiler key is public by design and restricted to the site's domain
@@ -518,7 +518,6 @@ by hand from the Actions tab (`workflow_dispatch`).
 | `medicare-advantage-payers-import.yml` | monthly, the 22nd | CMS MA enrollment by state joined to the MA Contract Directory, so plans show the brand name patients recognize rather than the legal entity |
 | `payer-sources.yml` | manual, read only | finds the CMS insurer filings (MLR) and Medicaid managed care plan files the expanded plan list is built from, and records their columns and samples |
 | `zip-county-crosswalk-import.yml` | quarterly, the 25th of Jan/Apr/Jul/Oct | HUD USPS ZIP Code Crosswalk API: which county each ZIP falls in, weighted by residential addresses |
-| `train-demand-model.yml` | manual only (parked 2026-10-06, see the changelog) | trains the learned demand model from the CMS Medicare claims-by-provider file, the Census detail and CDC PLACES; dry run first |
 | `import-sahie.yml` | yearly, September 10 (SAHIE trails by about two years) | Census SAHIE county uninsured estimates for people under 65 into `sahie_county` |
 | `import-census-acs.yml` | yearly, January 15 (the ACS 5-year release lands each December) | ACS 5-year detail by ZIP into `census_acs_zcta`: household income in 16 bands, median income, poverty, age by sex, race and ethnicity, education |
 | `market-benchmarks.yml` | quarterly, the 27th of Jan/Apr/Jul/Oct | builds the market model's benchmarks from CDC PLACES and the provider tables: national health-measure percentiles, national listings per specialty, and each state's listings per 1,000 residents |
@@ -528,7 +527,6 @@ by hand from the Actions tab (`workflow_dispatch`).
 | `hospital-campus-candidates.yml` | manual, read only | lists likely hospital campuses missing from patient search (a hospital-named organization under a pharmacy, lab or similar code, no hospital listing nearby) for review before any are added |
 | `npi-zip-enrich.yml` | hourly | incremental NPPES backfill, limited to ZIPs someone has actually searched |
 | `taxonomy-inventory.yml` | manual only | lists every taxonomy name stored in the directory tables with row counts, plus the newest official NUCC code set and the CMS Medicare specialty crosswalk, in `supabase/reference/`, and rebuilds the taxonomy map from them; read only against the database |
-| `taxonomy-indexes.yml` | manual only | builds the `taxonomy_code` indexes (migration 030) without locking the tables, then checks all three are valid |
 | `procedure-sources.yml` | manual, read only | describes the Medicaid provider spending file (HHS) and the Medicare hospital outpatient and inpatient files (CMS) the Procedures panel's extra sources are built from |
 | `procedure-tables.yml` | manual, yearly once HHS and CMS publish a new year | builds the Procedures panel's Medicaid table (per ZIP, specialty and procedure code) and the Medicare hospital tables (per hospital and payment group) from those files; `dry_run` writes nothing and reports what was dropped and how big it is; `apply` refuses unless the free disk entered covers the load |
 | `procedure-summary.yml` | manual, after a new CMS year is loaded | adds up the Medicare procedures table per ZIP, specialty and code on the GitHub runner (no sorting in the database); `dry_run` reports the size, `apply` loads `medicare_procedures_zip` (migration 046) in one transaction, checks the totals, and refuses unless the free disk entered is three times the estimate |
@@ -545,8 +543,6 @@ by hand from the Actions tab (`workflow_dispatch`).
 | `db-size-report.yml` | manual only | read-only report of table, index and write-ahead-log sizes and dead rows, written to `supabase/reference/db-size-report.md` |
 | `live-patient-audit.yml` | manual, read only | drives the deployed patient app on desktop and phone with real searches and records timings, results, accessibility (axe-core) and layout problems; `push_branch` (tmp/ only) copies the results for a cloud session |
 | `apply-migration.yml` | manual only | runs one ordinary migration from a fixed list through psql and prints what it made, then checks the public key cannot read a private table (041) |
-| `org-phone-backfill.yml` | manual only | fills organizations' phone numbers from the NPPES monthly file (`source: file`) or the NPI Registry API, ZIP by ZIP (`source: api`, while CMS's download site is down). `dry_run` writes nothing and reports how many would change; `apply` adds the column (migration 040), writes in batches and refuses unless the free disk entered covers the rewrite; `from_run` reuses an api dry run's results |
-| `taxonomy-backfill.yml` | manual only | gives every listing its official NUCC taxonomy code from the NPPES monthly file and loads the `taxonomy_map` table. `dry_run` writes nothing and reports coverage and exceptions; `apply` refuses unless the free disk entered covers the rewrite |
 | `schema-snapshot.yml` | weekly, Mondays | dumps the live database's structure (tables, indexes, policies, grants; no data) to `supabase/schema/public.sql` and commits it only when it changed, so every such commit records a schema change |
 | `tests.yml` | every pull request and push to main | syntax check, loading every function, and the test scripts below |
 
@@ -561,7 +557,6 @@ node scripts/test-accuracy-signals.mjs    # the directory-accuracy scoring engin
 node scripts/test-query-plan.mjs          # the query-plan allowlist behind the assistant's database tool
 node scripts/test-claimed-relevance.mjs   # specialty gating on claimed listings and NPPES results
 node scripts/test-market-model.mjs        # the market opportunity model
-node scripts/test-demand-model.mjs        # the learned demand model, its trainer, and how scoring uses it
 node scripts/test-sahie.mjs               # Census county uninsured estimates and how Insights reports them
 node scripts/test-acs.mjs                 # the Census detail import, and the richer income ranking
 node scripts/test-scenario.mjs            # the what-if re-score changes supply only
@@ -578,6 +573,12 @@ node scripts/test-providers-near.mjs      # the assistant's competitor lookup: c
 node scripts/test-catchment.mjs           # the market score's area: every ZIP within 10 miles, ZIP groups, a failed load refuses to score
 node scripts/test-provider-npis.mjs        # one account, many NPIs: checks, review, own rows only, publishing and booking
 node scripts/test-self-check.mjs           # a provider's own listing check: their NPI only, nothing written
+node scripts/test-account-role.mjs        # roles come from the database (a provider or patient profile row), never from what an account says about itself
+node scripts/test-demand-stats.mjs        # search demand stats: small groups and any total that would reveal them are withheld
+node scripts/test-cms-provider.mjs        # Medicare clinician lookup: CMS errors are never cached as "not found"
+node scripts/test-provider-locations.mjs  # practice locations: only real providers, never "verified" from the browser
+node scripts/test-appointment-briefing.mjs # pre-visit briefing: confirmed visits only, no name or date of birth to the model
+node scripts/test-gates-and-reports.mjs   # document upload stays off, audit report escaping, ZIP backfill queue
 node scripts/test-listing-report.mjs       # report a wrong listing: only the NPI and issue are stored, repeats throttled
 node scripts/test-admin.mjs                 # the admin and viewer accounts and their view switch
 node scripts/test-address-fit.mjs          # typed addresses only match places that fit what was typed
@@ -587,7 +588,7 @@ node scripts/test-nppes-refresh.mjs        # weekly NPPES refresh: new, changed 
 node scripts/test-npi-activity.mjs         # the public Medicare-activity lookup: published columns only, unknown never "inactive"
 node scripts/test-procedure-finder.mjs     # the patient procedure finder: real CMS codes, words to procedures, per-clinician counts
 node scripts/test-display-names.mjs       # listing names and cities as patients see them
-node scripts/test-org-phones.mjs          # organization phones from NPPES: usable numbers, which rows change, the parser end to end, the API pass on a fake API
+node scripts/test-org-phones.mjs          # phone rules (usable numbers, which rows change) and the weekly refresh's NPI Registry API crawler on a fake API
 node scripts/test-procedures-tool.mjs     # the assistant's procedures tool on a fake database: averages, word search, failures reported, hospitals, the per-ZIP totals table for broad reads
 node scripts/test-area-zips.mjs           # stray ZIPs a city search leaves out
 node scripts/test-code-list.mjs           # Procedures tab code lists: what counts as a list, the by-code, by-clinician and by-ZIP summaries
@@ -651,8 +652,142 @@ browser harness, but don't yet have dedicated scripts in `scripts/`.
 
 ## Changelog
 
+### 2026-11-25
+
+- Clean-up and security, the user's go-ahead: the appointment, briefing, AI care navigator and document endpoints now take a caller's role (patient or provider) from the database, from the profile row only registration creates, instead of a label the account holder can edit. Until now anyone could call themselves a patient and use the navigator's AI calls. A failed lookup answers "try again", never either role. Removed the parked learned demand model (it never produced a usable model; the score no longer reads its rows or fetches the Census rows it needed, so each market score makes one fewer database request), the scoring model's unused specialty-group fallbacks, and eleven finished one-off GitHub jobs with their scripts (taxonomy backfill and indexes, organization phone backfill, ArcGIS, Overture and Nominatim sample geocoding trials, the concentration dry run, and the CMS, PECOS, AHRQ and menopause discovery jobs). Everything removed stays in git history and their reports stay in `supabase/reference/`. A new test file (31 tests) covers the role checks.
+
+- Code review: the public search-demand figures no longer show a total that would let someone work out a hidden small count (a total of 12 beside a visible 10 revealed 2 searches); the practice-locations page now checks the account really owns a provider listing instead of trusting a role the account sets itself; the printed directory audit no longer breaks on a confidence stored as text. Removed about 6,500 characters of unused dashboard code (an old colour palette, a v1 session banner, four helpers from the retired AI endpoint) and an unused directory helper. Five new test files (98 tests) cover demand stats, the Medicare lookup, practice locations, pre-visit briefings, the document gate, the audit report and the ZIP backfill queue.
+
+- The caution note on the five weakest specialties now gives the back-test figures instead of a general warning.
+
+- Insights now says, under each specialty's score, how well that score tracked preventable hospital stays in the back-test, beside the federal shortage designation, and asks for care where it did worse.
+
+- Corrected the validation document's opening note, which still said no significance tests had been run.
+
+- The validation document now reports the public transit pilot for people without a car in Boston, Chicago, Washington DC, Philadelphia and New York City.
+
+- The validation document now names the data year behind each back-test outcome (ER visits and readmissions 2024; preventable stays from the 2025 County Health Rankings release).
+
+- A read-only report now shows which data year each county's ER, readmission and preventable-stay figure in the back-test comes from.
+
+- The validation results document now carries confidence intervals, results with controls and on held-out counties, one national drive-time comparison per specialty, how site weighting moves ZIPs across the national rate, moved clinicians by state and specialty, and the Medicare Advantage time check with every county matched.
+
+- A public transit pilot for people without a car: in five metros, the drive-time access check can now also route households with no vehicle by bus and train (published timetables), as a report beside the walking figure. Nothing live changes.
+
+- The back-test now reports confidence intervals, p-values, results with controls and on held-out counties; new read-only jobs give the drive-time vs radius comparison nationally and check where moved clinicians billed Medicare. The address check reports moved clinicians by state and specialty as counts.
+
+- New docs/validation_results.md: every validation figure (back-test, drive time vs radius, address corrections, Medicare Advantage time limits) with the script and query behind it, and a plain list of results that do not exist yet. A small script, scripts/validation-summary.mjs, totals the 52 state drive-time reports.
+
+### 2026-11-24
+
+- Pins Azure Maps places on the actual building now move there even when the listing's ZIP was mistyped, as long as the building is within 10 miles of that ZIP.
+
+- The pin check can now ask Azure Maps to place addresses the free Census geocoder cannot, pinning only exact building matches. It is off unless switched on per run, with a cap on paid lookups.
+
+- Pins outside their ZIP: only pins 10 or more miles off that can't be confirmed will be removed. Nearer ones stay until there is evidence they are wrong, and Minnesota is held back for a separate look.
+
+- The check for pins outside their ZIP now keeps a pin when the address is right but the listing's ZIP was mistyped, instead of removing it. The first trial run would have taken almost every flagged listing off the map.
+
+- "Shade ZIPs by: listings shown per 10,000 residents" now covers ZIPs added with + Add neighbors, and the shading refreshes after each ring loads. Before, only the first searched ZIPs were shaded.
+
+- Tested a payer score tuned to each specialty's patient ages against where clinicians actually opened practices. It did no better than the current single score for any specialty (and worse for senior-focused ones), so the score stays as it is.
+
+- New check for map pins that sit outside their own ZIP: it finds listings drawn more than half a mile outside their ZIP's Census boundary, geocodes their address again, and keeps a new pin only if it lands inside the ZIP; otherwise the pin is removed. A dry run comes first.
+
+- Income shading on the dashboard map is more detailed: median household income now uses seven fixed dollar bands (under $50k up to $250k or more), so a wealthy ZIP looks wealthy in any city, and a new option shades by the share of households earning $200,000 or more.
+
+- "Shade ZIPs by" on the dashboard map now colours every ZIP in view and updates as you pan or zoom. Before, it coloured only the few ZIPs a search had loaded (3 shapes for Collierville), so it looked like it did nothing. Listing density still covers only the searched ZIPs.
+
+- The dashboard's Filters panel now starts closed from the first moment the page draws (it used to show open until the page's scripts finished). The live audit gained a check for "Shade ZIPs by", reported as not working.
+
+- The dashboard's map key is shorter: each section lists its five largest provider groups first with a "Show more" link for the rest, and the symbol explanations fold away under "What the symbols mean".
+
+- The travel-time check against Medicare Advantage limits now matches every county: Doña Ana, Kusilvak, Oglala Lakota and Connecticut's nine planning regions were unmatched before.
+- The yearly Census import now keeps insurance coverage split by age (under 19, 19 to 64, 65 and over), the first step toward a payer score that follows each specialty's patients.
+
+- Scores now weigh access a little differently, after testing the drive-time access figures against county preventable hospital stays: eye care and hearing count access at half weight, care coordination gains half weight, and rheumatology and hospice no longer carry the "not validated" caveat.
+
+- The back-test now checks the access score the live site actually uses: where a drive-time access figure is stored for a ZIP and specialty, it is tested against county preventable hospital stays instead of the older 10-mile count.
+
+- The back-test was rerun after the drive-time rebuild. Results moved by at most 0.01, so no specialty's need, access or pay weight changed.
+- Every state, DC and Puerto Rico now has drive-time access rebuilt the new way: clinicians who split time across offices count 0.6 at their main one, drives start where people live and end at the practices themselves. California and Illinois have drive-time figures for the first time, and Puerto Rico is covered.
+- The market score now counts clinicians with that site weighting by default, against the matching weighted national rate.
+- The drive-time job retries saving its report when another state's run saves at the same moment (Oregon's figures were stored but its report was lost to that race).
+
+### 2026-11-23
+
+- The drive-time job now adds swap space on its runner, so very large regions such as Texas no longer run out of memory building the walking-route graph.
+- New read-only Market score check job: scores chosen ZIPs against the live data and shows which neighbouring ZIPs each catchment used and how distances were measured.
+- The market score now picks a ZIP's neighbours by where people live, not by the middle of each ZIP's shape. Some shape middles were badly off (Anchorage 99503's sat about 280 miles away in rural Alaska), so those areas were scored against the wrong neighbours.
+- Drive-time start points now sit where each ZIP's people live (2020 Census blocks weighted by population) for all 33,774 ZIPs. The typical start point moved under a mile; big rural ZIPs moved much more.
+- Drive times will start from each ZIP's population-weighted centre (where its residents live, from 2020 Census blocks) instead of the middle of the ZIP's shape. A new job builds these points; the drive-time job uses them once loaded.
+- Market benchmarks now also store a site-weighted national rate per specialty (clinicians who split time across offices count 0.6 at their main address). The live score still reads the plain rate until every state's drive-time figures are rerun with the same weighting.
+- The drive-time job now counts clinicians by site weight and measures travel burden to the practices' own locations rather than ZIP centres.
+- Each specialty's opportunity score now weights patient need and ability to pay by how well each tracked real outcomes in the back-test, as access already was. Oncology, imaging and urgent care now rest on ability to pay; rheumatology and home health on need. The weights shown on Insights follow.
+
+### 2026-11-22
+
+- New read-only menopause care demand check: women aged 45 to 59 per gynecology and women's health clinician within 10 miles of each ZIP, one state at a time. The Menopause Society's directory forbids unauthorized use, so none of its listings are copied.
+- Patients typing "perimenopause", "hot flashes" or "HRT" now get women's health clinicians, as "menopause" already did.
+- Added a read-only check of The Menopause Society's practitioner directory (its search form, robots rules and terms of use) to decide whether its list can be licensed or linked. It saves no practitioner records.
+- The travel-burden check now judges mental health three ways, as CMS does: psychiatrists, psychologists and social workers each against their own drive-time limit.
+- The drive-time access job now also checks travel burden: for each ZIP and specialty, minutes to the nearest clinician against CMS's 2026 Medicare Advantage time limit for that county type. Read only, shown in the state report for review, not scored.
+- Dropped two database indexes nothing used, freeing about 140 MB of disk.
+- 9,834 more listings now have an exact map pin from the National Address Database, including many doctors moved to their current Medicare address.
+- Started step 8: a read-only job finds CMS's Medicare Advantage travel time and distance limits per specialty, so each area can be checked against them.
+- Fixed a stale test that still expected the retired shortage factor in the ZIP score.
+
+### 2026-11-20
+
+- Market concentration is live on Insights: 16,938 ZIP3 and specialty figures nationwide, shown beside competitors and never scored.
+
+- Insights will show market concentration for each specialty (how much of the local Medicare clinicians the largest billing groups hold), as a fact beside competitors and never part of the score. A monthly job computes it for every ZIP3 area in the country.
+
+- Market concentration dry run now links doctors to health systems through their hospitals: about 55% of Medicare clinicians in Memphis and Fort Worth tie to a system, and Memphis reads far more concentrated by system than by practice group (Baptist alone holds 40 to 79% in many specialties).
+
+- New read-only dry run that measures how concentrated each local market is (HHI) by Medicare group and by hospital-linked health system, starting with Memphis and Fort Worth.
+
+- Clinicians who moved to another state now show at their current Medicare address: 138,150 moved (115,647 on the map), and 1,002,333 other Medicare offices feed "Also practises at".
+
+- The project log now reaches back to the first upload on 2026-05-13: the months before this changelog began are filled in from the code history, so the log covers 412 changes over 68 working days.
+- New manual job, AHRQ health systems discovery: records what AHRQ's Compendium of U.S. Health Systems files contain (which hospitals and physician groups belong to which system), the first step toward showing when competitors in an area share an owner.
+- Clinicians whose Medicare enrollment shows they moved to another state are now listed at their Medicare address only. Clinicians in the right state but at other offices get an "Also practises at" list. The check reruns every month on CMS's new file, and anyone who no longer qualifies goes back to the registry address. The weekly registry refresh no longer overwrites a corrected address.
+- New: docs/project-log.md, every change since the project began with its date, for review. It is generated from this changelog and kept in step automatically.
+- New manual job, Clinician address check: compares every clinician's listed state and ZIP with their current Medicare enrollment (CMS, monthly) and counts how many look moved, as a dry run before any listing changes. Prompted by doctors found listed in states they left years ago; the national registry keeps whatever address a clinician last entered.
+- New manual job, Doctor address lookup: for named clinicians, shows our listing beside the live national registry (with its last-updated date), their current Medicare enrollment addresses and where they billed Medicare, to check reports of outdated locations. Output stays in the job log.
+- Ability to pay now uses payer yield: the area's mix of commercial, Medicare, Medicaid and uninsured residents, weighted by what each kind of coverage typically pays, plus household income. It predicted where new clinicians set up better than the old insured rate in every specialty. Insights shows the coverage mix behind it.
+- The back-test now also tries a "payer yield" version of ability to pay: each area's insurance mix weighted by what each kind of coverage typically pays (commercial above Medicare, Medicaid below, uninsured nothing). It is a test only; the live score is unchanged until it proves better.
+- The opportunity score now weights nearby supply per specialty, learned from the back-test. For everyday care (dental, mental health, eye care, therapy, chiropractic, nutrition, hearing) access still counts fully; for orthopedics, diabetes care, podiatry and general surgery it counts half; for specialists patients usually travel to (cardiology, GI, kidney, neurology and others, and also primary care, where local health need predicted outcomes far better than the head count) it is shown but not counted, because it did not track preventable hospital stays. Seven specialties whose score did not track that outcome at all (allergy, oncology, rheumatology, ENT, urgent care, imaging, hospice) now carry a caution and lower confidence.
+- New: preventable hospital stays per county from County Health Rankings (3,069 counties), used to test the need score.
+### 2026-11-19
+
+- The market opportunity score no longer rewards distance from competitors. The back-test showed new clinicians set up near existing ones, so "room from competitors" predicted the wrong direction. It is now shown as a fact (nearest same-specialty practice) and the score is health need, access gap and ability to pay, a third each. Insights also shows two plain scores: "Patients need care here" (need and access) and "A practice can make it here" (ability to pay).
+- New manual job, Preventable hospital stays: loads County Health Rankings' per-county count of hospital stays that good outpatient care usually prevents (per 100,000 Medicare enrollees), so the back-test can check the "patients need care here" score against it. CMS's own county rates for this are published as blank, so a CMS-based job was tried and removed.
+- The back-test now tests each half of the score against what it claims: the need half against avoidable hospital admissions, ER visits and readmissions by county, and the business half against where new clinicians started. Its first run found that new clinicians in 2021 to 2025 went mostly to areas already well supplied, not to the areas of greatest need.
+
+- A back-test job checks the need score against reality: it scores every ZIP as of the end of 2020 and compares that with where new clinicians started practising in 2021 to 2025, with the federal shortage designation tested the same way for comparison.
+
+- Drive-time access now counts people without a car. Each ZIP's adults are split by the Census share of households with no vehicle; that group is measured on walking times over real street and path networks, and both groups compete for the same clinicians (the multi-mode method of Mao and Nekorchuk, 2013). A version with transit-like slower travel is reported beside it as a check, not scored. States take this on at their next drive-time run.
+
+- The federal shortage-area (HPSA) score no longer counts toward any market score. HPSA is itself a population-to-provider ratio, the method the drive-time access figure improves on, so scoring with it was circular. Its weight is shared across need, access, payers and competition, and the HPSA figure still appears, marked "for comparison, not scored".
+
+- Puerto Rico can now be scored. ZIPs the CDC's health data leaves out get their centre from the Census and their adult count from Census age data, so market scores and drive-time access work there; need is scored from the age mix only, and each score says so.
+
+- Market scores in dense cities now count every competitor. A weekly job stores listing counts per ZIP and specialty code, and the score reads those totals instead of every listing, so areas like Manhattan no longer hit a row cap and refuse to score.
+
+- Loaded the site weights (migration 052): 1,273,119 clinicians count less than 1 at their main address. Corrected the docs: Puerto Rico's listings are in the directory; only the CDC health data is missing there.
+- Drive-time access now covers 49 of 51 areas, Alaska and Hawaii included; California and Illinois failed on map downloads and rerun next. The job now reads OpenStreetMap extracts from the repo's own mirror (new job: OpenStreetMap extracts mirror) instead of hitting Geofabrik for every run.
+- Market score can now count a multi-site clinician as 0.6 at the main address (migration 052: `clinician_weight` and a `provider_individuals_weighted` view), behind a test switch (`?weighted=1`) until a before/after check of real markets is approved. A new read-only job, Site weighting before and after, compares them.
+- Loaded `clinician_status` (migration 051): 1,640,076 Medicare-enrolled clinicians with graduation year, telehealth and practice sites. The site weighting was revised the same day: a clinician with several sites now counts 0.6 at the main address (primary care -15%, cardiology -22%, GI -19%, pediatrics -6% nationally). Nothing reads it yet; the score switches only after a before/after check of real markets.
+- Built the loader for step 1 of the scoring upgrade (dry run first, nothing written yet): CMS's Doctors and Clinicians file becomes a `clinician_status` table (migration 051), one row per clinician with graduation year, telehealth and practice sites. A clinician with several practice sites will count 0.6 at their main address instead of 1 (the larger of CMS's and NPPES's site count decides), and the share who graduated 35+ years ago will show on the provider side only, never to patients.
+- Started step 1 of the scoring upgrade: a read-only discovery job for CMS's Doctors and Clinicians file (active Medicare clinicians, every practice site, graduation year), before anything is loaded.
+- Look up a doctor or clinic by name or NPI. Patients get a "Find a doctor or clinic by name" tab beside "Find care": a ZIP or address is optional, nearby matches come first, closest name fit leads, and listings with no map location still appear. Providers get the same lookup on the portal's Competition page and behind a "Find a provider" button on the dashboard, with phone and fax, an optional state filter, and Show on map or Load this ZIP's market. Migration 050 adds the name indexes this needs (built the same day, 380 MB in all).
+- Drive-time access no longer leaves any ZIP out. The island and ferry ZIPs that kept the 10-mile count (in Louisiana, West Virginia, North Carolina, South Carolina, Virginia and Maryland) now get their drive-time figure too, flagged in the state reports where the road times look doubtful.
+
 ### 2026-11-18
 
+- Drive-time access now covers the whole Census South: Louisiana, Oklahoma, Texas, Kentucky, Georgia, Florida, South Carolina, North Carolina, Virginia, West Virginia, Maryland, Delaware and DC joined Tennessee, Arkansas, Mississippi and Alabama. A few island and ferry ZIPs whose road times could not be trusted keep the 10-mile count.
+- Drive-time access now covers Arkansas, Mississippi and Alabama as well as Tennessee: market scores for ZIPs in all four states measure access by drive time instead of a 10-mile count.
 - Market scores in **Tennessee** now measure access by drive time. Each specialty's supply is the E2SFCA drive-time figure (clinicians weighted by how far they are by road and shared with every community that drives to them), stored per ZIP in a new table (migration 049) by the access job's `apply` mode. Other states keep the 10-mile count until their own run, and Insights says which method a score used.
 
 ### 2026-11-17

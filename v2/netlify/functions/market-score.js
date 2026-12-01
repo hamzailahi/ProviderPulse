@@ -9,7 +9,7 @@
 // searches table exists and has accrued history — a fabricated demand figure
 // shown to a provider deciding where to invest is indefensible.
 //
-// Score = 40% under-supply + 30% payer mix + 30% designated shortage.
+// Score = 57% under-supply + 43% payer mix (HPSA shortage retired 2026-11-19; reported as components.hpsa_reference).
 // Each sub-score is 0-100 and the weights are declared in WEIGHTS below so the
 // formula can be audited rather than reverse-engineered.
 //
@@ -47,7 +47,9 @@ const CORS = {
   'Content-Type': 'application/json'
 };
 
-const WEIGHTS = { supply: 0.40, payer: 0.30, shortage: 0.30 };
+// The HPSA shortage term (0.30) was retired 2026-11-19 (circular: HPSA is a
+// population-to-provider ratio); it is still returned as components.hpsa_reference.
+const WEIGHTS = { supply: 0.57, payer: 0.43 };
 
 // Shared with the map so "provider" means the same thing in both places.
 // CDC PLACES -> per-taxonomy need, and the national supply rate. See that file
@@ -55,7 +57,6 @@ const WEIGHTS = { supply: 0.40, payer: 0.30, shortage: 0.30 };
 // The explainable per-specialty opportunity model (archetype, score,
 // confidence, reasons). See that file's header for the five factors.
 const MarketModel = require('../../assets/market-model.js');
-const DemandModel = require('../../assets/demand-model.js');
 const SPECIALTIES = require('../../assets/specialties.js').SCORED;
 // Specialty membership is by NUCC code, from the reviewed table.
 const TaxonomyMap = require('../../assets/taxonomy-map.js');
@@ -87,7 +88,7 @@ function demoShares(r) {
 // income half of the ability-to-pay factor when this ZIP and enough of its
 // state have it; otherwise the coarser demographics_raw share above is used and
 // the evidence says so. ACS top-codes ZIP household income at $200,000 or more.
-const ACS_COLS = 'zip,households,median_hh_income,poverty_universe,poverty_below,income_bands';
+const ACS_COLS = 'zip,households,median_hh_income,poverty_universe,poverty_below,income_bands,ins_universe,ins_uninsured,ins_medicare,ins_medicaid,signals';
 function acsShares(r) {
   if (!r) return null;
   const hh = Number(r.households) || 0;
@@ -207,6 +208,10 @@ exports.handler = async (event) => {
 
   const env = process.env;
   const zip = String((event.queryStringParameters || {}).zip || '').trim();
+  // Site-weighted clinicians are the default since 2026-11-23 (step 10, the
+  // user's go-ahead), once every state's drive-time figures and the national
+  // benchmarks were rebuilt weighted; ?weighted=0 reproduces the plain counts.
+  const weighted = String((event.queryStringParameters || {}).weighted || '') !== '0';
   if (!/^\d{5}$/.test(zip)) return { statusCode: 400, headers: CORS, body: JSON.stringify({ error: 'A 5-digit zip is required' }) };
 
   const anon = { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${env.SUPABASE_ANON_KEY}` };
@@ -479,11 +484,11 @@ exports.handler = async (event) => {
     const payer = (insuredRate === null || stateRate === null) ? 50
       : clamp(50 + (insuredRate - stateRate) * 400, 0, 100);
     // Shortage: HPSA runs roughly 0-25; higher means more underserved.
-    const shortage = hpsaScore === null ? 50 : clamp((hpsaScore / 25) * 100, 0, 100);
+    const shortage = hpsaScore === null ? null : clamp((hpsaScore / 25) * 100, 0, 100);
 
     // Weighted mean over the terms we have. Without a benchmark the supply term
-    // (40%) drops out and payer and shortage carry the whole score.
-    const terms = [[supply, WEIGHTS.supply], [payer, WEIGHTS.payer], [shortage, WEIGHTS.shortage]].filter(t => t[0] !== null);
+    // (40%) drops out and payer carries the whole score.
+    const terms = [[supply, WEIGHTS.supply], [payer, WEIGHTS.payer]].filter(t => t[0] !== null);
     const wsum = terms.reduce((a, t) => a + t[1], 0);
     const score = Math.round(terms.reduce((a, t) => a + t[0] * t[1], 0) / wsum);
 
@@ -523,16 +528,28 @@ exports.handler = async (event) => {
     let catchment = null, model = null;
 
     try {
-      const home = await get(
+      // zip_geo (migration 054) = PLACES centres plus Census Gazetteer centres
+      // for ZIPs PLACES lacks (Puerto Rico). Before 054 exists, PLACES alone.
+      let home = await get(`zip_geo?zip=eq.${zip}&select=zip,lat,lon,pop_18plus,source&limit=1`, 5000);
+      const geoView = Array.isArray(home) && home.length > 0;
+      if (!geoView) home = await get(
         `cdc_places?zip=eq.${zip}&measureid=eq.${GEO_MEASURE}&select=zip,lat,lon,pop_18plus&limit=1`, 5000);
-      const origin = home[0];
+      // Population-weighted centres (migration 059, 2026-11-23): where each
+      // ZIP's residents live. The shape's middle can sit hundreds of miles off
+      // (Anchorage 99503's PLACES centre was in western Alaska), so distances
+      // use these where present and the old centre otherwise. A failed or
+      // missing table leaves the old centres (get() returns []).
+      const popHome = await get(`zip_pop_centres?zip=eq.${zip}&select=zip,lat,lon&limit=1`, 5000);
+      const popCentres = Array.isArray(popHome) && popHome.length > 0;
+      const origin = home[0] && popCentres ? { ...home[0], lat: popHome[0].lat, lon: popHome[0].lon } : home[0];
+      const noPlaces = !!(origin && origin.source && origin.source !== 'cdc_places');
 
       if (!origin || origin.lat === null || origin.lon === null) {
         // Puerto Rico is the expected case: PLACES publishes 32,520 ZCTAs and
         // not one begins with "00", while PR ZIPs are a real share of clinics.
         // Refusing is the point -- a neutral midpoint would rate every Puerto
         // Rican ZIP as average need, which is a fabricated finding.
-        model = { available: false, reason: 'CDC PLACES publishes no data for this ZIP (Puerto Rico and some territories are not covered)' };
+        model = { available: false, reason: 'No ZIP centre is on file for this ZIP, so its catchment cannot be drawn' };
       } else {
         const oLat = Number(origin.lat), oLon = Number(origin.lon);
         // Bounding box first so Postgres can use the lat/lon index, then an
@@ -540,12 +557,32 @@ exports.handler = async (event) => {
         const dLat = CATCHMENT_MAX_MILES / 69;
         const dLon = CATCHMENT_MAX_MILES / Math.max(1, 69 * Math.cos(oLat * Math.PI / 180));
         const boxPage = await pagedGet(
-          `cdc_places?measureid=eq.${GEO_MEASURE}` +
+          (geoView ? 'zip_geo?source=neq.none' : `cdc_places?measureid=eq.${GEO_MEASURE}`) +
           `&lat=gte.${(oLat - dLat).toFixed(4)}&lat=lte.${(oLat + dLat).toFixed(4)}` +
           `&lon=gte.${(oLon - dLon).toFixed(4)}&lon=lte.${(oLon + dLon).toFixed(4)}` +
           `&select=zip,lat,lon,pop_18plus`, 'zip', { cap: 4000, ms: 7000 });
+        let geoRows = boxPage.rows;
+        if (popCentres) {
+          const boxQ = `&lat=gte.${(oLat - dLat).toFixed(4)}&lat=lte.${(oLat + dLat).toFixed(4)}` +
+            `&lon=gte.${(oLon - dLon).toFixed(4)}&lon=lte.${(oLon + dLon).toFixed(4)}`;
+          const popBox = await pagedGet(`zip_pop_centres?select=zip,lat,lon${boxQ}`, 'zip', { cap: 4000, ms: 7000 });
+          if (!popBox.failed) {
+            const pop = new Map(boxPage.rows.map(r => [r.zip, r.pop_18plus]));
+            const miss = popBox.rows.map(r => r.zip).filter(z => !pop.has(z));
+            for (let i = 0; i < miss.length; i += 100) {
+              const g = await get(`${geoView ? 'zip_geo?source=neq.none' : `cdc_places?measureid=eq.${GEO_MEASURE}`}&zip=in.(${miss.slice(i, i + 100).join(',')})&select=zip,pop_18plus`, 5000);
+              (Array.isArray(g) ? g : []).forEach(r => pop.set(r.zip, r.pop_18plus));
+            }
+            // Every zip_geo ZIP has a population centre (the 2026-11-23 load
+            // found none without), so the population box replaces the old one;
+            // a ZIP whose residents sit outside it is not really that close.
+            // ZIPs with no adults figure are left out, as before.
+            geoRows = popBox.rows.filter(r => pop.has(r.zip))
+              .map(r => ({ zip: r.zip, lat: r.lat, lon: r.lon, pop_18plus: pop.get(r.zip) }));
+          }
+        }
 
-        const inRange = boxPage.rows
+        const inRange = geoRows
           .map(r => ({
             zip: r.zip,
             pop: Number(r.pop_18plus) || 0,
@@ -573,7 +610,11 @@ exports.handler = async (event) => {
           for (let i = 0; i < memberZips.length; i += CATCHMENT_ZIP_GROUP) groups.push(memberZips.slice(i, i + CATCHMENT_ZIP_GROUP));
           const out = { rows: [], truncated: false, failed: false };
           for (let i = 0; i < groups.length; i += CATCHMENT_PARALLEL) {
-            const one = g => pagedGet(`${table}?zip=in.(${variantsOf(g).join(',')})&select=npi,primary_taxonomy,taxonomy_code,latitude,longitude`,
+            // Weighted (the default since 2026-11-23; ?weighted=0 turns it off):
+            // clinicians come from the view carrying each one's site weight
+            // (migration 052).
+            const src = table === 'provider_individuals' && weighted ? 'provider_individuals_weighted' : table;
+            const one = g => pagedGet(`${src}?zip=in.(${variantsOf(g).join(',')})&select=npi,primary_taxonomy,taxonomy_code,latitude,longitude${src !== table ? ',w' : ''}`,
               'npi', { cap: CATCHMENT_MAX_CLINIC_ROWS, ms: 8000, strict: true });
             // A dense group can hit the 3s statement timeout (57014; four
             // Manhattan ZIPs, 2026-10-22): load its ZIPs one at a time instead.
@@ -589,17 +630,45 @@ exports.handler = async (event) => {
           return out;
         };
 
-        const [clinicPage, individualPage, placesPage, catchAcsPage] = await Promise.all([
-          loadListings('clinics'),
-          loadListings('provider_individuals'),
+        // ZIP totals first (listing_counts_zip, migration 053, 2026-11-19): one
+        // row per ZIP, code and table, so a dense city catchment is a few
+        // thousand rows and never capped. Each row stands for n listings at
+        // their middle point. An empty or failed read falls back to the rows.
+        const selfNpiQ = /^\d{10}$/.test(String((event.queryStringParameters || {}).npi || '')) ? String(event.queryStringParameters.npi) : '';
+        const loadCounts = async () => {
+          const groups = [];
+          for (let i = 0; i < memberZips.length; i += 20) groups.push(memberZips.slice(i, i + 20));
+          const parts = await Promise.all(groups.map(g => pagedGet(`listing_counts_zip?zip=in.(${g.join(',')})&select=k,zip,taxonomy_code,src,n,w,sites,lat,lng`,
+            'k', { cap: 60000, ms: 8000, strict: true })));
+          if (parts.some(p => p.failed || p.truncated)) return null;
+          const all = parts.flatMap(p => p.rows);
+          if (!all.length) return null;
+          // ?npi= is the viewer: take their own listing out of its ZIP total.
+          if (selfNpiQ) {
+            const own = (await Promise.all([
+              get(`clinics?npi=eq.${selfNpiQ}&select=zip,taxonomy_code&limit=1`, 4000).then(r => (r || []).map(x => ({ ...x, src: 'c', w: 1 }))),
+              get(`${weighted ? 'provider_individuals_weighted' : 'provider_individuals'}?npi=eq.${selfNpiQ}&select=zip,taxonomy_code${weighted ? ',w' : ''}&limit=1`, 4000)
+                .then(r => (r || []).map(x => ({ ...x, src: 'i' })))
+            ])).flat();
+            own.forEach(o => {
+              const z = String(o.zip || '').replace(/\D.*$/, '').slice(0, 5).padStart(5, '0');
+              const row = all.find(r => r.zip === z && r.src === o.src && r.taxonomy_code === (o.taxonomy_code || ''));
+              if (row) { row.n -= 1; row.w -= Number(o.w) || 1; row.sites = Math.max(0, row.sites - 1); }
+            });
+          }
+          const pick = src => all.filter(r => r.src === src && r.n > 0).map(r => ({
+            npi: 'zip:' + r.k, taxonomy_code: r.taxonomy_code || null, latitude: r.lat, longitude: r.lng,
+            n: r.n, w: weighted ? Math.max(0, Number(r.w)) : r.n, sites: r.sites
+          }));
+          return [{ rows: pick('c'), truncated: false, failed: false }, { rows: pick('i'), truncated: false, failed: false }];
+        };
+        const counted = await loadCounts().catch(() => null);
+        const [clinicPage, individualPage, placesPage] = await Promise.all([
+          counted ? counted[0] : loadListings('clinics'),
+          counted ? counted[1] : loadListings('provider_individuals'),
           pagedGet(`cdc_places?zip=in.(${memberZips.join(',')})` +
             `&measureid=in.(${MarketModel.measureIds().join(',')})` +
-            `&select=zip,measureid,value,pop_18plus,data_year`, 'zip', { cap: 4000, ms: 7000 }),
-          // Census detail for the learned demand model. Optional: a missing table
-          // or failed read means no learned value, and the hand-weighted need stays.
-          pagedGet(`census_acs_zcta?zip=in.(${memberZips.join(',')})` +
-            '&select=zip,pop_total,households,median_hh_income,poverty_universe,poverty_below,age_male,age_female,ins_universe,ins_uninsured,ins_medicaid,education',
-            'zip', { cap: 400, ms: 6000 }).catch(() => ({ rows: [] }))
+            `&select=zip,measureid,value,pop_18plus,data_year`, 'zip', { cap: 4000, ms: 7000 })
         ]);
 
         catchment = {
@@ -614,10 +683,11 @@ exports.handler = async (event) => {
           listings_failed: !!(clinicPage.failed || individualPage.failed),
           listings_error: clinicPage.failed || individualPage.failed ? lastListingError : undefined,
           furthest_miles: members.length > 1 ? Number(members[members.length - 1].miles.toFixed(1)) : 0,
+          counts_basis: counted ? 'zip_totals' : 'listings',
           clinic_rows: clinicPage.rows.length,
           individual_rows: individualPage.rows.length,
           truncated: clinicPage.truncated || individualPage.truncated || placesPage.truncated || boxPage.truncated,
-          basis: 'ZCTA centroid distance; approximates adjacency, not drive time'
+          basis: popCentres ? 'distance between population-weighted ZIP centres; approximates adjacency, not drive time' : 'ZCTA centroid distance; approximates adjacency, not drive time'
         };
 
         // ---- per-specialty opportunity model (assets/market-model.js) ------
@@ -669,6 +739,24 @@ exports.handler = async (event) => {
             }
           }
 
+          // Payer yield (2026-11-20): replaces the insured rate in the pay factor
+          // when this ZIP and 30+ ZIPs in its state have coverage counts.
+          const coverage = r => {
+            if (!r) return null;
+            const u = Number(r.ins_universe), sig = r.signals || {}, n = k => (sig[k] && sig[k].n != null ? Number(sig[k].n) : null);
+            return {
+              insured: u > 0 && r.ins_uninsured != null ? 1 - Number(r.ins_uninsured) / u : null,
+              medicare: r.ins_medicare == null ? null : Number(r.ins_medicare), medicaid: r.ins_medicaid == null ? null : Number(r.ins_medicaid),
+              employer: n('employer'), direct: n('direct'), tricare: n('tricare')
+            };
+          };
+          const myCov = coverage(acsRows.find(r => String(r.zip).padStart(5, '0') === zip));
+          const myYield = MarketModel.payerYield(myCov);
+          if (myYield != null) {
+            const ys = acsRows.map(r => MarketModel.payerYield(coverage(r))).filter(v => v != null && isFinite(v));
+            if (ys.length >= ACS_MIN_SAMPLE) { pay.yieldPct = MarketModel.rankIn(ys, myYield); pay.payerMix = MarketModel.payerMix(myCov); }
+          }
+
           // Federal shortage for this ZIP's own county when it can be matched,
           // else the state median, and the response says which.
           const keys = new Set(countyNames.map(countyKey).filter(Boolean));
@@ -688,32 +776,15 @@ exports.handler = async (event) => {
           // National benchmarks (scripts/build-market-benchmarks.mjs). Absent
           // until that job has run; the model then falls back and says so.
           const bmRows = await get('market_benchmarks?select=kind,key,data&limit=500', 4000);
-          const benchmarks = { measures: {}, specialties: {} }, demandModels = {}, careRates = {};
+          const benchmarks = { measures: {}, specialties: {} }, careRates = {};
           (Array.isArray(bmRows) ? bmRows : []).forEach(r => {
             if (r.kind === 'measure') benchmarks.measures[r.key] = r.data;
-            if (r.kind === 'specialty') benchmarks.specialties[r.key] = r.data;
+            // Like for like: weighted local counts against the weighted national
+            // rate (stored beside the plain one by the benchmark job).
+            if (r.kind === 'specialty') benchmarks.specialties[r.key] = weighted && r.data && r.data.rate_per_1k_weighted != null
+              ? Object.assign({}, r.data, { rate_per_1k: r.data.rate_per_1k_weighted }) : r.data;
             if (r.kind === 'care_type' && r.data && r.data.rate_per_10k != null) careRates[r.key] = r.data.rate_per_10k;
-            if (r.kind === 'demand_model') demandModels[r.key] = r.data;
           });
-
-          // Learned demand (assets/demand-model.js, trained by
-          // scripts/train-demand-model.mjs): the catchment is built from the same
-          // Census and PLACES inputs, the same way, as the counties it learned from.
-          const learnedNeed = {};
-          const catchAcs = (catchAcsPage && catchAcsPage.rows) || [];
-          if (catchAcs.length && Object.keys(demandModels).length) {
-            const area = {};
-            catchAcs.forEach(r => DemandModel.addAcs(area, r, 1));
-            area.places = places;
-            const nameOf = m => (MarketModel.MEASURE_NAME || {})[m] || m;
-            Object.keys(demandModels).forEach(label => {
-              const dm = demandModels[label];
-              if (!dm || !dm.usable || !Array.isArray(dm.features)) return;
-              const ms = dm.features.filter(n => n.indexOf('m_') === 0).map(n => n.slice(2));
-              const got = DemandModel.apply(dm, DemandModel.features(area, ms), nameOf);
-              if (got) learnedNeed[label] = got;
-            });
-          }
 
           // Drive-time access for this ZIP where a state run has stored it (049).
           // A failed or empty read keeps the 10-mile ratio; evidence says which.
@@ -725,23 +796,40 @@ exports.handler = async (event) => {
           const baseInput = {
             specialties: SPECIALTIES,
             // ?npi= is the viewing provider: their own listing is not a competitor.
-            rows: clinicPage.rows.concat(individualPage.rows).filter(r => !selfNpi || String(r.npi) !== selfNpi),
+            rows: clinicPage.rows.concat(individualPage.rows).filter(r => counted || !selfNpi || String(r.npi) !== selfNpi),
             codesFor: label => TaxonomyMap.codesFor(label),
             taxMatches: (stored, terms) => terms.some(t => (' ' + taxNorm(stored)).includes(' ' + taxNorm(t))),
             milesBetween, center: { lat: oLat, lng: oLon }, adults: catchmentAdults,
             places, demo, pay, shortage,
             benchmarks: Object.keys(benchmarks.measures).length || Object.keys(benchmarks.specialties).length ? benchmarks : null,
             catchmentTruncated: catchment.truncated, radiusMiles: catchment.furthest_miles || CATCHMENT_MAX_MILES,
-            learnedNeed, accessE2sfca
+            accessE2sfca
           };
           const scored = MarketModel.score(baseInput);
+          if (noPlaces) scored.specialties.forEach(x => {
+            x.caveats = (x.caveats || []).concat('CDC PLACES publishes no health measures for this ZIP (Puerto Rico is not covered), so need rests on the age mix alone, or is left out, and the score is re-weighted over the other factors.');
+          });
           const want = String((event.queryStringParameters || {}).specialty || '');
           model = {
             version: scored.version, weights: scored.weights,
-            benchmarks: scored.specialties.some(x => x.evidence.access && (x.evidence.access.basis === 'specialty' || x.evidence.access.basis === 'e2sfca')) ? 'specialty' : 'group',
+            benchmarks: scored.specialties.some(x => x.evidence.access && (x.evidence.access.basis === 'specialty' || x.evidence.access.basis === 'e2sfca')) ? 'specialty' : 'none',
             headline: scored.specialties.some(x => x.specialty === want) ? want : 'Primary care / family doctor',
             specialties: scored.specialties
           };
+
+          // Market concentration (migration 057, 2026-11-20): HHI by Medicare
+          // billing group in this ZIP's ZIP3. A fact, never scored; a missing
+          // table, row or failed read means no line.
+          try {
+            const mc = await get(`market_concentration?zip3=eq.${zip.slice(0, 3)}&select=specialty,clinicians,groups,hhi,top_group,top_share,release_date`, 4000);
+            const byS = new Map((Array.isArray(mc) ? mc : []).map(r => [r.specialty, r]));
+            scored.specialties.forEach(x => {
+              const r = byS.get(x.specialty); if (!r) return;
+              x.evidence.concentration = { area: 'ZIP3 ' + zip.slice(0, 3), clinicians: r.clinicians, groups: r.groups, hhi: r.hhi,
+                level: r.hhi > 1800 ? 'high' : r.hhi >= 1000 ? 'moderate' : 'low', top_group: r.top_group,
+                top_share: r.top_share == null ? null : Math.round(Number(r.top_share) * 100), as_of: r.release_date, scored: false };
+            });
+          } catch (_) { /* no figure */ }
 
           // Places patients go (2026-10-25): organizations per care type in the
           // same catchment against the national rate (benchmark kind care_type).
@@ -772,7 +860,7 @@ exports.handler = async (event) => {
             const fake = Array.from({ length: addN }, () => ({ npi: 'scenario', primary_taxonomy: term, taxonomy_code: code, latitude: oLat, longitude: oLon }));
             const afterAll = MarketModel.score(Object.assign({}, baseInput, { rows: baseInput.rows.concat(fake) }));
             const pick = x => x && ({
-              score: x.score, archetype: x.archetype_name, confidence: x.confidence, clinicians: x.clinicians, factors: x.factors,
+              score: x.score, scores: x.scores, archetype: x.archetype_name, confidence: x.confidence, clinicians: x.clinicians, factors: x.factors,
               listings_per_1k_adults: x.evidence.access ? x.evidence.access.per_1k : null,
               nearest_competitor_miles: x.evidence.competition ? x.evidence.competition.nearest_miles : null
             });
@@ -783,7 +871,7 @@ exports.handler = async (event) => {
                 before: pick(b0), after: pick(a0),
                 score_change: b0.score != null && a0.score != null ? a0.score - b0.score : null,
                 assumptions: 'Adds ' + addN + ' ' + want.toLowerCase() + ' listing' + (addN > 1 ? 's' : '') +
-                  ' at the centre of ZIP ' + zip + ' and re-scores the same catchment. Need, payers and shortage are unchanged. ' +
+                  ' at the centre of ZIP ' + zip + ' and re-scores the same catchment. Need and payers are unchanged. ' +
                   'Real results also depend on payer mix, practice size, hours and how patients choose, which this does not model.'
               };
             }
@@ -807,7 +895,7 @@ exports.handler = async (event) => {
         components: {
           supply: supply === null ? null : Math.round(supply),
           payer: Math.round(payer),
-          shortage: Math.round(shortage),
+          hpsa_reference: shortage === null ? null : Math.round(shortage),
           weights: WEIGHTS
         },
         metrics: {

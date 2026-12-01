@@ -233,10 +233,13 @@ function applySpecialty(label, quiet) {
   var body = el('div', { class: 'lg-body' },
     groups,
     el('div', { class: 'lg-sep' }),
-    el('div', { class: 'lg-row' }, el('i', { class: 'lg-cluster' }, '12'), 'Cluster: number of providers, zoom in to split'),
-    el('div', { class: 'lg-row' }, el('i', { class: 'lg-dot ring' }), 'Verified on ProviderPulse'),
-    el('div', { class: 'lg-row' }, el('i', { class: 'lg-line zip' }), 'ZIP boundary'),
-    el('div', { class: 'lg-row' }, el('i', { class: 'lg-line county' }), 'County line'));
+    // The symbol legend folds away (2026-11-24, the user's ask: a shorter key).
+    el('details', { class: 'lg-symbols' },
+      el('summary', null, 'What the symbols mean'),
+      el('div', { class: 'lg-row' }, el('i', { class: 'lg-cluster' }, '12'), 'Cluster: number of providers, zoom in to split'),
+      el('div', { class: 'lg-row' }, el('i', { class: 'lg-dot ring' }), 'Verified on ProviderPulse'),
+      el('div', { class: 'lg-row' }, el('i', { class: 'lg-line zip' }), 'ZIP boundary'),
+      el('div', { class: 'lg-row' }, el('i', { class: 'lg-line county' }), 'County line')));
   var box = el('div', { id: 'map-legend', class: 'open' },
     el('button', { type: 'button', class: 'lg-head', 'aria-expanded': 'true', onclick: function () {
       var open = box.classList.toggle('open');
@@ -245,12 +248,22 @@ function applySpecialty(label, quiet) {
     body);
   mapBox.appendChild(box);
 
+  // Each section lists its largest groupings first and shows the top LG_TOP;
+  // the rest sit behind "Show N more" (remembered per section while the page
+  // is open). An unchecked grouping always shows, so it can be checked again.
+  var LG_TOP = 5, expanded = {}, last = null;
   function section(title, list, counts, hidden) {
-    var shown = list.filter(function (g) { return counts[g.key] || hidden.has(g.key); });
+    var shown = list.filter(function (g) { return counts[g.key] || hidden.has(g.key); })
+      .sort(function (a, b) { return (counts[b.key] || 0) - (counts[a.key] || 0); });
     if (!shown.length) return null;
+    var extra = shown.length - LG_TOP, open = expanded[title];
+    var visible = open || extra <= 1 ? shown : shown.filter(function (g, i) { return i < LG_TOP || hidden.has(g.key); });
+    var more = extra > 1 ? el('button', { type: 'button', class: 'lg-more', 'aria-expanded': open ? 'true' : 'false', onclick: function () {
+      expanded[title] = !open; if (last) window.onGroupingCounts.apply(null, last);
+    } }, open ? 'Show fewer' : 'Show ' + (shown.length - visible.length) + ' more') : null;
     return el('div', { class: 'lg-sec' },
       el('div', { class: 'lg-sub' }, title),
-      shown.map(function (g) {
+      visible.map(function (g) {
         var id = 'lg-g-' + GROUPING_IDS(g.key);
         return el('label', { class: 'lg-row lg-check', for: id },
           el('input', { type: 'checkbox', id: id, checked: !hidden.has(g.key), onchange: function () {
@@ -259,12 +272,13 @@ function applySpecialty(label, quiet) {
           el('i', { class: 'lg-dot' + (g.individual ? '' : ' org'), style: 'background:' + g.color }),
           el('span', { class: 'lg-name', title: g.grouping }, g.grouping),
           el('span', { class: 'lg-count' }, (counts[g.key] || 0).toLocaleString()));
-      }));
+      }), more);
   }
   var ids = {}, nextId = 0;
   function GROUPING_IDS(key) { if (!(key in ids)) ids[key] = String(nextId++); return ids[key]; }
 
   window.onGroupingCounts = function (counts, unknown, hidden) {
+    last = [counts, unknown, hidden];
     var all = window.MAP_GROUPINGS || [];
     while (groups.firstChild) groups.removeChild(groups.firstChild);
     var ind = section('Individuals', all.filter(function (g) { return g.individual; }), counts, hidden);
@@ -430,7 +444,7 @@ function paintInsights() {
 
   var m = d.metrics || {};
   var cls = d.score >= 70 ? 'under' : d.score >= 50 ? 'balanced' : 'served';
-  var meaning = cls === 'under' ? 'Fewer providers than the population and shortage data suggest it needs. A strong place to open or expand.'
+  var meaning = cls === 'under' ? 'Fewer providers than the population suggests it needs. A strong place to open or expand.'
     : cls === 'balanced' ? 'Supply roughly matches need. Growth depends on standing out: insurance, availability, specialty focus.'
     : 'Already well supplied. Expect competition; look at the specialty breakdown for gaps.';
 
@@ -494,7 +508,7 @@ function paintInsights() {
       fmtN((m.population || 0) - (m.insured_population || 0)) + ' residents uninsured.']);
   }
   if (m.hpsa_score != null) {
-    F.push([m.hpsa_score >= 14 ? 'good' : 'neutral', 'Federal shortage designation',
+    F.push(['neutral', 'Federal shortage designation (not scored)',
       'State median HPSA score ' + Math.round(m.hpsa_score) + ' of ~25 (higher means a more severe designated shortage, which can bring bonus Medicare payments and loan repayment).']);
   }
   if (d.medicare && d.medicare.available) {
@@ -512,7 +526,7 @@ function paintInsights() {
   if (m.providers_per_1k != null && !m.benchmark_per_1k) {
     F.push(['neutral', 'Provider supply',
       m.providers_per_1k.toFixed(1) + ' listings per 1,000 residents. ' + fmtN(m.organizations) + ' organizations and ' + fmtN(m.individual_physicians) +
-      ' individual clinicians. Not compared: the ' + (d.state || 'state') + ' benchmark has not been built yet, so this area\'s score rests on payer mix and shortage only.']);
+      ' individual clinicians. Not compared: the ' + (d.state || 'state') + ' benchmark has not been built yet, so this area\'s score rests on payer mix only.']);
   }
   // From the per-specialty model: the strongest scores among specialties that
   // already have listings here (unserved ones get their own line below), and
@@ -756,21 +770,21 @@ var ARCH_TONE = { prime: 'good', unserved: 'good', safety_net: 'warm', latent: '
 var FACTORS = [
   ['need', 'Health need', 'How common the conditions this specialty treats are here, vs US ZIPs'],
   ['access', 'Access gap', 'Higher when there are fewer clinicians per adult than nationally'],
-  ['pay', 'Ability to pay', 'Insured rate and household income, ranked within the state'],
-  ['shortage', 'Federal shortage', 'HRSA shortage-area score for the matching discipline'],
-  ['competition', 'Room from competitors', 'Higher when the nearest same-specialty listing is far away']
+  ['pay', 'Ability to pay', 'What local coverage typically pays (commercial, Medicare, Medicaid, uninsured) and household income, ranked within the state']
 ];
+// Competition is shown as a fact, not scored (2026-11-19: the back-test found
+// new clinicians set up near competitors, not away from them).
 function ordinal(v) {
   var n = Math.round(v), t = n % 100, u = n % 10;
   return n + (t >= 11 && t <= 13 ? 'th' : u === 1 ? 'st' : u === 2 ? 'nd' : u === 3 ? 'rd' : 'th');
 }
+function concLine(c) {
+  const lvl = c.level === 'high' ? 'highly concentrated' : c.level === 'moderate' ? 'moderately concentrated' : 'not concentrated';
+  return lvl + ' (HHI ' + c.hhi.toLocaleString() + ', ' + c.clinicians.toLocaleString() + ' Medicare clinicians in ' + c.groups.toLocaleString() + ' groups, ' + c.area + ')' +
+    (c.top_group && c.top_share != null ? '. Largest group: ' + c.top_group + ', ' + c.top_share + '%' : '');
+}
 function evidenceLine(k, e) {
   if (!e) return 'No data for this area';
-  if (k === 'need' && e.basis === 'learned') {
-    return 'Learned from Medicare use: about ' + e.per_1k + ' patients per 1,000 enrollees expected' +
-      ((e.drivers || []).length ? ' · ' + e.drivers.map(function (d) { return d.label + (d.direction === 'up' ? ' ↑' : ' ↓'); }).join(', ') : '') +
-      ' · held-out R² ' + e.r2_cv;
-  }
   if (k === 'need') {
     return (e.parts || []).slice().sort(function (a, b) { return b.percentile - a.percentile; }).slice(0, 3)
       .map(function (x) { return (x.label || x.measure) + ' ' + ordinal(x.percentile); }).join(' · ');   // inverted labels already say "missed"
@@ -778,9 +792,13 @@ function evidenceLine(k, e) {
   if (k === 'access' && e.basis === 'e2sfca') return 'Drive-time access: ' + e.per_1k + ' per 1,000 adults within about ' + e.catchment_minutes + ' minutes (distance-weighted, shared with every community that drives there) vs ' + e.national_per_1k + ' nationally · ' + fmtN(e.clinicians) + ' within the catchment';
   if (k === 'access' && !e.clinicians) return 'None within the catchment' + (e.national_per_1k ? ' (' + e.national_per_1k + ' per 1,000 nationally)' : '');
   if (k === 'access') return fmtN(e.clinicians) + ' within the catchment' + (e.per_1k != null ? ', ' + e.per_1k + ' per 1,000 adults' : '') +
-    (e.national_per_1k ? ' vs ' + e.national_per_1k + ' nationally' : ' (compared at group level)');
+    (e.national_per_1k ? ' vs ' + e.national_per_1k + ' nationally' : ' (no national rate to compare with)');
   if (k === 'pay') {
-    var det = e.income_detail;
+    var det = e.income_detail, mx = e.payer_mix;
+    if (e.basis === 'payer_yield' && mx) {
+      return 'Payer yield ' + ordinal(e.yield_pct) + ' in state · coverage ' + mx.commercial_pct + '% commercial, ' + mx.medicare_pct + '% Medicare, ' + mx.medicaid_pct + '% Medicaid, ' + mx.uninsured_pct + '% uninsured' +
+        (det && det.median_income != null ? ' · median household income ' + (det.median_income > 250000 ? '$250,000+' : '$' + fmtN(det.median_income)) : '') + ' (coverage types overlap)';
+    }
     if (e.income_basis === 'acs' && det) {
       return 'Insured ' + ordinal(e.insured_pct) + (det.median_income != null ? ' · median household income ' + (det.median_income > 250000 ? '$250,000+' : '$' + fmtN(det.median_income)) + ' (' + ordinal(det.median_pct) + ')' : '') +
         (det.share_100k != null ? ' · ' + det.share_100k + '% of households at $100k+ (' + ordinal(det.share_100k_pct) + ')' : '') +
@@ -832,7 +850,10 @@ function paintModel(p, d, M) {
     el('div', { class: 'ins-vgrid' },
       el('div', { class: 'ins-vcol' }, el('span', { class: 'ins-arch t-' + tn }, h.archetype_name), el('p', { class: 'ins-help' }, h.strategy)),
       el('div', { class: 'ins-vcol' },
-        el('p', { class: 'ins-bigscore' }, el('b', {}, sc == null ? '--' : String(sc)), el('span', {}, '/ 100 opportunity score')), scoreBar),
+        el('p', { class: 'ins-bigscore' }, el('b', {}, sc == null ? '--' : String(sc)), el('span', {}, '/ 100 opportunity score')), scoreBar,
+        h.scores ? el('p', { class: 'ins-help' }, 'Patients need care here: ' + (h.scores.patient_need == null ? 'n/a' : h.scores.patient_need) +
+          ' · A practice can make it here: ' + (h.scores.viability == null ? 'n/a' : h.scores.viability)) : null,
+        window.MarketModel && MarketModel.evidenceText ? el('p', { class: 'ins-help ins-evidence' }, MarketModel.evidenceText(h.specialty)) : null),
       el('div', { class: 'ins-vcol' },
         el('p', { class: 'ins-confl', title: 'How much of the model is backed by local data' }, bars, h.confidence.charAt(0).toUpperCase() + h.confidence.slice(1) + ' confidence'),
         el('p', { class: 'ins-help' }, h.caveats.length ? h.caveats.length + ' data note' + (h.caveats.length === 1 ? '' : 's') + ' under How the score is built.' : 'Every factor is backed by local data.'))),
@@ -843,7 +864,7 @@ function paintModel(p, d, M) {
   if (anchorNote) p.appendChild(el('p', { class: 'ins-note' }, anchorNote));
 
   // Factor breakdown: every input, its weight, and the evidence behind it
-  var W = M.weights || {};
+  var W = h.weights || M.weights || {};   // per specialty since 2026-11-20
   p.appendChild(el('div', { class: 'ins-card' },
     el('div', { class: 'ins-eyebrow' }, 'How the score is built'),
     el('div', { class: 'ins-factors' }, FACTORS.map(function (f) {
@@ -852,11 +873,17 @@ function paintModel(p, d, M) {
       return el('div', { class: 'ins-factor' + (missing ? ' missing' : ''), title: f[2] },
         el('div', { class: 'ins-fhead' },
           el('b', {}, f[1]),
-          el('span', { class: 'ins-fw' }, Math.round((W[f[0]] || 0) * 100) + '% weight'),
+          el('span', { class: 'ins-fw' }, W[f[0]] ? Math.round(W[f[0]] * 100) + '% weight' : 'shown, not counted'),
           el('span', { class: 'ins-fv' }, missing ? 'n/a' : String(v))),
         el('div', { class: 'ins-bar' }, el('i', { style: 'width:' + (missing ? 0 : v) + '%' })),
         el('div', { class: 'ins-fev' }, evidenceLine(f[0], h.evidence[f[0]])));
     })),
+    // HRSA's shortage designation is shown for comparison only (retired from
+    // the score 2026-11-19: it is a population-to-provider ratio itself).
+    h.evidence.hpsa_reference ? el('div', { class: 'ins-fev' }, 'For comparison, not scored: federal ' +
+      evidenceLine('shortage', h.evidence.hpsa_reference)) : null,
+    h.evidence.competition ? el('div', { class: 'ins-fev' }, 'Competitors, not scored: ' + evidenceLine('competition', h.evidence.competition)) : null,
+    h.evidence.concentration ? el('div', { class: 'ins-fev' }, 'Market concentration, not scored: ' + concLine(h.evidence.concentration)) : null,
     h.caveats.length ? el('details', { class: 'ins-caveats' },
       el('summary', {}, 'Data notes (' + h.caveats.length + ')'),
       el('ul', {}, h.caveats.map(function (c) { return el('li', {}, c); }))) : null));
@@ -878,7 +905,7 @@ function paintModel(p, d, M) {
     ranked.length > 8 ? el('button', { type: 'button', class: 'ins-more', onclick: function () { showAllSpecs = !showAllSpecs; paintInsights(); } },
       showAllSpecs ? 'Show top 8' : 'Show all ' + ranked.length) : null,
     el('p', { class: 'ins-src' }, 'Model ' + M.version + '. ' + (M.benchmarks === 'specialty'
-      ? 'Benchmarked against national rates per specialty.' : 'National per-specialty benchmarks not built yet; compared at specialty-group level.'))));
+      ? 'Benchmarked against national rates per specialty.' : 'National per-specialty rates did not load, so supply is left out of the score.'))));
 }
 
 /* "What if?": re-score this ZIP and specialty with N more clinicians. Supply
@@ -1798,11 +1825,23 @@ if (isProviderAcct) {
       return tot ? t.slice(13).reduce(function (a, b) { return a + b; }, 0) / tot * 100 : null; } },
     unins: { label: 'Uninsured', fmt: function (v) { return v.toFixed(1) + '%'; }, of: function (r) {
       return r.ins_universe != null && r.ins_uninsured != null && N(r.ins_universe) > 0 ? N(r.ins_uninsured) / N(r.ins_universe) * 100 : null; } },
-    income: { label: 'Median household income', fmt: function (v) { return v >= 250000 ? '$250k+' : '$' + Math.round(v / 1000) + 'k'; }, of: function (r) {
-      return r.median_hh_income != null ? Math.min(N(r.median_hh_income), 250001) : null; } },
+    // Fixed dollar bands (2026-11-24, the user's choice): the same colour means
+    // the same income in every city, so a rich ZIP always reads as rich.
+    income: { label: 'Median household income', fmt: function (v) { return v >= 250000 ? '$250k+' : '$' + Math.round(v / 1000) + 'k'; },
+      breaks: [50000, 75000, 100000, 150000, 200000, 250000],
+      bandLabels: ['Under $50k', '$50k to $75k', '$75k to $100k', '$100k to $150k', '$150k to $200k', '$200k to $250k', '$250k or more'],
+      of: function (r) { return r.median_hh_income != null ? Math.min(N(r.median_hh_income), 250001) : null; } },
+    // The Census's top income band is $200,000 or more (income_bands[15]).
+    rich: { label: 'Households earning $200k or more', fmt: function (v) { return v.toFixed(1) + '%'; },
+      breaks: [5, 10, 20, 30, 40],
+      bandLabels: ['Under 5%', '5% to 10%', '10% to 20%', '20% to 30%', '30% to 40%', '40% or more'],
+      of: function (r) { var b = r.income_bands || []; if (b.length !== 16) return null;
+        var tot = b.reduce(function (a, x) { return a + N(x); }, 0); return tot ? N(b[15]) / tot * 100 : null; } },
     density: { label: 'Listings shown per 10,000 residents', fmt: function (v) { return v.toFixed(v < 10 ? 1 : 0); }, of: null }
   };
+  var PAL7 = ['#F1F8F7', '#D3ECE8', '#A9DAD2', '#73BFB4', '#3E9C91', '#17766D', '#0B4C47'];
   var mode = '', values = {}, cuts = [], seq = 0;
+  function palFor(n) { return n + 1 > PAL.length ? PAL7.slice(PAL7.length - (n + 1)) : PAL.slice(PAL.length - (n + 1)); }
   var sel = el('select', { id: 'zip-shade', class: 'lg-select' },
     el('option', { value: '' }, 'None'),
     Object.keys(MODES).map(function (k) { return el('option', { value: k }, MODES[k].label); }));
@@ -1815,14 +1854,25 @@ if (isProviderAcct) {
     if (!mode || values[z] == null || !cuts.length) return null;
     var v = values[z], i = 0;
     while (i < cuts.length && v > cuts[i]) i++;
-    return { fillColor: PAL[i], fillOpacity: 0.55 };
+    return { fillColor: palFor(cuts.length)[i], fillOpacity: 0.55 };
   };
+  // Every ZIP outline in the map's current view (2026-11-24: shading only the
+  // searched ZIPs left a city search with 3 or 4 coloured shapes among
+  // hundreds of blank ones, which read as broken). Repainted after a pan or zoom.
   function areaZips() {
-    var set = {};
+    var set = {}, b = null;
+    try { b = map.getBounds(); } catch (e) {}
     try { zipsWithClinics.forEach(function (z) { set[String(z).padStart(5, '0')] = 1; }); } catch (e) {}
-    try { if (neighborZipSet) neighborZipSet.forEach(function (z) { set[String(z).padStart(5, '0')] = 1; }); } catch (e) {}
+    try { if (typeof neighborZipSet !== 'undefined') neighborZipSet.forEach(function (z) { set[String(z).padStart(5, '0')] = 1; }); } catch (e) {}
+    try {
+      zipGeoJSONLayer.eachLayer(function (l) {
+        var z = String(l.feature.properties.ZCTA5CE10 || '').padStart(5, '0');
+        if (!b || (l.getBounds && b.intersects(l.getBounds()))) set[z] = 1;
+      });
+    } catch (e) {}
+    try { zipsWithClinics.forEach(function (z) { set[String(z).padStart(5, '0')] = 1; }); } catch (e) {}
     try { if (strayAreaZips) strayAreaZips.forEach(function (z) { delete set[z]; }); } catch (e) {}
-    return Object.keys(set).filter(function (z) { return /^\d{5}$/.test(z) && z !== '00000'; }).slice(0, 600);
+    return Object.keys(set).filter(function (z) { return /^\d{5}$/.test(z) && z !== '00000'; }).slice(0, 800);
   }
   function rows(zips) {
     var need = zips.filter(function (z) { return !acsRowCache.has(z); }), groups = [];
@@ -1857,19 +1907,37 @@ if (isProviderAcct) {
       zips.forEach(function (z) {
         var r = acsRowCache.get(z);
         if (!r) return;
-        var v = mode === 'density' ? (N(r.pop_total) >= 200 ? (perZip[z] || 0) / N(r.pop_total) * 10000 : null) : M.of(r);
+        // Listings are loaded only for the searched ZIPs, so density is shown only there.
+        var loaded = false; try { loaded = zipsWithClinics.has(z) || zipsWithClinics.has(String(Number(z))) || (typeof neighborZipSet !== 'undefined' && neighborZipSet.has(z)) || (typeof neighborSeedZip !== 'undefined' && neighborSeedZip && String(neighborSeedZip).padStart(5, '0') === z); } catch (e) {}
+        var v = mode === 'density' ? (loaded && N(r.pop_total) >= 200 ? (perZip[z] || 0) / N(r.pop_total) * 10000 : null) : M.of(r);
         if (v != null && isFinite(v)) values[z] = v;
       });
       var vals = Object.keys(values).map(function (z) { return values[z]; }).sort(function (a, b) { return a - b; });
       var none = zips.length - vals.length;
       note.textContent = '';
       if (vals.length < 2) { note.textContent = failed ? 'Census figures did not load. Pick it again to retry.' : 'Not enough ZIPs with this figure to shade.'; values = {}; restyle(); return; }
+      if (M.breaks) {
+        cuts = M.breaks.slice();
+        var pal = palFor(cuts.length), counts = cuts.map(function () { return 0; }).concat([0]);
+        vals.forEach(function (v) { var k = 0; while (k < cuts.length && v >= cuts[k]) k++; counts[k]++; });
+        // ppZipShade puts v > cut into the next band; fixed bands start at the break, so nudge.
+        cuts = cuts.map(function (c) { return c - 1e-9; });
+        M.bandLabels.forEach(function (lab, i) {
+          var sw = el('i', { class: 'lg-sw' }); sw.style.background = pal[i];
+          scale.appendChild(el('div', { class: 'lg-row' }, sw, lab + ' (' + counts[i] + ')'));
+        });
+        note.textContent = 'Census ACS 5-year. Fixed bands, the same in every area; ZIPs per band in brackets.' +
+          (mode === 'income' ? ' The Census caps a ZIP median at $250,000.' : '') +
+          (none ? ' ' + none + ' ZIP' + (none === 1 ? ' has' : 's have') + ' no figure and ' + (none === 1 ? 'is' : 'are') + ' left unshaded' + (failed ? ' (some did not load)' : '') + '.' : '');
+        restyle(); return;
+      }
       var top = vals[vals.length - 1];
       if (top === vals[0]) { note.textContent = 'Every ZIP here has the same figure (' + M.fmt(top) + '), so there is nothing to shade.'; values = {}; restyle(); return; }
-      for (var i = 1; i < 5; i++) { var c = vals[Math.min(vals.length - 1, Math.floor(vals.length * i / 5))]; if (c < top && (!cuts.length || c > cuts[cuts.length - 1])) cuts.push(c); }
+      for (var i = 1; i < 5; i++) { var c = vals[Math.min(vals.length - 1, Math.floor(vals.length * i / 5))]; if (c > vals[0] && c < top && (!cuts.length || c > cuts[cuts.length - 1])) cuts.push(c); }
+      if (!cuts.length) cuts.push(vals[0]);
       var lo = vals[0];
       cuts.concat([top]).forEach(function (hi, i) {
-        var sw = el('i', { class: 'lg-sw' }); sw.style.background = PAL[i];
+        var sw = el('i', { class: 'lg-sw' }); sw.style.background = palFor(cuts.length)[i];
         scale.appendChild(el('div', { class: 'lg-row' }, sw, M.fmt(lo) + ' to ' + M.fmt(hi)));
         lo = hi;
       });
@@ -1890,11 +1958,16 @@ if (isProviderAcct) {
     } catch (e) {}
   }
   sel.addEventListener('change', function () { mode = sel.value; paint(); });
+  var moveT = null;
+  try { map.on('moveend', function () { if (!mode) return; clearTimeout(moveT); moveT = setTimeout(paint, 600); }); } catch (e) {}
   // Repaint after each search and when the specialty filter changes the map.
   var prevProcess = window.processData;
   if (typeof prevProcess === 'function') window.processData = function () { var r = prevProcess.apply(this, arguments); if (mode) setTimeout(paint, 1500); return r; };
   var specSel = $('specialty-select');
   if (specSel) specSel.addEventListener('change', function () { if (mode === 'density') setTimeout(paint, 300); });
+  // Neighbor rings bypass processData; repaint once a ring has loaded.
+  var prevRing = window.loadNeighboringZips;
+  if (typeof prevRing === 'function') window.loadNeighboringZips = function () { var r = prevRing.apply(this, arguments); Promise.resolve(r).then(function () { if (mode) setTimeout(paint, 500); }); return r; };
 })();
 
 /* ---- Rings after a city search (2026-11-04) -------------------------------
@@ -1919,4 +1992,59 @@ function authHeadersSync() {
   return session && session.access_token ? { Authorization: 'Bearer ' + session.access_token } : {};
 }
 
+})();
+
+// Find a provider by name (2026-11-19, the user's ask): a button beside the
+// search bar opens a lookup by name or NPI anywhere in the directory (shared
+// with the portal, name-lookup.js). "Show on map" flies to the listing and
+// drops a marker; "Load ... market" searches its ZIP like the main box.
+(function () {
+  function init() {
+    var go = document.getElementById('addressGoBtn');
+    var status = document.getElementById('addressStatus');
+    if (!go || !status || !window.NameLookup || document.getElementById('nl-toggle')) return;
+    var btn = document.createElement('button');
+    btn.id = 'nl-toggle'; btn.type = 'button'; btn.className = 'control-btn';
+    btn.textContent = 'Find a provider';
+    btn.setAttribute('aria-expanded', 'false');
+    btn.style.cssText = 'padding:9px 14px;font-size:13px;white-space:nowrap;';
+    go.parentNode.insertBefore(btn, go.nextSibling);
+    var panel = document.createElement('div');
+    panel.id = 'nl-panel'; panel.hidden = true;
+    panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-label', 'Find a provider by name');
+    var hd = document.createElement('h2'); hd.textContent = 'Find a doctor or clinic by name or NPI';
+    var x = document.createElement('button'); x.type = 'button'; x.className = 'nl-close'; x.setAttribute('aria-label', 'Close'); x.textContent = '×';
+    x.addEventListener('click', function () { panel.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.focus(); });
+    panel.insertBefore(hd, panel.firstChild); panel.insertBefore(x, panel.firstChild);
+    panel.addEventListener('keydown', function (e) { if (e.key === 'Escape') x.click(); });
+    document.body.appendChild(panel);
+    var pin = null;
+    var ui = NameLookup.mount(panel, {
+      url: SUPABASE_URL, key: SUPABASE_KEY,
+      onShow: function (r) {
+        if (typeof map === 'undefined' || !map || typeof L === 'undefined') return;
+        var ll = [+r.latitude, +r.longitude];
+        if (pin) { try { map.removeLayer(pin); } catch (e) {} }
+        var label = document.createElement('div');
+        var b = document.createElement('b'); b.textContent = (r.name || '').toString();
+        var t = document.createElement('div'); t.textContent = [r.address, r.city, r.state].filter(Boolean).join(', ');
+        label.appendChild(b); label.appendChild(t);
+        pin = L.marker(ll).addTo(map).bindPopup(label).openPopup();
+        map.setView(ll, 16);
+        panel.hidden = true; btn.setAttribute('aria-expanded', 'false');
+      },
+      onArea: function (zip) {
+        var box = document.getElementById('addressInput');
+        if (box) box.value = zip;
+        if (typeof omniSearch === 'function') omniSearch(zip);
+        panel.hidden = true; btn.setAttribute('aria-expanded', 'false');
+      }
+    });
+    btn.addEventListener('click', function () {
+      panel.hidden = !panel.hidden;
+      btn.setAttribute('aria-expanded', panel.hidden ? 'false' : 'true');
+      if (!panel.hidden) ui.input.focus();
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

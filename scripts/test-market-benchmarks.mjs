@@ -31,6 +31,7 @@ globalThis.fetch = async url => {
   const u = decodeURIComponent(String(url));
   if (u.includes('cdc_places')) return J(u.includes('measureid=eq.DENTAL') && !u.includes('zip=gt.')
     ? [{ zip: '38017', value: 60, pop_18plus: 100000000 }, { zip: '72201', value: 60, pop_18plus: 100000000 }] : []);
+  if (u.includes('clinician_weight')) return J(u.includes('npi=gt.') ? [] : [{ npi: '1000000001', w: 0.6 }]);
   if (u.includes('demographics_raw')) return J(u.includes('zip=gt.') ? [] : [
     { zip: '38017', state: 'TN', 'Total Population': 200000000 }, { zip: '72201', state: 'AR', 'Total Population': 100000000 }]);
   const table = u.includes('provider_individuals') ? IND : u.includes('clinics') ? ORG : null;
@@ -50,6 +51,7 @@ const listings = label => { const m = out.match(new RegExp('  ' + label.replace(
 
 check('the builder runs in dry-run mode', p.status === 0 && /dry run, nothing written/.test(out), out.slice(-800));
 check('cardiology counts its 3 coded listings, not the 6 that carry its name', listings('Heart / cardiology') === 3, String(listings('Heart / cardiology')));
+check('the site-weighted rate counts a split clinician as 0.6', /Heart \/ cardiology: 3 listings, [\d.]+\/1k \(site-weighted 2\.6\)/.test(out), (out.match(/Heart \/ cardiology:.*/) || [''])[0]);
 check('dermatology counts the listings whose code says dermatology', listings('Skin / dermatology') === 2);
 check('primary care counts the family NP, the primary care clinic and the FQHC by code', listings('Primary care / family doctor') === 3);
 check('nursing and physician assistant are searchable but not scored', listings('Nursing (RN, LPN)') === null && listings('Physician assistant') === null);
