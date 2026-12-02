@@ -54,7 +54,14 @@ for s in $GEOFABRIK; do
   # Geofabrik refuses an address that downloads a lot (2026-11-19), and the
   # France mirror's paths did not match (404). Geofabrik stays the fallback.
   b=$(basename "$s")
-  curl -sSfL --retry 5 --retry-all-errors --retry-delay 20 -o "$f" "https://github.com/hamzailahi/ProviderPulse/releases/download/osm-extracts/$b.osm.pbf" ||
+  # The repository is private since 2026-12-02, so the release is read with the
+  # workflow's token through gh (a plain public download link needs a login).
+  got=0
+  for t in 1 2 3; do
+    gh release download osm-extracts -R "${GITHUB_REPOSITORY:-hamzailahi/ProviderPulse}" -p "$b.osm.pbf" -O "$f" --clobber && { got=1; break; }
+    sleep $((t * 20))
+  done
+  [ "$got" = 1 ] ||
   curl -sSfL --retry 20 --retry-all-errors --retry-delay 45 -o "$f" "https://download.geofabrik.de/north-america/$s-latest.osm.pbf"
   osmium extract -b "$BBOX" "$f" -o "$f.clip.pbf" --overwrite -s smart >/dev/null
   rm -f "$f"; parts+=("$f.clip.pbf")
