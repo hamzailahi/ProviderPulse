@@ -56,6 +56,19 @@ p('## C. NPPES vs Medicare state, by specialty (all specialties in the report)',
 for (const c of rows(ac, '## By specialty').slice(1)) { if (c.length !== 5) break; p(`| ${c.join(' | ')} |`); }
 p('');
 
+// ---------- 1b. Moves by specialty, as a share of all the specialty's clinicians ----------
+// The comment's Recommendation 2 table: clinicians shown at a Medicare address
+// in another state (both different-state classes, one usable Medicare address)
+// over every NPPES clinician in the specialty, from the same 2026-12-04 run.
+p('## C2. Different-state moves by specialty, share of all the specialty\'s clinicians', '',
+  'Moves are clinicians in either different-state class with one usable Medicare address (the apply of 2026-12-04). The denominator is every NPPES clinician in the specialty, enrolled in Medicare or not, so a specialty with few Medicare-enrolled clinicians (mental health) reads low partly because most of it cannot be checked.', '',
+  '| Specialty | Moves | Clinicians in the specialty | Share |', '|---|---|---|---|');
+for (const c of rows(ac.split('### By specialty (top 10, then all)')[1] || '', '| Specialty | Moves |')) {
+  if (c.length !== 4 || !/^[\d,]+$/.test(c[1])) continue;
+  p(`| ${c[0]} | ${c[1]} | ${c[2]} | ${c[3]} |`);
+}
+p('');
+
 // ---------- 2. Different-state clinicians with no 2024 billing record ----------
 const mb = readFileSync(`${REF}/moved-billing.md`, 'utf8');
 const mv = num(mb.match(/Moved clinicians[^:]*: ([\d,]+)/)[1]);
@@ -116,6 +129,30 @@ neg.sort((a, b) => a.r - b.r);
 p('', `Negative state-by-specialty cells: ${neg.length}. 95% interval: Fisher z with the Bonett and Wright (2000) standard error (scripts/lib/stats.mjs ciSpearman).`, '',
   '| State | Specialty | rho | ZIPs (n) | 95% CI |', '|---|---|---|---|---|');
 for (const x of neg) { const ci = ciSpearman(x.r, x.n); p(`| ${x.state} | ${x.s} | ${f2(x.r)} | ${x.n} | [${f2(ci[0])}, ${f2(ci[1])}] |`); }
+p('');
+
+// ---------- 3b. National rho over every ZIP at once ----------
+const an = readFileSync(`${REF}/access-national.md`, 'utf8');
+const nat = rows(an, '| Specialty | ZIPs | Spearman rho |').filter(c => c.length === 5 && /^-?[0-9.]+$/.test(c[2]));
+const natLo = nat.reduce((a, b) => +b[2] < +a[2] ? b : a), natHi = nat.reduce((a, b) => +b[2] > +a[2] ? b : a);
+p('## F2. Spearman rho, drive-time access vs the 10-mile count, all ZIPs at once', '',
+  `Source: supabase/reference/access-national.md (${(an.match(/^Run .*$/m) || ['run date not stated'])[0]}).`, '',
+  `- Specialties: ${nat.length}; ZIPs per specialty: ${[...new Set(nat.map(c => c[1]))].join(', ')}`,
+  `- Range: ${natLo[2]} (${nat.filter(c => c[2] === natLo[2]).map(c => c[0]).join('; ')}) to ${natHi[2]} (${natHi[0]}, 95% CI ${natHi[3]})`, '');
+
+// ---------- 3c. Transit pilot (five metros, not stored, not in any figure above) ----------
+const tfiles = readdirSync(DIR).filter(f => f.includes('transit-pilot-dry-run.md')).sort();
+p('## F3. Public transit pilot (five metros)', '',
+  'Not stored and not part of any other figure. "Lowest agreement" is the lowest rank agreement between walking and walking-or-transit for the no-car group across the metro\'s specialties.', '',
+  '| Metro | Run | Adults in households with no vehicle | Specialties ranked | Lowest agreement, walking vs transit | Specialties under 0.90 |', '|---|---|---|---|---|---|');
+for (const f of tfiles) {
+  const t = readFileSync(`${DIR}/${f}`, 'utf8');
+  const name = t.match(/^# E2SFCA access dry run: (.+)$/m)[1];
+  const nv = (t.match(/households with no vehicle: about ([\d,]+ of [\d,]+ \([\d.]+%\))/) || [])[1] || 'not stated';
+  const ag = rows(t, '## Public transit pilot').filter(c => c.length === 5 && /^[0-9.]+$/.test(c[1])).map(c => ({ s: c[0], r: +c[1] }));
+  const lo = ag.reduce((a, b) => b.r < a.r ? b : a);
+  p(`| ${name} | ${t.match(/^Run (\d{4}-\d{2}-\d{2})/m)[1]} | ${nv} | ${ag.length} | ${lo.r.toFixed(2)} (${lo.s}) | ${ag.filter(x => x.r < 0.9).length} |`);
+}
 p('');
 
 // ---------- 5. Back-test against HPSA ----------
