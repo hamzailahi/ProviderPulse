@@ -359,10 +359,13 @@ correlates the stored drive-time access (`access_e2sfca`, every ZIP) with the
 access factor and against the site-weighted national rate. One Spearman rho
 per specialty over all ZIPs, with a 95% interval:
 
-- Range 0.60 to 0.81 across the 40 scored specialties, every p < 0.001.
+- Range 0.60 to 0.86 across the 40 scored specialties, every p < 0.001
+  (corrected 2026-12-09: this line said 0.81, which left out behavior
+  therapy).
 - Lowest: oncology 0.60 [0.59, 0.60], urgent care 0.60 [0.59, 0.61],
   pharmacy 0.60 [0.59, 0.61], primary care 0.62 [0.61, 0.63].
-- Highest: pediatrics 0.81 [0.81, 0.82], acupuncture 0.81 [0.81, 0.82].
+- Highest: behavior therapy (ABA) 0.86 [0.86, 0.86], then pediatrics 0.81
+  [0.81, 0.82] and acupuncture 0.81 [0.81, 0.82].
 
 The state-level figures above stay as they are. The national rho is the
 single statistic to cite. The reports for Connecticut, New Mexico, Alaska and
@@ -699,7 +702,7 @@ ZIPs found that a 10-mile radius and actual drive-time access often disagree
 against CMS's own Medicare Advantage time limits, 4,871,455 adults (1.9%) live
 in ZIPs with no cardiologist and 3,186,447 (1.2%) in ZIPs with no primary care
 listing within the limit. Over all 33,295 ZIPs at once, the two measures'
-rank agreement runs 0.60 to 0.81 by specialty. The health-need comparison
+rank agreement runs 0.60 to 0.86 by specialty. The health-need comparison
 holds up under controls: after adjusting for county size, income and age, the
 score beats HPSA in 31 of 33 specialties, and its weight rules repeat on
 held-out counties (see 1.6).
