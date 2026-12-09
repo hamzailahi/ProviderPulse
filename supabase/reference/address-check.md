@@ -1,16 +1,16 @@
 # Clinician address check (dry run)
 
-Run 2026-11-25 by scripts/address-check.mjs. Read only; nothing in the directory changed.
+Run 2026-12-04 by scripts/address-check.mjs. Read only; nothing in the directory changed.
 
 Our clinician listings (NPPES NPI-1) compared with CMS Doctors and Clinicians (Medicare enrollment), release 2026-10-30. Only Medicare-enrolled clinicians can be checked; absence from the CMS file never means inactive.
 
 | Result | Clinicians | Share of all | Share of those in Medicare |
 |---|---|---|---|
-| confirmed zip | 973,245 | 12.9% | 59.3% |
-| same state other zip | 527,868 | 7.0% | 32.2% |
-| other state only | 119,952 | 1.6% | 7.3% |
-| other state but nppes lists it | 18,918 | 0.3% | 1.2% |
-| not in medicare file | 5,914,380 | 78.3% |  |
+| confirmed zip | 973,125 | 12.9% | 59.3% |
+| same state other zip | 528,011 | 7.0% | 32.2% |
+| other state only | 119,743 | 1.6% | 7.3% |
+| other state but nppes lists it | 19,104 | 0.3% | 1.2% |
+| not in medicare file | 5,926,406 | 78.3% |  |
 
 "other state only": every Medicare enrollment address is in a state our listing does not show, and NPPES lists no secondary site there. These are the likeliest moves.
 
@@ -18,102 +18,100 @@ Our clinician listings (NPPES NPI-1) compared with CMS Doctors and Clinicians (M
 
 | State | In Medicare | Other state only | Share |
 |---|---|---|---|
-| NY | 114,449 | 9,563 | 8.4% |
-| PA | 75,490 | 6,976 | 9.2% |
-| FL | 107,015 | 6,712 | 6.3% |
-| CA | 146,315 | 6,581 | 4.5% |
-| TX | 109,281 | 6,397 | 5.9% |
-| IL | 65,048 | 5,208 | 8.0% |
-| OH | 63,895 | 4,333 | 6.8% |
-| MA | 50,957 | 3,862 | 7.6% |
-| MI | 57,110 | 3,855 | 6.8% |
-| VA | 40,669 | 3,734 | 9.2% |
-| NJ | 48,139 | 3,681 | 7.6% |
-| NC | 54,951 | 3,647 | 6.6% |
-| MD | 33,212 | 3,388 | 10.2% |
-| GA | 43,981 | 3,351 | 7.6% |
-| MO | 31,130 | 2,839 | 9.1% |
-| WA | 37,684 | 2,803 | 7.4% |
-| TN | 35,273 | 2,790 | 7.9% |
-| CO | 32,214 | 2,553 | 7.9% |
-| AZ | 32,638 | 2,519 | 7.7% |
-| MN | 39,327 | 2,259 | 5.7% |
-| CT | 24,392 | 2,137 | 8.8% |
-| SC | 24,534 | 2,070 | 8.4% |
-| IN | 32,027 | 1,976 | 6.2% |
-| WI | 33,863 | 1,919 | 5.7% |
-| KY | 23,618 | 1,759 | 7.4% |
-| OR | 22,429 | 1,693 | 7.5% |
-| DC | 5,473 | 1,649 | 30.1% |
-| LA | 21,245 | 1,484 | 7.0% |
-| AL | 20,875 | 1,399 | 6.7% |
-| NV | 12,081 | 1,185 | 9.8% |
-| IA | 16,213 | 1,171 | 7.2% |
-| KS | 15,009 | 1,169 | 7.8% |
-| OK | 16,902 | 1,057 | 6.3% |
-| UT | 14,265 | 1,041 | 7.3% |
-| NM | 9,365 | 972 | 10.4% |
-| MS | 12,085 | 932 | 7.7% |
-| NH | 9,048 | 922 | 10.2% |
-| RI | 7,602 | 920 | 12.1% |
-| WV | 9,355 | 788 | 8.4% |
-| AR | 13,337 | 770 | 5.8% |
-| NE | 11,234 | 720 | 6.4% |
-| DE | 5,975 | 701 | 11.7% |
-| ME | 9,709 | 681 | 7.0% |
+| NY | 114,438 | 9,547 | 8.3% |
+| PA | 75,489 | 6,965 | 9.2% |
+| FL | 107,059 | 6,708 | 6.3% |
+| CA | 146,315 | 6,566 | 4.5% |
+| TX | 109,286 | 6,381 | 5.8% |
+| IL | 65,033 | 5,192 | 8.0% |
+| OH | 63,874 | 4,320 | 6.8% |
+| MI | 57,117 | 3,855 | 6.7% |
+| MA | 50,942 | 3,849 | 7.6% |
+| VA | 40,678 | 3,733 | 9.2% |
+| NJ | 48,136 | 3,678 | 7.6% |
+| NC | 54,959 | 3,646 | 6.6% |
+| MD | 33,202 | 3,375 | 10.2% |
+| GA | 43,976 | 3,352 | 7.6% |
+| MO | 31,121 | 2,831 | 9.1% |
+| WA | 37,695 | 2,804 | 7.4% |
+| TN | 35,276 | 2,794 | 7.9% |
+| CO | 32,214 | 2,546 | 7.9% |
+| AZ | 32,651 | 2,523 | 7.7% |
+| MN | 39,314 | 2,253 | 5.7% |
+| CT | 24,393 | 2,130 | 8.7% |
+| SC | 24,553 | 2,070 | 8.4% |
+| IN | 32,019 | 1,968 | 6.1% |
+| WI | 33,860 | 1,913 | 5.6% |
+| KY | 23,619 | 1,754 | 7.4% |
+| OR | 22,437 | 1,687 | 7.5% |
+| DC | 5,473 | 1,645 | 30.1% |
+| LA | 21,233 | 1,476 | 7.0% |
+| AL | 20,869 | 1,393 | 6.7% |
+| NV | 12,083 | 1,185 | 9.8% |
+| KS | 15,014 | 1,169 | 7.8% |
+| IA | 16,209 | 1,169 | 7.2% |
+| OK | 16,900 | 1,054 | 6.2% |
+| UT | 14,264 | 1,038 | 7.3% |
+| NM | 9,366 | 972 | 10.4% |
+| MS | 12,083 | 930 | 7.7% |
+| NH | 9,056 | 923 | 10.2% |
+| RI | 7,601 | 917 | 12.1% |
+| WV | 9,356 | 785 | 8.4% |
+| AR | 13,340 | 772 | 5.8% |
+| NE | 11,232 | 718 | 6.4% |
+| DE | 5,966 | 698 | 11.7% |
+| ME | 9,710 | 679 | 7.0% |
 | ID | 9,125 | 584 | 6.4% |
-| HI | 5,827 | 495 | 8.5% |
-| ND | 5,298 | 486 | 9.2% |
-| MT | 6,494 | 385 | 5.9% |
-| SD | 5,593 | 372 | 6.7% |
-| WY | 2,883 | 308 | 10.7% |
-| VT | 4,106 | 298 | 7.3% |
+| HI | 5,830 | 494 | 8.5% |
+| ND | 5,297 | 486 | 9.2% |
+| MT | 6,500 | 386 | 5.9% |
+| SD | 5,591 | 371 | 6.6% |
+| WY | 2,882 | 307 | 10.7% |
+| VT | 4,105 | 295 | 7.2% |
 | AK | 3,975 | 290 | 7.3% |
-| PR | 6,482 | 253 | 3.9% |
+| PR | 6,485 | 256 | 3.9% |
 | AE | 127 | 107 | 84.3% |
-| AP | 94 | 81 | 86.2% |
-| GU | 217 | 29 | 13.4% |
-| AA | 27 | 21 | 77.8% |
+| AP | 93 | 80 | 86.0% |
+| GU | 216 | 28 | 13.0% |
 | VI | 189 | 20 | 10.6% |
+| AA | 26 | 20 | 76.9% |
 | PU | 18 | 8 | 44.4% |
 | MP | 45 | 6 | 13.3% |
-| JA | 5 | 5 | 100.0% |
+| JA | 4 | 4 | 100.0% |
 | IS | 4 | 4 | 100.0% |
 | WE | 3 | 3 | 100.0% |
-| RH | 3 | 2 | 66.7% |
-| FR | 2 | 2 | 100.0% |
 | BA | 2 | 2 | 100.0% |
 | YA | 2 | 2 | 100.0% |
 | NA | 2 | 2 | 100.0% |
-| GR | 1 | 1 | 100.0% |
-| AB | 3 | 1 | 33.3% |
-| NO | 2 | 1 | 50.0% |
+| RH | 3 | 2 | 66.7% |
+| FR | 2 | 2 | 100.0% |
 | AV | 1 | 1 | 100.0% |
 | N/ | 1 | 1 | 100.0% |
 | PN | 1 | 1 | 100.0% |
+| AB | 3 | 1 | 33.3% |
 | KU | 1 | 1 | 100.0% |
 | US | 4 | 1 | 25.0% |
 | PY | 1 | 1 | 100.0% |
 | BE | 2 | 1 | 50.0% |
 | HA | 1 | 1 | 100.0% |
+| GR | 1 | 1 | 100.0% |
 | KA | 1 | 1 | 100.0% |
+| NO | 2 | 1 | 50.0% |
 | RE | 1 | 1 | 100.0% |
 | ST | 2 | 1 | 50.0% |
-| CL | 1 | 1 | 100.0% |
 | TO | 1 | 1 | 100.0% |
+| CL | 1 | 1 | 100.0% |
 | PI | 1 | 1 | 100.0% |
 | LU | 1 | 1 | 100.0% |
 | RA | 1 | 1 | 100.0% |
 | VE | 1 | 1 | 100.0% |
 | UP | 1 | 1 | 100.0% |
-| AS | 5 | 0 | 0.0% |
-| IC | 0 | 0 | n/a |
-| RP | 0 | 0 | n/a |
 | SO | 0 | 0 | n/a |
 | TU | 1 | 0 | 0.0% |
 | SA | 2 | 0 | 0.0% |
 | AM | 4 | 0 | 0.0% |
 | TA | 0 | 0 | n/a |
+| AS | 5 | 0 | 0.0% |
 | GE | 0 | 0 | n/a |
 | LO | 0 | 0 | n/a |
 | SI | 0 | 0 | n/a |
@@ -219,6 +217,7 @@ Our clinician listings (NPPES NPI-1) compared with CMS Doctors and Clinicians (M
 | AO | 0 | 0 | n/a |
 | PO | 0 | 0 | n/a |
 | SG | 0 | 0 | n/a |
+| RP | 0 | 0 | n/a |
 | OM | 0 | 0 | n/a |
 | NP | 0 | 0 | n/a |
 | HO | 0 | 0 | n/a |
@@ -245,6 +244,7 @@ Our clinician listings (NPPES NPI-1) compared with CMS Doctors and Clinicians (M
 | 20 | 0 | 0 | n/a |
 | EL | 0 | 0 | n/a |
 | 32 | 0 | 0 | n/a |
+| IC | 0 | 0 | n/a |
 | OL | 0 | 0 | n/a |
 | OC | 0 | 0 | n/a |
 | BS | 0 | 0 | n/a |
@@ -256,117 +256,126 @@ Our clinician listings (NPPES NPI-1) compared with CMS Doctors and Clinicians (M
 
 | Specialty | In Medicare | Confirmed ZIP | Other ZIP same state | Other state only |
 |---|---|---|---|---|
-| Primary care / family doctor | 421,395 | 60.6% | 33.1% | 5.5% |
-| Mental health & counseling | 219,373 | 51.4% | 41.2% | 6.7% |
-| Hospital-based clinicians | 157,612 | 54.1% | 33.8% | 10.1% |
-| Physician assistant | 137,592 | 60.1% | 32.7% | 6.1% |
-| Physical & occupational therapy | 122,175 | 53.5% | 37.2% | 8.5% |
-| Eye care | 55,349 | 69.0% | 25.4% | 5.1% |
-| Imaging & lab | 51,161 | 56.3% | 29.3% | 11.6% |
-| Women's health / OB-GYN | 45,522 | 62.2% | 29.9% | 6.4% |
-| Urgent care & emergency | 44,779 | 39.2% | 39.6% | 18.8% |
-| Chiropractic | 39,917 | 78.3% | 17.7% | 3.9% |
-| Heart / cardiology | 34,089 | 72.4% | 20.3% | 5.7% |
-| Orthopedics & sports injury | 29,318 | 71.5% | 21.5% | 5.7% |
-| General surgery | 25,440 | 67.1% | 21.8% | 9.1% |
-| Brain & nerves / neurology | 25,056 | 68.6% | 22.0% | 7.3% |
-| Cancer care / oncology | 22,488 | 71.2% | 21.1% | 6.2% |
-| Digestive / gastroenterology | 17,960 | 71.3% | 22.0% | 5.2% |
-| Pediatrics (children) | 17,321 | 60.5% | 27.9% | 10.0% |
+| Primary care / family doctor | 421,395 | 60.5% | 33.1% | 5.4% |
+| Mental health & counseling | 219,411 | 51.3% | 41.2% | 6.7% |
+| Hospital-based clinicians | 157,694 | 54.1% | 33.8% | 10.1% |
+| Physician assistant | 137,603 | 60.1% | 32.7% | 6.1% |
+| Physical & occupational therapy | 122,184 | 53.5% | 37.2% | 8.5% |
+| Eye care | 55,358 | 69.0% | 25.4% | 5.1% |
+| Imaging & lab | 51,170 | 56.3% | 29.3% | 11.6% |
+| Women's health / OB-GYN | 45,530 | 62.1% | 29.9% | 6.4% |
+| Urgent care & emergency | 44,793 | 39.2% | 39.6% | 18.8% |
+| Chiropractic | 39,916 | 78.3% | 17.7% | 3.9% |
+| Heart / cardiology | 34,110 | 72.4% | 20.3% | 5.7% |
+| Orthopedics & sports injury | 29,326 | 71.5% | 21.5% | 5.7% |
+| General surgery | 25,439 | 67.1% | 21.8% | 9.1% |
+| Brain & nerves / neurology | 25,063 | 68.6% | 22.0% | 7.3% |
+| Cancer care / oncology | 22,497 | 71.1% | 21.1% | 6.1% |
+| Digestive / gastroenterology | 17,974 | 71.3% | 22.0% | 5.2% |
+| Pediatrics (children) | 17,323 | 60.4% | 28.0% | 10.0% |
 | Foot & ankle / podiatry | 16,049 | 69.5% | 24.9% | 5.2% |
-| Skin / dermatology | 14,120 | 71.9% | 22.3% | 5.0% |
+| Skin / dermatology | 14,121 | 71.9% | 22.3% | 5.0% |
 | Lung, breathing & sleep | 13,372 | 72.5% | 20.8% | 5.2% |
-| (no specialty) | 11,044 | 20.9% | 44.9% | 32.9% |
-| Kidney / nephrology | 10,447 | 74.8% | 20.2% | 4.3% |
-| Urology | 10,195 | 67.8% | 24.2% | 6.4% |
-| Ear, nose & throat | 9,833 | 71.8% | 20.3% | 6.7% |
-| Hearing & audiology | 9,300 | 64.7% | 28.6% | 6.1% |
+| (no specialty) | 10,856 | 20.9% | 44.9% | 32.8% |
+| Kidney / nephrology | 10,448 | 74.8% | 20.1% | 4.3% |
+| Urology | 10,196 | 67.8% | 24.2% | 6.4% |
+| Ear, nose & throat | 9,837 | 71.8% | 20.4% | 6.7% |
+| Hearing & audiology | 9,301 | 64.7% | 28.7% | 6.1% |
 | Speech & language therapy | 8,593 | 36.4% | 46.8% | 16.3% |
-| Care coordination & community health | 8,301 | 44.2% | 47.6% | 7.8% |
-| Pain management | 7,613 | 68.2% | 26.3% | 4.5% |
-| Infectious disease | 7,494 | 71.2% | 22.1% | 5.3% |
-| Diabetes & hormones | 7,469 | 71.3% | 23.7% | 4.1% |
-| Nutrition & dietitian | 6,964 | 49.7% | 35.8% | 13.9% |
-| Other health services | 6,726 | 68.4% | 27.8% | 3.5% |
-| Arthritis / rheumatology | 5,678 | 73.5% | 21.2% | 4.2% |
-| Nursing (RN, LPN) | 4,692 | 49.4% | 42.4% | 7.6% |
-| Plastic & reconstructive surgery | 4,554 | 71.3% | 20.8% | 6.6% |
-| Allergy & immunology | 3,528 | 73.6% | 23.4% | 2.4% |
-| Dental | 3,459 | 59.2% | 29.9% | 10.1% |
-| Hospice & palliative care | 2,733 | 65.3% | 26.6% | 6.5% |
+| Care coordination & community health | 8,280 | 44.2% | 47.6% | 7.8% |
+| Pain management | 7,614 | 68.1% | 26.3% | 4.5% |
+| Infectious disease | 7,500 | 71.2% | 22.1% | 5.3% |
+| Diabetes & hormones | 7,470 | 71.3% | 23.7% | 4.1% |
+| Nutrition & dietitian | 6,964 | 49.7% | 35.8% | 13.8% |
+| Other health services | 6,714 | 68.4% | 27.8% | 3.5% |
+| Arthritis / rheumatology | 5,678 | 73.6% | 21.2% | 4.2% |
+| Nursing (RN, LPN) | 4,657 | 49.5% | 42.3% | 7.5% |
+| Plastic & reconstructive surgery | 4,560 | 71.1% | 20.9% | 6.6% |
+| Allergy & immunology | 3,529 | 73.5% | 23.4% | 2.4% |
+| Dental | 3,457 | 59.3% | 29.9% | 10.1% |
+| Hospice & palliative care | 2,732 | 65.3% | 26.6% | 6.5% |
 | Genetics & genetic counseling | 628 | 71.5% | 20.7% | 5.4% |
 
 ## Moves: both other-state classes with one usable Medicare address (2026-11-25)
 
-A move is written when the listing is in the "other state only" or "other state, NPPES lists it" class and one Medicare address can be chosen (the one CMS lists most often). Moves: 138,150; in those classes but no usable address: 720. Share of all clinicians: 1.8%; of those in Medicare: 8.4%.
+A move is written when the listing is in the "other state only" or "other state, NPPES lists it" class and one Medicare address can be chosen (the one CMS lists most often). Moves: 138,128; in those classes but no usable address: 719. Share of all clinicians: 1.8%; of those in Medicare: 8.4%.
 
 ### Top 10 listed states
 
 | State | Moves | Share of all moves |
 |---|---|---|
-| NY | 10,702 | 7.7% |
-| PA | 7,953 | 5.8% |
-| FL | 7,808 | 5.7% |
-| CA | 7,560 | 5.5% |
-| TX | 7,297 | 5.3% |
-| IL | 5,909 | 4.3% |
-| OH | 4,982 | 3.6% |
-| MA | 4,408 | 3.2% |
-| MI | 4,403 | 3.2% |
-| VA | 4,314 | 3.1% |
+| NY | 10,701 | 7.7% |
+| PA | 7,958 | 5.8% |
+| FL | 7,820 | 5.7% |
+| CA | 7,556 | 5.5% |
+| TX | 7,291 | 5.3% |
+| IL | 5,898 | 4.3% |
+| OH | 4,971 | 3.6% |
+| MI | 4,408 | 3.2% |
+| MA | 4,397 | 3.2% |
+| VA | 4,319 | 3.1% |
 
 ### By specialty (top 10, then all)
 
 | Specialty | Moves | Clinicians in the specialty | Share of the specialty |
 |---|---|---|---|
-| Primary care / family doctor | 26,648 | 744,434 | 3.6% |
-| Hospital-based clinicians | 18,951 | 223,642 | 8.5% |
-| Mental health & counseling | 16,175 | 1,444,604 | 1.1% |
-| Physical & occupational therapy | 11,016 | 598,931 | 1.8% |
-| Physician assistant | 9,884 | 225,058 | 4.4% |
-| Urgent care & emergency | 9,499 | 81,956 | 11.6% |
-| Imaging & lab | 7,303 | 88,913 | 8.2% |
-| (no specialty) | 3,784 | 301,977 | 1.3% |
-| Women's health / OB-GYN | 3,610 | 116,939 | 3.1% |
-| Eye care | 3,131 | 103,696 | 3.0% |
-| General surgery | 2,820 | 49,163 | 5.7% |
-| Heart / cardiology | 2,488 | 46,565 | 5.3% |
-| Brain & nerves / neurology | 2,356 | 41,483 | 5.7% |
-| Orthopedics & sports injury | 2,046 | 89,665 | 2.3% |
-| Pediatrics (children) | 2,013 | 137,005 | 1.5% |
-| Cancer care / oncology | 1,750 | 30,961 | 5.7% |
-| Chiropractic | 1,592 | 104,608 | 1.5% |
-| Speech & language therapy | 1,418 | 218,857 | 0.6% |
-| Digestive / gastroenterology | 1,218 | 24,100 | 5.1% |
-| Nutrition & dietitian | 1,001 | 79,633 | 1.3% |
-| Foot & ankle / podiatry | 899 | 23,527 | 3.8% |
-| Lung, breathing & sleep | 896 | 26,552 | 3.4% |
-| Skin / dermatology | 824 | 19,193 | 4.3% |
-| Urology | 812 | 15,276 | 5.3% |
-| Ear, nose & throat | 775 | 15,077 | 5.1% |
-| Care coordination & community health | 678 | 372,372 | 0.2% |
-| Hearing & audiology | 615 | 35,896 | 1.7% |
-| Kidney / nephrology | 528 | 13,772 | 3.8% |
-| Infectious disease | 500 | 10,955 | 4.6% |
-| Pain management | 425 | 10,622 | 4.0% |
-| Nursing (RN, LPN) | 383 | 356,596 | 0.1% |
-| Dental | 377 | 296,706 | 0.1% |
-| Diabetes & hormones | 374 | 10,516 | 3.6% |
-| Plastic & reconstructive surgery | 359 | 9,387 | 3.8% |
-| Arthritis / rheumatology | 303 | 8,161 | 3.7% |
-| Other health services | 253 | 103,478 | 0.2% |
-| Hospice & palliative care | 220 | 4,337 | 5.1% |
-| Allergy & immunology | 107 | 5,687 | 1.9% |
-| Genetics & genetic counseling | 48 | 8,557 | 0.6% |
-| Behavior therapy (ABA) | 45 | 732,036 | 0.0% |
-| Home health & in-home care | 8 | 243,999 | 0.0% |
-| Acupuncture, massage & naturopathy | 7 | 117,720 | 0.0% |
-| Nursing & assisted living | 5 | 5,400 | 0.1% |
-| Pharmacy | 4 | 345,548 | 0.0% |
-| Medical equipment & supplies | 2 | 10,803 | 0.0% |
+| Primary care / family doctor | 26,647 | 745,073 | 3.6% |
+| Hospital-based clinicians | 18,977 | 223,879 | 8.5% |
+| Mental health & counseling | 16,171 | 1,446,983 | 1.1% |
+| Physical & occupational therapy | 11,023 | 599,711 | 1.8% |
+| Physician assistant | 9,900 | 225,347 | 4.4% |
+| Urgent care & emergency | 9,500 | 82,030 | 11.6% |
+| Imaging & lab | 7,314 | 88,979 | 8.2% |
+| (no specialty) | 3,717 | 301,747 | 1.2% |
+| Women's health / OB-GYN | 3,619 | 117,114 | 3.1% |
+| Eye care | 3,129 | 103,734 | 3.0% |
+| General surgery | 2,823 | 49,177 | 5.7% |
+| Heart / cardiology | 2,489 | 46,593 | 5.3% |
+| Brain & nerves / neurology | 2,358 | 41,507 | 5.7% |
+| Orthopedics & sports injury | 2,054 | 89,696 | 2.3% |
+| Pediatrics (children) | 2,008 | 137,044 | 1.5% |
+| Cancer care / oncology | 1,752 | 30,972 | 5.7% |
+| Chiropractic | 1,590 | 104,660 | 1.5% |
+| Speech & language therapy | 1,422 | 219,091 | 0.6% |
+| Digestive / gastroenterology | 1,212 | 24,117 | 5.0% |
+| Nutrition & dietitian | 999 | 79,829 | 1.3% |
+| Foot & ankle / podiatry | 897 | 23,528 | 3.8% |
+| Lung, breathing & sleep | 892 | 26,562 | 3.4% |
+| Skin / dermatology | 822 | 19,198 | 4.3% |
+| Urology | 813 | 15,282 | 5.3% |
+| Ear, nose & throat | 773 | 15,083 | 5.1% |
+| Care coordination & community health | 676 | 373,064 | 0.2% |
+| Hearing & audiology | 614 | 35,909 | 1.7% |
+| Kidney / nephrology | 528 | 13,774 | 3.8% |
+| Infectious disease | 500 | 10,962 | 4.6% |
+| Pain management | 425 | 10,621 | 4.0% |
+| Nursing (RN, LPN) | 378 | 357,849 | 0.1% |
+| Dental | 376 | 296,775 | 0.1% |
+| Diabetes & hormones | 373 | 10,520 | 3.5% |
+| Plastic & reconstructive surgery | 361 | 9,400 | 3.8% |
+| Arthritis / rheumatology | 300 | 8,157 | 3.7% |
+| Other health services | 251 | 103,557 | 0.2% |
+| Hospice & palliative care | 219 | 4,335 | 5.1% |
+| Allergy & immunology | 108 | 5,688 | 1.9% |
+| Genetics & genetic counseling | 48 | 8,577 | 0.6% |
+| Behavior therapy (ABA) | 44 | 735,103 | 0.0% |
+| Home health & in-home care | 8 | 245,000 | 0.0% |
+| Acupuncture, massage & naturopathy | 7 | 117,930 | 0.0% |
+| Nursing & assisted living | 5 | 5,409 | 0.1% |
+| Pharmacy | 4 | 346,001 | 0.0% |
+| Medical equipment & supplies | 2 | 10,822 | 0.0% |
 
 ## What the apply step would do
 
-- Show the Medicare address for 138,150 clinicians whose Medicare enrollment is only in other states (the NPPES address is kept beside it).
-- List 1,002,366 other Medicare offices for clinicians in the right state but another ZIP ("also practises at").
-- Put the NPPES address back for 0 clinicians shown at a Medicare address who no longer qualify.
+- Show the Medicare address for 138,128 clinicians whose Medicare enrollment is only in other states (the NPPES address is kept beside it).
+- List 1,002,665 other Medicare offices for clinicians in the right state but another ZIP ("also practises at").
+- Put the NPPES address back for 380 clinicians shown at a Medicare address who no longer qualify.
+
+## Applied 2026-12-04 (CMS release 2026-10-30)
+
+```
+moved|138128|115640
+restored|380
+other offices|1002632
+shown at a Medicare address now|138128
+```

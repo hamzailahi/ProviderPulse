@@ -78,6 +78,8 @@ jobs:
       - name: Dry run
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          # Reads the private osm-extracts release (the repository went private 2026-12-02).
+          GH_TOKEN: ${{ github.token }}
           STATE_LABEL: ${{ inputs.state_label }}
           MODE: ${{ inputs.mode }}
           STATE_CODE: ${{ inputs.state_code }}

@@ -12,7 +12,7 @@
 
 Live at **https://providerpulse-v2.netlify.app**
 
-*Last updated 2026-11-25. See the [Changelog](#changelog) for what changed and when.*
+*Last updated 2026-12-02. See the [Changelog](#changelog) for what changed and when.*
 
 ## Contents
 
@@ -651,6 +651,10 @@ The appointment and briefing flows are verified by hand and in the
 browser harness, but don't yet have dedicated scripts in `scripts/`.
 
 ## Changelog
+
+### 2026-12-02
+
+- The GitHub repository is now private (the operator's choice). The drive-time access job now reads its mirrored road data with the workflow's own login, since the release's public download link no longer works for a private repository. GitHub Actions minutes now count against the account's monthly allowance, so heavy jobs (the state-by-state drive-time runs above all) should be run sparingly.
 
 ### 2026-11-25
 
