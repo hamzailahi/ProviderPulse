@@ -1,12 +1,14 @@
-# CMS comment figure sheet, frozen 2026-12-09
+# CMS comment figure sheet, frozen 2026-12-09 (revised the same day)
 
 Every number cited in the public comment due 2026-12-11, with its value, the script that produces it and the data as-of date.
 
+**Revision, 2026-12-09 evening:** sections C2 (moves by specialty), F2 (national rho, 0.60 to 0.86) and F3 (transit pilot) were added, because the comment cites them; sections A to G are unchanged. The pinned commit and checksum changed with them. The earlier pin, `c954f8f`, still reproduces A to G.
+
 ## How to reproduce this sheet
 
-- **Pinned commit:** `c954f8ffb08bac205187f8aeefb9dc04791d0446` in `hamzailahi/ProviderPulse` (branch `claude/happy-gauss-iyac10`). It holds every report file read below and the script that reads them.
-- **Command:** `git checkout c954f8f && node scripts/figures/figure_sheet.mjs` (Node 22; no database, no network, no packages). Every figure in sections A to G is printed by that one command.
-- **Check:** the output's SHA-256 is `74186c63d0cb2c62b37de10aec5698834456daf503072f792d05ee38c5f5b5f4`.
+- **Pinned commit:** `affacae12aeebfc57525703fa5b1e6dadec44b19` in `hamzailahi/ProviderPulse` (branch `claude/happy-gauss-iyac10`). It holds every report file read below and the script that reads them.
+- **Command:** `git checkout affacae && node scripts/figures/figure_sheet.mjs` (Node 22; no database, no network, no packages). Every figure in sections A to G (with C2, F2 and F3) is printed by that one command.
+- **Check:** the output's SHA-256 is `7b13e5465546f063ad19ac82bb328949b7a18ff2b2d2e7b30b5971bc3d42093f`.
 - **What the script reads:** only committed report files. Each one was written by a read-only GitHub Actions job against the live database on the date shown, so live database changes after those dates do not move these figures.
 
 | Report file | Written by | Run date | Data as of |
@@ -14,6 +16,8 @@ Every number cited in the public comment due 2026-12-11, with its value, the scr
 | `supabase/reference/address-check.md` | `scripts/address-check.mjs` (`address-check.yml`) | 2026-12-04 | NPPES as loaded on 2026-12-04 (complete through 2026-11-22, plus part of 11/23 to 11/29); CMS Doctors and Clinicians release 2026-10-30 |
 | `supabase/reference/moved-billing.md` | `scripts/moved-billing.mjs` (`moved-billing.yml`) | 2026-11-25 | the 138,150 clinicians moved on 2026-11-20; Medicare Physician & Other Practitioners by Provider, data year 2024 |
 | `supabase/reference/access-e2sfca/<state>-dry-run.md` (52 files; the five `*-transit-pilot-*` files are excluded) | `scripts/access-dry-run.mjs` (`access-dry-run.yml`) | 2026-11-23 to 2026-11-25 | NPPES complete through 2026-11-15, Medicare address moves of 2026-11-20, site weights from CMS release 2026-10-30, OSM extracts of 2026-11-18, 2026 HSD Reference File |
+| `supabase/reference/access-national.md` | `scripts/access-national.mjs` (`access-national.yml`) | 2026-11-25 | `access_e2sfca` as stored 2026-11-24 and the 10-mile count over the same 33,295 ZIPs |
+| `supabase/reference/access-e2sfca/<metro>-transit-pilot-dry-run.md` (5 files) | `scripts/access-dry-run.mjs` with `scripts/access-transit.py` | 2026-11-25 | Mobility Database GTFS feeds as listed in each report; departures on 2026-12-02 10:00 to 11:00 |
 | `supabase/reference/backtest-entry-stats.json` (and `backtest-entry.md` section 4) | `scripts/backtest-entry.mjs` (`backtest-entry.yml`) | 2026-11-25 | County Health Rankings 2025 release (measure v005), PLACES 2025 release, `access_e2sfca` as stored 2026-11-24 |
 
 ## A. Clinicians in NPPES and in CMS Doctors and Clinicians
@@ -81,6 +85,58 @@ Shares are of the specialty's clinicians who are in the Medicare file. "Other st
 | Dental | 3,457 | 59.3% | 29.9% | 10.1% |
 | Hospice & palliative care | 2,732 | 65.3% | 26.6% | 6.5% |
 | Genetics & genetic counseling | 628 | 71.5% | 20.7% | 5.4% |
+
+## C2. Different-state moves by specialty, share of all the specialty's clinicians
+
+Moves are clinicians in either different-state class with one usable Medicare address (the apply of 2026-12-04). The denominator is every NPPES clinician in the specialty, enrolled in Medicare or not, so a specialty with few Medicare-enrolled clinicians (mental health) reads low partly because most of it cannot be checked.
+
+| Specialty | Moves | Clinicians in the specialty | Share |
+|---|---|---|---|
+| Primary care / family doctor | 26,647 | 745,073 | 3.6% |
+| Hospital-based clinicians | 18,977 | 223,879 | 8.5% |
+| Mental health & counseling | 16,171 | 1,446,983 | 1.1% |
+| Physical & occupational therapy | 11,023 | 599,711 | 1.8% |
+| Physician assistant | 9,900 | 225,347 | 4.4% |
+| Urgent care & emergency | 9,500 | 82,030 | 11.6% |
+| Imaging & lab | 7,314 | 88,979 | 8.2% |
+| (no specialty) | 3,717 | 301,747 | 1.2% |
+| Women's health / OB-GYN | 3,619 | 117,114 | 3.1% |
+| Eye care | 3,129 | 103,734 | 3.0% |
+| General surgery | 2,823 | 49,177 | 5.7% |
+| Heart / cardiology | 2,489 | 46,593 | 5.3% |
+| Brain & nerves / neurology | 2,358 | 41,507 | 5.7% |
+| Orthopedics & sports injury | 2,054 | 89,696 | 2.3% |
+| Pediatrics (children) | 2,008 | 137,044 | 1.5% |
+| Cancer care / oncology | 1,752 | 30,972 | 5.7% |
+| Chiropractic | 1,590 | 104,660 | 1.5% |
+| Speech & language therapy | 1,422 | 219,091 | 0.6% |
+| Digestive / gastroenterology | 1,212 | 24,117 | 5.0% |
+| Nutrition & dietitian | 999 | 79,829 | 1.3% |
+| Foot & ankle / podiatry | 897 | 23,528 | 3.8% |
+| Lung, breathing & sleep | 892 | 26,562 | 3.4% |
+| Skin / dermatology | 822 | 19,198 | 4.3% |
+| Urology | 813 | 15,282 | 5.3% |
+| Ear, nose & throat | 773 | 15,083 | 5.1% |
+| Care coordination & community health | 676 | 373,064 | 0.2% |
+| Hearing & audiology | 614 | 35,909 | 1.7% |
+| Kidney / nephrology | 528 | 13,774 | 3.8% |
+| Infectious disease | 500 | 10,962 | 4.6% |
+| Pain management | 425 | 10,621 | 4.0% |
+| Nursing (RN, LPN) | 378 | 357,849 | 0.1% |
+| Dental | 376 | 296,775 | 0.1% |
+| Diabetes & hormones | 373 | 10,520 | 3.5% |
+| Plastic & reconstructive surgery | 361 | 9,400 | 3.8% |
+| Arthritis / rheumatology | 300 | 8,157 | 3.7% |
+| Other health services | 251 | 103,557 | 0.2% |
+| Hospice & palliative care | 219 | 4,335 | 5.1% |
+| Allergy & immunology | 108 | 5,688 | 1.9% |
+| Genetics & genetic counseling | 48 | 8,577 | 0.6% |
+| Behavior therapy (ABA) | 44 | 735,103 | 0.0% |
+| Home health & in-home care | 8 | 245,000 | 0.0% |
+| Acupuncture, massage & naturopathy | 7 | 117,930 | 0.0% |
+| Nursing & assisted living | 5 | 5,409 | 0.1% |
+| Pharmacy | 4 | 346,001 | 0.0% |
+| Medical equipment & supplies | 2 | 10,822 | 0.0% |
 
 ## D. Different-state clinicians with no 2024 provider-level billing record
 
@@ -169,6 +225,25 @@ Negative state-by-specialty cells: 9. 95% interval: Fisher z with the Bonett and
 | Delaware | Diabetes & hormones | -0.02 | 66 | [-0.26, 0.22] |
 | District of Columbia | Pain management | -0.02 | 31 | [-0.37, 0.34] |
 
+## F2. Spearman rho, drive-time access vs the 10-mile count, all ZIPs at once
+
+Source: supabase/reference/access-national.md (Run 2026-11-25 by scripts/access-national.mjs (exports: scripts/access-national.sh). Read only.).
+
+- Specialties: 40; ZIPs per specialty: 33,295
+- Range: 0.60 (Cancer care / oncology; Urgent care & emergency; Pharmacy) to 0.86 (Behavior therapy (ABA), 95% CI [0.86, 0.86])
+
+## F3. Public transit pilot (five metros)
+
+Not stored and not part of any other figure. "Lowest agreement" is the lowest rank agreement between walking and walking-or-transit for the no-car group across the metro's specialties.
+
+| Metro | Run | Adults in households with no vehicle | Specialties ranked | Lowest agreement, walking vs transit | Specialties under 0.90 |
+|---|---|---|---|---|---|
+| Boston | 2026-11-25 | 311,929 of 1,214,964 (25.7%) | 37 | 0.34 (Arthritis / rheumatology) | 6 |
+| Chicago | 2026-11-25 | 574,008 of 2,392,678 (24.0%) | 40 | 0.92 (Genetics & genetic counseling) | 0 |
+| New York City | 2026-11-25 | 3,765,675 of 7,155,234 (52.6%) | 40 | 0.90 (Skin / dermatology) | 0 |
+| Philadelphia | 2026-11-25 | 421,194 of 2,190,668 (19.2%) | 40 | 0.70 (Genetics & genetic counseling) | 3 |
+| Washington DC | 2026-11-25 | 219,261 of 986,248 (22.2%) | 40 | 0.92 (Infectious disease) | 0 |
+
 ## G. Outcome back-test: score vs HPSA on preventable hospital stays
 
 Specialties tested: 33.
@@ -188,7 +263,6 @@ Ahead: Primary care / family doctor; Mental health & counseling; Dental; Eye car
 Behind: Allergy & immunology; Cancer care / oncology; Arthritis / rheumatology; Ear, nose & throat; Urgent care & emergency; Imaging & lab; Hearing & audiology; Hospice & palliative care.
 
 Adjusted, not higher: Allergy & immunology (0.00 vs 0.01); Urgent care & emergency (-0.14 vs 0.01).
-
 
 ### Notes on section G
 
@@ -229,8 +303,8 @@ The address figures in `docs/validation_results.md` (and in CLAUDE.md) come from
 
 ## How to pin the snapshot before Friday
 
-1. **Cite the commit, not the database.** In the comment's data note, give the repository, the commit `c954f8f` (full hash above) and the command. That is what makes the numbers immovable: the files at that commit cannot change.
-2. **Add a tag** (recommended), for example `cms-comment-2026-12-11` on `c954f8f`. A tag is easier to cite than a hash.
+1. **Cite the commit, not the database.** In the comment's data note, give the repository, the commit `affacae` (full hash above) and the command. That is what makes the numbers immovable: the files at that commit cannot change.
+2. **Add a tag** (recommended), for example `cms-comment-2026-12-11` on `affacae`. A tag is easier to cite than a hash.
 3. **Nothing scheduled rewrites the cited reports before Friday:**
    - The address check runs monthly on the 4th; the next run is 2027-01-04.
    - The drive-time and back-test jobs run by hand only.
