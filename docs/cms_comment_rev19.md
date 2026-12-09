@@ -1,6 +1,6 @@
 # CMS-4214-P comment, revision 19 (2026-12-09)
 
-Final text with the four decisions applied (A1 all-clinicians table with a coverage caveat, A2 16 of 33, A3 number cut, A4 November 20 set, dated). One placeholder remains: the Luo & Qi DOI check. The deposit DOI is 10.5281/zenodo.25019352 (version v1.0).
+Final text with the four decisions applied (A1 all-clinicians table with a coverage caveat, A2 16 of 33, A3 number cut, A4 November 20 set, dated). No placeholders remain. The deposit DOI is 10.5281/zenodo.25019352 (version v1.0).
 
 ---
 
@@ -44,9 +44,9 @@ The comparison also found 1,002,632 Medicare practice addresses outside the NPPE
 
 These figures do not show which record is right, since either one can be out of date. They do show that a directory entry is not proven correct just because it matches NPPES. When the two federal records disagree, at least one is wrong. When they agree, both can still be outdated.
 
-Independent research points the same way. In a study that verified physician addresses by phone, NPPES had the correct address for 86 percent of confirmed physicians, so about one in seven was wrong.
+Independent research points the same way. In a study that verified physician addresses by phone, NPPES had the correct address for 72 to 94 percent of physicians, depending on specialty, so between about 6 and 28 percent were wrong.
 
-> **Source:** DesRoches et al., *Journal of General Internal Medicine*, 2015, Results section, "Address Verification Via Phone Calls." The study reports that SK&A (85%) and "the NPPES (86%) had the highest rates" of correct address information, against 42% for the AMA Masterfile. [Reference 1]
+> **Source:** DesRoches et al., *Journal of General Internal Medicine*, 2015, Abstract. Verified by phone, the NPPES and SK&A files had correct address information for 72 to 94 percent and 79 to 92 percent of physicians across specialties, respectively. [Reference 1]
 
 **Why phone calls and attestation are not enough.** Telephone calls, email and provider attestation all depend on the provider answering. A provider who has left a listed address is the least likely to answer. And when no one answers, the plan cannot tell whether the phone number is wrong or the office is simply busy.
 
@@ -162,17 +162,17 @@ Respectfully submitted,
 
 Muhammad Hamza Bashir Ilahi
 Collierville, Tennessee
-[email]
+hamzailahi20@gmail.com
 
 ## References
 
 1. DesRoches CM, Barrett KA, Harvey BE, et al. The Results Are Only as Good as the Sample: Assessing Three National Physician Sampling Frames. *Journal of General Internal Medicine*. 2015;30(Suppl 3):595-601. doi:10.1007/s11606-015-3380-9. https://pmc.ncbi.nlm.nih.gov/articles/PMC4512968/
 2. U.S. Senate Committee on Finance, Majority Staff. Majority Study Findings: Medicare Advantage Plan Directories Haunted by Ghost Networks. May 3, 2023. https://www.finance.senate.gov/imo/media/doc/050323%20Ghost%20Network%20Hearing%20-%20Secret%20Shopper%20Study%20Report.pdf
 3. U.S. Department of Health and Human Services, Office of Inspector General. Many Medicare Advantage and Medicaid Managed Care Plans Have Limited Behavioral Health Provider Networks and Inactive Providers. OEI-02-23-00540. October 2025. https://oig.hhs.gov/reports/all/2025/many-medicare-advantage-and-medicaid-managed-care-plans-have-limited-behavioral-health-provider-networks-and-inactive-providers
-4. U.S. Department of Health and Human Services, Office of Inspector General. Availability of Surveyed Behavioral Health Providers To Treat New Patients Enrolled in Medicare and Medicaid. OEI-09-21-00410. 2025. https://oig.hhs.gov/reports/all/2025/availability-of-surveyed-behavioral-health-providers-to-treat-new-patients-enrolled-in-medicare-and-medicaid
+4. U.S. Department of Health and Human Services, Office of Inspector General. Availability of Surveyed Behavioral Health Providers To Treat New Patients Enrolled in Medicare and Medicaid. OEI-09-21-00410. June 2025. https://oig.hhs.gov/reports/all/2025/availability-of-surveyed-behavioral-health-providers-to-treat-new-patients-enrolled-in-medicare-and-medicaid
 5. Zhu JM, Charlesworth CJ, Polsky D, McConnell KJ. Phantom Networks: Discrepancies Between Reported and Realized Mental Health Care Access in Oregon Medicaid. *Health Affairs*. 2022;41(7):1013-1022. doi:10.1377/hlthaff.2022.00052
-6. Luo W, Qi Y. An Enhanced Two-Step Floating Catchment Area (E2SFCA) Method for Measuring Spatial Accessibility to Primary Care Physicians. *Health & Place*. 2009;15(4):1100-1107. doi:10.1016/j.healthplace.2009.06.002 **[verify the DOI at doi.org]**
-7. Centers for Medicare & Medicaid Services. Medicare Program; Implementation of Sections 6219, 6220, and 6224 of the Consolidated Appropriations Act, 2026. Proposed rule, CMS-4214-P. 91 Fed. Reg., October 20, 2026.
+6. Luo W, Qi Y. An Enhanced Two-Step Floating Catchment Area (E2SFCA) Method for Measuring Spatial Accessibility to Primary Care Physicians. *Health & Place*. 2009;15(4):1100-1107. doi:10.1016/j.healthplace.2009.06.002
+7. Centers for Medicare & Medicaid Services. Medicare Program; Implementation of Sections 6219, 6220, and 6224 of the Consolidated Appropriations Act, 2026. Proposed rule, CMS-4214-P. 91 Fed. Reg., October 20, 2026. FR Doc. 2026-21420.
 8. 42 CFR 422.116, Network adequacy.
 9. County Health Rankings & Roadmaps. Preventable hospital stays (measure v005), 2025 release.
 10. Dai D. Black residential segregation, disparities in spatial access to health care facilities, and late-stage breast cancer diagnosis in metropolitan Detroit. *Health & Place*. 2010;16(5):1038-1052. doi:10.1016/j.healthplace.2010.06.012
