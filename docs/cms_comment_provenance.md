@@ -11,6 +11,21 @@ Prepared 2026-12-09. Every figure comes from the repository's main branch at com
 
 ## Part 1: data provenance
 
+### Paste-ready list
+
+1. NPPES: `NPPES_Data_Dissemination_November_2026_V2.zip` (monthly full replacement) plus weekly updates 11/02 to 11/08, 11/09 to 11/15 and 11/16 to 11/22 (11/23 to 11/29 partly applied), as of 2026-11-22.
+2. CMS Doctors and Clinicians: National Downloadable File (`mj5m-pzi6`), release of 2026-10-30.
+3. Medicare Physician & Other Practitioners: by provider, data year 2024 (`MUP_PHY_R26_P05_V10_D24_Prov.csv`), loaded 2026-11-12; by provider and service, data year 2024 (not used in the access or validation analysis).
+4. CDC PLACES: ZCTA-level dataset `qnzd-25i4`, measure data years 2023 (most) and 2022 (five measures), loaded 2026-09-20; CDC release label not recorded.
+5. Census ACS: 2024 5-year (2020 to 2024) by ZCTA, loaded 2026-11-24. SAHIE: 2024 county estimates, under 65, loaded 2026-10-06.
+6. Population-weighted ZIP centres: TIGER/Line 2020 `TABBLOCK20` with the 2020 ZCTA-to-block relationship file `tab20_zcta520_tabblock20_natl.txt`, built 2026-11-23.
+7. OpenStreetMap: Geofabrik state extracts dated 2026-11-18T21:21:02Z, routed with OSRM v5.27.1 (MLD), stock `car.lua` and `foot.lua` profiles, graphs built 2026-11-23/24.
+8. NUCC taxonomy: version 26.1 (`nucc_taxonomy_261.csv`).
+9. County Health Rankings: 2025 release (`analytic_data2025_v3.csv`), measure v005 (Preventable Hospital Stays), loaded 2026-11-20; underlying measurement year not recorded.
+10. CMS network adequacy: 2026 HSD Reference File (updated 2025-12-17), contract year 2026.
+
+### Detail behind each line
+
 1. **NPPES:** monthly file `NPPES_Data_Dissemination_November_2026_V2.zip`, applied 2026-11-03/04.
    - Weekly files applied since: 11/02 to 11/08 (applied 11-11), 11/09 to 11/15 (applied 11-18), and 11/16 to 11/22 (applied 11-25, re-applied 12-03).
    - The 11/23 to 11/29 file is **partly applied**. The 12-03 run stopped on a database timeout after 8,000 of 15,194 planned operations, and the state file still records 2026-11-22.
