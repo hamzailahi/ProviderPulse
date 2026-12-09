@@ -1,6 +1,6 @@
 # CMS-4214-P comment, revision 19 (2026-12-09)
 
-Final text with the four decisions applied (A1 all-clinicians table with a coverage caveat, A2 16 of 33, A3 number cut, A4 November 20 set, dated). No placeholders remain. The deposit DOI is 10.5281/zenodo.25019352 (version v1.0).
+Final text with the four decisions applied (A1 all-clinicians table with a coverage caveat, A2 16 of 33, A3 number cut, A4 November 20 set, dated). No placeholders remain. The deposit DOI is 10.5281/zenodo.25022549 (version v1.1; v1.0 was withdrawn).
 
 ---
 
