@@ -357,7 +357,7 @@ Note the year gap this creates: the outcome is 2022, while the PLACES measures a
 - **33,774:** ZCTAs that `scripts/zip-pop-centres.py` built a population-weighted centre for (the 2020 ZCTA-to-block file, at least one block); `supabase/reference/zip-pop-centres.md`. It is 17 fewer than the Gazetteer; the job did not log which 17.
 - **About 33,700:** not in any file in the repository. It is most likely 33,774 rounded. If the comment uses it for coverage, replace it with 33,295 (scored) or 33,111 (CMS limit checked), because no step covers 33,774 ZIPs.
 - **33,295:** ZCTAs in `zip_geo`: the 32,520 with a CDC PLACES centre plus 775 loaded from the Gazetteer with Census adults. It is 496 fewer than the Gazetteer: 479 of the PLACES-less ZCTAs have zero adults in the ACS and 17 have no ACS age data. Every one of the 33,295 has a population-weighted centre, and each is the focus ZIP of exactly one of the 52 state reports, so this is the drive-time coverage and the Spearman universe.
-- **33,111:** the 33,295 minus 184 whose main county could not be matched to the HSD file: all 131 Puerto Rico ZIPs (no ZIP-to-county assignment) and 53 elsewhere. This is the universe of the reachability table only.
+- **33,111:** the 33,295 minus 184 with no ZIP-to-county assignment (no HUD crosswalk row joined to a Medicare county; HSD name matching itself left 0 counties unmatched): all 131 Puerto Rico ZIPs (no ZIP-to-county assignment) and 53 elsewhere. This is the universe of the reachability table only.
 
 The 33,295 and 496 figures reconcile exactly: 32,520 + 775 = 33,295, and 33,791 − 33,295 = 496 = 479 + 17. Whether the 17 without ACS age data are the same 17 missing from the block build was not checked.
 

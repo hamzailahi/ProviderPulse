@@ -102,7 +102,7 @@ Second, the low rate for mental health does not mean CMS is wrong to focus on it
 | Primary care | 3,186,447 |
 | Psychiatry | 1,070,614 |
 
-These figures cover the 33,111 ZIP code areas whose county could be matched to CMS's 2026 Health Service Delivery reference file. Puerto Rico's 131 ZIP code areas are not included, for want of a ZIP-to-county assignment. A single plan's network is a subset of all listings, so within any one plan these gaps can only be as large or larger.
+These figures cover 33,111 of the 33,295 ZIP code areas. The other 184 have no ZIP-to-county assignment in the data used, so no county time limit could be applied to them: all 131 in Puerto Rico, and 53 scattered across 26 states and the District of Columbia. A single plan's network is a subset of all listings, so within any one plan these gaps can only be as large or larger.
 
 Three features of the calculation make these figures conservative or bound their scope:
 
@@ -173,7 +173,7 @@ hamzailahi20@gmail.com
 4. U.S. Department of Health and Human Services, Office of Inspector General. Availability of Surveyed Behavioral Health Providers To Treat New Patients Enrolled in Medicare and Medicaid. OEI-09-21-00410. June 23, 2025. https://oig.hhs.gov/reports/all/2025/availability-of-surveyed-behavioral-health-providers-to-treat-new-patients-enrolled-in-medicare-and-medicaid
 5. Zhu JM, Charlesworth CJ, Polsky D, McConnell KJ. Phantom Networks: Discrepancies Between Reported and Realized Mental Health Care Access in Oregon Medicaid. *Health Affairs*. 2022;41(7):1013-1022. doi:10.1377/hlthaff.2022.00052
 6. Luo W, Qi Y. An Enhanced Two-Step Floating Catchment Area (E2SFCA) Method for Measuring Spatial Accessibility to Primary Care Physicians. *Health & Place*. 2009;15(4):1100-1107. doi:10.1016/j.healthplace.2009.06.002
-7. Centers for Medicare & Medicaid Services. Medicare Program; Implementation of Sections 6219, 6220, and 6224 of the Consolidated Appropriations Act, 2026. Proposed rule, CMS-4214-P. 91 Fed. Reg., October 20, 2026 (provider directory provisions at 66410-66425). FR Doc. 2026-21420. Docket CMS-2026-3533.
+7. Centers for Medicare & Medicaid Services. Medicare Program; Implementation of Sections 6219, 6220, and 6224 of the Consolidated Appropriations Act, 2026. Proposed rule, CMS-4214-P. 91 Fed. Reg., October 20, 2026 (provider directory provisions discussed at 66417-66420). FR Doc. 2026-21420. Docket CMS-2026-3533.
 8. 42 CFR 422.116, Network adequacy.
 9. County Health Rankings & Roadmaps. Preventable hospital stays (measure v005), 2025 release.
 10. Dai D. Black residential segregation, disparities in spatial access to health care facilities, and late-stage breast cancer diagnosis in metropolitan Detroit. *Health & Place*. 2010;16(5):1038-1052. doi:10.1016/j.healthplace.2010.06.012
