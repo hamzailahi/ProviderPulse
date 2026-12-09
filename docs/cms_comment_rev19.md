@@ -10,7 +10,7 @@ The Honorable Administrator
 Centers for Medicare & Medicaid Services
 U.S. Department of Health and Human Services
 
-**Re: CMS-4214-P, RIN 0938-AV88.** Medicare Program; Implementation of Sections 6219, 6220, and 6224 of the Consolidated Appropriations Act, 2026. Comments on the provider directory accuracy and accountability provisions of section 6220 (REAL Health Providers Act).
+**Re: CMS-4214-P, RIN 0938-AV88, Docket ID CMS-2026-3533.** Medicare Program; Implementation of Sections 6219, 6220, and 6224 of the Consolidated Appropriations Act, 2026. Comments on the provider directory accuracy and accountability provisions of section 6220 (REAL Health Providers Act).
 
 Date: December 9, 2026
 
@@ -25,12 +25,12 @@ I should disclose that I designed, developed and operate a platform in this fiel
 ## Summary of recommendations
 
 1. **Verifying addresses (§ 422.123(b)(2) and (d)(3)(i)).** Do not treat a match to NPPES, by itself, as proof that an address is correct. Allow recent Medicare claims at the listed address, or agreement between NPPES and Medicare enrollment records, to count as verification.
-2. **Choosing high-inaccuracy specialties (§ 422.123(d)(2)(ii)).** Use the mismatch between NPPES and Medicare enrollment records, measured each year by specialty, as one input. On that evidence, I support CMS adding cardiology and oncology.
-3. **Accuracy and reachability (§ 422.123(d)(2)(iv)).** Sample listings by county type, and report accuracy in a way that can later be lined up with CMS's existing travel-time standards.
+2. **Choosing high-inaccuracy specialties (§ 422.123(d)(2)).** Use the mismatch between NPPES and Medicare enrollment records, measured each year by specialty, as one input. On that evidence, I support CMS adding cardiology and oncology.
+3. **Accuracy and reachability (§ 422.123(d)(2)(iii)).** Sample listings by county type, and report accuracy in a way that can later be lined up with CMS's existing travel-time standards.
 
 ## Recommendation 1: A match to NPPES should not count as verification on its own
 
-**What CMS proposed.** The proposed rule lets Medicare Advantage (MA) plans meet the new 90-day verification requirement using several methods, including data sources CMS maintains, such as NPPES (proposed § 422.123(b)(2)). It also says CMS would stop using its current enforcement discretion for directory errors that match NPPES. For the annual accuracy score, the rule proposes that claims data may confirm only network participation and specialty, not the address, and that no directory element may be verified through CMS-maintained data alone (proposed § 422.123(d)(3)(i)). CMS asks commenters which CMS-maintained data sources are reliable enough to verify directory information.
+**What CMS proposed.** The proposed rule lets Medicare Advantage (MA) plans meet the new 90-day verification requirement using any of seven methods, one of which is data sources CMS maintains, including NPPES (proposed § 422.123(b)(2)(vi)). Today, under HPMS memoranda of January 3, 2020 and June 29, 2022, a directory error that matches NPPES does not count as an error for compliance purposes if the plan contacts the provider within 30 days. CMS says that if the proposal is finalized it would no longer need that discretion, and it intends to rescind both memoranda. For the annual accuracy score, claims data may confirm only network participation status and specialty, not the address (proposed § 422.123(d)(3)(i)(E)), and CMS has not proposed any directory element that may be verified for the accuracy score using data sources CMS maintains. CMS asks commenters, for purposes of the accuracy score, whether there are CMS-maintained data sources they recommend as reliable for any directory element.
 
 **The problem.** NPPES and Medicare enrollment records often disagree about where a clinician practises. I compared each clinician's NPPES practice address with every practice address listed for that clinician in the CMS Doctors and Clinicians file (October 30, 2026 release), which comes from Medicare enrollment. The results for the 1,639,983 clinicians found in both sources (comparison run December 4, 2026):
 
@@ -50,12 +50,13 @@ Independent research points the same way. In a study that verified physician add
 
 **Why phone calls and attestation are not enough.** Telephone calls, email and provider attestation all depend on the provider answering. A provider who has left a listed address is the least likely to answer. And when no one answers, the plan cannot tell whether the phone number is wrong or the office is simply busy.
 
-> **Source:** Senate Finance Committee majority staff, secret shopper study, May 2023, Findings, p. 3. Staff called 120 mental health listings across 12 MA plans in six states. Of these, 39 (33%) had wrong or non-working phone numbers or never returned the call, and staff could book appointments with only 22 (18%). The report concludes that "80% of the listed providers are inaccurate or unavailable" (p. 5). [Reference 2]
+> **Source:** Senate Finance Committee majority staff, secret shopper study, May 2023. Staff called 120 mental health listings across 12 MA plans in six states (p. 1). Of these, 39 (33%) were non-working or incorrect numbers or unreturned calls, and appointments were available for only 22 (18%) (p. 3). The report describes "a directory where 80% of the listed providers are inaccurate or unavailable" (pp. 1 and 5). [Reference 2]
 
 **What claims data add.** Medicare claims give a signal that does not depend on anyone answering. Recent claims billed from the listed address are direct evidence that the clinician practises there. A lack of claims proves less. Of the 138,150 clinicians placed in the different-state group on November 20, 2026 with a usable Medicare address, 38 percent did not appear under their own NPI in the 2024 Medicare provider-level billing file, which happens when a clinician bills through a group or sees few traditional Medicare patients. So a lack of claims should be treated as a reason to check further, not as proof of an error.
 
 **Recommendation.** For both the 90-day verification and the annual accuracy score:
 
+- Finalize the rescission of the January 3, 2020 and June 29, 2022 memoranda, so that an error no longer stops counting because it matches NPPES.
 - Treat a match to NPPES as verifying an address only when a second, independent source confirms it.
 - Allow the address to be verified by (a) Medicare claims billed from the listed address within a set look-back period, or (b) agreement between NPPES and the Medicare enrollment address in the Doctors and Clinicians file.
 - Treat a mismatch between NPPES and Medicare enrollment as a trigger for direct verification of that listing.
@@ -63,7 +64,7 @@ Independent research points the same way. In a study that verified physician add
 
 ## Recommendation 2: Use NPPES and Medicare mismatches to help choose high-inaccuracy specialties
 
-**What CMS proposed.** The REAL Health Providers Act requires each plan's annual accuracy sample to include specialties with high directory inaccuracy rates. CMS has proposed only one so far: mental health and substance use disorder treatment, which would make up 35 percent of each sample (proposed § 422.123(d)(2)(ii) and (iv)). CMS is also considering adding primary care, cardiology and oncology, each of which had inaccuracy rates of 45 percent or more in CMS's own directory reviews from 2022 to 2024. CMS asks commenters for other methods and data sources it could use to identify high-inaccuracy specialties.
+**What CMS proposed.** The REAL Health Providers Act requires each plan's annual accuracy sample to include specialties with high directory inaccuracy rates. CMS proposes a simple random sample in which 65 percent is drawn from all providers in the directory and 35 percent from provider specialty types with high directory inaccuracy rates, and it proposes one such group, mental health and substance use disorder treatment, to fill the 35 percent (proposed § 422.123(d)(2)). In its online directory reviews of June 2022 to June 2024, 44.29 percent of location listings contained at least one inaccuracy. CMS considered including specialty types with a deficiency rate of 45 percent or above, which would include primary care, cardiology and oncology, and says those three remain under active consideration (91 Fed. Reg. 66418-66419). CMS asks commenters for other methods and data sources it could use to identify specialty types with high inaccuracy rates, and whether other specialty types should be considered (91 Fed. Reg. 66419-66420).
 
 **What the data show.** The same NPPES and Medicare comparison can be rerun every year, by specialty, at no cost to plans or providers, using public files. The table below shows, for each specialty, the clinicians whose NPPES state differs from every Medicare practice address, as a share of all the specialty's clinicians in NPPES (comparison run December 4, 2026).
 
@@ -83,13 +84,13 @@ Independent research points the same way. In a study that verified physician add
 
 Second, the low rate for mental health does not mean CMS is wrong to focus on it. This comparison only catches one kind of error: a provider listed in the wrong place. The main problem in mental health directories is a different one. Providers are often at the listed address but are inactive, not taking new patients, or do not respond. Public data cannot see that kind of error, which is why the statute's focus on behavioral health still matters.
 
-> **Source:** HHS Office of Inspector General, OEI-02-23-00540, October 2025. In more than half of the MA plans reviewed, at least one-third of listed behavioral health providers were inactive, and most inactive providers should not have been listed at all. A companion OIG report (OEI-09-21-00410, 2025) found that 45 percent of surveyed behavioral health providers were not available to treat new Medicare or Medicaid patients. A study of Oregon Medicaid found that 58.2 percent of directory listings were "phantom" providers who saw no Medicaid patients (Zhu et al., *Health Affairs*, 2022). [References 3, 4, 5]
+> **Source:** HHS Office of Inspector General, OEI-02-23-00540, October 2, 2025. Many plans had limited behavioral health networks, further limited by inactive providers, and "most of these inactive providers should not have been listed as network providers by the plan." A companion OIG report (OEI-09-21-00410, June 2025) found that 45 percent of surveyed behavioral health providers were not available to treat new Medicare or Medicaid patients. A study of Oregon Medicaid found that 58.2 percent of directory listings were "phantom" providers who did not see Medicaid patients (Zhu et al., *Health Affairs*, 2022). [References 3, 4, 5]
 
 **Recommendation.** Use the mismatch between NPPES and Medicare enrollment data, by specialty, as one annual input for choosing high-inaccuracy specialties. Use it alongside the response-rate data CMS is considering collecting from MA plans, because the two catch different kinds of errors. The full specialty table is in the public deposit cited below.
 
 ## Recommendation 3: Measure whether listed care can actually be reached
 
-**What CMS proposed.** The rule proposes a simple random sample of listings and asks for comments on stratifying the sample by county type (for example, separating Large Metro and Metro counties from Rural counties and Counties with Extreme Access Considerations). CMS has not proposed this yet, partly because one provider may serve patients in more than one county type.
+**What CMS proposed.** The rule proposes a simple random sample of listings and asks for comments on stratifying the sample by county type (for example, two groups: Large Metro, Metro and Micro counties in one, and Rural counties and Counties with Extreme Access Considerations in the other; CMS also describes three-group and five-strata options). CMS has not proposed this yet, citing added complexity and burden, and that a provider may serve enrollees in more than one county type, such as both a Rural and a Micro county (91 Fed. Reg. 66420).
 
 **The problem.** A listing can be fully accurate and still describe care a patient cannot reach. The provider exists, practises at the listed address and is in the network, but is three hours away by road. A directory made up entirely of such listings would score perfectly under the proposed framework. CMS already measures this separately, through the travel-time and distance standards for MA network adequacy (42 CFR 422.116). The two measures answer two halves of the same question: is the listing right, and can the patient get there?
 
@@ -124,7 +125,7 @@ For a 30-minute catchment the weight is 0.70 at 15 minutes. [References 6, 10, 1
 **Recommendation.**
 
 - Adopt at least the two-group county-type stratification, with a minimum share of the sample from Rural and Extreme Access counties. In those counties, one wrong listing may be the only listing of that specialty within reach, so the same error does more harm.
-- Resolve the multi-county problem simply. Under the proposed sampling frame, each record is a unique provider, address and phone number, so each record has exactly one location. The county of that address can decide its group.
+- Resolve the multi-county problem simply. Under the proposed sampling frame, each record is a unique provider, address and phone number (proposed § 422.123(d)(2)(iii)), so each record has exactly one location. The county of that address can decide its group.
 - Publish, with each letter grade, the sample size by county group and specialty, the response rate by verification method, and accuracy for each directory element, so that accuracy can later be compared with travel-time standards.
 
 **One further consideration, for future rulemaking.** The travel-time standards in 42 CFR 422.116 are expressed in driving time, and the reachability figures above are computed for drivers. For enrollees in households without a vehicle, the same standard describes a trip they cannot make by car. My access measure scores these households on walking time. A public transit pilot in five metropolitan areas (Boston, Chicago, Washington, Philadelphia and New York) found that adding transit changed the ranking of areas little for everyday care: walking and transit rankings agreed at 0.90 or above in every specialty in Chicago, Washington and New York, with the changes concentrated in rare specialties. New York, where 52.6 percent of adults live in households without a vehicle, changed most. I have not measured how many enrollees without a vehicle live beyond the applicable standard by walking or transit. I would suggest CMS consider whether reachability standards, and the accuracy reporting aligned to them, should account for enrollees who do not drive.
@@ -135,7 +136,7 @@ The proposed rule makes directory accuracy something that is measured rather tha
 
 In summary, I recommend that CMS:
 
-1. Require a second source before a match to NPPES counts as verification of an address, and allow recent Medicare claims or agreement with Medicare enrollment records to verify addresses.
+1. Finalize the rescission of the 2020 and 2022 NPPES memoranda, require a second source before a match to NPPES counts as verification of an address, and allow recent Medicare claims or agreement with Medicare enrollment records to verify addresses.
 2. Use NPPES and Medicare mismatches by specialty as one input for choosing high-inaccuracy specialties, and add cardiology and oncology.
 3. Stratify samples by county type and publish results in enough detail to be compared with travel-time standards.
 
@@ -168,11 +169,11 @@ hamzailahi20@gmail.com
 
 1. DesRoches CM, Barrett KA, Harvey BE, et al. The Results Are Only as Good as the Sample: Assessing Three National Physician Sampling Frames. *Journal of General Internal Medicine*. 2015;30(Suppl 3):595-601. doi:10.1007/s11606-015-3380-9. https://pmc.ncbi.nlm.nih.gov/articles/PMC4512968/
 2. U.S. Senate Committee on Finance, Majority Staff. Majority Study Findings: Medicare Advantage Plan Directories Haunted by Ghost Networks. May 3, 2023. https://www.finance.senate.gov/imo/media/doc/050323%20Ghost%20Network%20Hearing%20-%20Secret%20Shopper%20Study%20Report.pdf
-3. U.S. Department of Health and Human Services, Office of Inspector General. Many Medicare Advantage and Medicaid Managed Care Plans Have Limited Behavioral Health Provider Networks and Inactive Providers. OEI-02-23-00540. October 2025. https://oig.hhs.gov/reports/all/2025/many-medicare-advantage-and-medicaid-managed-care-plans-have-limited-behavioral-health-provider-networks-and-inactive-providers
-4. U.S. Department of Health and Human Services, Office of Inspector General. Availability of Surveyed Behavioral Health Providers To Treat New Patients Enrolled in Medicare and Medicaid. OEI-09-21-00410. June 2025. https://oig.hhs.gov/reports/all/2025/availability-of-surveyed-behavioral-health-providers-to-treat-new-patients-enrolled-in-medicare-and-medicaid
+3. U.S. Department of Health and Human Services, Office of Inspector General. Many Medicare Advantage and Medicaid Managed Care Plans Have Limited Behavioral Health Provider Networks and Inactive Providers. OEI-02-23-00540. October 2, 2025. https://oig.hhs.gov/reports/all/2025/many-medicare-advantage-and-medicaid-managed-care-plans-have-limited-behavioral-health-provider-networks-and-inactive-providers
+4. U.S. Department of Health and Human Services, Office of Inspector General. Availability of Surveyed Behavioral Health Providers To Treat New Patients Enrolled in Medicare and Medicaid. OEI-09-21-00410. June 23, 2025. https://oig.hhs.gov/reports/all/2025/availability-of-surveyed-behavioral-health-providers-to-treat-new-patients-enrolled-in-medicare-and-medicaid
 5. Zhu JM, Charlesworth CJ, Polsky D, McConnell KJ. Phantom Networks: Discrepancies Between Reported and Realized Mental Health Care Access in Oregon Medicaid. *Health Affairs*. 2022;41(7):1013-1022. doi:10.1377/hlthaff.2022.00052
 6. Luo W, Qi Y. An Enhanced Two-Step Floating Catchment Area (E2SFCA) Method for Measuring Spatial Accessibility to Primary Care Physicians. *Health & Place*. 2009;15(4):1100-1107. doi:10.1016/j.healthplace.2009.06.002
-7. Centers for Medicare & Medicaid Services. Medicare Program; Implementation of Sections 6219, 6220, and 6224 of the Consolidated Appropriations Act, 2026. Proposed rule, CMS-4214-P. 91 Fed. Reg., October 20, 2026. FR Doc. 2026-21420.
+7. Centers for Medicare & Medicaid Services. Medicare Program; Implementation of Sections 6219, 6220, and 6224 of the Consolidated Appropriations Act, 2026. Proposed rule, CMS-4214-P. 91 Fed. Reg., October 20, 2026 (provider directory provisions at 66410-66425). FR Doc. 2026-21420. Docket CMS-2026-3533.
 8. 42 CFR 422.116, Network adequacy.
 9. County Health Rankings & Roadmaps. Preventable hospital stays (measure v005), 2025 release.
 10. Dai D. Black residential segregation, disparities in spatial access to health care facilities, and late-stage breast cancer diagnosis in metropolitan Detroit. *Health & Place*. 2010;16(5):1038-1052. doi:10.1016/j.healthplace.2010.06.012
