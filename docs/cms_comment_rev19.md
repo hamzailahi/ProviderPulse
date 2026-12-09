@@ -144,7 +144,7 @@ I appreciate the opportunity to comment. The data, code and state-level results 
 
 ## Data and reproducibility
 
-Every figure in this comment is produced by one command from a public deposit: Ilahi MHB, *hamzailahi/providerpulse-cms-2026: Deposit for CMS-4214-P public comment, December 2026*, version v1.1, Zenodo, 2026, doi:[V1.1 DOI], also at https://github.com/hamzailahi/providerpulse-cms-2026 (release v1.1) [Reference 12]. The command is `node scripts/figures/figure_sheet.mjs` (Node 22; no database, network or packages). Its output's SHA-256 is `7b13e5465546f063ad19ac82bb328949b7a18ff2b2d2e7b30b5971bc3d42093f`. Each state's inputs and results, Puerto Rico's included, are in its report under `supabase/reference/access-e2sfca/`. The list of provider taxonomy codes in each specialty is available on request.
+Every figure in this comment is produced by one command from a public deposit: Ilahi MHB, *hamzailahi/providerpulse-cms-2026: Deposit for CMS-4214-P public comment, December 2026*, version v1.1, Zenodo, 2026, doi:10.5281/zenodo.25022549, also at https://github.com/hamzailahi/providerpulse-cms-2026 (release v1.1) [Reference 12]. The command is `node scripts/figures/figure_sheet.mjs` (Node 22; no database, network or packages). Its output's SHA-256 is `7b13e5465546f063ad19ac82bb328949b7a18ff2b2d2e7b30b5971bc3d42093f`. Each state's inputs and results, Puerto Rico's included, are in its report under `supabase/reference/access-e2sfca/`. The list of provider taxonomy codes in each specialty is available on request.
 
 Data sources, with the version used:
 
@@ -178,4 +178,4 @@ hamzailahi20@gmail.com
 9. County Health Rankings & Roadmaps. Preventable hospital stays (measure v005), 2025 release.
 10. Dai D. Black residential segregation, disparities in spatial access to health care facilities, and late-stage breast cancer diagnosis in metropolitan Detroit. *Health & Place*. 2010;16(5):1038-1052. doi:10.1016/j.healthplace.2010.06.012
 11. Mao L, Nekorchuk D. Measuring spatial accessibility to healthcare for populations with multiple transportation modes. *Health & Place*. 2013;24:115-122. doi:10.1016/j.healthplace.2013.08.008
-12. Ilahi MHB. hamzailahi/providerpulse-cms-2026: Deposit for CMS-4214-P public comment, December 2026. Version v1.1. Zenodo; 2026. doi:[V1.1 DOI]
+12. Ilahi MHB. hamzailahi/providerpulse-cms-2026: Deposit for CMS-4214-P public comment, December 2026. Version v1.1. Zenodo; 2026. doi:10.5281/zenodo.25022549
