@@ -1,0 +1,60 @@
+name: ZIP market scores
+
+# UX plan 1.3, "Where should I open?" (2026-12-14). Scores every ZIP with at
+# least 1,000 adults by calling market-score.js from this commit, one ZIP at a
+# time (six in flight), and keeps every specialty's result in
+# zip_market_scores (migration 061), which the dashboard ranks. Monthly as
+# apply; a manual run defaults to a dry run of a few ZIPs that writes nothing.
+# A run that reaches its time budget starts the next one, which skips ZIPs
+# scored in the last 20 days.
+
+on:
+  schedule:
+    - cron: "37 6 16 * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: dry_run scores a sample and writes nothing; apply runs migration 061 and writes
+        type: choice
+        options: [dry_run, apply]
+        default: dry_run
+      sample:
+        description: ZIPs to score in a dry run
+        default: "60"
+
+permissions:
+  contents: read
+  actions: write     # a run that stops at its time budget starts the next one
+
+jobs:
+  score:
+    if: github.repository_owner == 'hamzailahi'
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 20
+      - run: npm ci --prefix v2
+      - name: Install psql 17
+        run: |
+          sudo apt-get -o Acquire::Retries=8 update -q
+          sudo apt-get -o Acquire::Retries=8 install -y -q postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get -o Acquire::Retries=8 install -y -q postgresql-client-17
+          echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+      - name: Score
+        id: score
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          MODE: ${{ github.event_name == 'schedule' && 'apply' || inputs.mode }}
+          SAMPLE: ${{ inputs.sample || '60' }}
+        run: bash scripts/zip-scores.sh
+      - name: Continue a stopped run
+        if: success() && steps.score.outputs.continue == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run zip-scores.yml --ref main -f mode=apply
+          echo "Started the next run." | tee -a "$GITHUB_STEP_SUMMARY"

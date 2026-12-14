@@ -595,3 +595,9 @@ body.filters-open #map-legend { left: 306px; }
 #nl-panel .nl-list { max-height: min(460px, calc(100vh - 220px)); }
 #nl-panel .nl-close { position: absolute; top: 6px; right: 8px; border: 0; background: none; font-size: 20px; line-height: 1; cursor: pointer; color: var(--pp-muted, #5b6b72); padding: 6px; }
 #nl-panel h2 { display: block; font-size: 15px; font-weight: 600; margin: 0 28px 2px 0; }
+
+/* Where should I open? and Compare (UX plan 1.3, 1.4, 2026-12-14). */
+.wh-wrap { overflow-x: auto; margin: 8px 0; }
+.wh-table { min-width: 640px; }
+.wh-table tr.on td { background: #F0FAF8; }
+.wh-table td .wi-note { margin: 0; }

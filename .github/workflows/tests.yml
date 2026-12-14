@@ -115,6 +115,8 @@ jobs:
 
       - name: Callback requests (guests ask a practice to call)
         run: node scripts/test-callback-request.mjs
+      - name: ZIP market scores and the dashboard's Phase 1 cards
+        run: node scripts/test-zip-scores.mjs
       - name: Portal Phase 1 (market card, specialty searches, key fields, listings table, you vs them)
         run: node scripts/test-portal-phase1.mjs
       - name: Data as of panel (dates file, its writer, the jobs that record dates)

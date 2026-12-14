@@ -496,6 +496,15 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   share from `loadFootprint` / `footprintShare`, shared with the Overview
   footprint card) and `downloadCompetition` (CSV of public fields; `csvCell`
   guards formula cells).
+  **Dashboard Phase 1** (2026-12-14, UX plan 1.3 to 1.5, `dashboard-v3.js`):
+  Insights adds `whereCard` (reads `zip_market_scores` for the headline
+  specialty in a box around the scored ZIP's centre, 10/25/50 miles, top 15
+  by score; "Score it" calls `market-score?add=1`; a failed read waits for
+  Try again, `whereState` is keyed so a repaint never refetches) and
+  `compareCard` (a second ZIP through `market-score`, 24s wait, side by side).
+  Reports: `docCard` has Save / Remove; saved reports live in localStorage
+  `pp.dash.savedReports` (at most 30, title, kind, body, area, date; a full
+  store says so), listed under "Saved reports" in the Reports tab.
 - **listing-report.js** (2026-10-25): public. `POST {npi, issue}` with
   `issue` from `ISSUES` (closed, moved, wrong_phone, wrong_specialty,
   not_accepting, other) inserts one `listing_reports` row (migration 041)
@@ -1146,6 +1155,15 @@ Tables:
   the owning `account_id` and `status` (new, called, closed). RLS on, no
   policies, anon/authenticated revoked: `callback-request.js` only, like 041.
   Do not add a policy.
+- `zip_market_scores` (061, 2026-12-14, UX plan 1.3, **not applied
+  yet**; `zip-scores.yml` apply runs it): one row per ZIP and scored
+  specialty, copied from market-score's own answer (score, area type, both
+  sub-scores, access factor, per 1,000 and national rate with basis,
+  clinicians, nearest competitor, payer yield percentile, catchment), with
+  the ZIP's population-weighted centre, adults, state and `run_date`. Public
+  read, no public write. A ZIP whose score failed keeps its old rows; one the
+  model cannot score loses them; a specialty no longer scored for a rescored
+  ZIP is deleted.
 - `listing_reports` (041, 2026-10-25): one row per patient "report a wrong
   listing" tap (`npi`, `issue` from a fixed list, `source`, `created_at`).
   RLS on, no policies, anon/authenticated revoked: service role only, like
@@ -2245,6 +2263,7 @@ All in `.github/workflows/`, each with `workflow_dispatch`:
 - **TAM counts** (`tam-counts.yml`, manual, read only, `scripts/tam-counts.sh` / `.py`, 2026-11-30): market-sizing counts (clinicians by type, practice size by address and by Medicare group, organization types, multi-site organizations) nationally, for Tennessee and eight Southeast states; `default_transaction_read_only` set inside every psql session (the pooler ignores PGOPTIONS); CMS Doctors and Clinicians fetched with Node (CMS refused curl). Report `supabase/reference/tam/counts.md` and top-50 CSVs.
 - **Primary care access map** (`fig-access-map.yml`, manual, read only, `scripts/figures/fig_access_map.sh` / `.py`, 2026-12-01): figure (a) of the methods paper from `access_e2sfca`; outlines simplified to 250 m and fills rasterized so the SVG fits in git. Output `docs/figures/`.
 - **CMS comment figure sheet** (`scripts/figures/figure_sheet.mjs`, 2026-12-09): prints every figure cited in the CMS-4214-P comment from committed reports only (no database, no network); its output hash is quoted in the comment, and the public deposit (github.com/hamzailahi/providerpulse-cms-2026, doi:10.5281/zenodo.25022549) carries the same script and reports. Changing the script or those reports changes the hash: do not, unless a new deposit version is published.
+- **ZIP market scores** (`zip-scores.yml`, monthly on the 16th as apply, manual `dry_run` / `apply`, `scripts/zip-scores.sh` / `zip-scores.mjs`, loader `scripts/zip-scores-load.sh`, rows from `scripts/lib/zip-scores.mjs`; 2026-12-14, UX plan 1.3, the user's choice of a precomputed table): every ZIP with at least 1,000 adults (`zip_geo`, centre from `zip_pop_centres`), never-scored first then oldest, skipping ZIPs scored in the last 20 days, is scored by calling `market-score.js` in-process through the publishable key (six at a time), so each row is what the live card showed that day. Chunks of 400 ZIPs are written as it goes (one transaction each), so a run that reaches its 320-minute budget keeps its work and dispatches the next run (`actions: write`). Over 10% failed ZIPs fails the run. Apply runs migration 061 first. Loader SQL checked on a local Postgres 16.
 - **Tests** (`tests.yml`): every pull request and push to main.
 
 Shared helpers live in `scripts/lib/bulk.mjs`; `import-leie.mjs` is
@@ -2399,6 +2418,7 @@ node scripts/test-appointment-briefing.mjs # 15: briefings only once confirmed, 
 node scripts/test-gates-and-reports.mjs   # 37: document endpoints closed unless exactly "true" (list and delete stay open), the audit report escapes every value, the ZIP backfill queue
 node scripts/test-account-role.mjs        # 31: roles come from the database: a provider_profiles or patient_profiles row decides, edited user_metadata gets nothing, a failed lookup is 503, the appointment side follows the row, no function reads user_metadata.role
 node scripts/test-callback-request.mjs    # 31: callback requests: only name, phone, time and the resolved owner written (no health detail, no caller address), cleared listings only, honeypot and throttle, owner-only read and update, 90-day purge, failures never ok
+node scripts/test-zip-scores.mjs          # 19: ZIP market scores: one row per specialty from market-score's answer, failures keep old rows (HTTP, bad body, failed listings, directory outage), only an unscorable ZIP is dropped, null stays null, CSV columns match the table, public read only, the dashboard cards and saved reports wired
 node scripts/test-portal-phase1.mjs       # 19: portal Phase 1: specialty searches are a count only over the threshold (hidden otherwise, ZIP only), the three key fields, an added NPI has no pin item, Medicare share summed and never over 100%, CSV quoting and formula guard, Market inside the portal, the five-step checklist
 node scripts/test-data-dates.mjs          # 44: the Data as of panel: the dates file is valid, the writer keeps dates only and skips an unchanged release, the commit script on a throwaway git remote (pushes after another job's commit, no [skip netlify], nothing for an unchanged release), every source has a job, every page loads the panel
 node scripts/test-listing-report.mjs      # 14: report a wrong listing: only npi, issue and source written, bad input refused, repeats throttled, failures never ok

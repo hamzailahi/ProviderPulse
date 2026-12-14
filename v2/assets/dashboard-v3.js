@@ -958,6 +958,8 @@ function paintModel(p, d, M) {
       el('ul', {}, h.caveats.map(function (c) { return el('li', {}, c); }))) : null));
 
   p.appendChild(whatIfCard(d, h));
+  p.appendChild(whereCard(d, h));
+  p.appendChild(compareCard(d, h));
 
   // Every specialty, ranked: the view to walk a prospect through
   var ranked = rankSpecs(M);
@@ -1023,6 +1025,149 @@ function whatIfCard(d, h) {
     out.appendChild(el('p', { class: 'wi-note' }, sc.assumptions));
   }
   return out;
+}
+
+/* "Where should I open?" (UX plan 1.3, 2026-12-14): nearby ZIPs ranked by
+   their stored score for this specialty (zip_market_scores, migration 061,
+   written monthly by zip-scores.yml from market-score itself), each with
+   the drive-time access, nearest competitor and payer yield behind it and a
+   live "+1 clinician" re-score. A failed read says so; an empty one says the
+   rankings are not built for this area yet. Never a guess. */
+var whereState = null;   // { key, miles, status: 'loading'|'ok'|'error', rows, runDate }
+var whereScen = {};      // zip|spec -> { status, before, after }
+function sbGet(path) {
+  var SB = typeof SUPABASE_URL !== 'undefined' ? SUPABASE_URL : null, KEY = typeof SUPABASE_KEY !== 'undefined' ? SUPABASE_KEY : null;
+  if (!SB || !KEY) return Promise.reject(new Error('no database'));
+  return fetch(SB + '/rest/v1/' + path, { headers: { apikey: KEY, Authorization: 'Bearer ' + KEY }, signal: AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined })
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+}
+function miles(a, b, c, d) {
+  var R = 3958.8, r = Math.PI / 180, x = Math.sin((c - a) * r / 2), y = Math.sin((d - b) * r / 2);
+  return 2 * R * Math.asin(Math.sqrt(x * x + Math.cos(a * r) * Math.cos(c * r) * y * y));
+}
+function loadWhere(zip, spec, radius) {
+  var key = zip + '|' + spec + '|' + radius;
+  if (whereState && whereState.key === key) return;   // an error waits for Try again
+  var me = whereState = { key: key, miles: radius, status: 'loading' };
+  var COLS = 'zip,state,lat,lng,adults,score,archetype,archetype_name,confidence,patient_need,viability,access_per_1k,national_per_1k,access_basis,clinicians,nearest_competitor_mi,pay_yield_pct,run_date';
+  sbGet('zip_market_scores?zip=eq.' + zip + '&select=lat,lng&limit=1')
+    .then(function (r) { return r && r[0] ? r[0] : sbGet('zip_geo?zip=eq.' + zip + '&select=lat,lon&limit=1').then(function (g) { return g && g[0] ? { lat: g[0].lat, lng: g[0].lon } : null; }); })
+    .then(function (c) {
+      if (!c) return { rows: [], noCentre: true };
+      var dLat = radius / 69, dLng = radius / (69 * Math.cos(c.lat * Math.PI / 180));
+      return sbGet('zip_market_scores?specialty=eq.' + encodeURIComponent(spec) + '&lat=gte.' + (c.lat - dLat).toFixed(4) + '&lat=lte.' + (c.lat + dLat).toFixed(4) +
+        '&lng=gte.' + (c.lng - dLng).toFixed(4) + '&lng=lte.' + (c.lng + dLng).toFixed(4) + '&select=' + COLS + '&order=score.desc.nullslast,zip&limit=1000')
+        .then(function (rows) {
+          rows = rows.map(function (x) { x.mi = miles(c.lat, c.lng, x.lat, x.lng); return x; }).filter(function (x) { return x.mi <= radius && x.score != null; });
+          return { rows: rows };
+        });
+    })
+    .then(function (res) {
+      if (whereState !== me) return;
+      me.status = 'ok'; me.rows = res.rows; me.noCentre = res.noCentre;
+      me.runDate = res.rows.reduce(function (a, x) { return !a || x.run_date < a ? x.run_date : a; }, null);
+      paintInsights();
+    }, function () { if (whereState === me) { me.status = 'error'; paintInsights(); } });
+}
+function whereScenario(zip, spec) {
+  var k = zip + '|' + spec, me = whereScen[k] = { status: 'loading' };
+  paintInsights();
+  fetch('/.netlify/functions/market-score?zip=' + encodeURIComponent(zip) + '&specialty=' + encodeURIComponent(spec) + '&add=1', { signal: AbortSignal.timeout ? AbortSignal.timeout(24000) : undefined })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      var sc = d && d.model && d.model.scenario;
+      if (whereScen[k] !== me) return;
+      if (sc) { me.status = 'ok'; me.before = sc.before.score; me.after = sc.after.score; } else me.status = 'error';
+      paintInsights();
+    }, function () { if (whereScen[k] === me) { me.status = 'error'; paintInsights(); } });
+}
+function whereCard(d, h) {
+  var radius = whereState && whereState.key.indexOf(d.zip + '|' + h.specialty + '|') === 0 ? whereState.miles : 25;
+  loadWhere(d.zip, h.specialty, radius);
+  var w = whereState;
+  var pick = el('select', { 'aria-label': 'Distance', class: 'ins-spec', style: 'max-width:160px' }, [10, 25, 50].map(function (m) { return el('option', { value: String(m) }, 'Within ' + m + ' mi'); }));
+  pick.value = String(radius);
+  pick.addEventListener('change', function () { loadWhere(d.zip, h.specialty, +pick.value); paintInsights(); });
+  var card = el('div', { class: 'ins-card' },
+    el('div', { class: 'ins-eyebrow' }, 'Where should I open?'),
+    el('p', { class: 'wi-ask' }, 'ZIPs near ' + d.zip + ' ranked for ' + h.specialty.toLowerCase() + ' by opportunity score.'), pick);
+  if (!w || w.status === 'loading') { card.appendChild(el('p', { class: 'wi-note' }, 'Loading the rankings…')); return card; }
+  if (w.status === 'error') { card.appendChild(el('p', { class: 'wi-note' }, 'The rankings did not load. ', el('button', { type: 'button', class: 'ins-more', onclick: function () { whereState = null; paintInsights(); } }, 'Try again'))); return card; }
+  if (!w.rows.length) { card.appendChild(el('p', { class: 'wi-note' }, 'Rankings are not built for this area yet. They are scored once a month for every ZIP with at least 1,000 adults.')); return card; }
+  var top = w.rows.slice(0, 15);
+  card.appendChild(el('div', { class: 'wh-wrap' }, el('table', { class: 'ins-ptable wh-table' },
+    el('thead', {}, el('tr', {}, ['ZIP', 'Score', 'Area type', 'Need / can make it', 'Access per 1,000', 'Nearest competitor', 'Payer yield', 'With 1 more'].map(function (x) { return el('th', {}, x); }))),
+    el('tbody', {}, top.map(function (x) {
+      var k = x.zip + '|' + h.specialty, s = whereScen[k];
+      var scen = !s ? el('button', { type: 'button', class: 'wi-btn', onclick: function () { whereScenario(x.zip, h.specialty); } }, 'Score it')
+        : s.status === 'loading' ? 'Scoring…' : s.status === 'error' ? 'Could not score' : s.before + ' → ' + s.after;
+      return el('tr', { class: x.zip === d.zip ? 'on' : '' },
+        el('td', {}, el('button', { type: 'button', class: 'rp-link', title: 'Load ' + x.zip + ' on the map', onclick: function () { if (typeof omniSearch === 'function') omniSearch(x.zip); } }, x.zip),
+          el('div', { class: 'wi-note' }, x.mi < 0.5 ? 'here' : x.mi.toFixed(1) + ' mi')),
+        el('td', {}, el('b', {}, String(x.score))),
+        el('td', {}, x.archetype_name || ''),
+        el('td', {}, (x.patient_need == null ? 'n/a' : x.patient_need) + ' / ' + (x.viability == null ? 'n/a' : x.viability)),
+        el('td', {}, x.access_per_1k == null ? 'n/a' : x.access_per_1k + (x.national_per_1k != null ? ' vs ' + x.national_per_1k + ' US' : '') + (x.access_basis === 'e2sfca' ? ' (drive time)' : '')),
+        el('td', {}, x.nearest_competitor_mi == null ? 'none nearby' : x.nearest_competitor_mi + ' mi'),
+        el('td', {}, x.pay_yield_pct == null ? 'n/a' : 'percentile ' + x.pay_yield_pct + ' in state'),
+        el('td', {}, scen));
+    })))));
+  card.appendChild(el('p', { class: 'wi-note' }, w.rows.length + ' ZIP' + (w.rows.length === 1 ? '' : 's') + ' with 1,000+ adults within ' + w.miles + ' mi; top ' + top.length + ' shown. ' +
+    'Scores from the monthly run' + (w.runDate ? ' of ' + w.runDate : '') + '; loading a ZIP scores it live, so it can differ a little. "With 1 more" re-scores that ZIP with one more clinician of this specialty, supply only.'));
+  return card;
+}
+
+/* Compare two areas (UX plan 1.4, 2026-12-14): the scored ZIP beside any
+   other ZIP, for the same specialty, from market-score itself. */
+var cmpState = null;   // { a, zip, spec, status, d }
+function compareCard(d, h) {
+  var mine = cmpState && cmpState.a === d.zip && cmpState.spec === h.specialty ? cmpState : null;
+  var input = el('input', { class: 'rp-input', inputmode: 'numeric', maxlength: '5', placeholder: 'Another ZIP', 'aria-label': 'ZIP to compare with', style: 'max-width:140px' });
+  if (mine) input.value = mine.zip;
+  var go = el('button', { type: 'button', class: 'wi-btn', onclick: function () {
+    var z = input.value.trim();
+    if (!/^\d{5}$/.test(z) || z === d.zip) { input.focus(); return; }
+    var me = cmpState = { a: d.zip, zip: z, spec: h.specialty, status: 'loading' };
+    paintInsights();
+    fetch('/.netlify/functions/market-score?zip=' + z + '&specialty=' + encodeURIComponent(h.specialty) + (profile && /^\d{10}$/.test(String(profile.npi || '')) ? '&npi=' + profile.npi : ''),
+      { signal: AbortSignal.timeout ? AbortSignal.timeout(24000) : undefined })
+      .then(function (r) { return r.json(); })
+      .then(function (x) { if (cmpState !== me) return; me.status = 'ok'; me.d = x; paintInsights(); },
+        function () { if (cmpState === me) { me.status = 'error'; paintInsights(); } });
+  } }, 'Compare');
+  input.addEventListener('keydown', function (e) { if (e.key === 'Enter') go.click(); });
+  var card = el('div', { class: 'ins-card' }, el('div', { class: 'ins-eyebrow' }, 'Compare with another ZIP'),
+    el('p', { class: 'wi-ask' }, h.specialty + ' in ' + d.zip + ' beside another ZIP.'), el('div', { class: 'wi-btns' }, input, go));
+  if (!mine) return card;
+  if (mine.status === 'loading') { card.appendChild(el('p', { class: 'wi-note' }, 'Scoring ' + mine.zip + '. This can take up to 20 seconds…')); return card; }
+  var M = mine.d && mine.d.model;
+  var b = M && Array.isArray(M.specialties) ? M.specialties.filter(function (s) { return s.specialty === h.specialty; })[0] : null;
+  if (mine.status === 'error' || !b) {
+    card.appendChild(el('p', { class: 'wi-note' }, mine.status === 'error' ? 'The comparison did not load. Try again in a moment.' : (M && M.reason) || (mine.d && mine.d.reason) || 'That ZIP cannot be scored from public data.'));
+    return card;
+  }
+  var cat = function (x) { var c = x && x.catchment; return c ? (c.zip_count > 1 ? c.zip_count + ' ZIPs within ' + c.furthest_miles + ' mi' : 'this ZIP alone') : 'n/a'; };
+  var acc = function (s) { var e = s.evidence && s.evidence.access; return e && e.per_1k != null ? e.per_1k + (e.national_per_1k != null ? ' vs ' + e.national_per_1k + ' US' : '') : 'n/a'; };
+  var near = function (s) { var e = s.evidence && s.evidence.competition; return !e ? 'n/a' : e.nearest_miles == null ? 'none nearby' : e.nearest_miles + ' mi'; };
+  var yld = function (s) { var e = s.evidence && s.evidence.pay; return e && e.yield_pct != null ? 'percentile ' + e.yield_pct + ' in state' : 'n/a'; };
+  var sc = function (s, k) { return s.scores && s.scores[k] != null ? String(s.scores[k]) : 'n/a'; };
+  var rows = [
+    ['Opportunity score', String(h.score == null ? 'n/a' : h.score), String(b.score == null ? 'n/a' : b.score)],
+    ['Area type', h.archetype_name, b.archetype_name],
+    ['Patients need care here', sc(h, 'patient_need'), sc(b, 'patient_need')],
+    ['A practice can make it here', sc(h, 'viability'), sc(b, 'viability')],
+    ['Clinicians nearby', String(h.clinicians == null ? 'n/a' : h.clinicians), String(b.clinicians == null ? 'n/a' : b.clinicians)],
+    ['Per 1,000 adults', acc(h), acc(b)],
+    ['Nearest competitor', near(h), near(b)],
+    ['Payer yield', yld(h), yld(b)],
+    ['Confidence', h.confidence, b.confidence],
+    ['Scored over', cat(d), cat(mine.d)]
+  ];
+  card.appendChild(el('div', { class: 'wh-wrap' }, el('table', { class: 'ins-ptable wh-table' },
+    el('thead', {}, el('tr', {}, el('th', {}, ''), el('th', {}, d.zip), el('th', {}, mine.zip))),
+    el('tbody', {}, rows.map(function (r) { return el('tr', {}, el('td', {}, r[0]), el('td', {}, String(r[1] || 'n/a')), el('td', {}, String(r[2] || 'n/a'))); })))));
+  card.appendChild(el('p', { class: 'wi-note' }, 'Both scored live by the same model, each over its own catchment. ', el('button', { type: 'button', class: 'rp-link', onclick: function () { if (typeof omniSearch === 'function') omniSearch(mine.zip); } }, 'Load ' + mine.zip + ' on the map')));
+  return card;
 }
 
 function titleWord(s) { return String(s || '').toLowerCase().replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); }); }
@@ -1259,7 +1404,35 @@ if (isProviderAcct) {
   }
 
   var KIND = { market_memo: 'Market memo', expansion_one_pager: 'Expansion one-pager', client_pitch: 'Client pitch' };
-  function docCard(d) {
+  // Saved reports (UX plan 1.5, 2026-12-14, the user's choice: this browser
+  // only). Title, kind, body, the area it covered and when it was saved, in
+  // localStorage; nothing is stored on our side. At most SAVED_MAX; a full
+  // browser store says so instead of dropping the report silently.
+  var SAVED_KEY = 'pp.dash.savedReports', SAVED_MAX = 30;
+  function savedReports() {
+    try { var v = JSON.parse(localStorage.getItem(SAVED_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+  }
+  function writeSaved(list) {
+    try { localStorage.setItem(SAVED_KEY, JSON.stringify(list)); return true; } catch (e) { return false; }
+  }
+  function isSaved(d) { return savedReports().some(function (s) { return s.id === d.id && s.body === d.body; }); }
+  function saveReport(d) {
+    var n = mapZips().length;
+    var area = (lastZip ? (n > 1 ? n + ' ZIPs around ' + lastZip : 'ZIP ' + lastZip) : '') + (currentSpec() ? ' · ' + currentSpec() : '');
+    var list = savedReports().filter(function (s) { return s.id !== d.id; });
+    list.unshift({ id: d.id || ('r' + Date.now()), kind: d.kind, title: d.title, body: d.body, area: area, saved: new Date().toISOString(),
+      unverified: d.unverified && d.unverified.length ? d.unverified : undefined });
+    if (list.length > SAVED_MAX) list = list.slice(0, SAVED_MAX);
+    var ok = writeSaved(list);
+    listeners.forEach(function (f) { try { f(); } catch (e) {} });
+    return ok;
+  }
+  function removeSaved(id) {
+    writeSaved(savedReports().filter(function (s) { return s.id !== id; }));
+    listeners.forEach(function (f) { try { f(); } catch (e) {} });
+  }
+  function docCard(d, opts) {
+    opts = opts || {};
     var body = renderMarkdown(d.body);
     var card = el('div', { class: 'as-doc collapsed' },
       el('div', { class: 'as-doc-head' }, el('span', { class: 'as-doc-kind' }, KIND[d.kind] || 'Document'), el('b', {}, d.title)),
@@ -1279,7 +1452,14 @@ if (isProviderAcct) {
         var a = el('a', { href: URL.createObjectURL(new Blob([d.body], { type: 'text/markdown' })), download: (d.title || 'memo').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') + '.md' });
         document.body.appendChild(a); a.click(); a.remove();
       } }, 'Download'),
-      el('button', { type: 'button', class: 'as-doc-btn', onclick: function () { printDoc(d); } }, 'Print / PDF')));
+      el('button', { type: 'button', class: 'as-doc-btn', onclick: function () { printDoc(d); } }, 'Print / PDF'),
+      opts.saved
+        ? el('button', { type: 'button', class: 'as-doc-btn', onclick: function () { if (window.confirm('Remove "' + d.title + '" from saved reports?')) removeSaved(d.id); } }, 'Remove')
+        : d.more ? null : el('button', { type: 'button', class: 'as-doc-btn', onclick: function (e) {
+          var b = e.currentTarget;
+          b.textContent = saveReport(d) ? 'Saved' : 'Not saved: browser storage is full';
+        } }, isSaved(d) ? 'Saved' : 'Save')));
+    if (opts.saved) card.insertBefore(el('div', { class: 'as-check' }, 'Saved ' + new Date(d.saved).toLocaleDateString() + (d.area ? ' · ' + d.area : '')), card.children[1] || null);
     return card;
   }
   // The rendered node is text-only DOM, so serializing it is safe.
@@ -1424,6 +1604,7 @@ if (isProviderAcct) {
       return out;
     },
     docCard: docCard,
+    saved: savedReports,
     onChange: function (f) { listeners.push(f); }
   };
 })();
@@ -1489,6 +1670,7 @@ if (isProviderAcct) {
   var note = el('p', { class: 'rp-note', role: 'status' });
   var go = el('button', { type: 'button', class: 'rp-go', onclick: generate }, 'Write the report');
   var library = el('div', { class: 'rp-library' });
+  var savedLib = el('div', { class: 'rp-library' });
 
   panel.appendChild(el('div', { class: 'rp-wrap dm' },
     el('article', { class: 'dm-card rp-card', 'aria-labelledby': 'rp-build' },
@@ -1503,6 +1685,8 @@ if (isProviderAcct) {
       forWho,
       el('div', { class: 'rp-area' }, pinIcon(), market, areaLink),
       go, note),
+    el('article', { class: 'dm-card' }, el('h3', { class: 'dm-h' }, 'Saved reports'),
+      el('p', { class: 'pp-help' }, 'Kept in this browser only, so they stay after you sign out but do not follow you to another device. Print / PDF makes a copy to keep or share.'), savedLib),
     el('article', { class: 'dm-card' }, el('h3', { class: 'dm-h' }, 'Documents this session'), library)));
   drawTypes();
   function pinIcon() {
@@ -1529,6 +1713,10 @@ if (isProviderAcct) {
     var docs = A.documents();
     if (!docs.length) library.appendChild(el('p', { class: 'rp-empty' }, 'Reports you create, here or in Ask AI, collect here for copying, downloading or printing.'));
     docs.forEach(function (d) { library.appendChild(A.docCard(d)); });
+    while (savedLib.firstChild) savedLib.removeChild(savedLib.firstChild);
+    var saved = A.saved ? A.saved() : [];
+    if (!saved.length) savedLib.appendChild(el('p', { class: 'rp-empty' }, 'Press Save on a report to keep it here.'));
+    saved.forEach(function (d) { savedLib.appendChild(A.docCard(d, { saved: true })); });
   }
   spec.addEventListener('change', function () { spec.dataset.touched = '1'; });
 

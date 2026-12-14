@@ -1,0 +1,41 @@
+// ZIP market scores (UX plan 1.3, migration 061): which market-score answers
+// become rows, which drop a ZIP and which keep its old rows; the CSV the
+// loader reads; and the dashboard wiring.
+import { readFileSync } from 'node:fs';
+import { rowsFrom, csvLine, COLUMNS } from './lib/zip-scores.mjs';
+let pass = 0, fail = 0;
+const ok = (c, m) => { if (c) pass++; else { fail++; console.error('FAIL', m); } };
+const meta = { state: 'TN', lat: '35.04', lng: '-89.66', adults: '40000', runDate: '2026-12-16' };
+const spec = (s, extra = {}) => ({ specialty: s, score: 61.6, archetype: 'balanced', archetype_name: 'Balanced', confidence: 'high', scores: { patient_need: 55, viability: 70 },
+  factors: { access: 40 }, clinicians: 12.6, evidence: { access: { per_1k: 0.5, national_per_1k: 0.6, basis: 'e2sfca' }, competition: { nearest_miles: null }, pay: { yield_pct: 77 } }, ...extra });
+const res = (body, code = 200) => ({ statusCode: code, body: JSON.stringify(body) });
+
+let r = rowsFrom('38017', res({ catchment: { zip_count: 12, furthest_miles: 9.4 }, model: { specialties: [spec('A'), spec('B')] } }), meta);
+ok(r.outcome === 'ok' && r.rows.length === 2, 'one row per scored specialty');
+const a = r.rows[0];
+ok(a.score === 62 && a.patient_need === 55 && a.viability === 70 && a.access === 40, 'scores rounded to whole numbers');
+ok(a.access_per_1k === 0.5 && a.national_per_1k === 0.6 && a.access_basis === 'e2sfca' && a.clinicians === 12.6, 'access evidence kept as is');
+ok(a.nearest_competitor_mi === null, 'no competitor stays null, never 0');
+ok(a.lat === 35.04 && a.adults === 40000 && a.state === 'TN' && a.run_date === '2026-12-16' && a.catchment_zips === 12, 'meta and catchment carried');
+ok(rowsFrom('1', res({}, 500), meta).outcome === 'failed', 'HTTP error keeps old rows');
+ok(rowsFrom('1', { statusCode: 200, body: 'not json' }, meta).outcome === 'failed', 'bad body keeps old rows');
+ok(rowsFrom('1', res({ catchment: { listings_failed: true }, model: { specialties: [spec('A')] } }), meta).outcome === 'failed', 'a failed listing load never stores a score');
+ok(rowsFrom('1', res({ model: { available: false, reason: 'The provider directory did not answer for part of this area, so competitors cannot be counted. Try again in a moment.' } }), meta).outcome === 'failed', 'a directory outage is retried');
+ok(rowsFrom('1', res({ model: { available: false, reason: 'CDC PLACES has no data here' } }), meta).outcome === 'unscorable', 'a ZIP the model cannot score drops its rows');
+ok(rowsFrom('1', res({ available: false, reason: 'No demographic data for this ZIP' }), meta).outcome === 'failed', 'no model at all is a failure, not a drop');
+
+const line = csvLine({ ...a, archetype_name: 'Odd, "quoted"' });
+ok(line.split(',').length >= COLUMNS.length && line.includes('"Odd, ""quoted"""'), 'CSV quotes commas and quotes');
+ok(csvLine({ zip: '38017' }).split(',').length === COLUMNS.length && csvLine({ zip: '38017' }).startsWith('38017,'), 'missing values are empty cells in column order');
+const mig = readFileSync('supabase/migrations/061_zip_market_scores.sql', 'utf8');
+ok(COLUMNS.every(c => new RegExp('\\n  ' + c + '\\s').test(mig)), 'every CSV column exists in the table, in order');
+ok(/revoke insert, update, delete on public\.zip_market_scores from anon, authenticated/.test(mig) && /for select to anon, authenticated using \(true\)/.test(mig), 'public read, no public write');
+
+const dash = readFileSync('v2/assets/dashboard-v3.js', 'utf8');
+ok(/p\.appendChild\(whereCard\(d, h\)\);/.test(dash) && /p\.appendChild\(compareCard\(d, h\)\);/.test(dash), 'Insights carries both cards');
+ok(/if \(whereState && whereState\.key === key\) return;/.test(dash), 'a failed ranking load waits for Try again (no repaint loop)');
+ok(/SAVED_KEY = 'pp\.dash\.savedReports'/.test(dash) && /browser storage is full/.test(dash), 'saved reports live in this browser and say when storage is full');
+ok(!/innerHTML/.test(dash.slice(dash.indexOf('function whereCard'), dash.indexOf('function titleWord'))), 'the new cards never use innerHTML');
+
+console.log(`${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);
