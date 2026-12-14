@@ -2219,6 +2219,9 @@ All in `.github/workflows/`, each with `workflow_dispatch`:
   policies, zero anon/authenticated grants), then checks the public key
   cannot read it. Refuses concurrent-index files. The file must be in git
   first.
+- **TAM counts** (`tam-counts.yml`, manual, read only, `scripts/tam-counts.sh` / `.py`, 2026-11-30): market-sizing counts (clinicians by type, practice size by address and by Medicare group, organization types, multi-site organizations) nationally, for Tennessee and eight Southeast states; `default_transaction_read_only` set inside every psql session (the pooler ignores PGOPTIONS); CMS Doctors and Clinicians fetched with Node (CMS refused curl). Report `supabase/reference/tam/counts.md` and top-50 CSVs.
+- **Primary care access map** (`fig-access-map.yml`, manual, read only, `scripts/figures/fig_access_map.sh` / `.py`, 2026-12-01): figure (a) of the methods paper from `access_e2sfca`; outlines simplified to 250 m and fills rasterized so the SVG fits in git. Output `docs/figures/`.
+- **CMS comment figure sheet** (`scripts/figures/figure_sheet.mjs`, 2026-12-09): prints every figure cited in the CMS-4214-P comment from committed reports only (no database, no network); its output hash is quoted in the comment, and the public deposit (github.com/hamzailahi/providerpulse-cms-2026, doi:10.5281/zenodo.25022549) carries the same script and reports. Changing the script or those reports changes the hash: do not, unless a new deposit version is published.
 - **Tests** (`tests.yml`): every pull request and push to main.
 
 Shared helpers live in `scripts/lib/bulk.mjs`; `import-leie.mjs` is

@@ -2,14 +2,14 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 474 changes over 74 working days, 2026-05-13 to 2026-12-14.
-- 2026-08-19 onward: from the README changelog (300 entries, written for a reader).
+- 478 changes over 77 working days, 2026-05-13 to 2026-12-14.
+- 2026-08-19 onward: from the README changelog (304 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 8 |
-| November 2026 | 131 |
+| December 2026 | 11 |
+| November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
 | August 2026 | 86 |
@@ -27,9 +27,22 @@ Every change to the product, newest first, with the date it shipped. Generated f
 - Patients get a "Free or low-cost care" tile on the home screen (community health centers, rural clinics, health departments), which runs the same search a typed "free clinic" did.
 - A UX plan for the product (`docs/ux-plan-2026-12.md`): every user type's questions mapped to today's screens, with phased changes, providers first.
 
+## 2026-12-09
+
+- Materials for a public comment on CMS proposed rule CMS-4214-P (provider directory accuracy): the filed text and PDF (`docs/CMS-4214-P_comment_final.md`, `docs/CMS-4214-P_comment_Ilahi.pdf`), the provenance notes and a frozen figure sheet. `scripts/figures/figure_sheet.mjs` prints every cited figure from committed reports alone (no database, no network); the same script and reports are published as a public deposit, doi:10.5281/zenodo.25022549.
+- `docs/validation_results.md`: the national drive-time vs 10-mile rank agreement runs 0.60 to 0.86 by specialty, not 0.60 to 0.81 (behavior therapy was left out).
+
 ## 2026-12-02
 
 - The GitHub repository is now private (the operator's choice). The drive-time access job now reads its mirrored road data with the workflow's own login, since the release's public download link no longer works for a private repository. GitHub Actions minutes now count against the account's monthly allowance, so heavy jobs (the state-by-state drive-time runs above all) should be run sparingly.
+
+## 2026-12-01
+
+- Methods-paper material: `docs/manuscript_methods.md` (every method detail with file and line references), a taxonomy-to-specialty supplement table and two figures in `docs/figures/`, with a read-only job (`fig-access-map.yml`) that draws the primary care access map.
+
+## 2026-11-30
+
+- A read-only market sizing job (`tam-counts.yml`) counts physicians, dentists, advanced practice clinicians and practice sizes nationally and for Tennessee and the Southeast; results in `supabase/reference/tam/`.
 
 ## 2026-11-25
 
