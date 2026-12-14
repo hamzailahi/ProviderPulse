@@ -282,9 +282,8 @@ function callbacksCard() {
   var all = S.callbacks || [];
   var open = all.filter(function (c) { return c.status !== 'closed'; });
   var card = h('div', { class: 'card', style: 'margin-bottom:16px' },
-    h('div', { class: 'pad' },
-      h('h2', { style: 'margin:0 0 4px' }, 'Callback requests' + (open.length ? ' (' + open.length + ')' : '')),
-      h('p', { class: 'muted', style: 'margin:0' }, 'People who found you on ProviderPulse and asked you to call them. Only a name, number and time of day; requests are deleted after 90 days.')));
+    h('div', { class: 'card-h' }, h('h2', {}, 'Callback requests' + (open.length ? ' (' + open.length + ')' : ''))),
+    h('p', { class: 'muted small pad', style: 'padding-top:0' }, 'People who found you on ProviderPulse and asked you to call them. Only a name, number and time of day; requests are deleted after 90 days.'));
   if (S.callbacksFailed) card.appendChild(h('p', { class: 'muted pad' }, 'Could not load callback requests. Use Refresh to try again.'));
   else if (!open.length) card.appendChild(h('p', { class: 'muted pad' }, 'No callback requests waiting.'));
   var many = (S.npis || []).length > 0;
@@ -397,10 +396,57 @@ function nextStepsCard() {
 /* ======================================================================== */
 /*  OVERVIEW                                                                */
 /* ======================================================================== */
+// Why a listing is held, in plain words (UX plan 0.4). Registration holds a
+// listing only for an OIG name and state match (auth-register-provider); an
+// added NPI can also wait for the registry name check (provider-npis).
+function reviewBanner(p) {
+  if (p.review_status === 'blocked') return h('div', { class: 'banner warn' }, h('b', {}, 'Your listing is not shown to patients. '),
+    'It did not pass our verification review. Your account and saved details are kept.');
+  if (p.review_status !== 'pending') return null;
+  var oig = /OIG/i.test(p.review_reason || '');
+  return h('div', { class: 'banner warn' },
+    h('b', {}, 'Your listing is in a short review before patients can see it. '),
+    oig ? 'Your name and state match at least one record on the federal exclusion list (HHS OIG). Shared names are common, so a person checks that the record is not you. '
+        : 'A person checks the details against the federal registry. ',
+    'There is nothing you need to send. Once it is cleared, your listing appears to patients automatically; you can finish setting it up now.');
+}
+
+// Your listing as patients see it (UX plan 0.3): the same name, badges and
+// main action the patient app's card shows (patient.js badgesFor and
+// bookLabel), from the profile alone, with what is missing beside it.
+function patientViewCard() {
+  var p = S.profile || {};
+  var live = p.review_status === 'clear' || !p.review_status;
+  var badges = [];
+  if (live) badges.push(h('span', { class: 'badge verified' }, '✓ Verified listing'));
+  badges.push((S.insurance || []).length ? h('span', { class: 'badge good' }, 'Takes ' + S.insurance.length + ' plan' + (S.insurance.length === 1 ? '' : 's') + ' (shown as "Takes your plan" to matching patients)')
+    : h('span', { class: 'badge unknown' }, 'Insurance not confirmed'));
+  if (p.accepting_new_patients === true) badges.push(h('span', { class: 'badge good' }, 'Accepting new patients'));
+  else if (p.accepting_new_patients === false) badges.push(h('span', { class: 'badge unknown' }, 'Not taking new patients'));
+  if (p.telehealth === true) badges.push(h('span', { class: 'badge tele' }, 'Telehealth'));
+  var addr = [p.address_line, [p.city, p.state].filter(Boolean).join(', '), p.zip].filter(Boolean).join(' · ');
+  var missing = strength().items.filter(function (i) { return !i[1]; }).slice(0, 3);
+  return h('div', { class: 'card' },
+    h('div', { class: 'card-h' }, h('h2', {}, 'How patients see you'), h('a', { href: '#/listing' }, 'Edit listing →')),
+    h('div', { class: 'pad' },
+      live ? null : h('p', { class: 'muted small', style: 'margin-top:0' }, 'Not visible yet: patients see this once the review clears.'),
+      h('div', { style: 'border:1px solid var(--pp-border, #e5e7eb);border-radius:8px;padding:12px' },
+        h('b', {}, listingName()), p.taxonomy_desc ? h('span', { class: 'muted' }, ' · ' + p.taxonomy_desc) : null,
+        addr ? h('div', { class: 'muted small' }, addr) : null,
+        h('div', { class: 'badges' }, badges),
+        h('div', { class: 'row-acts', style: 'margin-top:10px' },
+          h('span', { class: 'btn primary sm', 'aria-hidden': 'true' }, 'Ask them to call you'),
+          p.phone ? h('span', { class: 'btn sm', 'aria-hidden': 'true' }, 'Call') : null)),
+      missing.length ? h('div', { style: 'margin-top:10px' }, h('p', { class: 'small', style: 'margin:0 0 4px' }, h('b', {}, 'Would make your card stronger:')),
+        h('ul', { class: 'small', style: 'margin:0;padding-left:18px' }, missing.map(function (i) { return h('li', {}, h('a', { href: i[3] }, i[0])); })))
+        : h('p', { class: 'small', style: 'margin:10px 0 0' }, 'Your card shows everything patients filter on.')));
+}
+
 VIEWS.overview = function () {
   var p = S.profile || {};
   var st = strength();
   var news = newRequests(), ups = upcoming();
+  var newCalls = (S.callbacks || []).filter(function (c) { return c.status === 'new'; }).length;
   var hour = new Date().getHours();
   var hello = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 
@@ -411,21 +457,21 @@ VIEWS.overview = function () {
         p.npi_verified ? h('span', { class: 'chip ok' }, 'NPI verified') : null,
         p.review_status === 'pending' ? h('span', { class: 'chip warn' }, 'Listing under review') : null)),
     nextStepsCard(),
-    p.review_status === 'pending' ? h('div', { class: 'banner warn' },
-      'Your listing is held for a short verification review before patients can see it. You can finish setting it up meanwhile.') : null,
+    reviewBanner(p),
     h('div', { class: 'stats' },
-      stat(String(news.length), 'New requests', news.length ? 'Waiting on you' : 'All caught up', '#/appointments', news.length ? 'hot' : ''),
+      stat(String(news.length + newCalls), 'New requests', newCalls ? newCalls + ' to call back' : news.length ? 'Waiting on you' : 'All caught up', '#/appointments', news.length + newCalls ? 'hot' : ''),
       stat(String(ups.length), 'Upcoming visits', 'Confirmed', '#/appointments/upcoming'),
       stat(st.pct + '%', 'Listing strength', st.pct === 100 ? 'Complete' : (st.items.length - st.items.filter(function (i) { return i[1]; }).length) + ' to finish', '#/listing'),
       stat(demandTotal == null ? '—' : demandTotal.toLocaleString(), 'Patient searches', 'In ' + (p.zip || 'your ZIP') + ', last 90 days', '#/competition')));
 
   var grid = h('div', { class: 'grid2' });
   view.appendChild(grid);
+  grid.appendChild(patientViewCard());
 
   // requests
   var reqCard = h('div', { class: 'card' },
     h('div', { class: 'card-h' }, h('h2', {}, 'New appointment requests'), h('a', { href: '#/appointments' }, 'View all →')));
-  if (!news.length) reqCard.appendChild(h('p', { class: 'muted pad' }, 'No new requests. Patients can request a time from your card once your listing is live.'));
+  if (!news.length) reqCard.appendChild(h('p', { class: 'muted pad' }, 'No new requests. Once your listing is live, patients can ask you to call them, and signed-in patients can request a time.'));
   news.slice(0, 3).forEach(function (a) { reqCard.appendChild(apptRow(a, true)); });
   grid.appendChild(reqCard);
 
@@ -471,8 +517,40 @@ var VERDICT_WORDS = {
   likely_accurate: ['Looks current', 'ok'], likely_stale: ['May look out of date', 'warn'],
   likely_inactive: ['Looks inactive', 'bad'], unverifiable: ['Not enough to confirm it', 'warn'], excluded: ['Excluded', 'bad']
 };
+// The last result is kept in this browser (per NPI) and shown without a new
+// call; the check runs by itself when there is none or it is over 30 days old
+// (UX plan 0.6), once per visit, never in the demo.
+var CHECK_RESULT_KEY = 'pp.portal.selfcheck.result';
+var CHECK_MAX_AGE_DAYS = 30;
+function savedCheck() {
+  try { var m = JSON.parse(localStorage.getItem(CHECK_RESULT_KEY) || '{}'); return m[(S.profile || {}).npi || 'demo'] || null; } catch (e) { return null; }
+}
+function saveCheck(d) {
+  try { var m = JSON.parse(localStorage.getItem(CHECK_RESULT_KEY) || '{}');
+    m[(S.profile || {}).npi || 'demo'] = { on: new Date().toISOString().slice(0, 10), verdict: d.verdict, confidence: d.confidence,
+      address_checked: d.address_checked || null, fixes: d.fixes || [], signals: d.signals || [] };
+    localStorage.setItem(CHECK_RESULT_KEY, JSON.stringify(m)); } catch (e) {}
+}
+function checkIsStale(c) { return !c || !c.on || (Date.now() - new Date(c.on + 'T00:00:00Z').getTime()) > CHECK_MAX_AGE_DAYS * 86400000; }
 function selfCheckCard() {
   var body = h('div', { class: 'pad' });
+  function show(d, on) {
+    clear(body);
+    var v = VERDICT_WORDS[d.verdict] || [d.verdict, 'warn'];
+    body.appendChild(h('div', { class: 'sc-head' }, h('span', { class: 'chip ' + v[1] }, v[0]),
+      h('span', { class: 'muted small' }, 'Confidence ' + Math.round(d.confidence * 100) + '%' + (d.address_checked ? ' · address checked against Medicare ' + d.address_checked : '') + (on ? ' · checked ' + on : ''))));
+    if (d.fixes && d.fixes.length) body.appendChild(h('div', {}, h('h3', { class: 'sc-h' }, 'What to fix'),
+      h('ul', { class: 'sc-fixes' }, d.fixes.map(function (f) {
+        return h('li', {}, f.text, f.link ? h('span', {}, ' ', h('a', { href: f.link, target: '_blank', rel: 'noopener' }, 'Update it at NPPES'),
+          h('span', { class: 'muted small' }, ' (insurer directories copy NPPES, so this fixes them too)')) : null);
+      }))));
+    else body.appendChild(h('p', { class: 'small' }, 'Nothing for you to fix.'));
+    body.appendChild(h('details', { class: 'sc-all' }, h('summary', {}, 'All findings'),
+      h('ul', {}, (d.signals || []).map(function (s) {
+        return h('li', { class: 'sc-' + s.direction }, h('b', {}, s.direction === 'positive' ? '✓ ' : s.direction === 'negative' ? '! ' : '· '), s.detail);
+      }))));
+    body.appendChild(h('button', { class: 'btn ghost', type: 'button', onclick: run }, 'Run again'));
+  }
   function idle() {
     clear(body);
     body.appendChild(h('p', { class: 'muted small' }, 'See your listing the way a directory accuracy audit does: the federal registry, Medicare activity, your saved locations and patient reports, and what to fix.'));
@@ -483,26 +561,18 @@ function selfCheckCard() {
     body.appendChild(h('p', { class: 'muted small' }, 'Checking NPPES, Medicare and your locations… this takes up to 20 seconds.'));
     api('/listing-self-check', { timeout: 24000 }).then(function (d) {
       clear(body);
-      var first = !checkedOn(); rememberCheck();
+      var first = !checkedOn(); rememberCheck(); saveCheck(d);
       if (first) { var ns = document.querySelector('.next-steps'); if (ns) ns.replaceWith(nextStepsCard()); }
-      var v = VERDICT_WORDS[d.verdict] || [d.verdict, 'warn'];
-      body.appendChild(h('div', { class: 'sc-head' }, h('span', { class: 'chip ' + v[1] }, v[0]),
-        h('span', { class: 'muted small' }, 'Confidence ' + Math.round(d.confidence * 100) + '%' + (d.address_checked ? ' · checked ' + d.address_checked : ''))));
-      if (d.fixes && d.fixes.length) body.appendChild(h('div', {}, h('h3', { class: 'sc-h' }, 'What to fix'),
-        h('ul', { class: 'sc-fixes' }, d.fixes.map(function (f) { return h('li', {}, f.text); }))));
-      else body.appendChild(h('p', { class: 'small' }, 'Nothing for you to fix.'));
-      body.appendChild(h('details', { class: 'sc-all' }, h('summary', {}, 'All findings'),
-        h('ul', {}, (d.signals || []).map(function (s) {
-          return h('li', { class: 'sc-' + s.direction }, h('b', {}, s.direction === 'positive' ? '✓ ' : s.direction === 'negative' ? '! ' : '· '), s.detail);
-        }))));
-      body.appendChild(h('button', { class: 'btn ghost', type: 'button', onclick: run }, 'Run again'));
+      show(d, null);
     }).catch(function (e) {
       clear(body);
       body.appendChild(h('p', { class: 'muted small' }, (e && e.message) || 'The check did not finish.'));
       body.appendChild(h('button', { class: 'btn', type: 'button', onclick: run }, 'Try again'));
     });
   }
-  idle();
+  var saved = savedCheck();
+  if (saved) show(saved, saved.on); else idle();
+  if (!S.demo && !S.autoChecked && checkIsStale(saved) && /^\d{10}$/.test(String((S.profile || {}).npi || ''))) { S.autoChecked = true; run(); }
   return h('div', { class: 'card fp' }, h('div', { class: 'card-h' }, h('h2', {}, 'Listing accuracy check')), body);
 }
 

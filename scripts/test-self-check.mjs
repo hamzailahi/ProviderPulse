@@ -3,6 +3,8 @@
 // profile (never the request), nothing is written, and the fixes match the
 // signals. Fake network. Run: node scripts/test-self-check.mjs
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+const src = readFileSync(new URL('../v2/netlify/functions/listing-self-check.js', import.meta.url), 'utf8');
 
 const require = createRequire(import.meta.url);
 let pass = 0, fail = 0;
@@ -66,6 +68,9 @@ const r2 = await run();
 ok(r2.body.fixes.some(f => f.signal === 'claimed_listing'), 'a location elsewhere: told to add this address');
 ok(r2.body.fixes.some(f => f.signal === 'medicare_activity'), 'old Medicare claims: explained');
 ok(r2.body.confidence < r.body.confidence, 'a worse listing scores lower');
+ok([...r.body.fixes, ...r2.body.fixes].every(f => ['address_agreement', 'nppes_status'].includes(f.signal) ? f.link === 'https://nppes.cms.hhs.gov/' : !('link' in f)),
+  'only fixes NPPES must make carry the NPPES link');
+ok(src.includes("address_agreement: true, nppes_status: true"), 'the address and status fixes point to NPPES');
 
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

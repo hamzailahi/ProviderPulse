@@ -453,8 +453,20 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   (`accountRole`), see and touch only that account's rows, and a read deletes
   that account's requests older than 90 days (`RETAIN_DAYS`). The portal's
   Appointments page shows them first (`callbacksCard` in `portal.js`; new ones
-  count in the sidebar badge; a failed load says so). No email or SMS notice
-  yet (no mail vendor).
+  count in the sidebar badge and the Overview's New requests; a failed load
+  says so). No email or SMS notice yet (no mail vendor). The same pass
+  (2026-12-14, UX plan 0.3 to 0.6 and 0.9) added to `portal.js`:
+  `reviewBanner` (why a listing is pending or blocked, in words; the own
+  listing is held only for an OIG name and state match), `patientViewCard`
+  (the patient card's badges and main action from the profile, plus the top 3
+  missing `strength()` items), and a self-check that keeps its last result
+  per NPI (`pp.portal.selfcheck.result`) and runs itself once per visit when
+  none exists or it is over 30 days old (`CHECK_MAX_AGE_DAYS`; never in the
+  demo); `listing-self-check.js` marks NPPES-only fixes (`NPPES_FIXES`:
+  address disagreement, deactivated NPI) with `link: NPPES_LINK`. In
+  `patient.js`, a "Free or low-cost care" door tile (`pickLowCost`: primary
+  care with the Low-cost filter on); every other tile pick turns that filter
+  off.
 - **listing-report.js** (2026-10-25): public. `POST {npi, issue}` with
   `issue` from `ISSUES` (closed, moved, wrong_phone, wrong_specialty,
   not_accepting, other) inserts one `listing_reports` row (migration 041)
@@ -2347,7 +2359,7 @@ node scripts/test-azure-geocode.mjs       # 12: Azure Maps acceptance (rooftop o
 node scripts/test-e2sfca.mjs              # 18: multi-mode (car and no-car groups, supply shared in full, walking and slowdown); E2SFCA access: Gaussian weight, supply conserved, past the catchment gets nothing, no road link is unknown, the crude ratio's widening rule
 node scripts/test-fax-via-org.mjs         # 8: fax via organization: Medicare reassignment AND the same address, ambiguous faxes skipped
 node scripts/test-provider-npis.mjs       # 39: one account, many NPIs: the registry and OIG checks, live only when the registry's person is the account's, caller never sets npi/review_status/account_id, own rows only, published once cleared, bookable through the account, registration refuses an added NPI, admin reject removes an added NPI (logged, claimable again) while approve publishes and an account's own NPI is still only blocked
-node scripts/test-self-check.mjs          # 15: a provider's own listing check: providers only, their own NPI whatever the request says, nothing written, fixes match the signals
+node scripts/test-self-check.mjs          # 17: a provider's own listing check: providers only, their own NPI whatever the request says, nothing written, fixes match the signals
 node scripts/test-demand-stats.mjs        # 18: search demand stats: groups under 5 have no count, the total is withheld when it would reveal one, word-boundary filter, failures never zero
 node scripts/test-cms-provider.mjs        # 12: Medicare clinician lookup: only a 2xx with results counts, CMS errors never cached, confirmed empty cached, CMS field names
 node scripts/test-provider-locations.mjs  # 16: practice locations: a listing required (never user_metadata), verified and provider_id never written, first site primary, own rows only

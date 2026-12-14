@@ -1271,11 +1271,15 @@ function startEl() {
     'Heart / cardiology', 'Orthopedics & sports injury', "Women's health / OB-GYN"];
   return h('div', { class: 'start' },
     h('h2', {}, name ? 'Hi ' + name + ', what kind of care do you need?' : 'What kind of care do you need?'),
-    h('p', {}, 'Pick a kind of care, or describe what you need in your own words. We show every match within your distance, with verified practices you can request an appointment from.'),
+    h('p', {}, 'Pick a kind of care, or describe what you need in your own words. We show every match within your distance; verified practices can also call you back.'),
     h('div', { class: 'tiles doors' }, DOOR_NAMES.map(function (d) {
       return h('button', { class: 'tile door', type: 'button', onclick: function () { pickDoor(d); } },
         h('span', { class: 'tile-name' }, d), h('span', { class: 'tile-sub' }, DOOR_BLURB[d] || ''));
-    })),
+    }).concat([
+      // UX plan 0.9: low-cost care was reachable only by typing "free clinic".
+      h('button', { class: 'tile door', type: 'button', onclick: pickLowCost },
+        h('span', { class: 'tile-name' }, 'Free or low-cost care'), h('span', { class: 'tile-sub' }, 'Community health centers, rural clinics, health departments'))
+    ])),
     h('h3', { class: 'start-sub' }, 'Or go straight to a doctor'),
     h('div', { class: 'spec-chips' }, picks.map(function (label) {
       var i = -1;
@@ -1286,10 +1290,11 @@ function startEl() {
       h('button', { class: 'spec-chip more-specs', type: 'button', onclick: function () { location.hash = '#/specialties'; } }, 'All ' + SPECIALTIES.length + ' specialties →')));
 }
 
-function pickSpecialty(i, keepRelated) {
+function pickSpecialty(i, keepRelated, lowcost) {
   var sp = SPECIALTIES[i];
   if (!sp) return;
   var s = state.search;
+  s.filters.lowcost = !!lowcost;
   s.text = sp[0]; s.label = sp[0]; s.terms = sp[1].split(','); s.door = null; s.procedure = null; s.suggested = {};
   if (!keepRelated) s.related = null;
   if (findEls) findEls.what.value = sp[0];
@@ -1308,9 +1313,16 @@ function searchWhenPlaced() {
     runProviderSearch();
   });
 }
+// The same search a typed "free clinic" runs (LOWCOST_HINT): primary care
+// with the Low-cost clinics filter on.
+function pickLowCost() {
+  for (var k = 0; k < SPECIALTIES.length; k++) if (SPECIALTIES[k][0] === 'Primary care / family doctor') { pickSpecialty(k, false, true); return; }
+}
+
 function pickDoor(door, keepRelated) {
   if (door === DOOR_DOCTORS) { location.hash = '#/specialties'; return; }
   var s = state.search;
+  s.filters.lowcost = false;
   s.text = door; s.label = door; s.terms = [door]; s.door = door; s.procedure = null; s.suggested = {};
   if (!keepRelated) s.related = null;
   if (findEls) findEls.what.value = door;

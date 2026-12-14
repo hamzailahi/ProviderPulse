@@ -30,6 +30,11 @@ const WORK_MS = 15000;
 
 // What a provider can do about a signal, in their words. Signals not listed
 // here are things they cannot change (an exclusion check, CMS's files).
+// Fixes that only NPPES itself can make carry NPPES_LINK: insurers' directories
+// and most other sites copy NPPES, so fixing it there fixes them all
+// (UX plan 0.5, 2026-12-14).
+const NPPES_LINK = 'https://nppes.cms.hhs.gov/';
+const NPPES_FIXES = { address_agreement: true, nppes_status: true };
 const FIXES = {
   claimed_listing: {
     claimed_other_address: 'None of your saved locations matches this address. Add it under Locations, or correct the address in My listing.',
@@ -52,6 +57,8 @@ const FIXES = {
     details_wrong: 'Patients reported a wrong phone or detail. Check your phone number and specialty in My listing.'
   }
 };
+
+exports.NPPES_LINK = NPPES_LINK;
 
 exports.handler = async (event) => {
   if (event.httpMethod === 'OPTIONS') return { statusCode: 200, headers: CORS, body: '' };
@@ -83,7 +90,7 @@ exports.handler = async (event) => {
     const fixes = [];
     for (const s of f.signals) {
       const fix = FIXES[s.name] && FIXES[s.name][s.value];
-      if (fix && s.direction === 'negative') fixes.push({ signal: s.name, text: fix });
+      if (fix && s.direction === 'negative') fixes.push(NPPES_FIXES[s.name] ? { signal: s.name, text: fix, link: NPPES_LINK } : { signal: s.name, text: fix });
     }
     // Old or missing Medicare claims show up as the medicare_activity signal's value.
     const act = f.signals.find(s => s.name === 'medicare_activity');
