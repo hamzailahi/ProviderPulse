@@ -1,20 +1,20 @@
-## NPPES refresh, 2026-12-03
-
-- Source: NPPES_Data_Dissemination_111626_112226_Weekly_V2.zip
-- Records read: 31,024
-- Added: 1,005 organizations, 3,441 clinicians, 6,447 secondary sites
-- Updated: 832 organizations, 4,164 clinicians (name 733, address 3,560, phone 2,874, taxonomy 1,553); unchanged 20,795
-- Removed (deactivated): 470 NPIs from every directory table; 311 other deactivations were not listed
-- Geocoded: 14,459 addresses: 11,851 Census exact, 503 Census same address written another way, 0 Google street level, 2,105 unplaced (stored without coordinates, not drawn); Census only (Google is off), so 2,105 addresses without an exact Census match were left unplaced
-- Held back for a geocoder outage: 0 (looked up again next run)
-- Skipped: 6 with no practice address, 0 whose entity type changed
-## NPPES refresh, 2026-12-03
+## NPPES refresh, 2026-12-10
 
 - Source: NPPES_Data_Dissemination_112326_112926_Weekly_V2.zip
 - Records read: 56,074
-- Added: 1,786 organizations, 5,916 clinicians, 4,356 secondary sites
-- Updated: 1,223 organizations, 5,581 clinicians (name 1,025, address 4,819, phone 3,918, taxonomy 2,162); unchanged 40,873
-- Removed (deactivated): 688 NPIs from every directory table; 5 other deactivations were not listed
-- Geocoded: 8,571 addresses: 7,123 Census exact, 249 Census same address written another way, 0 Google street level, 1,199 unplaced (stored without coordinates, not drawn); Census only (Google is off), so 1,199 addresses without an exact Census match were left unplaced
+- Added: 752 organizations, 2,308 clinicians, 4,356 secondary sites
+- Updated: 630 organizations, 2,909 clinicians (name 496, address 2,573, phone 2,037, taxonomy 1,104); unchanged 48,780
+- Removed (deactivated): 520 NPIs from every directory table; 173 other deactivations were not listed
+- Geocoded: 9,987 addresses: 8,198 Census exact, 317 Census same address written another way, 0 Google street level, 1,472 unplaced (stored without coordinates, not drawn); Census only (Google is off), so 1,472 addresses without an exact Census match were left unplaced
+- Held back for a geocoder outage: 0 (looked up again next run)
+- Skipped: 2 with no practice address, 0 whose entity type changed
+## NPPES refresh, 2026-12-10
+
+- Source: NPPES_Data_Dissemination_113026_120626_Weekly_V2.zip
+- Records read: 31,572
+- Added: 2,534 organizations, 9,501 clinicians, 6,255 secondary sites
+- Updated: 2,022 organizations, 9,355 clinicians (name 1,672, address 8,084, phone 6,593, taxonomy 3,614); unchanged 7,348
+- Removed (deactivated): 805 NPIs from every directory table; 5 other deactivations were not listed
+- Geocoded: 16,684 addresses: 13,969 Census exact, 487 Census same address written another way, 0 Google street level, 2,228 unplaced (stored without coordinates, not drawn); Census only (Google is off), so 2,228 addresses without an exact Census match were left unplaced
 - Held back for a geocoder outage: 0 (looked up again next run)
 - Skipped: 2 with no practice address, 0 whose entity type changed
