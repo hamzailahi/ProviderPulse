@@ -474,6 +474,28 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   `patient.js`, a "Free or low-cost care" door tile (`pickLowCost`: primary
   care with the Low-cost filter on); every other tile pick turns that filter
   off.
+  **Portal Phase 1** (2026-12-14, UX plan 1.1, 1.2, 1.6 to 1.9): the
+  Market nav item is now `#/market` in the portal (`VIEWS.market`: one card
+  from `market-score?zip&specialty&npi`, 24s client wait over its 20s
+  ceiling, cached unless it failed; a listed specialty the model does not
+  score shows the headline specialty and says so; `market-model.js` is loaded
+  for `evidenceText`; `/dashboard` is the second step). `specDemand` /
+  `specDemandLine` read the provider's specialty out of the ZIP's
+  `demand-stats` answer: a count, "hidden" for a suppressed group, or none.
+  **ZIP only**: summing nearby ZIPs would let two overlapping areas be
+  subtracted to expose a group under 5, so do not add an area mode to
+  `demand-stats` without re-deriving the rule. `nextStepsCard` has five steps
+  (email, always done since sign-in needs it; listing; insurance; accuracy
+  check; seen Market, localStorage `pp.portal.seenMarket`) and returns null
+  once all are done. `keyFields` / `keyMeter` (accepting, insurance,
+  telehealth). `listingStrength(p, ins, locs)` scores any listing (`locs`
+  null for an added NPI: no pin item); My NPIs opens with an all-listings
+  table (last check is own NPI only: `listing-self-check` reads the
+  account's own listing). Competition: `vsCard` (counts at 5, 10, 25 miles
+  from `loadCompetition(25)`, "at least" when failed or capped; Medicare
+  share from `loadFootprint` / `footprintShare`, shared with the Overview
+  footprint card) and `downloadCompetition` (CSV of public fields; `csvCell`
+  guards formula cells).
 - **listing-report.js** (2026-10-25): public. `POST {npi, issue}` with
   `issue` from `ISSUES` (closed, moved, wrong_phone, wrong_specialty,
   not_accepting, other) inserts one `listing_reports` row (migration 041)
@@ -2377,6 +2399,7 @@ node scripts/test-appointment-briefing.mjs # 15: briefings only once confirmed, 
 node scripts/test-gates-and-reports.mjs   # 37: document endpoints closed unless exactly "true" (list and delete stay open), the audit report escapes every value, the ZIP backfill queue
 node scripts/test-account-role.mjs        # 31: roles come from the database: a provider_profiles or patient_profiles row decides, edited user_metadata gets nothing, a failed lookup is 503, the appointment side follows the row, no function reads user_metadata.role
 node scripts/test-callback-request.mjs    # 31: callback requests: only name, phone, time and the resolved owner written (no health detail, no caller address), cleared listings only, honeypot and throttle, owner-only read and update, 90-day purge, failures never ok
+node scripts/test-portal-phase1.mjs       # 19: portal Phase 1: specialty searches are a count only over the threshold (hidden otherwise, ZIP only), the three key fields, an added NPI has no pin item, Medicare share summed and never over 100%, CSV quoting and formula guard, Market inside the portal, the five-step checklist
 node scripts/test-data-dates.mjs          # 44: the Data as of panel: the dates file is valid, the writer keeps dates only and skips an unchanged release, the commit script on a throwaway git remote (pushes after another job's commit, no [skip netlify], nothing for an unchanged release), every source has a job, every page loads the panel
 node scripts/test-listing-report.mjs      # 14: report a wrong listing: only npi, issue and source written, bad input refused, repeats throttled, failures never ok
 node scripts/test-nppes-refresh.mjs       # 66: a Medicare-addressed clinician keeps the shown address while NPPES changes update only the stored copy; weekly NPPES refresh: file and API records, deactivation vs reactivation, add/update/remove plan, coordinates kept or cleared, limits, week selection and gaps, Census exact (or the same address written another way, one-word differences only) then Google street level only, an outage is not unplaced, end to end on a fake database, a rerun writes nothing

@@ -444,3 +444,14 @@ a:hover { color: var(--pp-text); }
 .nl-act { padding: 6px 10px; border: 1px solid var(--pp-teal, #0F766E); color: var(--pp-teal-strong, #115E59); background: #fff; border-radius: 8px; font-size: 13px; cursor: pointer; }
 .nl-input:focus-visible, .nl-state:focus-visible, .nl-go:focus-visible, .nl-act:focus-visible { outline: 3px solid var(--pp-teal, #0F766E); outline-offset: 2px; }
 @media (max-width: 640px) { .nl-input, .nl-state { font-size: 16px; } }
+
+/* Market page (UX plan 1.1) and the search-filter meter (1.7), 2026-12-14. */
+.mk-top { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 8px; }
+.mk-score b { font-size: 40px; line-height: 1; font-family: var(--pp-font-serif, 'Source Serif 4', Georgia, serif); }
+.mk-score span { color: var(--pp-muted, #64748b); }
+.mk-reasons { margin: 8px 0; padding-left: 20px; }
+.mk-reasons li { margin: 4px 0; }
+.key-meter .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.key-meter a.chip { text-decoration: none; }
+.npi-table td, .npi-table th { white-space: nowrap; }
+.npi-table td:first-child { white-space: normal; }

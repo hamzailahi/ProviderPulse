@@ -210,7 +210,7 @@ function paintNav(active) {
   clear(nav);
   NAV.forEach(function (n) {
     var count = n[0] === 'appointments' ? newRequests().length + (S.callbacks || []).filter(function (c) { return c.status === 'new'; }).length : 0;
-    var href = n[0] === 'market' ? '/dashboard' : '#/' + n[0];
+    var href = '#/' + n[0];
     nav.appendChild(h('a', { href: href, class: 'nav-item' + (active === n[0] ? ' on' : ''), 'aria-current': active === n[0] ? 'page' : null },
       h('span', { class: 'ni', 'aria-hidden': 'true' }, icon(n[0])), h('span', { class: 'nl' }, n[1]),
       count ? h('span', { class: 'nbadge', 'aria-label': count + ' new' }, String(count)) : null));
@@ -220,7 +220,7 @@ function paintNav(active) {
 
 function route() {
   var r = (location.hash || '').replace(/^#\/?/, '').split('/')[0];
-  return NAV.some(function (n) { return n[0] === r; }) && r !== 'market' ? r : 'overview';
+  return NAV.some(function (n) { return n[0] === r; }) ? r : 'overview';
 }
 
 var VIEWS = {};
@@ -328,21 +328,45 @@ function loadDemand() {
 /* ---------- listing strength ---------------------------------------------- */
 // Each item is something the patient search actually uses. Items point at the
 // section of My listing (or Locations) that fixes them.
-function strength() {
-  var p = S.profile || {};
+function strength() { return listingStrength(S.profile || {}, S.insurance || [], S.locations || []); }
+// Any listing: the account's own (with its practice locations) or an added
+// NPI (locs null: placed at its registry address, so the pin item is left out).
+function listingStrength(p, ins, locs) {
   var hours = p.office_hours && Object.keys(p.office_hours).length;
-  var pinned = (S.locations || []).some(function (l) { return l.latitude && l.longitude; });
+  var pinned = (locs || []).some(function (l) { return l.latitude && l.longitude; });
   var items = [
     ['Accepting new patients is set', p.accepting_new_patients === true || p.accepting_new_patients === false, 'Patients filter on this. Unset reads as unknown.', '#/listing/availability'],
-    ['Insurance plans listed', S.insurance.length > 0, 'Powers the "Takes my insurance" filter and badge.', '#/listing/insurance'],
+    ['Insurance plans listed', ins.length > 0, 'Powers the "Takes my insurance" filter and badge.', '#/listing/insurance'],
     ['Office hours', !!hours, 'Shown on your card in search results.', '#/listing/hours'],
     ['Telehealth is set', p.telehealth === true || p.telehealth === false, 'Patients can filter for telehealth.', '#/listing/availability'],
     ['Phone number', !!p.phone, 'Lets patients call from your card.', '#/listing/about'],
     ['About your practice', String(p.bio || '').trim().length >= 40, 'A few sentences shown on your details page.', '#/listing/about'],
     ['Pinned on the map', pinned, 'Without a geocoded location you cannot appear in distance search.', '#/locations']
   ];
+  if (locs === null) items.pop();
   var done = items.filter(function (i) { return i[1]; }).length;
   return { items: items, pct: Math.round(done / items.length * 100) };
+}
+
+// The three fields that change patient results most (UX plan 1.7): each is a
+// search filter, and an unset one reads as unknown, so the listing drops out
+// of that filtered search.
+function keyFields(p, ins) {
+  p = p || S.profile || {}; ins = ins || S.insurance || [];
+  return [
+    ['Accepting new patients', p.accepting_new_patients === true || p.accepting_new_patients === false, '#/listing/availability'],
+    ['Insurance plans', ins.length > 0, '#/listing/insurance'],
+    ['Telehealth', p.telehealth === true || p.telehealth === false, '#/listing/availability']
+  ];
+}
+function keyMeter() {
+  var k = keyFields(), done = k.filter(function (x) { return x[1]; }).length;
+  return h('div', { class: 'key-meter' },
+    h('p', { class: 'small', style: 'margin:0 0 6px' }, h('b', {}, 'Search filters: ' + done + ' of 3 set. '),
+      done === 3 ? 'Patients who filter on these can find you.' : 'Patients who filter on an unset one do not see you.'),
+    h('div', { class: 'chips' }, k.map(function (x) {
+      return x[1] ? h('span', { class: 'chip ok' }, '✓ ' + x[0]) : h('a', { class: 'chip warn', href: x[2] }, 'Set ' + x[0].toLowerCase());
+    })));
 }
 
 // Next steps (2026-10-30, the design system's Overview): four things that
@@ -363,13 +387,17 @@ function nextStepsCard() {
     ['Complete your listing', st.pct === 100, st.pct === 100 ? 'Every detail patients filter on is set.' : st.pct + '% done. Hours, phone and a short bio help most.', '#/listing', 'Finish listing'],
     ['Add insurance', S.insurance.length > 0, S.insurance.length ? S.insurance.length + ' plan' + (S.insurance.length === 1 ? '' : 's') + ' listed. Patients see these.' : 'Powers the "Takes my insurance" filter.', '#/listing/insurance', 'Add plans'],
     ['Run the accuracy check', !!checkedOn(), checkedOn() ? 'Last run ' + checkedOn() + '.' : 'Compares your listing to the NPPES registry and Medicare.', '#selfcheck', 'Run check'],
-    ['Add other NPIs', (S.npis || []).length > 0, (S.npis || []).length ? (S.npis || []).length + ' more listed on this account.' : 'Group or facility NPIs you also practise under.', '#/npis', 'Add NPI']
+    ['See your market', seenMarket(), seenMarket() ? 'Seen. Open Market any time for the latest score.' : 'Your area\'s opportunity score for your specialty, in one card.', '#/market', 'See market']
   ];
-  var done = steps.filter(function (x) { return x[1]; }).length, first = true;
+  // Signing in needs a confirmed email, so that step is done for anyone here.
+  steps.unshift(['Verify your email', true, 'Confirmed when you first signed in.', '', '']);
+  var done = steps.filter(function (x) { return x[1]; }).length, first = true, N = steps.length;
+  // The checklist stays until every step is done (UX plan 1.8), then goes away.
+  if (done === N) return null;
   var C = 188.5, NS = 'http://www.w3.org/2000/svg';
   var ring = document.createElementNS(NS, 'svg');
   ring.setAttribute('width', 72); ring.setAttribute('height', 72); ring.setAttribute('viewBox', '0 0 72 72'); ring.setAttribute('aria-hidden', 'true');
-  [['#E3F3F1', 0], ['#0F766E', C * (1 - done / 4)]].forEach(function (c, i) {
+  [['#E3F3F1', 0], ['#0F766E', C * (1 - done / N)]].forEach(function (c, i) {
     var el = document.createElementNS(NS, 'circle');
     el.setAttribute('cx', 36); el.setAttribute('cy', 36); el.setAttribute('r', 30); el.setAttribute('fill', 'none');
     el.setAttribute('stroke', c[0]); el.setAttribute('stroke-width', 8);
@@ -377,9 +405,9 @@ function nextStepsCard() {
     ring.appendChild(el);
   });
   return h('section', { class: 'card next-steps', 'aria-labelledby': 'ns-h' },
-    h('div', { class: 'ns-ring' }, h('div', { class: 'ring' }, ring, h('span', { class: 'ring-n' }, done + '/4')),
+    h('div', { class: 'ns-ring' }, h('div', { class: 'ring' }, ring, h('span', { class: 'ring-n' }, done + '/' + N)),
       h('div', {}, h('h2', { id: 'ns-h' }, 'Next steps'),
-        h('p', { class: 'muted small' }, done === 4 ? 'All set. Your listing is complete.' : done + ' of 4 done. A complete listing helps patients reach the right place.'))),
+        h('p', { class: 'muted small' }, done + ' of ' + N + ' done. This list stays here until every step is done.'))),
     h('ol', { class: 'ns-list' }, steps.map(function (x) {
       var isNext = !x[1] && first; if (isNext) first = false;
       return h('li', { class: 'ns-step' + (isNext ? ' next' : '') + (x[1] ? ' done' : '') },
@@ -479,6 +507,7 @@ VIEWS.overview = function () {
   var sCard = h('div', { class: 'card' },
     h('div', { class: 'card-h' }, h('h2', {}, 'Listing strength'), h('span', { class: 'pct' }, st.pct + '%')),
     h('div', { class: 'bar' }, h('i', { style: 'width:' + st.pct + '%' })),
+    h('div', { class: 'pad', style: 'padding-bottom:0' }, keyMeter()),
     h('ul', { class: 'checklist' }, st.items.map(function (i) {
       return h('li', { class: i[1] ? 'done' : '' },
         h('span', { class: 'tick', 'aria-hidden': 'true' }, i[1] ? '✓' : ''),
@@ -588,6 +617,15 @@ function footprintCard() {
     h('a', { href: '/dashboard' }, 'Market dashboard →')), body);
   if (!/^\d{10}$/.test(String(p.npi || ''))) { clear(body); body.appendChild(h('p', { class: 'muted small' }, 'Your NPI is not on this listing yet.')); return card; }
   var npi = String(p.npi);
+  loadFootprint().then(function (d) { paintFootprint(body, d, npi); }, function () { paintFootprint(body, { failed: true }, npi); });
+  return card;
+}
+// The provider's top Medicare codes beside the same codes within 10 miles.
+// Shared by Overview's footprint card and Competition's "you vs them" line;
+// cached unless any part failed.
+function loadFootprint() {
+  var npi = String((S.profile || {}).npi || '');
+  if (!/^\d{10}$/.test(npi)) return Promise.resolve({ noNpi: true });
   var sel = 'npi,entity_code,hcpcs_cd,hcpcs_desc,tot_benes,tot_srvcs,avg_mdcr_pymt_amt';
   var job = footprintCache || tableQuery('cms_procedures_full', sel, 'npi=eq.' + npi + '&order=tot_srvcs.desc,hcpcs_cd,place_of_service,id').then(function (mine) {
     if (mine.failed && !mine.length) return { failed: true };
@@ -608,10 +646,20 @@ function footprintCard() {
     });
   });
   footprintCache = job;
-  job.then(function (d) {
+  job.then(function (d) { if (d.failed || d.areaFailed) footprintCache = null; }, function () { footprintCache = null; });
+  return job;
+}
+// Your share of Medicare services for your top codes within 10 miles: your
+// services over the larger of the area's total and yours, summed across codes.
+function footprintShare(d) {
+  if (!d || d.failed || d.areaFailed || !d.rows || !d.rows.length) return null;
+  var mine = 0, all = 0;
+  d.rows.forEach(function (r) { mine += r.services || 0; all += Math.max(r.area_services || 0, r.services || 0); });
+  return all ? { share: mine / all, codes: d.rows.length } : null;
+}
+function paintFootprint(body, d, npi) {
     clear(body);
-    if (d.failed) { footprintCache = null; body.appendChild(h('p', { class: 'muted small' }, 'Medicare\'s claims did not load just now. Reload to try again.')); return; }
-    if (d.areaFailed) footprintCache = null;    // never keep a partial answer
+    if (d.failed) { body.appendChild(h('p', { class: 'muted small' }, 'Medicare\'s claims did not load just now. Reload to try again.')); return; }
     if (!d.rows.length) {
       body.appendChild(h('p', { class: 'muted small' }, 'No Medicare claims under NPI ' + npi + ' in CMS\'s 2024 file. That is common for new practices, ' +
         'organizations whose clinicians bill under their own NPIs, practices that see few Medicare patients, and codes with fewer than 11 patients, which CMS leaves out.'));
@@ -637,8 +685,6 @@ function footprintCard() {
       'Paid amounts are Medicare\'s average payment per service. "Nearby" is every ZIP whose centre is within 10 miles' +
       (d.zips ? ' (' + d.zips + ' ZIPs)' : '') + '; the doctor fee is what clinicians were paid, the facility fee what surgery centers, labs and imaging centers were paid for the same code.' +
       (d.areaFailed ? ' The nearby figures did not load, so only yours are shown.' : '')));
-  });
-  return card;
 }
 
 function stat(big, label, sub, href, cls) {
@@ -666,6 +712,97 @@ function demandCard() {
     '. Small counts are hidden so no patient can be identified.'));
   return card;
 }
+
+// Searches for one specialty in the provider's ZIP (UX plan 1.2), from the
+// same suppressed demand-stats answer: a count only when the group has at
+// least min_group searches. ZIP only, never a sum of nearby ZIPs: two
+// overlapping areas could be subtracted to expose a hidden count.
+function specDemand(spec) {
+  var d = S.demand || {};
+  if (!d.available) return { state: 'none', zip: d.zip };
+  var count = null, hidden = false;
+  (d.groups || []).forEach(function (g) {
+    var hit = taxMatches(g.taxonomy, spec.terms) || String(g.taxonomy).toLowerCase() === spec.label.toLowerCase();
+    if (!hit) return;
+    if (g.suppressed) hidden = true; else count = (count || 0) + g.count;
+  });
+  return { state: count != null ? 'count' : hidden ? 'hidden' : 'none', count: count, zip: d.zip, min: d.min_group || 5, days: d.window_days || 90 };
+}
+function specDemandLine(spec) {
+  var s = specDemand(spec);
+  if (s.state === 'count') return s.count.toLocaleString() + ' patient search' + (s.count === 1 ? '' : 'es') + ' for ' + spec.label.toLowerCase() + ' in ' + s.zip + ' in the last ' + s.days + ' days.';
+  if (s.state === 'hidden') return 'Patients searched for ' + spec.label.toLowerCase() + ' in ' + s.zip + ' in the last ' + s.days + ' days, but fewer than ' + s.min + ' times, so the count is hidden to protect their privacy.';
+  return 'No recorded searches for ' + spec.label.toLowerCase() + ' in ' + ((S.profile || {}).zip || 'your ZIP') + ' in the last 90 days. Only signed-in patient searches are counted, so this is a floor.';
+}
+
+/* ======================================================================== */
+/*  MARKET (UX plan 1.1): one answer card, the full dashboard second        */
+/* ======================================================================== */
+var SEEN_MARKET_KEY = 'pp.portal.seenMarket';
+function seenMarket() { try { return localStorage.getItem(SEEN_MARKET_KEY) === '1'; } catch (e) { return false; } }
+var marketCache = {};
+function loadMarket(zip, label) {
+  var key = zip + '|' + label;
+  if (marketCache[key]) return marketCache[key];
+  var npi = String((S.profile || {}).npi || '');
+  var q = '?zip=' + encodeURIComponent(zip) + '&specialty=' + encodeURIComponent(label) + (/^\d{10}$/.test(npi) ? '&npi=' + npi : '');
+  // market-score has a 20s ceiling (netlify.toml); the client waits longer.
+  var job = api('/market-score' + q, { auth: false, timeout: 24000 });
+  marketCache[key] = job;
+  job.then(function (d) { if (!d || !d.model || !d.model.specialties) delete marketCache[key]; }, function () { delete marketCache[key]; });
+  return job;
+}
+VIEWS.market = function () {
+  try { localStorage.setItem(SEEN_MARKET_KEY, '1'); } catch (e) {}
+  var p = S.profile || {};
+  var spec = mySpecialty();
+  var scored = (window.SCORED_SPECIALTIES || []).some(function (s) { return s[0] === spec.label; });
+  var zip = String(p.zip || '');
+  var body = h('div', { class: 'card' }, h('p', { class: 'muted pad' }, 'Scoring your market. This can take up to 20 seconds…'));
+  var full = h('a', { class: 'btn', href: '/dashboard' }, 'Open full dashboard');
+  var view = h('section', { class: 'view' },
+    pageHead('Market', 'How ' + (zip ? zip : 'your area') + ' looks for ' + (scored ? spec.label.toLowerCase() : 'your specialty') + ', from public data.', full),
+    body,
+    h('div', { class: 'card' }, h('div', { class: 'card-h' }, h('h2', {}, 'Patients searching for your specialty')),
+      h('p', { class: 'pad' }, specDemandLine(spec)),
+      h('p', { class: 'muted small pad', style: 'padding-top:0' }, 'Groups under ' + ((S.demand || {}).min_group || 5) + ' searches are hidden so no patient can be identified. We record what was searched, never who searched.')));
+  if (!/^\d{5}$/.test(zip)) { clear(body); body.appendChild(h('p', { class: 'muted pad' }, 'Add a practice ZIP in My listing to see your market.')); return view; }
+  loadMarket(zip, scored ? spec.label : '').then(function (d) {
+    clear(body);
+    var M = d && d.model;
+    if (!M || !M.specialties) {
+      body.appendChild(h('p', { class: 'pad' }, (M && M.reason) || d.reason || 'We cannot score this ZIP from public data.'));
+      return;
+    }
+    var x = M.specialties.filter(function (s) { return s.specialty === M.headline; })[0] || M.specialties[0];
+    var conf = String(x.confidence || '');
+    var comp = x.evidence && x.evidence.competition;
+    var c = d.catchment || {};
+    var area = c.zip_count > 1 ? 'this ZIP and ' + (c.zip_count - 1) + ' nearby (within ' + c.furthest_miles + ' mi)' : 'this ZIP';
+    body.appendChild(h('div', { class: 'pad' },
+      scored ? null : h('p', { class: 'muted small', style: 'margin-top:0' }, 'Your listed specialty is not one the model scores, so this shows ' + x.specialty.toLowerCase() + '. The full dashboard can score others.'),
+      h('div', { class: 'mk-top' },
+        h('div', {}, h('div', { class: 'mk-score' }, h('b', {}, x.score == null ? '--' : String(x.score)), h('span', {}, ' / 100')),
+          h('div', { class: 'muted small' }, 'Opportunity score')),
+        h('div', {}, h('span', { class: 'chip' }, x.archetype_name || x.archetype),
+          h('p', { class: 'small', style: 'margin:6px 0 0' }, x.strategy || ''))),
+      x.scores ? h('p', { class: 'small' }, 'Patients need care here: ', h('b', {}, x.scores.patient_need == null ? 'n/a' : String(x.scores.patient_need)),
+        ' · A practice can make it here: ', h('b', {}, x.scores.viability == null ? 'n/a' : String(x.scores.viability))) : null,
+      (x.reasons || []).length ? h('ol', { class: 'mk-reasons small' }, x.reasons.slice(0, 3).map(function (r) {
+        return h('li', {}, h('span', { class: 'sr-only' }, r.direction === 'up' ? 'Raises the score: ' : 'Lowers the score: '), r.text);
+      })) : null,
+      comp ? h('p', { class: 'small' }, 'Competitors, not scored: ' + (comp.nearest_miles == null ? 'none of your specialty within the area.' : 'the nearest is ' + comp.nearest_miles + ' mi away.')) : null,
+      window.MarketModel && MarketModel.evidenceText ? h('p', { class: 'muted small' }, MarketModel.evidenceText(x.specialty)) : null,
+      h('p', { class: 'muted small' }, 'Scored over ' + area + '. ' + (conf ? conf.charAt(0).toUpperCase() + conf.slice(1) + ' confidence' : '') +
+        ((x.caveats || []).length ? '; ' + x.caveats.length + ' data note' + (x.caveats.length === 1 ? '' : 's') + ' in the full dashboard.' : '.')),
+      h('div', { class: 'row-acts' }, h('a', { class: 'btn primary sm', href: '/dashboard' }, 'Open full dashboard'),
+        h('span', { class: 'muted small' }, 'Every factor, what-if scenarios, other ZIPs and specialties.'))));
+  }, function (e) {
+    clear(body);
+    body.appendChild(h('p', { class: 'pad' }, 'The market score did not load (' + (e.status ? 'error ' + e.status : 'timed out') + '). Reload to try again, or open the full dashboard.'));
+  });
+  return view;
+};
 
 /* ======================================================================== */
 /*  APPOINTMENTS                                                            */
@@ -1024,7 +1161,32 @@ VIEWS.npis = function () {
             .then(paint).catch(function (e) { toast(e.message, true); });
         } }, 'Remove')));
   }
+  // Every listing at a glance (UX plan 1.6): status, how complete, the three
+  // search filters, and the last accuracy check (own NPI only: the check
+  // reads the account's own listing).
+  var table = h('div', { class: 'card flush' });
+  function paintTable() {
+    clear(table);
+    var own = { npi: p.npi, org_name: p.org_name, first_name: p.first_name, last_name: p.last_name, status: p.review_status === 'pending' ? 'review' : p.review_status === 'blocked' ? 'blocked' : 'live' };
+    var all = [[own, strength(), keyFields(), true]].concat((S.npis || []).map(function (n) {
+      return [n, listingStrength(n, n.insurance || [], null), keyFields(n, n.insurance || []), false];
+    }));
+    var STATUS_W = { live: 'Live', review: 'Under review', blocked: 'Not approved' };
+    table.appendChild(h('div', { class: 'card-h pad' }, h('h2', {}, 'All listings (' + all.length + ')')));
+    table.appendChild(h('div', { class: 'fp-wrap' }, h('table', { class: 'fp-table npi-table' },
+      h('thead', {}, h('tr', {}, h('th', {}, 'Listing'), h('th', {}, 'Status'), h('th', {}, 'Complete'), h('th', {}, 'Search filters'), h('th', {}, 'Last check'))),
+      h('tbody', {}, all.map(function (a) {
+        var n = a[0], k = a[2].filter(function (x) { return x[1]; }).length;
+        return h('tr', {},
+          h('td', {}, h('b', {}, listingName(n)), h('div', { class: 'muted small' }, n.npi ? 'NPI ' + n.npi : 'No NPI on file')),
+          h('td', {}, STATUS_W[n.status] || String(n.status || '')),
+          h('td', { class: 'n' }, a[1].pct + '%'),
+          h('td', { class: 'n', title: a[2].filter(function (x) { return !x[1]; }).map(function (x) { return 'Not set: ' + x[0]; }).join('; ') || 'All set' }, k + ' of 3'),
+          h('td', {}, a[3] ? (checkedOn() || 'Not run') : h('span', { class: 'muted small' }, 'Own NPI only')));
+      })))));
+  }
   function paint() {
+    paintTable();
     clear(list);
     list.appendChild(row({ npi: p.npi, org_name: p.org_name, first_name: p.first_name, last_name: p.last_name, taxonomy_desc: p.taxonomy_desc,
       address_line: p.address_line, city: p.city, state: p.state }, true));
@@ -1040,7 +1202,7 @@ VIEWS.npis = function () {
           ' as its clinician or the organization\'s authorized official, it goes live at once. Otherwise it waits for a short review.'))),
       h('div', { class: 'npi-add' }, fNpi, addBtn), msg)
       : h('div', { class: 'banner warn' }, 'Adding NPIs is not switched on yet.'),
-    list);
+    table, list);
 };
 
 /* ======================================================================== */
@@ -1246,6 +1408,56 @@ function drawCompMap(el, c, opts) {
   });
 }
 
+// "You vs them" (UX plan 1.9): same-specialty counts at 5, 10 and 25 miles,
+// the nearest, and your share of Medicare services for your own top codes.
+// A failed or capped count is a floor ("at least"), never a total.
+function vsCard(c) {
+  var line = h('p', { class: 'pad', style: 'margin:0' }, 'Counting at 5, 10 and 25 miles…');
+  var share = h('p', { class: 'pad', style: 'margin:0;padding-top:0' }, '');
+  var card = h('div', { class: 'card' }, h('div', { class: 'card-h' }, h('h2', {}, 'You vs them')), line, share,
+    h('p', { class: 'muted small pad', style: 'padding-top:0' }, 'Same-specialty listings by straight-line distance from your practice. Medicare share is traditional Medicare, CMS\'s 2024 file, for your own top codes against every clinician billing them in ZIPs within 10 miles.'));
+  var big = c.miles >= 25 ? Promise.resolve(c) : loadCompetition(25, c.spec);
+  big.then(function (b) {
+    if (!b) { line.textContent = 'Add a practice location to compare.'; return; }
+    var floor = b.failed || b.truncated;
+    var n = function (m) { return b.list.filter(function (x) { return x.miles <= m; }).length; };
+    var w = function (k) { return (floor ? 'at least ' : '') + k.toLocaleString(); };
+    var near = b.list[0];
+    line.textContent = 'Other ' + c.spec.label.toLowerCase() + ' listings: ' + w(n(5)) + ' within 5 mi, ' + w(n(10)) + ' within 10, ' + w(n(25)) + ' within 25. ' +
+      (near ? 'Nearest: ' + near.name + ', ' + near.miles.toFixed(1) + ' mi.' : 'None within 25 mi.') +
+      (floor ? ' Part of the directory did not load, so these are floors.' : '');
+  }, function () { line.textContent = 'The 25-mile count did not load. Reload to try again.'; });
+  loadFootprint().then(function (d) {
+    if (d.noNpi) { share.textContent = 'Medicare share: your NPI is not on this listing yet.'; return; }
+    var s = footprintShare(d);
+    if (d.failed || d.areaFailed) share.textContent = 'Medicare share did not load just now.';
+    else if (!s) share.textContent = 'Medicare share: no 2024 Medicare claims under your NPI.';
+    else share.textContent = 'Your share of Medicare services nearby for your top ' + s.codes + ' code' + (s.codes === 1 ? '' : 's') + ': ' + Math.round(s.share * 100) + '%.';
+  }, function () { share.textContent = 'Medicare share did not load just now.'; });
+  return card;
+}
+// Competitors as CSV: public NPPES fields only. Cells that a spreadsheet would
+// read as a formula get a leading quote.
+function csvCell(v) {
+  var s = v == null ? '' : String(v);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function competitionCsv(c) {
+  var rows = [['name', 'npi', 'specialty', 'miles', 'phone', 'fax', 'verified_on_providerpulse', 'accepting_new_patients']];
+  c.list.forEach(function (x) {
+    rows.push([x.name, x.npi, x.specialty, x.miles.toFixed(1), x.phone || '', x.fax || (x.org_fax ? x.org_fax + ' (via ' + (x.org_fax_name || 'organization') + ')' : ''),
+      x.registered ? 'yes' : 'no', x.accepting === true ? 'yes' : x.accepting === false ? 'no' : '']);
+  });
+  return rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n') + '\r\n';
+}
+function downloadCompetition(c) {
+  var blob = new Blob([competitionCsv(c)], { type: 'text/csv;charset=utf-8' });
+  var a = h('a', { href: URL.createObjectURL(blob), download: 'competition-' + c.spec.label.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + c.miles + 'mi.csv' });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+}
+
 VIEWS.competition = function () {
   var miles = S.compMiles || 10;
   var spec = S.compSpec || mySpecialty();
@@ -1277,15 +1489,14 @@ VIEWS.competition = function () {
     var acc = ver.filter(function (x) { return x.accepting === true; });
     var near = c.list[0];
     // Demand for THIS specialty in your ZIP, when it clears the privacy threshold.
-    var d = S.demand || {}, dem = null;
-    (d.groups || []).forEach(function (g) {
-      if (!g.suppressed && (taxMatches(g.taxonomy, c.spec.terms) || String(g.taxonomy).toLowerCase() === c.spec.label.toLowerCase())) dem = (dem || 0) + g.count;
-    });
+    var sd = specDemand(c.spec);
     body.appendChild(h('div', { class: 'stats' },
       stat(String(c.list.length), 'Same-specialty providers', 'Within ' + c.miles + ' mi', '#/competition'),
       stat(String(ver.length), TRUST.claimed.label, ver.length ? acc.length + ' accepting new patients' : 'You can stand out', '#/competition', ver.length ? '' : 'hot'),
       stat(near ? near.miles.toFixed(1) + ' mi' : '—', 'Nearest competitor', near ? near.name : 'None in range', '#/competition'),
-      stat(dem == null ? '—' : dem.toLocaleString(), 'Patient searches', dem == null ? 'Too few to show yet' : 'For this specialty in ' + d.zip, '#/competition')));
+      stat(sd.state === 'count' ? sd.count.toLocaleString() : sd.state === 'hidden' ? 'Under ' + sd.min : 'None', 'Patient searches',
+        sd.state === 'count' ? 'For this specialty in ' + sd.zip : sd.state === 'hidden' ? 'Hidden to protect privacy' : 'None recorded yet', '#/market')));
+    body.appendChild(vsCard(c));
     if (c.failed) body.appendChild(h('div', { class: 'banner warn' }, 'Part of the directory did not answer in time, so these counts are incomplete. Reload to try again, or try a shorter distance.'));
     else if (c.truncated) body.appendChild(h('div', { class: 'banner warn' }, 'This area has more listings than we can load at once, so counts are a floor. Try a shorter distance.'));
     var mapEl = h('div', { class: 'minimap tall' });
@@ -1305,7 +1516,8 @@ VIEWS.competition = function () {
       ? 'We could not load providers for this area just now. Reload to try again.'
       : 'No other ' + c.spec.label.toLowerCase() + ' providers within ' + c.miles + ' miles.'));
     body.appendChild(h('div', { class: 'split even' },
-      h('div', { class: 'card flush' }, h('div', { class: 'card-h pad' }, h('h2', {}, 'Nearest first')), rows),
+      h('div', { class: 'card flush' }, h('div', { class: 'card-h pad' }, h('h2', {}, 'Nearest first'),
+        c.list.length ? h('button', { class: 'btn sm', type: 'button', onclick: function () { downloadCompetition(c); } }, 'Download CSV') : null), rows),
       h('div', { class: 'card flush' }, mapEl,
         h('div', { class: 'legend' }, h('span', {}, h('i', { class: 'lg you' }), 'You'), h('span', {}, h('i', { class: 'lg ver' }), 'Verified'), h('span', {}, h('i', { class: 'lg oth' }), 'Other listings')))));
     drawCompMap(mapEl, c, {});
