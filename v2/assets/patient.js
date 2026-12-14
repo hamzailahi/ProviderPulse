@@ -235,7 +235,7 @@ function loadRegistered() {
 function badgesFor(p) {
   var out = [];
   var payer = (state.search && state.search.payer) || (state.profile && state.profile.insurance_payer) || 'your insurance';
-  if (p.registered) out.push(h('span', { class: 'badge verified' }, '✓ Verified listing'));
+  out.push(p.registered ? trustBadge('claimed', 'verified') : trustBadge('registry', 'unknown'));
 
   // undefined is NOT false. patient-match only sets takes_your_insurance when the
   // patient has a payer on file AND the provider listed payers, so unknown must
@@ -1146,7 +1146,7 @@ function paintFind(refit) {
       chip('Accepting new patients' + n(function (p) { return p.accepting_new_patients === true; }), f.accepting, toggle('accepting')),
       chip((s.payer ? 'Takes ' + s.payer : 'Takes my insurance') + n(function (p) { return p.takes_your_insurance === true; }), f.insurance, toggle('insurance')),
       chip('Telehealth' + n(function (p) { return p.telehealth === true; }), f.telehealth, toggle('telehealth')),
-      chip('✓ Verified on ProviderPulse (' + claimed.length + ')', f.verified, toggle('verified')));
+      chip('✓ ' + TRUST.claimed.label + ' (' + claimed.length + ')', f.verified, toggle('verified')));
   }
   if (chips.length) findEls.filters.appendChild(h('div', { class: 'fchips' }, chips));
   if (s.all.length && !s.loading) findEls.filters.appendChild(sort);
@@ -1365,12 +1365,12 @@ function resultCard(p, n) {
   var s = state.search;
   var badges = [];
   if (s.suggested[p.npi]) badges.push(h('span', { class: 'badge sug' }, 'Suggested for you'));
-  if (p.registered) badges.push(h('span', { class: 'badge verified' }, '✓ Verified'));
+  if (p.registered) badges.push(trustBadge('claimed', 'verified', true));
   if (p.accepting_new_patients === true) badges.push(h('span', { class: 'badge good' }, 'Accepting new patients'));
   if (p.takes_your_insurance === true) badges.push(h('span', { class: 'badge good' }, 'Takes ' + s.payer));
   else if (p.takes_your_insurance === false) badges.push(h('span', { class: 'badge caution' }, s.payer + ' not listed'));
   if (p.telehealth === true) badges.push(h('span', { class: 'badge tele' }, 'Telehealth'));
-  if (p.src === 'self') badges.push(h('span', { class: 'badge unknown' }, 'Self-reported address'));
+  if (p.src === 'self') badges.push(trustBadge('selfAddress', 'unknown'));
   var info = codeInfo(p);
   if (info.safetyNet) badges.push(h('span', { class: 'badge good', title: info.safetyNet }, 'Low cost'));
   if (info.eligibility) badges.push(h('span', { class: 'badge unknown' }, 'For: ' + info.eligibility));
@@ -1831,7 +1831,7 @@ function appointmentsSheet() {
     clear(list);
     if (!items.length) {
       list.appendChild(h('p', { style: 'color:var(--muted)' },
-        'No requests yet. Look for "Request appointment" on a verified listing.'));
+        'No requests yet. Look for "Request appointment" on a listing marked ' + TRUST.claimed.label + '.'));
       return;
     }
     items.forEach(function (a) {

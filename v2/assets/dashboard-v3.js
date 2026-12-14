@@ -1,3 +1,43 @@
+/* ---------- Load progress over the map (UX plan 0.10, 2026-12-14) ----------
+   Loaders write their progress to #dbStatus ("Loaded 4,200 providers...").
+   That line is 10px under the search box, so a long city or state load looked
+   frozen. This mirrors it onto the map with the elapsed time while it ends in
+   "..." (the same rule live-dashboard-audit uses for "still working"), and
+   after 10 seconds says that big areas take longer. No loader changes. */
+(function () {
+  function init() {
+    var st = document.getElementById('dbStatus');
+    var host = document.getElementById('map-container');
+    if (!st || !host || document.getElementById('load-progress')) return;
+    var box = document.createElement('div');
+    box.id = 'load-progress'; box.setAttribute('role', 'status'); box.setAttribute('aria-live', 'polite'); box.hidden = true;
+    box.style.cssText = 'position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:1000;max-width:min(560px,90%);' +
+      'background:#fff;border:1px solid #d0d7de;border-radius:8px;box-shadow:0 2px 10px rgba(15,23,42,.12);padding:8px 14px;' +
+      'font:500 13px/1.4 Inter,system-ui,sans-serif;color:#14232A;text-align:center';
+    var line = document.createElement('div'), hint = document.createElement('div');
+    hint.style.cssText = 'font-size:12px;color:#4D5D64;margin-top:2px';
+    box.appendChild(line); box.appendChild(hint);
+    if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+    host.appendChild(box);
+    var started = 0, timer = null;
+    function paint() {
+      var text = (st.textContent || '').trim();
+      var busy = /(\.\.\.|…)$/.test(text);
+      if (!busy) { box.hidden = true; started = 0; if (timer) { clearInterval(timer); timer = null; } return; }
+      if (!started) started = Date.now();
+      if (!timer) timer = setInterval(paint, 1000);
+      var secs = Math.round((Date.now() - started) / 1000);
+      line.textContent = text.replace(/(\.\.\.|…)$/, '') + (secs >= 2 ? ' · ' + secs + 's' : '');
+      hint.textContent = secs >= 10 ? 'Large areas can take up to a minute. Searching a single ZIP is faster.' : '';
+      hint.hidden = !hint.textContent;
+      box.hidden = false;
+    }
+    new MutationObserver(paint).observe(st, { childList: true, characterData: true, subtree: true });
+    paint();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+
 /* ============================================================================
    dashboard-v3.js: the market dashboard's insight layer (index.html, served
    at /dashboard, the provider portal's Market tab).
@@ -237,7 +277,9 @@ function applySpecialty(label, quiet) {
     el('details', { class: 'lg-symbols' },
       el('summary', null, 'What the symbols mean'),
       el('div', { class: 'lg-row' }, el('i', { class: 'lg-cluster' }, '12'), 'Cluster: number of providers, zoom in to split'),
-      el('div', { class: 'lg-row' }, el('i', { class: 'lg-dot ring' }), 'Verified on ProviderPulse'),
+      el('div', { class: 'lg-row', title: 'The practice claimed this listing and its NPI was checked against the federal NPPES registry.' }, el('i', { class: 'lg-dot ring' }), 'Verified by ProviderPulse (claimed by the practice)'),
+      el('div', { class: 'lg-row' }, el('i', { class: 'lg-dot', style: 'background:#fff;box-shadow:0 0 0 2.5px #f0883e' }), 'Suggested by the care navigator'),
+      el('div', { class: 'lg-row' }, el('i', { class: 'lg-dot', style: 'background:#cbd5e1' }), 'No ring: from the federal registry, not claimed'),
       el('div', { class: 'lg-row' }, el('i', { class: 'lg-line zip' }), 'ZIP boundary'),
       el('div', { class: 'lg-row' }, el('i', { class: 'lg-line county' }), 'County line')));
   var box = el('div', { id: 'map-legend', class: 'open' },

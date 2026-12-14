@@ -343,6 +343,25 @@ function hueFor(key) {
 // Management PLLC" -> "Ty Ortho Management"). The suffix only goes when
 // something is left in front of it, so a name is never emptied.
 var LEGAL_SUFFIX = /[\s,]+(inc|incorporated|llc|l\.l\.c|pllc|p\.l\.l\.c|llp|lp|ltd|limited|corp|corporation|co|pc|p\.c|pa|p\.a|psc|sc|s\.c|apc|apmc|lc|l\.c)\.?$/i;
+// One set of trust labels for the patient app and the portal (UX plan 0.8,
+// 2026-12-14): the same words on cards, sheets, filters and previews, each
+// with its explanation as a tooltip. The dashboard map key (dashboard-v3.js)
+// uses TRUST.claimed.label's words too; keep them in step.
+var TRUST = {
+  claimed: { label: 'Verified by ProviderPulse', short: '✓ Verified',
+    tip: 'The practice claimed this listing and we checked its NPI against the federal NPPES registry. Insurance, new patients and telehealth come from the practice.' },
+  selfAddress: { label: 'Address added by the practice',
+    tip: 'This is not the address on the practice\'s federal registration (NPPES); the practice added it.' },
+  registry: { label: 'From the federal registry',
+    tip: 'Not claimed by the practice. Name, address and phone come from NPPES, which practices update themselves, so call to confirm.' }
+};
+function trustBadge(kind, cls, compact) {
+  var t = TRUST[kind], n = document.createElement('span');
+  n.className = 'badge ' + (cls || ''); n.title = t.tip;
+  n.textContent = compact && t.short ? t.short : (kind === 'claimed' ? '✓ ' : '') + t.label;
+  return n;
+}
+
 function displayName(name) {
   var raw = String(name || '').trim();
   var s = titleCase(raw);

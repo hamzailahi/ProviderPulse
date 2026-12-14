@@ -418,7 +418,7 @@ function patientViewCard() {
   var p = S.profile || {};
   var live = p.review_status === 'clear' || !p.review_status;
   var badges = [];
-  if (live) badges.push(h('span', { class: 'badge verified' }, '✓ Verified listing'));
+  if (live) badges.push(trustBadge('claimed', 'verified'));
   badges.push((S.insurance || []).length ? h('span', { class: 'badge good' }, 'Takes ' + S.insurance.length + ' plan' + (S.insurance.length === 1 ? '' : 's') + ' (shown as "Takes your plan" to matching patients)')
     : h('span', { class: 'badge unknown' }, 'Insurance not confirmed'));
   if (p.accepting_new_patients === true) badges.push(h('span', { class: 'badge good' }, 'Accepting new patients'));
@@ -964,7 +964,7 @@ function previewCard(p, ins) {
   p = p || S.profile || {};
   ins = ins || S.insurance;
   var name = listingName(p);
-  var badges = [h('span', { class: 'badge verified' }, '✓ Verified')];
+  var badges = [trustBadge('claimed', 'verified', true)];
   if (p.accepting_new_patients === true) badges.push(h('span', { class: 'badge good' }, 'Accepting new patients'));
   if (p.accepting_new_patients === false) badges.push(h('span', { class: 'badge unknown' }, 'Not taking new patients'));
   if (ins.length) badges.push(h('span', { class: 'badge good' }, 'Takes ' + ins[0]));
@@ -1085,7 +1085,7 @@ VIEWS.locations = function () {
         .then(loadLocations).then(render).catch(function (e) { toast(e.message, true); });
     } }, 'Remove') : null;
     var badge = !l.id ? null : l.verified ? h('span', { class: 'chip ok' }, '✓ NPPES verified')
-      : h('span', { class: 'chip' }, 'Self-reported');
+      : h('span', { class: 'chip', title: TRUST.selfAddress.tip }, TRUST.selfAddress.label);
     var pin = !l.id ? null : (l.latitude && l.longitude) ? h('span', { class: 'chip ok' }, 'On the map')
       : h('span', { class: 'chip warn' }, 'Not on the map yet');
     return h('div', { class: 'card sec' },
@@ -1129,7 +1129,7 @@ function drawLocMap(el, locs) {
     var b = [];
     pts.forEach(function (l) {
       L.circleMarker([l.latitude, l.longitude], { radius: 9, color: '#fff', weight: 3, fillColor: l.verified ? '#0d9488' : '#6366f1', fillOpacity: 1 })
-        .bindTooltip((l.label || 'Location') + (l.verified ? ' · verified' : ' · self-reported')).addTo(map);
+        .bindTooltip((l.label || 'Location') + (l.verified ? ' · registered address' : ' · ' + TRUST.selfAddress.label.toLowerCase())).addTo(map);
       b.push([l.latitude, l.longitude]);
     });
     if (b.length === 1) map.setView(b[0], 14); else map.fitBounds(b, { padding: [30, 30], maxZoom: 14 });
@@ -1283,7 +1283,7 @@ VIEWS.competition = function () {
     });
     body.appendChild(h('div', { class: 'stats' },
       stat(String(c.list.length), 'Same-specialty providers', 'Within ' + c.miles + ' mi', '#/competition'),
-      stat(String(ver.length), 'Verified on ProviderPulse', ver.length ? acc.length + ' accepting new patients' : 'You can stand out', '#/competition', ver.length ? '' : 'hot'),
+      stat(String(ver.length), TRUST.claimed.label, ver.length ? acc.length + ' accepting new patients' : 'You can stand out', '#/competition', ver.length ? '' : 'hot'),
       stat(near ? near.miles.toFixed(1) + ' mi' : '—', 'Nearest competitor', near ? near.name : 'None in range', '#/competition'),
       stat(dem == null ? '—' : dem.toLocaleString(), 'Patient searches', dem == null ? 'Too few to show yet' : 'For this specialty in ' + d.zip, '#/competition')));
     if (c.failed) body.appendChild(h('div', { class: 'banner warn' }, 'Part of the directory did not answer in time, so these counts are incomplete. Reload to try again, or try a shorter distance.'));
@@ -1296,7 +1296,7 @@ VIEWS.competition = function () {
         h('div', { class: 'cmain' }, h('b', {}, x.name), h('div', { class: 'muted small' }, x.specialty),
           contactLine(x.phone, x.fax, x.org_fax, x.org_fax_name)),
         h('div', { class: 'cbadges' },
-          x.registered ? h('span', { class: 'chip ok' }, '✓ Verified') : null,
+          x.registered ? h('span', { class: 'chip ok', title: TRUST.claimed.tip }, TRUST.claimed.short) : null,
           x.accepting === true ? h('span', { class: 'chip' }, 'Accepting') : null),
         h('span', { class: 'cdist' }, x.miles.toFixed(1) + ' mi')));
     });
