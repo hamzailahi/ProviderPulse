@@ -1118,7 +1118,7 @@ Tables:
   (null = the account's own, as before 044); `trg_appointment_npi_guard`
   checks it is one of the provider's NPIs (`npi_belongs_to`, a definer
   function that answers yes or no).
-- `callback_requests` (060, 2026-12-14, **not applied yet**): a guest's
+- `callback_requests` (060, applied 2026-12-14 by `apply-migration.yml`): a guest's
   name, 10-digit phone and time of day for a cleared claimed listing, with
   the owning `account_id` and `status` (new, called, closed). RLS on, no
   policies, anon/authenticated revoked: `callback-request.js` only, like 041.

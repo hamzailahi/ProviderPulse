@@ -97,7 +97,7 @@ Status as of 2026-10-06, checked against the first schema snapshot.
 | 057 | `057_market_concentration.sql` | `market_concentration`: HHI by Medicare billing group per ZIP3 and specialty, public read; written only by `hhi-build.yml` | applied 2026-11-20 by `hhi-build.yml` apply: 16,938 cells |
 | 058 | `058_drop_unused_indexes.sql` | Drops `provider_individuals_taxonomy_idx` and `npi_activity_refreshed_idx` (never used, about 140 MB) | applied 2026-11-22 by `apply-migration.yml` |
 | 059 | Population-weighted ZIP centres from 2020 Census blocks (`zip_pop_centres`, public read); applied and loaded by `zip-pop-centres.yml` apply | applied 2026-11-23 (33,774 ZCTAs) |
-| 060 | `060_callback_requests.sql` | `callback_requests`: a guest's name, 10-digit phone and time of day for a cleared claimed listing (no health details); RLS on, no policies, anon/authenticated revoked; written and read only by `callback-request.js` under the service role | written 2026-12-14, **not applied**: run `apply-migration.yml` with `060_callback_requests.sql` |
+| 060 | `060_callback_requests.sql` | `callback_requests`: a guest's name, 10-digit phone and time of day for a cleared claimed listing (no health details); RLS on, no policies, anon/authenticated revoked; written and read only by `callback-request.js` under the service role | applied 2026-12-14 by `apply-migration.yml` (RLS on, 0 policies, 0 anon/authenticated grants) |
 
 Only 014 depends on another file (013). Everything else is creation order.
 

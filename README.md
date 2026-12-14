@@ -481,7 +481,7 @@ live schema) are the only record. To build a fresh project, run
 `supabase/schema/public.sql` once it exists; otherwise the migrations, after
 the core tables. `supabase/migrations/README.md` lists every file's status. There's no migration runner: run each file in order, by
 hand, in the Supabase SQL editor. The latest is
-`044_provider_npis.sql` (run by the "Apply migration" job, or in the editor, after `043_column_grants.sql`); 031 and 032 are marked do-not-run, and `030_taxonomy_code_indexes.sql` runs after the taxonomy backfill.
+`060_callback_requests.sql` (run by the "Apply migration" job, applied 2026-12-14); concurrent-index files go through `concurrent-indexes.yml`; 031 and 032 are marked do-not-run, and `030_taxonomy_code_indexes.sql` runs after the taxonomy backfill.
 
 ## Environment variables
 
@@ -654,7 +654,7 @@ browser harness, but don't yet have dedicated scripts in `scripts/`.
 
 ### 2026-12-14
 
-- Guests can now ask a claimed practice to call them back. Patient sign-up stays closed until the health-data agreements are signed, so on a claimed listing a guest sees "Ask them to call you" instead of a sign-in wall, and leaves a name, phone number and best time of day (no health details). The practice sees the requests at the top of its Appointments page, marks them called or closes them, and they are deleted after 90 days. Signed-in patients still send full appointment requests. Needs migration 060 applied (`apply-migration.yml`).
+- Guests can now ask a claimed practice to call them back. Patient sign-up stays closed until the health-data agreements are signed, so on a claimed listing a guest sees "Ask them to call you" instead of a sign-in wall, and leaves a name, phone number and best time of day (no health details). The practice sees the requests at the top of its Appointments page, marks them called or closes them, and they are deleted after 90 days. Signed-in patients still send full appointment requests. Migration 060 was applied the same day.
 - The provider portal explains itself better. A listing held for review now says why in plain words (for a name match on the federal exclusion list: that shared names are common and a person checks it) and that nothing needs sending. A new "How patients see you" card shows the listing's card as patients get it, with the three missing details that would strengthen it. The listing accuracy check runs by itself when it has never run or is over 30 days old, keeps its last result, and fixes that only NPPES can make link straight to NPPES (insurer directories copy it). New callback requests count in the Overview and the sidebar badge.
 - The market dashboard's Insights tab has a folded "What these words mean" box under the verdict: plain explanations of the opportunity score, the two sub-scores, need, access, pay, catchment, confidence, HPSA and competitors, plus every area type with what it suggests doing. Area-type chips in the specialty list show that advice on hover.
 - Trust labels now read the same everywhere. A claimed listing says "Verified by ProviderPulse" on cards, details, filters and the portal (hover explains: the practice claimed it and its NPI was checked against NPPES); an unclaimed one says "From the federal registry" in its details, with a note to call to confirm; a practice-added address says so. The dashboard's map key explains the teal ring, the orange navigator ring and pins with no ring.
