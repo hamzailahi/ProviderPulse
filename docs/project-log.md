@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 471 changes over 74 working days, 2026-05-13 to 2026-12-14.
-- 2026-08-19 onward: from the README changelog (297 entries, written for a reader).
+- 472 changes over 74 working days, 2026-05-13 to 2026-12-14.
+- 2026-08-19 onward: from the README changelog (298 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 5 |
+| December 2026 | 6 |
 | November 2026 | 131 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -21,6 +21,7 @@ Every change to the product, newest first, with the date it shipped. Generated f
 
 - Guests can now ask a claimed practice to call them back. Patient sign-up stays closed until the health-data agreements are signed, so on a claimed listing a guest sees "Ask them to call you" instead of a sign-in wall, and leaves a name, phone number and best time of day (no health details). The practice sees the requests at the top of its Appointments page, marks them called or closes them, and they are deleted after 90 days. Signed-in patients still send full appointment requests. Needs migration 060 applied (`apply-migration.yml`).
 - The provider portal explains itself better. A listing held for review now says why in plain words (for a name match on the federal exclusion list: that shared names are common and a person checks it) and that nothing needs sending. A new "How patients see you" card shows the listing's card as patients get it, with the three missing details that would strengthen it. The listing accuracy check runs by itself when it has never run or is over 30 days old, keeps its last result, and fixes that only NPPES can make link straight to NPPES (insurer directories copy it). New callback requests count in the Overview and the sidebar badge.
+- The market dashboard's Insights tab has a folded "What these words mean" box under the verdict: plain explanations of the opportunity score, the two sub-scores, need, access, pay, catchment, confidence, HPSA and competitors, plus every area type with what it suggests doing. Area-type chips in the specialty list show that advice on hover.
 - Patients get a "Free or low-cost care" tile on the home screen (community health centers, rural clinics, health departments), which runs the same search a typed "free clinic" did.
 - A UX plan for the product (`docs/ux-plan-2026-12.md`): every user type's questions mapped to today's screens, with phased changes, providers first.
 

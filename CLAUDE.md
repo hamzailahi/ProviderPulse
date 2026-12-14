@@ -464,6 +464,9 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   none exists or it is over 30 days old (`CHECK_MAX_AGE_DAYS`; never in the
   demo); `listing-self-check.js` marks NPPES-only fixes (`NPPES_FIXES`:
   address disagreement, deactivated NPI) with `link: NPPES_LINK`. In
+  `dashboard-v3.js`, `GLOSSARY` / `glossaryBox()` under the Insights verdict
+  (area types reuse `MarketModel.ARCHETYPES[*].strategy`, also the `title` of
+  each `.ins-achip`); keep the entries in step with the model. In
   `patient.js`, a "Free or low-cost care" door tile (`pickLowCost`: primary
   care with the Low-cost filter on); every other tile pick turns that filter
   off.

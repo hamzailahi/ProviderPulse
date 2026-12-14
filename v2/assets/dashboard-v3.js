@@ -756,6 +756,32 @@ function facBar(f) {
 // What the market model counted: every ZIP within 10 miles (at least the 10
 // nearest, out to 25), described by its real reach; "within 25 miles" was
 // wrong for the old 10-nearest catchment in a city (2026-10-22).
+// Plain-language meanings for the model's words (UX plan 0.2, 2026-12-14).
+// Shown folded under the verdict; the archetype lines reuse the model's own
+// strategy text so the two never disagree.
+var GLOSSARY = [
+  ['Opportunity score', 'A 0 to 100 summary of how promising this area is for the specialty: higher means more unmet need, harder-to-reach care and patients who can pay. It is a ranking aid, not a forecast of revenue.'],
+  ['Patients need care here', 'How much care people here are likely to need (from CDC health measures and age) combined with how hard that care is to reach.'],
+  ['A practice can make it here', 'How well the local insurance mix and incomes support a practice: commercial insurance pays more than Medicare, Medicare more than Medicaid.'],
+  ['Need', 'Local rates of the conditions this specialty treats (CDC PLACES), compared with every other ZIP in the country.'],
+  ['Access', 'Clinicians of this specialty per 1,000 adults who can reach them, counting real drive times (and walking for households without a car) where we have them, against the national rate. Higher access score means scarcer care.'],
+  ['Pay', 'The insurance mix and household income here, ranked against other ZIPs in the same state.'],
+  ['Catchment', 'The ZIPs whose residents are counted for this area: every ZIP within about 10 miles, widened in rural areas.'],
+  ['Confidence', 'How much of the score rests on local data rather than fallbacks. Low confidence means read the score as a rough guide.'],
+  ['HPSA', 'A federal Health Professional Shortage Area designation. Shown for comparison only; it is not part of the score.'],
+  ['Competitors (not scored)', 'How close the nearest practice of the same specialty is. Shown as a fact; it is not part of the score.']
+];
+function glossaryBox() {
+  var arch = (window.MarketModel && MarketModel.ARCHETYPES) || {};
+  return el('details', { class: 'ins-card ins-glossary' },
+    el('summary', { class: 'ins-eyebrow', style: 'cursor:pointer' }, 'What these words mean'),
+    el('dl', { style: 'margin:8px 0 0' }, GLOSSARY.map(function (g) {
+      return [el('dt', { style: 'font-weight:600;margin-top:8px' }, g[0]), el('dd', { style: 'margin:2px 0 0' }, g[1])];
+    }).reduce(function (a, b) { return a.concat(b); }, []).concat(
+      [el('dt', { style: 'font-weight:600;margin-top:12px' }, 'Area types')],
+      Object.keys(arch).map(function (k) { return el('dd', { style: 'margin:4px 0 0' }, el('b', {}, arch[k].name + ': '), arch[k].strategy); }))));
+}
+
 function catchWords(d) {
   var c = d && d.catchment;
   if (!c) return 'the area';
@@ -862,6 +888,7 @@ function paintModel(p, d, M) {
         el('p', {}, el('span', { class: 'sr-only' }, r.direction === 'up' ? 'Raises the score: ' : 'Lowers the score: '), r.text));
     })) : null));
   if (anchorNote) p.appendChild(el('p', { class: 'ins-note' }, anchorNote));
+  p.appendChild(glossaryBox());
 
   // Factor breakdown: every input, its weight, and the evidence behind it
   var W = h.weights || M.weights || {};   // per specialty since 2026-11-20
@@ -899,7 +926,7 @@ function paintModel(p, d, M) {
       return el('li', {}, el('button', { type: 'button', class: x.specialty === h.specialty ? 'on' : '',
         onclick: function () { focusSpec = x.specialty; paintInsights(); insightsPanel.scrollTop = 0; } },
         el('span', { class: 'ins-rname' }, x.specialty),
-        el('span', { class: 'ins-achip t-' + (ARCH_TONE[x.archetype] || 'neutral') }, x.archetype_name),
+        el('span', { class: 'ins-achip t-' + (ARCH_TONE[x.archetype] || 'neutral'), title: (window.MarketModel && MarketModel.ARCHETYPES && MarketModel.ARCHETYPES[x.archetype] || {}).strategy || '' }, x.archetype_name),
         el('b', {}, x.score == null ? '--' : String(x.score))));
     })),
     ranked.length > 8 ? el('button', { type: 'button', class: 'ins-more', onclick: function () { showAllSpecs = !showAllSpecs; paintInsights(); } },
