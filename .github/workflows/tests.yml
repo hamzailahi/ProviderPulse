@@ -113,6 +113,9 @@ jobs:
       - name: Report a wrong listing
         run: node scripts/test-listing-report.mjs
 
+      - name: Callback requests (guests ask a practice to call)
+        run: node scripts/test-callback-request.mjs
+
       - name: Search demand stats (privacy suppression)
         run: node scripts/test-demand-stats.mjs
 

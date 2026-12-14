@@ -209,7 +209,7 @@ function paintNav(active) {
   var nav = $('pnav');
   clear(nav);
   NAV.forEach(function (n) {
-    var count = n[0] === 'appointments' ? newRequests().length : 0;
+    var count = n[0] === 'appointments' ? newRequests().length + (S.callbacks || []).filter(function (c) { return c.status === 'new'; }).length : 0;
     var href = n[0] === 'market' ? '/dashboard' : '#/' + n[0];
     nav.appendChild(h('a', { href: href, class: 'nav-item' + (active === n[0] ? ' on' : ''), 'aria-current': active === n[0] ? 'page' : null },
       h('span', { class: 'ni', 'aria-hidden': 'true' }, icon(n[0])), h('span', { class: 'nl' }, n[1]),
@@ -268,6 +268,47 @@ function loadAppointments() {
   return api('/appointment-request').then(function (d) { S.appointments = d.appointments || []; })
     .catch(function () { S.appointments = S.appointments || []; });
 }
+// Callback requests (2026-12-14, UX plan 0.1): guests who can't book (patient
+// sign-up is closed) leave a name, phone and time of day. A failed load keeps
+// what we had and marks it, never shows "none" for a failure.
+function loadCallbacks() {
+  if (S.demo) { S.callbacks = []; return Promise.resolve(); }
+  return api('/callback-request').then(function (d) { S.callbacks = d.requests || []; S.callbacksFailed = false; })
+    .catch(function () { S.callbacks = S.callbacks || []; S.callbacksFailed = true; });
+}
+function fmtPhone10(d) { d = String(d || ''); return d.length === 10 ? '(' + d.slice(0, 3) + ') ' + d.slice(3, 6) + '-' + d.slice(6) : d; }
+var CALL_TIME_LABEL = { any: 'any time', morning: 'mornings', afternoon: 'afternoons', evening: 'early evenings' };
+function callbacksCard() {
+  var all = S.callbacks || [];
+  var open = all.filter(function (c) { return c.status !== 'closed'; });
+  var card = h('div', { class: 'card', style: 'margin-bottom:16px' },
+    h('div', { class: 'pad' },
+      h('h2', { style: 'margin:0 0 4px' }, 'Callback requests' + (open.length ? ' (' + open.length + ')' : '')),
+      h('p', { class: 'muted', style: 'margin:0' }, 'People who found you on ProviderPulse and asked you to call them. Only a name, number and time of day; requests are deleted after 90 days.')));
+  if (S.callbacksFailed) card.appendChild(h('p', { class: 'muted pad' }, 'Could not load callback requests. Use Refresh to try again.'));
+  else if (!open.length) card.appendChild(h('p', { class: 'muted pad' }, 'No callback requests waiting.'));
+  var many = (S.npis || []).length > 0;
+  open.forEach(function (c) {
+    var acts = h('div', { class: 'row-acts' });
+    if (c.status === 'new') acts.appendChild(h('button', { class: 'btn primary sm', type: 'button', onclick: function () { setCallback(c, 'called'); } }, 'Mark called'));
+    acts.appendChild(h('button', { class: 'btn sm', type: 'button', onclick: function () { setCallback(c, 'closed'); } }, 'Close'));
+    card.appendChild(h('div', { class: 'row pad', style: 'border-top:1px solid var(--pp-border, #e5e7eb)' },
+      h('div', {},
+        h('b', {}, c.name), ' · ', h('a', { href: 'tel:+1' + c.phone }, fmtPhone10(c.phone)),
+        h('div', { class: 'muted', style: 'font-size:13px' },
+          'Best ' + (CALL_TIME_LABEL[c.best_time] || 'any time') + ' · asked ' + fmtWhen(c.created_at) +
+          (c.status === 'called' ? ' · marked called' : '') + (many ? ' · listing NPI ' + c.npi : ''))),
+      acts));
+  });
+  return card;
+}
+function setCallback(c, status) {
+  api('/callback-request', { method: 'PATCH', body: { id: c.id, status: status } }).then(function () {
+    toast(status === 'closed' ? 'Request closed.' : 'Marked as called.');
+    return loadCallbacks();
+  }).then(render).catch(function (e) { toast(e.message || 'Could not update the request.', true); });
+}
+
 function loadLocations() {
   return api('/provider-locations').then(function (d) { S.locations = d.locations || []; })
     .catch(function () { S.locations = S.locations || []; });
@@ -582,8 +623,8 @@ VIEWS.appointments = function () {
   items.forEach(function (a) { list.appendChild(apptRow(a, false)); });
   return h('section', { class: 'view' },
     pageHead('Appointments', 'Requests from patients who found you on ProviderPulse. Confirming unlocks a short pre-visit briefing.',
-      h('button', { class: 'btn', type: 'button', onclick: function () { loadAppointments().then(render); } }, '↻ Refresh')),
-    tabs, list);
+      h('button', { class: 'btn', type: 'button', onclick: function () { Promise.all([loadAppointments(), loadCallbacks()]).then(render); } }, '↻ Refresh')),
+    callbacksCard(), tabs, list);
 };
 
 function apptRow(a, compact) {
@@ -1217,7 +1258,7 @@ if (!session || !session.access_token) { toSignIn(); return; }
 $('pmain').appendChild(h('div', { class: 'view' }, h('p', { class: 'muted' }, 'Loading your portal…')));
 loadProfile().then(function () {
   if (S.noListing) return render();
-  return Promise.all([loadAppointments(), loadLocations(), loadDemand(), loadNpis()]).then(render);
+  return Promise.all([loadAppointments(), loadCallbacks(), loadLocations(), loadDemand(), loadNpis()]).then(render);
 }).catch(function (e) {
   clear($('pmain'));
   $('pmain').appendChild(h('div', { class: 'view' }, h('div', { class: 'card' }, h('p', { class: 'pad' }, 'Could not load your portal: ' + e.message))));

@@ -1364,7 +1364,7 @@ function resultCard(p, n) {
   if (info.eligibility) badges.push(h('span', { class: 'badge unknown' }, 'For: ' + info.eligibility));
 
   var acts = [];
-  if (p.registered) acts.push(h('button', { class: 'act primary', type: 'button', onclick: function (e) { e.stopPropagation(); location.hash = '#/book/' + p.npi; } }, 'Request appointment'));
+  if (p.registered) acts.push(h('button', { class: 'act primary', type: 'button', onclick: function (e) { e.stopPropagation(); location.hash = bookHash(p); } }, bookLabel()));
   if (p.phone) acts.push(h('a', { class: 'act call', href: telHref(p.phone), onclick: function (e) { e.stopPropagation(); } }, 'Call'));
   acts.push(h('button', { class: 'act', type: 'button', onclick: function (e) { e.stopPropagation(); location.hash = '#/p/' + p.npi; } }, 'Details'));
 
@@ -1721,6 +1721,54 @@ function fmtWhen(iso) {
   return isNaN(d.getTime()) ? String(iso) : d.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 }
 
+// A claimed listing's main action (2026-12-14, UX plan 0.1). Patient sign-up is
+// closed until the BAAs are in place, so a guest asks the practice to call
+// them back (callback-request: name, phone, time of day, nothing about health);
+// a signed-in patient still sends a full appointment request.
+function bookLabel() { return state.session ? 'Request appointment' : 'Ask them to call you'; }
+function bookHash(p) { return (state.session ? '#/book/' : '#/callback/') + p.npi; }
+
+var CALL_TIMES = [['any', 'Any time'], ['morning', 'Morning'], ['afternoon', 'Afternoon'], ['evening', 'Early evening']];
+function callbackSheet(npi) {
+  var p = findResult(npi);
+  if (!p || !p.registered) {
+    return sheet('Ask them to call you', [h('p', { class: 'muted' },
+      'That practice is no longer in your results, or does not take callback requests here. Search again, or call them.')]);
+  }
+  var fName = h('input', { type: 'text', maxlength: '80', autocomplete: 'name', 'aria-label': 'Your name' });
+  var fPhone = h('input', { type: 'tel', maxlength: '20', autocomplete: 'tel', inputmode: 'tel', placeholder: '(901) 555-0100', 'aria-label': 'Your phone number' });
+  var fWhen = h('select', { 'aria-label': 'Best time to call' }, CALL_TIMES.map(function (t) { return h('option', { value: t[0] }, t[1]); }));
+  // Left empty by people; bots fill every field. The function drops a filled one.
+  var trap = h('input', { type: 'text', name: 'website', tabindex: '-1', autocomplete: 'off', 'aria-hidden': 'true',
+    style: 'position:absolute;left:-9999px;width:1px;height:1px;opacity:0' });
+  var msg = h('div', { class: 'msg', role: 'status' });
+  var go = h('button', { class: 'btn-full', type: 'button', onclick: function () {
+    var digits = fPhone.value.replace(/\D/g, '');
+    if (!fName.value.trim()) { msg.className = 'msg err'; msg.textContent = 'Please enter your name.'; fName.focus(); return; }
+    if (digits.length < 10) { msg.className = 'msg err'; msg.textContent = 'Please enter a 10-digit phone number.'; fPhone.focus(); return; }
+    go.disabled = true; msg.className = 'msg'; msg.textContent = 'Sending…';
+    api('/callback-request', { method: 'POST', auth: false, timeout: 10000, body: {
+      npi: p.npi, name: fName.value.trim(), phone: fPhone.value, best_time: fWhen.value, website: trap.value
+    } }).then(function () {
+      toast('Sent. ' + (p.name || 'The practice') + ' has your number and will call you.');
+      location.hash = '#/p/' + p.npi;
+    }).catch(function (err) {
+      msg.className = 'msg err'; msg.textContent = err && err.message ? err.message : 'That didn\'t go through. Please call the practice.';
+      go.disabled = false;
+    });
+  } }, 'Send my number');
+  return sheet('Ask them to call you', [
+    h('p', { style: 'margin-bottom:6px' }, h('b', {}, p.name || 'Practice'),
+      p.specialty ? h('span', { style: 'color:var(--muted)' }, ' · ' + p.specialty) : null),
+    h('p', { class: 'muted', style: 'margin-bottom:14px' }, 'The practice gets your name and number and calls you to set up a visit. Don\'t include health details; they\'ll ask what you need when they call.'),
+    h('div', { class: 'field' }, h('label', {}, 'Your name'), fName),
+    h('div', { class: 'field' }, h('label', {}, 'Phone number'), fPhone),
+    h('div', { class: 'field' }, h('label', {}, 'Best time to call'), fWhen),
+    trap, go, msg,
+    h('p', { class: 'muted', style: 'font-size:13px;margin-top:12px' }, 'We share your name and number only with this practice and delete the request after 90 days. No account needed.')
+  ]);
+}
+
 function bookSheet(npi) {
   var p = findResult(npi);
   if (!p || !p.registered) {
@@ -1977,7 +2025,7 @@ function detailSheet(npi) {
     h('div', { class: 'badges', style: 'margin-top:0' }, badgesFor(p)),
     h('div', { class: 'actions sheet-acts' },
       p.registered ? h('button', { class: 'act primary', type: 'button',
-        onclick: function () { location.hash = '#/book/' + p.npi; } }, 'Request appointment') : null,
+        onclick: function () { location.hash = bookHash(p); } }, bookLabel()) : null,
       callSlot,
       (p.lat && p.lng) ? h('button', { class: 'act', type: 'button', onclick: function () {
         location.hash = ''; setTimeout(function () { focusResult(p.npi, false); }, 0);
@@ -2268,6 +2316,7 @@ function render() {
   else if (r.name === 'documents') { document.body.appendChild(documentsSheet()); loadDocuments(); }
   else if (r.name === 'specialties') document.body.appendChild(specialtiesSheet());
   else if (r.name === 'book' && r.arg) document.body.appendChild(bookSheet(r.arg));
+  else if (r.name === 'callback' && r.arg) document.body.appendChild(callbackSheet(r.arg));
   else if (r.name === 'appointments') document.body.appendChild(appointmentsSheet());
   else if (r.name === 'ask') document.body.appendChild(askSheet());
   else if (state.reviewing) document.body.appendChild(reviewEl());

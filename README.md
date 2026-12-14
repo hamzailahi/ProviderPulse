@@ -12,7 +12,7 @@
 
 Live at **https://providerpulse-v2.netlify.app**
 
-*Last updated 2026-12-02. See the [Changelog](#changelog) for what changed and when.*
+*Last updated 2026-12-14. See the [Changelog](#changelog) for what changed and when.*
 
 ## Contents
 
@@ -651,6 +651,11 @@ The appointment and briefing flows are verified by hand and in the
 browser harness, but don't yet have dedicated scripts in `scripts/`.
 
 ## Changelog
+
+### 2026-12-14
+
+- Guests can now ask a claimed practice to call them back. Patient sign-up stays closed until the health-data agreements are signed, so on a claimed listing a guest sees "Ask them to call you" instead of a sign-in wall, and leaves a name, phone number and best time of day (no health details). The practice sees the requests at the top of its Appointments page, marks them called or closes them, and they are deleted after 90 days. Signed-in patients still send full appointment requests. Needs migration 060 applied (`apply-migration.yml`).
+- A UX plan for the product (`docs/ux-plan-2026-12.md`): every user type's questions mapped to today's screens, with phased changes, providers first.
 
 ### 2026-12-02
 

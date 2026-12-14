@@ -439,6 +439,22 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   provider can do about each negative signal, `FIXES`). 20s in netlify.toml,
   15s of work. The portal Overview's "Listing accuracy check" runs it on
   request.
+- **callback-request.js** (2026-12-14, UX plan 0.1, migration 060): guests
+  cannot book (patient sign-up is closed until the BAAs), so on a claimed
+  listing the patient app offers "Ask them to call you" to anyone not signed
+  in (`bookLabel` / `bookHash` / `callbackSheet` in `patient.js`; signed-in
+  patients keep the full request). Public `POST {npi, name, phone,
+  best_time}` stores only those (no reason, no health details, no free text,
+  so no PHI) in `callback_requests` for the account that owns the **cleared**
+  listing, resolved here from `provider_profiles` then `provider_npis`, never
+  from the request; `website` is a honeypot; the same listing from one caller
+  once per 10 minutes, 5 an hour per warm instance; a failed insert is 503.
+  `GET` and `PATCH {id, status: called|closed}` need a provider account
+  (`accountRole`), see and touch only that account's rows, and a read deletes
+  that account's requests older than 90 days (`RETAIN_DAYS`). The portal's
+  Appointments page shows them first (`callbacksCard` in `portal.js`; new ones
+  count in the sidebar badge; a failed load says so). No email or SMS notice
+  yet (no mail vendor).
 - **listing-report.js** (2026-10-25): public. `POST {npi, issue}` with
   `issue` from `ISSUES` (closed, moved, wrong_phone, wrong_specialty,
   not_accepting, other) inserts one `listing_reports` row (migration 041)
@@ -1084,6 +1100,11 @@ Tables:
   (null = the account's own, as before 044); `trg_appointment_npi_guard`
   checks it is one of the provider's NPIs (`npi_belongs_to`, a definer
   function that answers yes or no).
+- `callback_requests` (060, 2026-12-14, **not applied yet**): a guest's
+  name, 10-digit phone and time of day for a cleared claimed listing, with
+  the owning `account_id` and `status` (new, called, closed). RLS on, no
+  policies, anon/authenticated revoked: `callback-request.js` only, like 041.
+  Do not add a policy.
 - `listing_reports` (041, 2026-10-25): one row per patient "report a wrong
   listing" tap (`npi`, `issue` from a fixed list, `source`, `created_at`).
   RLS on, no policies, anon/authenticated revoked: service role only, like
@@ -2333,6 +2354,7 @@ node scripts/test-provider-locations.mjs  # 16: practice locations: a listing re
 node scripts/test-appointment-briefing.mjs # 15: briefings only once confirmed, BRIEFING_FIELDS only, no name or DOB to the model, documents only when exactly "true", disclaimer, no PHI in the audit row
 node scripts/test-gates-and-reports.mjs   # 37: document endpoints closed unless exactly "true" (list and delete stay open), the audit report escapes every value, the ZIP backfill queue
 node scripts/test-account-role.mjs        # 31: roles come from the database: a provider_profiles or patient_profiles row decides, edited user_metadata gets nothing, a failed lookup is 503, the appointment side follows the row, no function reads user_metadata.role
+node scripts/test-callback-request.mjs    # 31: callback requests: only name, phone, time and the resolved owner written (no health detail, no caller address), cleared listings only, honeypot and throttle, owner-only read and update, 90-day purge, failures never ok
 node scripts/test-listing-report.mjs      # 14: report a wrong listing: only npi, issue and source written, bad input refused, repeats throttled, failures never ok
 node scripts/test-nppes-refresh.mjs       # 66: a Medicare-addressed clinician keeps the shown address while NPPES changes update only the stored copy; weekly NPPES refresh: file and API records, deactivation vs reactivation, add/update/remove plan, coordinates kept or cleared, limits, week selection and gaps, Census exact (or the same address written another way, one-word differences only) then Google street level only, an outage is not unplaced, end to end on a fake database, a rerun writes nothing
 node scripts/test-nad-match.mjs           # 26: the NAD matcher: house numbers, NAD street lines, the one-word rule, units as one place, far points a tie, non-public states left out, only wholly public states applied, partly public states only in listed public counties (split counties never), the dry run's keys, report and apply list on small files

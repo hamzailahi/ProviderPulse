@@ -26,6 +26,15 @@ case "$(basename "$FILE")" in
       select 'anon/authenticated grants: ' || count(*) from information_schema.role_table_grants
         where table_schema = 'public' and table_name = 'listing_reports' and grantee in ('anon', 'authenticated');"
     ;;
+  060_*)
+    echo "== callback_requests"
+    psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -At -c "
+      select 'table: ' || count(*) from information_schema.tables where table_schema = 'public' and table_name = 'callback_requests';
+      select 'rls enabled: ' || relrowsecurity from pg_class where oid = 'public.callback_requests'::regclass;
+      select 'policies: ' || count(*) from pg_policies where schemaname = 'public' and tablename = 'callback_requests';
+      select 'anon/authenticated grants: ' || count(*) from information_schema.role_table_grants
+        where table_schema = 'public' and table_name = 'callback_requests' and grantee in ('anon', 'authenticated');"
+    ;;
   045_*)
     echo "== listings at 600 Mary St, Evansville"
     psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -At -c "

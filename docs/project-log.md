@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 467 changes over 73 working days, 2026-05-13 to 2026-12-02.
-- 2026-08-19 onward: from the README changelog (293 entries, written for a reader).
+- 469 changes over 74 working days, 2026-05-13 to 2026-12-14.
+- 2026-08-19 onward: from the README changelog (295 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 1 |
+| December 2026 | 3 |
 | November 2026 | 131 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -16,6 +16,11 @@ Every change to the product, newest first, with the date it shipped. Generated f
 | July 2026 | 37 |
 | June 2026 | 22 |
 | May 2026 | 31 |
+
+## 2026-12-14
+
+- Guests can now ask a claimed practice to call them back. Patient sign-up stays closed until the health-data agreements are signed, so on a claimed listing a guest sees "Ask them to call you" instead of a sign-in wall, and leaves a name, phone number and best time of day (no health details). The practice sees the requests at the top of its Appointments page, marks them called or closes them, and they are deleted after 90 days. Signed-in patients still send full appointment requests. Needs migration 060 applied (`apply-migration.yml`).
+- A UX plan for the product (`docs/ux-plan-2026-12.md`): every user type's questions mapped to today's screens, with phased changes, providers first.
 
 ## 2026-12-02
 
