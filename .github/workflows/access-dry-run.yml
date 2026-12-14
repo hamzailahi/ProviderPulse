@@ -112,3 +112,8 @@ jobs:
             sleep $((RANDOM % 20 + 10))
           done
           exit 1
+
+      # The site's "Data as of" panel reads v2/data-dates.json (UX plan 0.7).
+      - name: Record the data date
+        if: success() && inputs.mode == 'apply'
+        run: bash scripts/data-dates-commit.sh drive_time

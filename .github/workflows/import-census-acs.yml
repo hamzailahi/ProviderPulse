@@ -17,6 +17,9 @@ on:
 
 concurrency: import-census-acs
 
+permissions:
+  contents: write
+
 jobs:
   import:
     if: github.repository_owner == 'hamzailahi'
@@ -49,7 +52,14 @@ jobs:
         run: |
           set -euo pipefail
           if [ "${IN_DRY_RUN:-}" = "true" ]; then
-            node scripts/import-census-acs.mjs --dry-run
+            node scripts/import-census-acs.mjs --dry-run 2>&1 | tee "$RUNNER_TEMP/import.log"
           else
-            node scripts/import-census-acs.mjs
+            node scripts/import-census-acs.mjs 2>&1 | tee "$RUNNER_TEMP/import.log"
           fi
+
+      # The site's "Data as of" panel reads v2/data-dates.json (UX plan 0.7).
+      - name: Record the data date
+        if: success() && inputs.dry_run != true && inputs.discover != true
+        run: |
+          AS_OF=$(grep -oP 'ACS \K\d{4}(?= 5-year)' "$RUNNER_TEMP/import.log" | tail -1 || true)
+          bash scripts/data-dates-commit.sh census_acs "${AS_OF:+ACS $AS_OF 5-year}"

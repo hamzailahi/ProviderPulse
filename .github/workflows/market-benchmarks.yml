@@ -17,6 +17,9 @@ on:
 
 concurrency: market-benchmarks
 
+permissions:
+  contents: write
+
 jobs:
   build:
     if: github.repository_owner == 'hamzailahi'
@@ -44,7 +47,12 @@ jobs:
         run: |
           set -euo pipefail
           if [ "${IN_DRY_RUN:-}" = "true" ]; then
-            node scripts/build-market-benchmarks.mjs --dry-run
+            node scripts/build-market-benchmarks.mjs --dry-run 2>&1 | tee "$RUNNER_TEMP/import.log"
           else
-            node scripts/build-market-benchmarks.mjs
+            node scripts/build-market-benchmarks.mjs 2>&1 | tee "$RUNNER_TEMP/import.log"
           fi
+
+      # The site's "Data as of" panel reads v2/data-dates.json (UX plan 0.7).
+      - name: Record the data date
+        if: success() && inputs.dry_run != true && inputs.discover != true
+        run: bash scripts/data-dates-commit.sh benchmarks

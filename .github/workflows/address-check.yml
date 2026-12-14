@@ -63,3 +63,10 @@ jobs:
           git commit -q -m "Clinician address check $(date -u +%F) [skip netlify]"
           git pull -q --rebase origin main
           git push origin HEAD:main
+
+      # The site's "Data as of" panel reads v2/data-dates.json (UX plan 0.7).
+      - name: Record the data date
+        if: success() && (github.event_name == 'schedule' || inputs.mode == 'apply')
+        run: |
+          R=$(cat /tmp/addr/release.txt 2>/dev/null || true)
+          bash scripts/data-dates-commit.sh medicare_addresses "${R:+CMS release $R}"

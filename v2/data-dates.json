@@ -1,0 +1,46 @@
+{
+  "updated": "2026-12-14",
+  "sources": {
+    "nppes": {
+      "updated": "2026-12-10",
+      "as_of": "week ending 2026-11-29"
+    },
+    "medicare_addresses": {
+      "updated": "2026-12-04",
+      "as_of": "CMS release 2026-10-30"
+    },
+    "medicare_activity": {
+      "updated": "2026-12-12",
+      "as_of": "2024 claims"
+    },
+    "medicare_enrollment": {
+      "updated": "2026-11-18"
+    },
+    "medicare_advantage": {
+      "updated": "2026-11-22"
+    },
+    "leie": {
+      "updated": "2026-12-08"
+    },
+    "census_acs": {
+      "updated": "2026-11-24",
+      "as_of": "ACS 2024 5-year"
+    },
+    "sahie": {
+      "updated": "2026-10-06",
+      "as_of": "2024 estimates"
+    },
+    "cdc_places": {
+      "updated": "2026-09-20"
+    },
+    "zip_county": {
+      "updated": "2026-10-25"
+    },
+    "drive_time": {
+      "updated": "2026-11-24"
+    },
+    "benchmarks": {
+      "updated": "2026-11-23"
+    }
+  }
+}

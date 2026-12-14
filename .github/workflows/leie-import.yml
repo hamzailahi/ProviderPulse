@@ -10,6 +10,9 @@ on:
 # Never expose the service role key to a fork's workflow run
 concurrency: leie-import
 
+permissions:
+  contents: write
+
 jobs:
   import:
     if: github.repository_owner == 'hamzailahi'
@@ -35,4 +38,11 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: node scripts/import-leie.mjs
+        run: |
+          set -euo pipefail
+          node scripts/import-leie.mjs 2>&1 | tee "$RUNNER_TEMP/import.log"
+
+      # The site's "Data as of" panel reads v2/data-dates.json (UX plan 0.7).
+      - name: Record the data date
+        if: success() && inputs.dry_run != true && inputs.discover != true
+        run: bash scripts/data-dates-commit.sh leie

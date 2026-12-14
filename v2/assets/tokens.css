@@ -190,3 +190,22 @@ body {
 .pp-h1 { font: var(--pp-text-xl); color: var(--pp-text); }
 .pp-h2 { font: var(--pp-text-lg); color: var(--pp-text); }
 .pp-code { font: 500 14px/20px var(--mono); color: var(--pp-text); }
+
+/* "Data as of" panel (assets/data-dates.js, UX plan 0.7, 2026-12-14). */
+.pp-dates-link { background: none; border: 0; padding: 0; font: inherit; font-size: var(--pp-text-sm, 13px); color: var(--pp-teal-strong, #0f766e); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.pp-dates-link:focus-visible { outline: 2px solid var(--pp-focus, #2563eb); outline-offset: 2px; border-radius: 4px; }
+.pp-dates-foot { padding: 16px; text-align: center; font-size: var(--pp-text-sm, 13px); color: var(--pp-muted, #64748b); }
+dialog.pp-dates { margin: auto; border: 1px solid var(--pp-border, #e2e8f0); border-radius: var(--pp-radius, 8px); box-shadow: var(--pp-shadow-2, 0 10px 30px rgba(0,0,0,.15)); background: var(--pp-surface, #fff); color: var(--pp-text, #0f172a); padding: 0; width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto; z-index: 10000; }
+dialog.pp-dates::backdrop { background: rgba(15, 23, 42, .4); }
+.pp-dates-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px 8px; position: sticky; top: 0; background: var(--pp-surface, #fff); }
+.pp-dates-head h2 { margin: 0; font-size: var(--pp-text-lg, 18px); }
+.pp-dates-x { background: none; border: 0; font-size: 24px; line-height: 1; cursor: pointer; color: var(--pp-muted, #64748b); min-width: 44px; min-height: 44px; }
+.pp-dates-body { padding: 0 20px 20px; }
+.pp-dates-note { color: var(--pp-muted, #64748b); font-size: var(--pp-text-sm, 13px); margin: 0 0 12px; }
+.pp-dates-list { list-style: none; margin: 0; padding: 0; }
+.pp-dates-list li { padding: 10px 0; border-top: 1px solid var(--pp-border, #e2e8f0); }
+.pp-dates-row { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.pp-dates-when { color: var(--pp-text, #0f172a); font-size: var(--pp-text-sm, 13px); white-space: nowrap; }
+.pp-dates-asof, .pp-dates-what { color: var(--pp-muted, #64748b); font-size: var(--pp-text-sm, 13px); margin-top: 2px; }
+.pp-dates-narrow { display: none; }
+@media (max-width: 640px) { .pp-dates-wide { display: none; } .pp-dates-narrow { display: block; } }

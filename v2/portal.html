@@ -26,6 +26,7 @@
 <header class="ptop">
   <a class="brand" href="#/overview"><span class="mark" aria-hidden="true">✚</span> ProviderPulse <span class="tag">Provider</span></a>
   <div class="spacer"></div>
+  <span data-dates-link class="pp-dates-wide"></span>
   <span class="who" id="who"></span>
   <button class="ghost" id="signOut" type="button">Sign out</button>
 </header>
@@ -33,6 +34,7 @@
   <nav class="pnav" id="pnav" aria-label="Portal"></nav>
   <main class="pmain" id="pmain" tabindex="-1"></main>
 </div>
+<div data-dates-link class="pp-dates-foot pp-dates-narrow"></div>
 
 <!-- Every view is built with the h() helper in portal.js: values from the API
      are placed with textContent, never interpolated into innerHTML. -->
@@ -44,5 +46,6 @@
 <script src="assets/procedure-finder.js"></script>
 <script src="assets/portal.js"></script>
 <script src="assets/admin-switch.js"></script>
+<script src="assets/data-dates.js"></script>
 </body>
 </html>

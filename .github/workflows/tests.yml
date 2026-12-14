@@ -115,6 +115,10 @@ jobs:
 
       - name: Callback requests (guests ask a practice to call)
         run: node scripts/test-callback-request.mjs
+      - name: Data as of panel (dates file, its writer, the jobs that record dates)
+        run: |
+          node scripts/data-dates.mjs --check
+          node scripts/test-data-dates.mjs
 
       - name: Search demand stats (privacy suppression)
         run: node scripts/test-demand-stats.mjs

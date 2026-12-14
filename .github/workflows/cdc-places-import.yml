@@ -31,6 +31,9 @@ on:
 # Never expose the service role key to a fork's workflow run
 concurrency: cdc-places-import
 
+permissions:
+  contents: write
+
 jobs:
   import:
     if: github.repository_owner == 'hamzailahi'
@@ -79,4 +82,11 @@ jobs:
           # ${ARGS[@]+...} so an EMPTY array expands to nothing at all. The
           # ":-" form would pass one empty-string argument instead.
           # One page of 50k JSON rows at a time; the default heap is enough.
-          node scripts/import-cdc-places.mjs ${ARGS[@]+"${ARGS[@]}"}
+          node scripts/import-cdc-places.mjs ${ARGS[@]+"${ARGS[@]}"} 2>&1 | tee "$RUNNER_TEMP/import.log"
+
+      # The site's "Data as of" panel reads v2/data-dates.json (UX plan 0.7).
+      - name: Record the data date
+        if: success() && inputs.dry_run != true && inputs.discover != true && !inputs.max_pages
+        run: |
+          AS_OF=$(grep -oP 'data years   : \K.*' "$RUNNER_TEMP/import.log" | tail -1 || true)
+          bash scripts/data-dates-commit.sh cdc_places "${AS_OF:+data years $AS_OF}"

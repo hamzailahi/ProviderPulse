@@ -21,6 +21,9 @@ on:
 # Never expose the service role key or the HUD token to a fork's workflow run
 concurrency: zip-county-crosswalk-import
 
+permissions:
+  contents: write
+
 jobs:
   import:
     if: github.repository_owner == 'hamzailahi'
@@ -56,4 +59,9 @@ jobs:
           [ "${IN_DRY_RUN:-}" = "true" ] && ARGS+=(--dry-run) || true
           [ -n "${IN_STATE:-}" ] && ARGS+=(--state "$IN_STATE") || true
           echo "running: node scripts/import-zip-county-crosswalk.mjs ${ARGS[*]-}"
-          node scripts/import-zip-county-crosswalk.mjs ${ARGS[@]+"${ARGS[@]}"}
+          node scripts/import-zip-county-crosswalk.mjs ${ARGS[@]+"${ARGS[@]}"} 2>&1 | tee "$RUNNER_TEMP/import.log"
+
+      # The site's "Data as of" panel reads v2/data-dates.json (UX plan 0.7).
+      - name: Record the data date
+        if: success() && inputs.dry_run != true && inputs.discover != true && !inputs.state
+        run: bash scripts/data-dates-commit.sh zip_county

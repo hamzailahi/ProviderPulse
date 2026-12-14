@@ -36,6 +36,9 @@ on:
 # Never expose the service role key to a fork's workflow run
 concurrency: medicare-activity-import
 
+permissions:
+  contents: write
+
 jobs:
   import:
     if: github.repository_owner == 'hamzailahi'
@@ -90,4 +93,11 @@ jobs:
           # ${ARGS[@]+...} so an EMPTY array expands to nothing at all. The
           # ":-" form would pass one empty-string argument instead.
           # ~1.5M NPIs held in a Map plus a Set; the default heap is tight.
-          node --max-old-space-size=4096 scripts/import-medicare-activity.mjs ${ARGS[@]+"${ARGS[@]}"}
+          node --max-old-space-size=4096 scripts/import-medicare-activity.mjs ${ARGS[@]+"${ARGS[@]}"} 2>&1 | tee "$RUNNER_TEMP/import.log"
+
+      # The site's "Data as of" panel reads v2/data-dates.json (UX plan 0.7).
+      - name: Record the data date
+        if: success() && inputs.dry_run != true && inputs.discover != true
+        run: |
+          AS_OF=$(grep -oP 'data year: \K\d{4}' "$RUNNER_TEMP/import.log" | tail -1 || true)
+          bash scripts/data-dates-commit.sh medicare_activity "${AS_OF:+$AS_OF claims}"

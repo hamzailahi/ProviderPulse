@@ -1287,7 +1287,10 @@ function startEl() {
       if (i < 0) return null;
       return h('button', { class: 'spec-chip', type: 'button', onclick: function () { pickSpecialty(i); } }, label);
     }),
-      h('button', { class: 'spec-chip more-specs', type: 'button', onclick: function () { location.hash = '#/specialties'; } }, 'All ' + SPECIALTIES.length + ' specialties →')));
+      h('button', { class: 'spec-chip more-specs', type: 'button', onclick: function () { location.hash = '#/specialties'; } }, 'All ' + SPECIALTIES.length + ' specialties →')),
+    // "Data as of" panel (assets/data-dates.js, UX plan 0.7).
+    h('p', { class: 'muted', style: 'font-size:13px;margin-top:20px' }, 'Listings come from public CMS, Census and CDC data. ',
+      h('button', { class: 'pp-dates-link', type: 'button', 'data-dates-open': '1' }, 'Data as of')));
 }
 
 function pickSpecialty(i, keepRelated, lowcost) {

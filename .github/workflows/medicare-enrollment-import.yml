@@ -26,6 +26,9 @@ on:
 # Never expose the service role key to a fork's workflow run
 concurrency: medicare-enrollment-import
 
+permissions:
+  contents: write
+
 jobs:
   import:
     if: github.repository_owner == 'hamzailahi'
@@ -65,4 +68,11 @@ jobs:
           [ "${IN_DRY_RUN:-}" = "true" ] && ARGS+=(--dry-run) || true
           [ -n "${IN_CSV_URL:-}" ] && ARGS+=(--csv-url "$IN_CSV_URL") || true
           echo "running: node scripts/import-medicare-enrollment.mjs ${ARGS[*]-}"
-          node --max-old-space-size=4096 scripts/import-medicare-enrollment.mjs ${ARGS[@]+"${ARGS[@]}"}
+          node --max-old-space-size=4096 scripts/import-medicare-enrollment.mjs ${ARGS[@]+"${ARGS[@]}"} 2>&1 | tee "$RUNNER_TEMP/import.log"
+
+      # The site's "Data as of" panel reads v2/data-dates.json (UX plan 0.7).
+      - name: Record the data date
+        if: success() && inputs.dry_run != true && inputs.discover != true
+        run: |
+          AS_OF=$(grep -oP 'newest period found: \K.*' "$RUNNER_TEMP/import.log" | tail -1 || true)
+          bash scripts/data-dates-commit.sh medicare_enrollment "${AS_OF:+$AS_OF}"

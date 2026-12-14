@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 478 changes over 77 working days, 2026-05-13 to 2026-12-14.
-- 2026-08-19 onward: from the README changelog (304 entries, written for a reader).
+- 479 changes over 77 working days, 2026-05-13 to 2026-12-14.
+- 2026-08-19 onward: from the README changelog (305 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 11 |
+| December 2026 | 12 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -24,6 +24,7 @@ Every change to the product, newest first, with the date it shipped. Generated f
 - The market dashboard's Insights tab has a folded "What these words mean" box under the verdict: plain explanations of the opportunity score, the two sub-scores, need, access, pay, catchment, confidence, HPSA and competitors, plus every area type with what it suggests doing. Area-type chips in the specialty list show that advice on hover.
 - Trust labels now read the same everywhere. A claimed listing says "Verified by ProviderPulse" on cards, details, filters and the portal (hover explains: the practice claimed it and its NPI was checked against NPPES); an unclaimed one says "From the federal registry" in its details, with a note to call to confirm; a practice-added address says so. The dashboard's map key explains the teal ring, the orange navigator ring and pins with no ring.
 - Long dashboard loads now show their progress over the map, with the seconds elapsed and, after 10 seconds, a note that large areas can take up to a minute and a single ZIP is faster. It disappears when the load finishes.
+- Every page now has a "Data as of" link (the portal and dashboard headers, the patient start page, a footer elsewhere). It opens one list of the public sources behind ProviderPulse (NPPES, Medicare addresses, billing, enrollment and plans, the OIG exclusion list, Census ACS and SAHIE, CDC PLACES, the HUD crosswalk, drive-time access, national benchmarks), each with the date we last loaded a new release and, where known, the publisher's release. The dates are written by the import jobs themselves when they load something new (`v2/data-dates.json`), so they cannot go stale by hand; a job that finds the same release again changes nothing.
 - Patients get a "Free or low-cost care" tile on the home screen (community health centers, rural clinics, health departments), which runs the same search a typed "free clinic" did.
 - A UX plan for the product (`docs/ux-plan-2026-12.md`): every user type's questions mapped to today's screens, with phased changes, providers first.
 

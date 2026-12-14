@@ -95,3 +95,10 @@ jobs:
         run: |
           gh workflow run nppes-refresh.yml --ref main -f mode=catchup -f dry_run=false
           echo "Started the next catch-up run." | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # The site's "Data as of" panel reads v2/data-dates.json (UX plan 0.7).
+      - name: Record the data date
+        if: success() && inputs.dry_run != true
+        run: |
+          W=$(node -e "process.stdout.write(require('./supabase/reference/nppes-refresh/state.json').last_week_end||'')")
+          bash scripts/data-dates-commit.sh nppes "${W:+week ending $W}"
