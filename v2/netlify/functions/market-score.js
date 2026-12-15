@@ -106,7 +106,13 @@ function acsAgeShares(r) {
 // none, a stand-in from the ACS row (population and insured share only; the
 // age and income bands stay unknown, so need leans on PLACES). No row and no
 // ACS population: nothing, and the caller refuses to score.
-function pickDemRow(rows, acs) {
+const FIPS_STATE = { '01': 'AL', '02': 'AK', '04': 'AZ', '05': 'AR', '06': 'CA', '08': 'CO', '09': 'CT', '10': 'DE', '11': 'DC', '12': 'FL',
+  '13': 'GA', '15': 'HI', '16': 'ID', '17': 'IL', '18': 'IN', '19': 'IA', '20': 'KS', '21': 'KY', '22': 'LA', '23': 'ME', '24': 'MD',
+  '25': 'MA', '26': 'MI', '27': 'MN', '28': 'MS', '29': 'MO', '30': 'MT', '31': 'NE', '32': 'NV', '33': 'NH', '34': 'NJ', '35': 'NM',
+  '36': 'NY', '37': 'NC', '38': 'ND', '39': 'OH', '40': 'OK', '41': 'OR', '42': 'PA', '44': 'RI', '45': 'SC', '46': 'SD', '47': 'TN',
+  '48': 'TX', '49': 'UT', '50': 'VT', '51': 'VA', '53': 'WA', '54': 'WV', '55': 'WI', '56': 'WY', '72': 'PR' };
+function stateFromFips(fips) { return FIPS_STATE[String(fips || '').padStart(5, '0').slice(0, 2)] || null; }
+function pickDemRow(rows, acs, fallbackState) {
   rows = Array.isArray(rows) ? rows : [];
   const popOf = r => Number(r && r['Total Population']) || 0;
   const withPop = rows.filter(r => popOf(r) > 0);
@@ -116,7 +122,7 @@ function pickDemRow(rows, acs) {
     return { dem: best, basis: 'census' };
   }
   const apop = Number(acs && acs.pop_total) || 0;
-  const state = (acs && acs.state) || (rows.find(r => r && r.state) || {}).state || null;
+  const state = (acs && acs.state) || (rows.find(r => r && r.state) || {}).state || fallbackState || null;
   if (apop > 0 && state) {
     const u = Number(acs.ins_universe) || 0, un = acs.ins_uninsured == null ? null : Number(acs.ins_uninsured);
     const insured = u > 0 && un != null ? Math.round(apop * (1 - un / u)) : null;
@@ -340,7 +346,23 @@ exports.handler = async (event) => {
         if (r.ok) { const j = await r.json(); acsMe = Array.isArray(j) ? j[0] || null : null; }
       } catch (_) { acsStatus = -1; }
     }
-    const pick = pickDemRow(demRows, acsMe);
+    // The ACS row's state is copied from demographics_raw, so a ZCTA with no
+    // row there has none (80310). Then the state comes from the ZIP's main
+    // county in the HUD crosswalk (its FIPS state prefix); a failed read is
+    // unavailable, never a guess.
+    let fallbackState = null;
+    const demPopulated = (demRows || []).some(r => (Number(r && r['Total Population']) || 0) > 0);
+    if (!demPopulated && acsMe && Number(acsMe.pop_total) > 0 && !acsMe.state && !(demRows || []).some(r => r && r.state)) {
+      try {
+        const r = await fetch(`${env.SUPABASE_URL}/rest/v1/zip_county_crosswalk?or=(zip.eq.${zip},zip.eq.${String(parseInt(zip, 10))})&select=fips&order=res_ratio.desc&limit=1`, { headers: anon, signal: AbortSignal.timeout(5000) });
+        if (!r.ok) throw new Error('crosswalk ' + r.status);
+        const j = await r.json();
+        fallbackState = j && j[0] ? stateFromFips(j[0].fips) : null;
+      } catch (e) {
+        return { statusCode: 200, headers: CORS, body: JSON.stringify({ zip, available: false, reason: 'Scoring is unavailable right now', detail: 'crosswalk_read' }) };
+      }
+    }
+    const pick = pickDemRow(demRows, acsMe, fallbackState);
     const dem = pick.dem;
     const demHasPop = (demRows || []).some(r => (Number(r && r['Total Population']) || 0) > 0);
     if (!demHasPop && acsStatus !== 200) {
@@ -1038,3 +1060,4 @@ exports.handler = async (event) => {
 };
 exports.pickDemRow = pickDemRow;
 exports.acsAgeShares = acsAgeShares;
+exports.stateFromFips = stateFromFips;
