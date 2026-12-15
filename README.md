@@ -481,7 +481,7 @@ live schema) are the only record. To build a fresh project, run
 `supabase/schema/public.sql` once it exists; otherwise the migrations, after
 the core tables. `supabase/migrations/README.md` lists every file's status. There's no migration runner: run each file in order, by
 hand, in the Supabase SQL editor. The latest is
-`062_zip_drive_minutes.sql` (applied by `access-dry-run.yml` apply, state by state from 2026-12-15); `061_zip_market_scores.sql` (applied 2026-12-14 by `zip-scores.yml`; `060_callback_requests.sql` was applied 2026-12-14 by the "Apply migration" job); concurrent-index files go through `concurrent-indexes.yml`; 031 and 032 are marked do-not-run, and `030_taxonomy_code_indexes.sql` runs after the taxonomy backfill.
+`062_zip_drive_minutes.sql` (applied 2026-12-15 by `access-dry-run.yml`; filled for every state, DC and Puerto Rico the same day); `061_zip_market_scores.sql` (applied 2026-12-14 by `zip-scores.yml`; `060_callback_requests.sql` was applied 2026-12-14 by the "Apply migration" job); concurrent-index files go through `concurrent-indexes.yml`; 031 and 032 are marked do-not-run, and `030_taxonomy_code_indexes.sql` runs after the taxonomy backfill.
 
 ## Environment variables
 
@@ -655,6 +655,7 @@ browser harness, but don't yet have dedicated scripts in `scripts/`.
 
 ### 2026-12-15
 
+- Drive times now cover the whole country. The ZIP-to-ZIP drive minutes behind the patient app's "12 min" estimates were filled for all 50 states, DC and Puerto Rico in one round of routing jobs, so every nearby result shows a drive time where the road network connects the two ZIPs. Market scores and the CMS comment's figures were not touched.
 - Accessibility and phone pass on the provider portal and dashboard: screen readers now hear names for the address fields on My listing, the dashboard declares its language, the listings and Medicare tables can be scrolled with the keyboard, every portal form field is 16px on phones (so iPhones no longer zoom in), and the opening-hours rows fit a phone screen instead of pushing the page sideways. An automated WCAG check of every portal page and the dashboard now reports no violations.
 - The patient app has a Spanish version, marked beta. An "Español (beta)" button in the header switches the interface (search, care types, all 44 specialties, results, filters, the detail sheet and the call-back form) and remembers the choice on that device. Provider names, addresses and registry specialty names stay as registered. It waits on a native speaker's review before it is announced.
 - The drive-time access job sizes its swap file to the runner's free disk; a runner image change had sent a fixed 16 GB file to the system disk, which failed the job before it started.
