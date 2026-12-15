@@ -65,10 +65,16 @@ jobs:
       # 16 GB of swap on the runner's spare disk lets the big regions finish.
       - name: Add swap
         run: |
-          d=/mnt; [ -w /mnt ] || d=$HOME
-          sudo fallocate -l 16G "$d/swapfile" && sudo chmod 600 "$d/swapfile"
-          sudo mkswap "$d/swapfile" >/dev/null && sudo swapon "$d/swapfile"
-          free -g
+          # Sized to the disk (2026-12-15: /mnt was no longer writable without
+          # sudo, the swap went to the root disk and filled it, failing the job).
+          d=/mnt; [ -d /mnt ] || d=$HOME
+          free_g=$(df --output=avail -BG "$d" | tail -1 | tr -dc 0-9)
+          size=$(( free_g - 6 )); [ "$size" -gt 16 ] && size=16
+          if [ "$size" -ge 2 ]; then
+            sudo fallocate -l "${size}G" "$d/swapfile" && sudo chmod 600 "$d/swapfile"
+            sudo mkswap "$d/swapfile" >/dev/null && sudo swapon "$d/swapfile"
+          else echo "no room for swap on $d (${free_g} GB free)"; fi
+          df -h / "$d"; free -g
       - uses: actions/setup-java@v4
         if: inputs.transit
         with: { distribution: temurin, java-version: '21' }
