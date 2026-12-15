@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 497 changes over 78 working days, 2026-05-13 to 2026-12-15.
-- 2026-08-19 onward: from the README changelog (323 entries, written for a reader).
+- 499 changes over 78 working days, 2026-05-13 to 2026-12-15.
+- 2026-08-19 onward: from the README changelog (325 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 30 |
+| December 2026 | 32 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -19,6 +19,8 @@ Every change to the product, newest first, with the date it shipped. Generated f
 
 ## 2026-12-15
 
+- The Spanish switch is no longer marked beta: the header button now reads "Español", and in Spanish a short note says names, addresses and registry specialties stay in English as the government publishes them. A native speaker's review is still welcome.
+- Listings with no map pin can now be placed where OpenStreetMap and the operator's ArcGIS run agree within 50 metres, but only at healthcare places (hospitals, clinics, doctors, dentists, pharmacies) or plain office, commercial and retail buildings. A new manual job (`nominatim-apply.yml`) dry-runs first, writes only to listings still without a pin and near their own ZIP, and keeps a record of what it placed. The daily Nominatim check, finished since November, no longer runs on a schedule.
 - Phase 3 of the UX plan, for the people who run ProviderPulse. The OIG review queue now lists the longest wait first, shows how many days each listing has waited, can be filtered by kind and by reason, and can approve up to 50 listings at once. Any listing with an OIG name match is still decided one at a time, and the server refuses it in a bulk request whatever the page sends. The reasons use the same wording the provider sees on their portal banner.
 - New staff status page at `/status` (the admin and `STAFF_EMAILS` accounts, not viewers). It shows when each data source last changed against how often it should, so a scheduled job that stopped shows as late. It also shows the ZIP market scores' last run and the new product counters.
 - Anonymous product counters: page views, steps (a search run, a detail sheet opened, a callback sent, the market summary opened) and errors are counted per page per day. No user, session, address, ZIP or search text is stored, only names from a fixed list, and browsers that send Do Not Track or Global Privacy Control send nothing. The counts appear on the status page; migration 063, which holds them, was applied the same day with the public key shut out.

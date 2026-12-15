@@ -1,0 +1,54 @@
+name: Nominatim apply
+
+# Manual (2026-12-15, the user's go-ahead). Pins unpinned listings where
+# OpenStreetMap and the user's ArcGIS run agree within 50 m, healthcare places
+# and plain buildings only (scripts/nominatim-apply.sh, nominatim-pick.py),
+# from the finished pass in supabase/reference/nominatim-run/results.csv.
+# dry_run rolls back; apply writes in one transaction, only to rows still
+# without a pin. The report and the record of rows written are committed.
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'dry_run (nothing written) or apply'
+        type: choice
+        options: [dry_run, apply]
+        default: dry_run
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nominatim-apply
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    if: github.repository_owner == 'hamzailahi'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - name: Install psql
+        run: sudo apt-get -o Acquire::Retries=8 update -qq && sudo apt-get -o Acquire::Retries=8 install -y -qq postgresql-client >/dev/null
+      - name: Apply
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then echo "::error::Add the repository secret SUPABASE_DB_URL."; exit 1; fi
+          bash scripts/nominatim-apply.sh
+      - name: Summary
+        if: always()
+        run: cat supabase/reference/nominatim-run/apply.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+      - name: Commit the report
+        run: |
+          git add supabase/reference/nominatim-run
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "Nominatim apply ${{ inputs.mode }} $(date -u +%F) [skip netlify]"
+          for i in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0; sleep 10; done; exit 1

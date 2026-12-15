@@ -1,7 +1,8 @@
-/* i18n.js: Spanish for the patient app (UX plan 2.5, 2026-12-15, beta).
+/* i18n.js: Spanish for the patient app (UX plan 2.5, 2026-12-15).
 
-   The user's choice: Claude writes the Spanish, a native speaker reviews it
-   before the switch is announced. Until then the switch says "beta".
+   Claude wrote the Spanish. It shipped as a beta the same day and the user
+   dropped the beta label that evening; a native speaker's review is still
+   welcome, and fixes go in ES below.
 
    How it works: patient.js builds every view in English with h(). When the
    visitor picks Español (localStorage pp.lang = 'es'), this file translates
@@ -252,8 +253,8 @@
 
     // Data as of panel and the language switch itself
     'Data as of': 'Datos al',
-    'Español (beta)': 'Español (beta)',
-    'Spanish is in beta: some parts are still in English.': 'El español está en prueba: algunas partes siguen en inglés.'
+    'Español': 'Español',
+    'Names, addresses and registry specialties stay in English, as the government publishes them.': 'Los nombres, las direcciones y las especialidades del registro aparecen en inglés, como los publica el gobierno.'
   };
 
   // Text with numbers or names in it. Each entry: [pattern, function of the
@@ -329,7 +330,7 @@
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'pill lang'; b.id = 'langBtn'; b.setAttribute('data-no-i18n', '');
       b.setAttribute('lang', lang() === 'es' ? 'en' : 'es');
-      b.textContent = lang() === 'es' ? 'English' : 'Español (beta)';
+      b.textContent = lang() === 'es' ? 'English' : 'Español';
       b.addEventListener('click', function () { setLang(lang() === 'es' ? 'en' : 'es'); });
       var spacer = hdr.querySelector('.spacer');
       hdr.insertBefore(b, spacer ? spacer.nextSibling : hdr.firstChild);
@@ -338,7 +339,7 @@
     document.documentElement.lang = 'es';
     var note = document.createElement('div');
     note.className = 'lang-beta'; note.setAttribute('role', 'note');
-    note.textContent = ES['Spanish is in beta: some parts are still in English.'];
+    note.textContent = ES['Names, addresses and registry specialties stay in English, as the government publishes them.'];
     var main = document.getElementById('main');
     if (main && main.parentNode) main.parentNode.insertBefore(note, main);
     translateTree(document.body);

@@ -1,6 +1,6 @@
 name: Nominatim pass
 
-# Daily batches (and manual). For unpinned listings ArcGIS placed at a
+# Batches, run by hand. For unpinned listings ArcGIS placed at a
 # building, asks Nominatim (OpenStreetMap's free geocoder) for the same
 # address, one request a second, and records where the two sources agree
 # within 50 m (scripts/nominatim-run.mjs). It never touches the database: an
@@ -9,9 +9,9 @@ name: Nominatim pass
 # job is a quiet success. Results and counts go to
 # supabase/reference/nominatim-run/.
 
+# The pass finished on 2026-11-17 (all 17,119 checked), so the daily schedule
+# was removed on 2026-12-15; it stays runnable by hand.
 on:
-  schedule:
-    - cron: '17 3 * * *'
   workflow_dispatch:
     inputs:
       batch:

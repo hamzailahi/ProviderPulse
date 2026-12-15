@@ -1,4 +1,4 @@
-// Spanish for the patient app (UX plan 2.5, beta): the string table and the
+// Spanish for the patient app (UX plan 2.5): the string table and the
 // translator in v2/assets/i18n.js.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -34,7 +34,7 @@ ok(ES.every(v => t(v) === v || I.ES[v] === v), 'Spanish is never translated twic
 const app = readFileSync('v2/app.html', 'utf8');
 ok(/assets\/i18n\.js/.test(app) && app.indexOf('i18n.js') > app.indexOf('patient.js'), 'the patient app loads the translator after patient.js');
 const src = readFileSync('v2/assets/i18n.js', 'utf8');
-ok(/Español \(beta\)/.test(src) && /data-no-i18n/.test(src) && /pp\.lang/.test(src), 'the switch says beta, is never translated itself, and remembers the choice');
+ok(/: 'Español';/.test(src) && !/\(beta\)/.test(src) && /data-no-i18n/.test(src) && /pp\.lang/.test(src), 'the switch says Español with no beta label, is never translated itself, and remembers the choice');
 ok(/TEXTAREA/.test(src) && !/\.value\s*=/.test(src), 'text the visitor types is never changed');
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
