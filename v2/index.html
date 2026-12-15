@@ -1014,6 +1014,7 @@
             const parts = [];
             const f = [...new Set(rows.failed || [])].map(t => SOURCE_WORDS[t] || t);
             const c = [...new Set(rows.capped || [])].map(t => SOURCE_WORDS[t] || t);
+            if (f.length && window.Track) { try { Track.error('dashboard', 'load_partial'); } catch (e) {} }
             if (f.length) parts.push('Some listings did not load in time (' + f.join(', ') + '), so the map and counts are incomplete. Try again, or search a ZIP.');
             const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
             if (c.length) parts.push('This area has more ' + list(c) + ' than the map can hold, so it shows the first ' + PROVIDER_SOURCE_CAP.toLocaleString() + (c.length > 1 ? ' of each' : '') + '. Search a city or ZIP for full coverage.');
@@ -5006,6 +5007,7 @@
 
     </script>
     <script src="assets/market-model.js"></script>
+    <script src="assets/track.js"></script>
     <script src="assets/dashboard-v3.js"></script>
 <script src="assets/admin-switch.js"></script>
 <script src="assets/data-dates.js"></script>

@@ -326,6 +326,17 @@ $('formZip').onsubmit = async e => {
     .catch(() => {});
 })();
 </script>
+<script src="assets/track.js"></script>
+<script>
+// Anonymous product counters (UX plan 3.1): a view, and taps on Join.
+if (window.Track) {
+  Track.view('register');
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[href^="/join"]') : null;
+    if (a) Track.step('register', 'join_click');
+  }, true);
+}
+</script>
 <script src="assets/data-dates.js"></script>
 </body>
 </html>

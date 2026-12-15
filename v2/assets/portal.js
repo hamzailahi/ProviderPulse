@@ -101,6 +101,65 @@ var DEMO_PROFILE = { org_name: 'Demo Family Practice', first_name: '', last_name
   phone: null, accepting_new_patients: true, telehealth: false, bio: 'A fictional practice for looking around the portal.',
   booking_mode: 'phone', review_status: 'clear' };
 var DEMO_BLOCKED = /^\/(listing-self-check)/;
+// Demo profiles (2026-12-15, UX plan 3.4): the admin or a viewer can point the
+// demo at any ZIP and specialty for a sales demo. The choice lives in this
+// browser only (localStorage pp.portal.demo) and is still never sent to the
+// server as a listing; a bad or missing value falls back to the default.
+var DEMO_KEY = 'pp.portal.demo';
+function readDemo() {
+  try {
+    var d = JSON.parse(localStorage.getItem(DEMO_KEY) || 'null');
+    if (!d || !/^\d{5}$/.test(String(d.zip || ''))) return null;
+    if (d.spec && !SPECIALTIES.some(function (s) { return s[0] === d.spec; })) d.spec = null;
+    return d;
+  } catch (e) { return null; }
+}
+function demoProfile() {
+  var p = {}, k, d = readDemo();
+  for (k in DEMO_PROFILE) p[k] = DEMO_PROFILE[k];
+  if (d) {
+    p.zip = d.zip; p.city = d.city || ''; p.state = d.state || ''; p.address_line = null;
+    if (d.spec) p.taxonomy_desc = d.spec;
+  }
+  return p;
+}
+function demoSpecialty() {
+  var d = readDemo();
+  if (!d || !d.spec) return null;
+  for (var i = 0; i < SPECIALTIES.length; i++) if (SPECIALTIES[i][0] === d.spec) return { label: SPECIALTIES[i][0], terms: SPECIALTIES[i][1].split(',') };
+  return null;
+}
+// Where a ZIP is: city and state from its first directory listing. A ZIP with
+// no listing, or a failed read, is refused rather than guessed.
+function lookupZipPlace(zip) {
+  return fetch(SB_URL + '/rest/v1/clinics?select=city,state&zip=eq.' + encodeURIComponent(zip) + '&limit=1',
+    { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY }, signal: AbortSignal.timeout(8000) })
+    .then(function (r) { if (!r.ok) throw new Error('lookup ' + r.status); return r.json(); })
+    .then(function (rows) { return rows && rows[0] ? { city: rows[0].city || '', state: rows[0].state || '' } : null; });
+}
+function demoPicker() {
+  var d = readDemo() || {}, cur = mySpecialty();
+  var zipIn = h('input', { value: d.zip || DEMO_PROFILE.zip, maxlength: '5', inputmode: 'numeric', 'aria-label': 'Demo ZIP code', class: 'demo-zip' });
+  var specSel = h('select', { 'aria-label': 'Demo specialty' }, SPECIALTIES.map(function (s) { return h('option', { value: s[0], selected: s[0] === cur.label }, s[0]); }));
+  var msg = h('span', { class: 'small', role: 'status' });
+  var go = h('button', { class: 'btn small', type: 'submit' }, 'Show this demo');
+  var reset = h('button', { class: 'btn ghost small', type: 'button', onclick: function () {
+    try { localStorage.removeItem(DEMO_KEY); } catch (e) {}
+    location.reload();
+  } }, 'Reset');
+  return h('form', { class: 'demo-pick', onsubmit: function (ev) {
+    ev.preventDefault();
+    var zip = zipIn.value.trim();
+    if (!/^\d{5}$/.test(zip)) { msg.textContent = 'Enter a 5-digit ZIP.'; return; }
+    msg.textContent = 'Looking up ' + zip + '...'; go.disabled = true;
+    lookupZipPlace(zip).then(function (pl) {
+      if (!pl) { msg.textContent = 'No listings in ' + zip + '. Try another ZIP.'; go.disabled = false; return; }
+      try { localStorage.setItem(DEMO_KEY, JSON.stringify({ zip: zip, city: pl.city, state: pl.state, spec: specSel.value })); }
+      catch (e) { msg.textContent = 'This browser will not save the choice.'; go.disabled = false; return; }
+      location.reload();
+    }).catch(function () { msg.textContent = 'Could not look up that ZIP right now. Try again.'; go.disabled = false; });
+  } }, h('label', {}, 'ZIP ', zipIn), h('label', {}, 'Specialty ', specSel), go, reset, msg);
+}
 function api(path, opts) {
   opts = opts || {};
   if (S.demo && ((opts.method && opts.method !== 'GET') || DEMO_BLOCKED.test(path))) {
@@ -184,6 +243,7 @@ function ago(iso) {
 // orders ("Family Medicine", "Nurse Practitioner, Family"), so both the full
 // string and its head are tried; a miss falls back to the description itself.
 function mySpecialty() {
+  if (S.demo) { var ds = demoSpecialty(); if (ds) return ds; }
   var desc = String((S.profile || {}).taxonomy_desc || '').trim();
   if (!desc) return { label: 'Primary care / family doctor', terms: SPECIALTIES[0][1].split(',') };
   var head = desc.split(',')[0].trim(), tail = (desc.split(',')[1] || '').trim();
@@ -225,16 +285,21 @@ function route() {
 
 var VIEWS = {};
 var mapsToDrop = [];
+// Anonymous product counters (UX plan 3.1, assets/track.js): names only.
+function track(kind, name) { try { if (window.Track) window.Track[kind]('portal', name); } catch (e) { /* never breaks the portal */ } }
+var ROUTE_STEP = { market: 'market_open', competition: 'competition_open', appointments: 'callbacks_open' };
+var lastRoute = null;
 function render() {
   mapsToDrop.forEach(function (m) { try { m.remove(); } catch (e) {} });
   mapsToDrop = [];
   var r = route();
+  if (r !== lastRoute) { lastRoute = r; if (ROUTE_STEP[r] && !S.demo) track('step', ROUTE_STEP[r]); }
   paintNav(r);
   var main = $('pmain');
   clear(main);
   if (S.noListing) { main.appendChild(noListingEl()); return; }
   if (S.demo) main.appendChild(h('div', { class: 'banner warn demo-banner', role: 'note' },
-    'Demo listing, read only. You are signed in as ' + (session && session.viewer ? 'a viewer' : 'the admin') + '; this fictional practice lets you look around. Nothing you change is saved.'));
+    'Demo listing, read only. You are signed in as ' + (session && session.viewer ? 'a viewer' : 'the admin') + '; this fictional practice lets you look around. Nothing you change is saved. Pick any ZIP and specialty to demo:', demoPicker()));
   main.appendChild(VIEWS[r]());
   main.focus({ preventScroll: true });
   window.scrollTo(0, 0);
@@ -255,12 +320,12 @@ function pageHead(title, sub, right) {
 function loadProfile() {
   return api('/profile').then(function (d) {
     if (d.role !== 'provider' || !d.profile) {
-      if (session && (session.admin || session.viewer)) { S.demo = true; S.profile = DEMO_PROFILE; S.insurance = ['Medicare', 'TennCare', 'BlueCross BlueShield of Tennessee']; return; }
+      if (session && (session.admin || session.viewer)) { S.demo = true; S.profile = demoProfile(); S.insurance = ['Medicare', 'TennCare', 'BlueCross BlueShield of Tennessee']; return; }
       S.noListing = true; return;
     }
     S.profile = d.profile; S.insurance = (d.insurance || []).map(function (i) { return i.payer_name; });
   }).catch(function (e) {
-    if (session && (session.admin || session.viewer)) { S.demo = true; S.profile = DEMO_PROFILE; S.insurance = ['Medicare']; return; }
+    if (session && (session.admin || session.viewer)) { S.demo = true; S.profile = demoProfile(); S.insurance = ['Medicare']; return; }
     if (e.status === 403) S.noListing = true; else throw e;
   });
 }
@@ -431,11 +496,14 @@ function reviewBanner(p) {
   if (p.review_status === 'blocked') return h('div', { class: 'banner warn' }, h('b', {}, 'Your listing is not shown to patients. '),
     'It did not pass our verification review. Your account and saved details are kept.');
   if (p.review_status !== 'pending') return null;
-  var oig = /OIG/i.test(p.review_reason || '');
+  // The same reason codes the review queue shows (assets/review-codes.js).
+  var RC = window.ReviewCodes;
+  var why = RC ? RC.codes(p.review_reason).map(function (c) { return RC.PROVIDER_TEXT[c]; })
+    .filter(function (t, i, a) { return a.indexOf(t) === i; }).join(' ') + ' '
+    : 'A person checks the details against the federal registry. ';
   return h('div', { class: 'banner warn' },
     h('b', {}, 'Your listing is in a short review before patients can see it. '),
-    oig ? 'Your name and state match at least one record on the federal exclusion list (HHS OIG). Shared names are common, so a person checks that the record is not you. '
-        : 'A person checks the details against the federal registry. ',
+    why,
     'There is nothing you need to send. Once it is cleared, your listing appears to patients automatically; you can finish setting it up now.');
 }
 
@@ -588,6 +656,7 @@ function selfCheckCard() {
   function run() {
     clear(body);
     body.appendChild(h('p', { class: 'muted small' }, 'Checking NPPES, Medicare and your locations… this takes up to 20 seconds.'));
+    track('step', 'selfcheck_run');
     api('/listing-self-check', { timeout: 24000 }).then(function (d) {
       clear(body);
       var first = !checkedOn(); rememberCheck(); saveCheck(d);
@@ -749,7 +818,7 @@ function loadMarket(zip, label) {
   // market-score has a 20s ceiling (netlify.toml); the client waits longer.
   var job = api('/market-score' + q, { auth: false, timeout: 24000 });
   marketCache[key] = job;
-  job.then(function (d) { if (!d || !d.model || !d.model.specialties) delete marketCache[key]; }, function () { delete marketCache[key]; });
+  job.then(function (d) { if (!d || !d.model || !d.model.specialties) delete marketCache[key]; }, function () { delete marketCache[key]; track('error', 'market_failed'); });
   return job;
 }
 VIEWS.market = function () {
@@ -919,6 +988,7 @@ VIEWS.listing = function () {
       req.then(function () {
         Object.keys(body).forEach(function (k) { if (k !== 'insurances') p[k] = body[k]; });
         if (body.insurances) { myIns = body.insurances.slice(); if (added) added.insurance = myIns; else S.insurance = myIns; }
+        track('step', 'listing_saved');
         btn.disabled = false; btn.textContent = 'Saved ✓';
         setTimeout(function () { btn.textContent = 'Save'; }, 1800);
         paintPreview(); paintNav('listing');
@@ -1538,10 +1608,12 @@ window.addEventListener('hashchange', render);
 
 if (!session || !session.access_token) { toSignIn(); return; }
 $('pmain').appendChild(h('div', { class: 'view' }, h('p', { class: 'muted' }, 'Loading your portal…')));
+if (window.Track) window.Track.view('portal');
 loadProfile().then(function () {
   if (S.noListing) return render();
   return Promise.all([loadAppointments(), loadCallbacks(), loadLocations(), loadDemand(), loadNpis()]).then(render);
 }).catch(function (e) {
+  track('error', 'load_failed');
   clear($('pmain'));
   $('pmain').appendChild(h('div', { class: 'view' }, h('div', { class: 'card' }, h('p', { class: 'pad' }, 'Could not load your portal: ' + e.message))));
 });

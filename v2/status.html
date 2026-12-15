@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex, nofollow">
+<title>ProviderPulse · Status</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600&display=swap">
+<link rel="stylesheet" href="/assets/tokens.css">
+<link rel="stylesheet" href="/assets/forms.css">
+<style>
+  .card { max-width: 960px; }
+  h2 { font-family: var(--serif); font-weight: 600; font-size: 20px; margin: 28px 0 6px; }
+  .sub { color: var(--muted); font-size: 13px; margin-bottom: 12px; line-height: 1.5; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; color: var(--faint); font-size: 10.5px; text-transform: uppercase; letter-spacing: .06em; padding: 6px 8px; border-bottom: 1px solid var(--hairline); white-space: nowrap; }
+  td { padding: 7px 8px; border-bottom: 1px solid var(--hairline); color: var(--text); vertical-align: top; }
+  td.n { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  td.small { color: var(--muted); font-size: 12px; }
+  .st { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .st.ok { background: color-mix(in srgb, var(--a1) 14%, transparent); color: var(--a1); }
+  .st.late, .st.failed { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+  .st.unknown { background: var(--hairline); color: var(--muted); }
+  .bars { display: flex; align-items: flex-end; gap: 3px; height: 90px; margin: 8px 0 4px; }
+  .bars span { flex: 1; background: var(--a1); border-radius: 2px 2px 0 0; min-height: 1px; }
+  .empty { color: var(--muted); font-size: 14px; padding: 14px 0; }
+  .msg.err { color: var(--danger); }
+  @media (max-width: 640px) { h2 { font-size: 18px; } }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="aurora" aria-hidden="true"></div>
+<main class="card" id="main">
+  <div class="brand"><h1>Status</h1></div>
+  <div class="eyebrow">Data freshness and anonymous product counters · staff only</div>
+  <div class="msg" id="msg" role="status" aria-live="polite">Loading…</div>
+  <div id="out"></div>
+</main>
+<script src="/assets/track.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  // Values come from the server; nodes are built with textContent only.
+  function el(tag, attrs) {
+    var n = document.createElement(tag);
+    for (var k in (attrs || {})) if (attrs[k] != null) { if (k === 'class') n.className = attrs[k]; else n.setAttribute(k, attrs[k]); }
+    for (var i = 2; i < arguments.length; i++) [].concat(arguments[i]).forEach(function (c) {
+      if (c == null || c === false) return;
+      n.appendChild(c instanceof Node ? c : document.createTextNode(String(c)));
+    });
+    return n;
+  }
+  var session = null;
+  try { session = JSON.parse(sessionStorage.getItem('pp.session.v1') || localStorage.getItem('pp.session.v1') || 'null'); } catch (e) {}
+  var msg = $('msg');
+  if (!session || !session.access_token) {
+    msg.textContent = '';
+    msg.appendChild(el('span', {}, 'Sign in with a staff account first. ', el('a', { href: '/signin' }, 'Sign in')));
+    return;
+  }
+  if (window.Track) Track.view('status');
+
+  var STATE = { ok: 'On schedule', late: 'Late', unknown: 'No date', failed: 'Could not read' };
+  function ageDays(d) { return d ? Math.floor((Date.now() - Date.parse(d + 'T00:00:00Z')) / 86400000) : null; }
+
+  fetch('/.netlify/functions/job-status', { headers: { Authorization: 'Bearer ' + session.access_token }, signal: AbortSignal.timeout(20000) })
+    .then(function (r) { return r.json().then(function (d) { return { r: r, d: d }; }); })
+    .then(function (x) {
+      if (x.r.status === 401) { msg.textContent = 'Your session has expired. Sign in again.'; return; }
+      if (x.r.status === 403) { msg.textContent = 'This page is for staff and the admin.'; return; }
+      if (!x.r.ok) throw new Error(x.d.error || 'HTTP ' + x.r.status);
+      msg.textContent = 'Checked ' + new Date(x.d.generated).toLocaleString() + '.';
+      paint(x.d);
+    })
+    .catch(function (e) { msg.className = 'msg err'; msg.textContent = 'Could not load the status: ' + e.message + '. Try again in a minute.'; });
+
+  function paint(d) {
+    var out = $('out');
+    var late = d.jobs.filter(function (j) { return j.state !== 'ok'; }).length;
+    out.appendChild(el('h2', {}, 'Data sources'));
+    out.appendChild(el('p', { class: 'sub' },
+      late ? late + ' of ' + d.jobs.length + ' need a look. ' : 'Every source is on schedule. ',
+      'Dates are when each source last changed, as its import job recorded it in data-dates.json (deployed with the site; this copy is from ',
+      d.dates_file || 'an unknown date', '). A job that fails stops changing its date, so it shows here as late. ZIP market scores are read from the database.'));
+    var t = el('table', {}, el('thead', {}, el('tr', {}, ['Source', 'State', 'Last changed', 'Release', 'Job and schedule'].map(function (h) { return el('th', { scope: 'col' }, h); }))));
+    var tb = el('tbody');
+    d.jobs.forEach(function (j) {
+      var age = ageDays(j.updated);
+      tb.appendChild(el('tr', {},
+        el('td', {}, j.label),
+        el('td', {}, el('span', { class: 'st ' + j.state }, STATE[j.state] || j.state)),
+        el('td', { class: 'n' }, j.updated ? j.updated + (age != null ? ' (' + age + ' d)' : '') : 'none'),
+        el('td', { class: 'small' }, j.as_of || ''),
+        el('td', { class: 'small' }, j.job + (j.max_days ? '; late after ' + j.max_days + ' days' : '; run by hand, never late'))));
+    });
+    t.appendChild(tb);
+    out.appendChild(el('div', { class: 'scroll', tabindex: '0', role: 'region', 'aria-label': 'Data sources' }, t));
+
+    var ev = d.events || {};
+    out.appendChild(el('h2', {}, 'Product counters, last ' + (ev.days || 30) + ' days'));
+    out.appendChild(el('p', { class: 'sub' }, 'Counts only: no user, session, address or search text is stored. Browsers that ask not to be tracked send nothing, so every figure is a floor.'));
+    if (ev.failed) { out.appendChild(el('p', { class: 'msg err' }, 'The counters did not load (' + (ev.detail || 'error') + '). If migration 063 has not been applied yet, that is why.')); return; }
+    if (!ev.totals || !ev.totals.length) { out.appendChild(el('p', { class: 'empty' }, 'Nothing counted yet.')); return; }
+
+    var mt = el('table', {}, el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, 'Measure'), el('th', { scope: 'col' }, 'Value'))));
+    var mb = el('tbody');
+    ev.measures.forEach(function (m) { mb.appendChild(el('tr', {}, el('td', {}, m.label), el('td', { class: 'n' }, m.value == null ? 'not enough data' : m.value.toLocaleString()))); });
+    mt.appendChild(mb);
+    out.appendChild(el('div', { class: 'scroll', tabindex: '0', role: 'region', 'aria-label': 'Measures' }, mt));
+
+    var series = ev.views_by_day || [];
+    if (series.length) {
+      var max = Math.max.apply(null, series.map(function (s) { return s.n; })) || 1;
+      out.appendChild(el('h2', {}, 'Page views per day'));
+      out.appendChild(el('div', { class: 'bars', role: 'img', 'aria-label': 'Page views per day, ' + series[0].day + ' to ' + series[series.length - 1].day + ', highest ' + max },
+        series.map(function (s) { return el('span', { style: 'height:' + Math.max(1, Math.round(s.n / max * 100)) + '%', title: s.day + ': ' + s.n }); })));
+      out.appendChild(el('p', { class: 'sub' }, series[0].day + ' to ' + series[series.length - 1].day + '; highest day ' + max.toLocaleString() + '.'));
+    }
+
+    out.appendChild(el('h2', {}, 'Every counter'));
+    var at = el('table', {}, el('thead', {}, el('tr', {}, ['Page', 'Kind', 'Event', 'Count'].map(function (h) { return el('th', { scope: 'col' }, h); }))));
+    var ab = el('tbody');
+    ev.totals.forEach(function (r) { ab.appendChild(el('tr', {}, el('td', {}, r.page), el('td', {}, r.kind), el('td', {}, r.name), el('td', { class: 'n' }, r.n.toLocaleString()))); });
+    at.appendChild(ab);
+    out.appendChild(el('div', { class: 'scroll', tabindex: '0', role: 'region', 'aria-label': 'Every counter' }, at));
+  }
+})();
+</script>
+<script src="/assets/admin-switch.js"></script>
+</body>
+</html>

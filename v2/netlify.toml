@@ -49,6 +49,13 @@
   to = "/portal.html"
   status = 200
 
+# Staff status page (UX plan 3.3): data freshness and product counters. The
+# page is public HTML; job-status.js decides who sees anything in it.
+[[redirects]]
+  from = "/status"
+  to = "/status.html"
+  status = 200
+
 # One auth surface for both sides. Same page, different starting mode — the
 # role toggle and sign-in/join state live in the hash, so these are rewrites
 # (200) rather than redirects, and the URL the visitor typed is what they keep.

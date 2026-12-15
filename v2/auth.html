@@ -297,6 +297,9 @@ $('jvNpi').addEventListener('input', () => {
   } catch (e) {}
 })();
 
+/* Anonymous product counters (UX plan 3.1, assets/track.js): names only. */
+const track = (kind, name) => { try { if (window.Track) window.Track[kind]('auth', name); } catch (e) {} };
+
 /* ── sign in ─────────────────────────────────────────────────────────────── */
 $('formSignin').onsubmit = async e => {
   e.preventDefault(); busy(e.target, true); setMsg('siMsg', '');
@@ -306,7 +309,8 @@ $('formSignin').onsubmit = async e => {
       body: JSON.stringify({ email: $('siEmail').value, password: $('siPass').value })
     });
     const data = await r.json().catch(() => ({}));
-    if (!r.ok) { setMsg('siMsg', data.error || 'Sign in failed', false); return; }
+    if (!r.ok) { track('error', 'signin_failed'); setMsg('siMsg', data.error || 'Sign in failed', false); return; }
+    track('step', 'signin_done');
 
     // sessionStorage by default: patient_profiles is PHI and shared devices are
     // common. localStorage only on an explicit opt-in, and the other store is
@@ -376,7 +380,8 @@ $('formJoinProvider').onsubmit = async e => {
       })
     });
     const data = await r.json().catch(() => ({}));
-    if (!r.ok) { setMsg('jvMsg', data.error || 'Could not verify that NPI', false); return; }
+    if (!r.ok) { track('error', 'signup_failed'); setMsg('jvMsg', data.error || 'Could not verify that NPI', false); return; }
+    track('step', 'signup_done');
     document.querySelectorAll('#npiSteps li').forEach(li => { li.classList.remove('pend'); li.classList.add('ok'); });
     showSent(data.message);
   } catch (err) {
@@ -422,6 +427,8 @@ paint();
     .catch(() => {});
 })();
 </script>
+<script src="assets/track.js"></script>
+<script>if (window.Track) Track.view('auth');</script>
 <script src="assets/data-dates.js"></script>
 </body>
 </html>

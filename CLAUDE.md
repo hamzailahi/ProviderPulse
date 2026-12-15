@@ -48,7 +48,8 @@ No em dashes. Vary sentence structure.
 | `index.html` | providers + staff | market dashboard (`/dashboard`) |
 | `auth.html` | both | the only sign-in / sign-up surface |
 | `register-provider.html` | prospects | pitch page only; signed-in providers are sent to `/portal` |
-| `admin-review.html` | operator | OIG review queue |
+| `admin-review.html` | operator | OIG review queue (oldest first, filters by kind and reason, bulk approval; UX plan 3.2) |
+| `status.html` | admin + `STAFF_EMAILS` (not viewers) | `/status`: data freshness and product counters (UX plan 3.3) |
 | `404.html` | everyone | explicit not-found page |
 
 All functions live in `v2/netlify/functions/`.
@@ -72,6 +73,7 @@ second copy. The `access_requests` table still holds v1's data.
 | `/portal` | `portal.html` |
 | `/register-patient.html` | 301 to `app.html` (the URL was shared externally) |
 | `/signin`, `/join` | `auth.html` as **rewrites (200), not redirects**, so the typed URL survives. `mode()` reads the path *and* the hash, because a rewrite arrives with no hash |
+| `/status` | `status.html` (rewrite, 200). The page is plain HTML; `job-status.js` decides who sees anything |
 | `/map.html` | 301 to `/dashboard`. The file is deleted but the URL is out in the wild |
 | `/*` | `404.html` (status 404). **Must stay last**; a catch-all above any rule swallows it |
 
@@ -85,7 +87,9 @@ second copy. The `access_requests` table still holds v1's data.
 | `portal.css`, `portal.js` | `portal.html`. Fax numbers (migration 047) show on the provider side only (the user's choice, 2026-11-16): each Competition row carries the NPPES phone and fax (`contactLine`), and My listing's "From the NPPES registry" box reads the listing's own phone and fax from `clinics` / `provider_individuals` by NPI (`loadRegistryContact`; a failed read says "Could not load", never "None on file", and is not cached). The patient app shows no fax. The dashboard popup (`enrichWithNPPES` in `index.html`) reads the stored phone and fax first (`storedContact`, null on failure so the live lookup still runs), then fills gaps from the live registry. Overview carries the Medicare footprint card (2026-10-25): the provider's top 8 codes in `cms_procedures_full` by NPI beside the same codes in every ZIP within 10 miles (others billing them, share, doctor fee and facility fee apart, `ProcedureFinder.footprint`); a failed nearby lookup shows only their own figures and is not cached |
 | `dashboard.css`, `dashboard-v3.css`, `dashboard-v3.js` | `index.html` (v3 files layer the redesign over the original dashboard) |
 | `data-dates.js`, `/data-dates.json` | every page: the "Data as of" panel (UX plan 0.7, 2026-12-14). `SOURCES` (12: NPPES, Medicare addresses, activity, enrollment, Advantage plans, LEIE, ACS, SAHIE, PLACES, HUD crosswalk, drive time, benchmarks; keys equal `KEYS` in `scripts/data-dates.mjs`, tested) beside `v2/data-dates.json` (`{updated, sources: {key: {updated, as_of?}}}`, dates and a release label only). The file is written **only by the jobs**: each import workflow ends with "Record the data date" (`scripts/data-dates-commit.sh <key> [as_of]`, the release read from its own log, or `state.json` / the CMS release file), which works in a fresh worktree of `origin/main`, retries a lost push, and commits **without** `[skip netlify]` so the site redeploys with the new date (bot commits, so the README rule does not apply); the same release again commits nothing. Every such workflow needs `permissions: contents: write`. Links go in `[data-dates-link]` slots (portal header, `.pp-dates-narrow` under the portal content on phones, the dashboard topbar), as `[data-dates-open]` buttons built by page scripts (`patient.js` start page; `app.html` is `<body data-dates="inline">`), else a footer at the end of `<body>` |
-| `forms.css` | `register-provider.html`, `auth.html`, `admin-review.html`, `404.html` |
+| `forms.css` | `register-provider.html`, `auth.html`, `admin-review.html`, `status.html`, `404.html` |
+| `track.js` | every page (2026-12-15, UX plan 3.1, the user's go-ahead): anonymous product counters. `EVENTS` is the fixed list of names per page (`app`, `portal`, `dashboard`, `auth`, `register`, `admin`, `status`, `notfound`) and kind (`view` is always named `page`; `step`, `error`); `allowed()` is what `netlify/functions/track.js` checks. Browser: `Track.view(page)` once per load, `Track.step` / `Track.error`, merged in memory and sent with `sendBeacon` every 15s, on `pagehide` and when hidden; nothing is sent under Do Not Track or Global Privacy Control, and it reads no URL, referrer, user agent or stored id. Page scripts call a local `track(kind, name)` that never throws. **Adding a counter means adding its name here**; `test-phase3.mjs` scans `patient.js`, `portal.js`, `dashboard-v3.js` and `auth.html` for names not on the list. Browser + `require` |
+| `review-codes.js` | `admin-review.html`, `admin-review.js`, `portal.js` (2026-12-15, UX plan 3.2): one reading of `review_reason` (`codes`: `oig_name` for an OIG name match, `name_mismatch` for "The registry lists ...", else `other`, empty `unspecified`), `LABELS` for the queue, `PROVIDER_TEXT` for the portal's pending banner (`reviewBanner`), and `bulkOk` (no OIG match). Keep the patterns in step with the reasons `auth-register-provider.js` and `provider-npis.js` write. Browser + `require` |
 | `directory.js` | shared browser helpers: `zipsNear(c, miles)` (ZCTAs whose `cdc_places` centre is in the radius, null on failure) and `inBatches` (grouped requests, a few in flight, `.failed` carried; both 2026-10-25), Supabase URL/key, `displayName` / `cityName` (legal suffixes off, acronyms kept, Ft to Fort; patient results and Competition), `loadLeaflet`, `taxNorm`/`taxMatches`, `specialtyCodes`/`codeFilter`, paged `tableQuery` (`providerRowsQuery`, which wrapped it for all three tables, was removed 2026-11-25 as unused; every caller now uses `providerBoxQuery`), `providerBoxQuery(box, extra, moreCols)` (the portal passes `',fax'`; patient search does not ask for fax), `milesBetween`, MapTiler key, ZIP centroid lookup; `TRUST` / `trustBadge(kind, cls, compact)` (2026-12-14, UX plan 0.8): the one wording for claimed ("Verified by ProviderPulse"), practice-added address and registry-only listings, with tooltips, used by `patient.js` and `portal.js`; the dashboard map key repeats the claimed wording, so keep both in step |
 | `specialties.js` | the 44 patient-facing specialties (see taxonomy section); `.SCORED` (40: all but `NOT_SCORED`: Hospital-based clinicians, Other health services, Nursing (RN, LPN) and Physician assistant) is what `market-score.js`, the assistant, the benchmark builder and the demand trainer score |
 | `taxonomy-map.js` | **the only taxonomy classifier** (the six keyword groups, `taxonomy-groups.js`, and their need model `health-demand.js` were deleted 2026-10-11): the dashboard map's groupings, `codesFor(label)` (the reviewed patient-specialty table, visible codes only) behind patient search, portal Competition and the dashboard specialty filter; **generated** by `scripts/build-taxonomy-map.mjs`: every NUCC code to its official Grouping / Classification / Specialization, `show_on_map`, patient specialties, and since 2026-10-25 care types (`careTypes`, `codesForCare(door)`, `safetyNetCodes()`, `safetyNet` / `eligibility` / `patientNote` texts; see "Care types"). No default: an unknown code logs and returns null, `groupingOf()` throws. Never edit by hand |
@@ -246,7 +250,13 @@ too.
   demo (`DEMO_PROFILE` in `portal.js`: "Demo Family Practice", 38017,
   Family Medicine, no NPI, nothing stored) under a banner; `api()` refuses
   every non-GET call and the self-check before a request leaves the browser,
-  and the server would refuse them anyway. Create the account in Supabase (Authentication, Add
+  and the server would refuse them anyway. Since 2026-12-15 (UX plan 3.4) the
+  demo banner has a ZIP and specialty picker (`demoPicker`): the ZIP's city and
+  state come from its first `clinics` row through the publishable key (no
+  listing or a failed read is said, never guessed), the choice is kept in
+  localStorage `pp.portal.demo` and the page reloads; `demoProfile()` copies
+  `DEMO_PROFILE` (never an NPI) with that ZIP and specialty, and
+  `mySpecialty()` returns the picked specialty in demo mode. Reset clears it. Create the account in Supabase (Authentication, Add
   user); it is never a sign-up path.
   **Viewer accounts** (2026-11-10, the user's choices: marketing and a
   partner, one login per person, everything but the review queue, Ask AI
@@ -325,7 +335,36 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   the JWT valid until expiry.
 - **admin-review.js**: OIG review queue. Gated by `ADMIN_PASSWORD` with a
   length-independent `safeEqual`. A shared secret, not an account; keep it off
-  public nav.
+  public nav. Since 2026-12-15 (UX plan 3.2) GET returns rows oldest first
+  (`created_at`, sent as `waiting_since`) with `reason_codes`
+  (`review-codes.js`) and `reason_labels`; POST `{npis: [...], action:
+  'clear'}` approves up to 50 (`BULK_MAX`): bulk is approval only, each NPI is
+  re-read as still pending first (a failed re-read changes nothing, 503), and a
+  row with an OIG name match is refused (`bulkOk`) whatever the page sent, so
+  those are always decided one at a time with their LEIE evidence open. Each
+  approval goes through the same `decide()` as a single one (same audit row).
+- **track.js** (2026-12-15, UX plan 3.1, migration 063): public. `POST
+  {events: [{page, kind, name, n}]}` (text/plain from `sendBeacon`, base64
+  bodies read) adds counts to `product_events` through the
+  `product_events_add` RPC under the service role, one row per UTC day, page,
+  kind and name. Every name must pass `Track.allowed` or the whole send is 400
+  (so a page bug shows in the network panel); at most 30 names, each count
+  capped at 50; one caller at most 600 counted events an hour per warm
+  instance (the address is used in memory only, never written or logged); a
+  failed write is 503. **Nothing about the caller is stored**: same rule as
+  `demand_log`.
+- **job-status.js** (2026-12-15, UX plan 3.3, the user's choices: admin and
+  `STAFF_EMAILS`, not viewers; job dates from committed files, no GitHub
+  token): staff only (`isAdmin`, or `isStaff` and not `isViewer`). `jobs`:
+  each `data-dates.json` source (bundled at deploy, so it is the copy the
+  jobs last committed) with `JOBS`' most days between changes and a state
+  (`ok`, `late`, `unknown`; a by-hand source such as drive time is never
+  late; yearly releases get 400 days even where the job runs monthly), plus
+  `zip_market_scores`' newest `run_date` (a failed read is `failed`, never
+  ok). `events`: 30 days of `product_events` as totals, page views per day and
+  the UX plan's weekly measures where counts can answer them (`summarise`); a
+  failed read is `failed`, never zero. Keep `JOBS` in step with
+  `data-dates.js` `SOURCES` (tested).
 - **profile.js**: GET/PUT own profile under the **caller's JWT**, so RLS is the
   enforcement layer. PUT whitelists fields (`PROVIDER_FIELDS` /
   `PATIENT_FIELDS`) and verifies the PATCH touched a row. It **does not** create
@@ -1197,6 +1236,13 @@ Tables:
   read, no public write. A ZIP whose score failed keeps its old rows; one the
   model cannot score loses them; a specialty no longer scored for a rescored
   ZIP is deleted.
+- `product_events` (063, written 2026-12-15, **not yet applied**; UX plan 3.1):
+  `(day, page, kind, name)` primary key and a count `n`, checked by pattern
+  (no free text fits). No user, session, IP, ZIP or text column. RLS on, no
+  policies, anon/authenticated revoked; `product_events_add(date, jsonb)`
+  (security invoker, execute for `service_role` only) adds a batch with
+  `on conflict ... n + excluded.n`. Written only by `track.js`, read only by
+  `job-status.js`. Do not add a policy.
 - `listing_reports` (041, 2026-10-25): one row per patient "report a wrong
   listing" tap (`npi`, `issue` from a fixed list, `source`, `created_at`).
   RLS on, no policies, anon/authenticated revoked: service role only, like
@@ -1418,7 +1464,7 @@ column list.
 - Roles are checked server-side (see access model), never read from
   `user_metadata`.
 - The published surface, to re-read before shipping any change to it:
-  `providers-public.js` (`PUBLIC_COLUMNS`, `ADDED_COLUMNS`), `npi-activity.js` (`ACTIVITY_COLUMNS`), `demand-stats.js` (`MIN_GROUP`),
+  `providers-public.js` (`PUBLIC_COLUMNS`, `ADDED_COLUMNS`), `npi-activity.js` (`ACTIVITY_COLUMNS`), `demand-stats.js` (`MIN_GROUP`), `track.js` (`Track.EVENTS`: what may be counted),
   `lib/query-plan.js` (`TABLES`), `appointment-briefing.js`
   (`BRIEFING_FIELDS`), `market-score.js` (aggregate public data only), and
   `market-assistant.js` (`TOOLS`: anything a tool returns reaches the model
@@ -2470,6 +2516,7 @@ node scripts/test-procedure-finder.mjs    # 152: the patient procedure finder: e
 node scripts/test-display-names.mjs       # 17: listing names for patients: legal suffixes dropped, acronyms kept, "FT WORTH" as Fort Worth; portal.js never redeclares displayName (the Competition-tab "Your practice" regression)
 node scripts/test-catchment.mjs           # 15: population-weighted centres decide who is a neighbour, old centres without the table; the market score's catchment: every ZIP within 10 miles, the 10 nearest in sparse areas, 60 ZIPs or 1M adults at most, ZIP groups, a timed-out group one ZIP at a time, a failed load refuses to score
 node scripts/test-procedure-search.mjs    # 166: procedures word search: every alias phrase is real CMS wording, what clinicians type finds the codes they mean
+node scripts/test-phase3.mjs              # 79: UX plan Phase 3: review reasons shared with the portal, oldest first, bulk approval (approval only, 50 at most, an OIG match refused, a failed re-read changes nothing, viewers refused); product counters (listed names only, every name a page sends is listed, nothing about the caller written, caps, failures never ok, 063 has no policy and no caller column); the status page (staff and admin only, late and failed states, measures, every dated source listed, routed before the catch-all); demo profiles (never an NPI, real specialty and ZIP, the picker calls no function)
 ```
 
 Frontends are verified in headless Chromium (Playwright) against mocked

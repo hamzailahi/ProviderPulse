@@ -401,8 +401,10 @@ explicit column allowlist, only listings whose review status is clear,
 never the internal auth id), the aggregate search-demand endpoint (which
 suppresses any group small enough to be re-identifying; a single search
 for a rare specialty in a small ZIP is a fingerprint, not an aggregate),
-the market score (public aggregate data only), and the query-plan
-allowlist described above.
+the market score (public aggregate data only), the query-plan
+allowlist described above, and the product counter endpoint (it accepts
+only event names from a fixed list and stores counts per page per day,
+nothing about who sent them).
 
 One access-control bug shipped and was later found and fixed: two provider
 tables were briefly readable by anyone with the public API key, including
@@ -437,12 +439,15 @@ v2/portal.html               provider portal
 v2/index.html                market dashboard (/dashboard)
 v2/auth.html                 sign-in, routes each role to its home
 v2/register-*.html           registration flows
-v2/admin-review.html         OIG review queue
+v2/admin-review.html         OIG review queue (oldest first, filters, bulk approval)
+v2/status.html               staff status page (/status): data freshness and product counters
 v2/assets/                   shared browser modules, several also loaded by functions:
                                directory.js       map, search and taxonomy helpers
                                taxonomy-map.js    NUCC code to official grouping (generated)
                                specialties.js     the 44 patient-facing specialties (40 scored by the market model)
                                market-model.js    the market opportunity model
+                               track.js           anonymous product counters (the fixed event list)
+                               review-codes.js    review reasons shared by the queue and the portal
 v2/netlify/functions/        backend: auth, matching, scoring, screening, audits, appointments
 v2/netlify/functions/lib/    pure logic (scoring, query planning, auth, geocoding)
 supabase/migrations/         schema history, applied by hand through the SQL editor
@@ -481,7 +486,7 @@ live schema) are the only record. To build a fresh project, run
 `supabase/schema/public.sql` once it exists; otherwise the migrations, after
 the core tables. `supabase/migrations/README.md` lists every file's status. There's no migration runner: run each file in order, by
 hand, in the Supabase SQL editor. The latest is
-`062_zip_drive_minutes.sql` (applied 2026-12-15 by `access-dry-run.yml`; filled for every state, DC and Puerto Rico the same day); `061_zip_market_scores.sql` (applied 2026-12-14 by `zip-scores.yml`; `060_callback_requests.sql` was applied 2026-12-14 by the "Apply migration" job); concurrent-index files go through `concurrent-indexes.yml`; 031 and 032 are marked do-not-run, and `030_taxonomy_code_indexes.sql` runs after the taxonomy backfill.
+`063_product_events.sql` (written 2026-12-15, applied with the "Apply migration" job; the counters return 503 and count nothing until it is); `062_zip_drive_minutes.sql` (applied 2026-12-15 by `access-dry-run.yml`; filled for every state, DC and Puerto Rico the same day); `061_zip_market_scores.sql` (applied 2026-12-14 by `zip-scores.yml`; `060_callback_requests.sql` was applied 2026-12-14 by the "Apply migration" job); concurrent-index files go through `concurrent-indexes.yml`; 031 and 032 are marked do-not-run, and `030_taxonomy_code_indexes.sql` runs after the taxonomy backfill.
 
 ## Environment variables
 
@@ -595,6 +600,7 @@ node scripts/test-area-zips.mjs           # stray ZIPs a city search leaves out
 node scripts/test-code-list.mjs           # Procedures tab code lists: what counts as a list, the by-code, by-clinician and by-ZIP summaries
 node scripts/test-area-profile.mjs        # the assistant's area profile: the map's ZIPs, topped up to 8, counts add up, health weighted by adults, failures never zero
 node scripts/test-procedure-search.mjs    # the procedures search: words like "colonoscopy" find CMS's own wording, checked against real descriptions
+node scripts/test-phase3.mjs              # demo profiles, the review queue's reasons and bulk approval, the product counters (listed names only, nothing about the caller) and the staff status page
 ```
 
 The frontends are checked by driving them in a headless browser against
@@ -655,6 +661,10 @@ browser harness, but don't yet have dedicated scripts in `scripts/`.
 
 ### 2026-12-15
 
+- Phase 3 of the UX plan, for the people who run ProviderPulse. The OIG review queue now lists the longest wait first, shows how many days each listing has waited, can be filtered by kind and by reason, and can approve up to 50 listings at once. Any listing with an OIG name match is still decided one at a time, and the server refuses it in a bulk request whatever the page sends. The reasons use the same wording the provider sees on their portal banner.
+- New staff status page at `/status` (the admin and `STAFF_EMAILS` accounts, not viewers). It shows when each data source last changed against how often it should, so a scheduled job that stopped shows as late. It also shows the ZIP market scores' last run and the new product counters.
+- Anonymous product counters: page views, steps (a search run, a detail sheet opened, a callback sent, the market summary opened) and errors are counted per page per day. No user, session, address, ZIP or search text is stored, only names from a fixed list, and browsers that send Do Not Track or Global Privacy Control send nothing. The counts appear on the status page once migration 063 is applied.
+- The admin and viewer demo listing in the portal can now be pointed at any ZIP and specialty for a sales demo. The choice stays in that browser and is never saved as a listing.
 - Drive times now cover the whole country. The ZIP-to-ZIP drive minutes behind the patient app's "12 min" estimates were filled for all 50 states, DC and Puerto Rico in one round of routing jobs, so every nearby result shows a drive time where the road network connects the two ZIPs. Market scores and the CMS comment's figures were not touched.
 - Accessibility and phone pass on the provider portal and dashboard: screen readers now hear names for the address fields on My listing, the dashboard declares its language, the listings and Medicare tables can be scrolled with the keyboard, every portal form field is 16px on phones (so iPhones no longer zoom in), and the opening-hours rows fit a phone screen instead of pushing the page sideways. An automated WCAG check of every portal page and the dashboard now reports no violations.
 - The patient app has a Spanish version, marked beta. An "Español (beta)" button in the header switches the interface (search, care types, all 44 specialties, results, filters, the detail sheet and the call-back form) and remembers the choice on that device. Provider names, addresses and registry specialty names stay as registered. It waits on a native speaker's review before it is announced.

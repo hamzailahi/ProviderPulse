@@ -319,6 +319,7 @@
   }
   function setLang(l) {
     try { localStorage.setItem('pp.lang', l === 'es' ? 'es' : 'en'); } catch (e) { /* private mode: this visit only */ }
+    if (l === 'es') { try { if (window.Track) window.Track.step('app', 'lang_spanish'); } catch (e) { /* counting never breaks the page */ } }
     location.reload();
   }
 

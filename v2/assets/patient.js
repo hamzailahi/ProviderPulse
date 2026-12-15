@@ -605,10 +605,14 @@ function zipState(zip) {
     .then(function (d) { var st = d && d[0] && d[0].state; return /^[A-Z]{2}$/.test(st || '') ? st : null; })
     .catch(function () { return null; });
 }
+// Anonymous product counters (UX plan 3.1, assets/track.js): names only.
+function track(kind, name) { try { if (window.Track) { if (kind === 'view') window.Track.view('app'); else window.Track[kind]('app', name); } } catch (e) { /* never breaks the app */ } }
+
 function runNameSearch() {
   var s = state.search;
   var q = NameSearch.parse(s.text);
   if (q.error) { s.ran = true; s.error = q.error; paintFind(); return; }
+  track('step', 'search_run');
   var seq = ++s.seq;
   s.loading = true; s.error = ''; s.ran = true; s.shown = RESULTS_PAGE; s.active = null; s.expanded = {}; s.all = [];
   s.partial = false; s.truncated = false; s.dense = false; s.related = null; s.procedure = null; s.door = null;
@@ -664,6 +668,7 @@ function runProviderSearch() {
   if (s.mode === 'name') return runNameSearch();
   if (!s.terms.length) { s.error = 'Choose a specialty, or describe what you need.'; paintFind(); return; }
   if (!hasPlace(s)) { s.error = 'Enter a ZIP code or an address, or use your location.'; paintFind(); return; }
+  track('step', 'search_run');
   var seq = ++s.seq;
   // The previous answer goes now: a procedure list and a specialty list rank
   // by different fields, and the old rows were painted under the new kind.
@@ -694,8 +699,9 @@ function runProviderSearch() {
       s.truncated = !!rows.truncated;
       s.all = buildResults(rows, s);
       // Part of the directory did not answer: never present that as "none here".
-      if (rows.failed && !s.all.length) { s.loading = false; s.error = 'Search is unavailable right now. Please try again, or try a smaller distance.'; paintFind(); return; }
+      if (rows.failed && !s.all.length) { track('error', 'search_failed'); s.loading = false; s.error = 'Search is unavailable right now. Please try again, or try a smaller distance.'; paintFind(); return; }
       s.partial = !!rows.failed;
+      if (s.partial) track('error', 'search_partial');
       s.dense = !!(rows.failed && rows.split);   // a busy area that ran out of time, not an outage
       s.loading = false;
       foldSearch();
@@ -755,7 +761,7 @@ function runProcedureSearch(s, seq) {
         s.truncated = false;
         s.partial = !!(rows.failed || dir[0].failed || dir[1].failed);
         s.dense = false;
-        if (rows.failed && !s.all.length) { s.loading = false; s.error = 'Medicare\'s procedure records did not load. Please try again, or try a smaller distance.'; paintFind(); return; }
+        if (rows.failed && !s.all.length) { track('error', 'search_failed'); s.loading = false; s.error = 'Medicare\'s procedure records did not load. Please try again, or try a smaller distance.'; paintFind(); return; }
         s.loading = false;
         foldSearch();
         paintFind(true);
@@ -1826,6 +1832,7 @@ function callbackSheet(npi) {
     api('/callback-request', { method: 'POST', auth: false, timeout: 10000, body: {
       npi: p.npi, name: fName.value.trim(), phone: fPhone.value, best_time: fWhen.value, website: trap.value
     } }).then(function () {
+      track('step', 'callback_sent');
       toast('Sent. ' + (p.name || 'The practice') + ' has your number and will call you.');
       location.hash = '#/p/' + p.npi;
     }).catch(function (err) {
@@ -1868,6 +1875,7 @@ function bookSheet(npi) {
       requested_time: when && !isNaN(when.getTime()) ? when.toISOString() : null,
       reason: fWhy.value.trim()
     } }).then(function () {
+      track('step', 'booking_sent');
       toast('Request sent. ' + (p.name || 'The practice') + ' will confirm or suggest another time.');
       location.hash = '#/appointments';
     }).catch(function (err) {
@@ -1960,6 +1968,7 @@ function specialtiesSheet() {
 
 function detailSheet(npi) {
   var p = findResult(npi);
+  if (p) track('step', 'sheet_open');
   if (!p) return sheet('Provider', [h('p', { style: 'color:var(--muted)' }, 'That provider is no longer in your results.')]);
 
   var cms = h('div', { style: 'color:var(--muted);font-size:13.5px' });
@@ -2103,7 +2112,7 @@ function detailSheet(npi) {
       p.registered ? h('button', { class: 'act primary', type: 'button',
         onclick: function () { location.hash = bookHash(p); } }, bookLabel()) : null,
       callSlot,
-      directionsHref(p) ? h('a', { class: 'act', href: directionsHref(p), target: '_blank', rel: 'noopener' }, 'Directions') : null,
+      directionsHref(p) ? h('a', { class: 'act', href: directionsHref(p), target: '_blank', rel: 'noopener', onclick: function () { track('step', 'directions_open'); } }, 'Directions') : null,
       (p.lat && p.lng) ? h('button', { class: 'act', type: 'button', onclick: function () {
         location.hash = ''; setTimeout(function () { focusResult(p.npi, false); }, 0);
       } }, 'Show on map') : null),
@@ -2405,6 +2414,12 @@ window.addEventListener('hashchange', render);
 document.addEventListener('keydown', function (e) {
   if (e.key === 'Escape' && location.hash) closeSheet();
 });
+// Counters (UX plan 3.1): one page view, and every tap on a phone number.
+track('view');
+document.addEventListener('click', function (e) {
+  var a = e.target && e.target.closest ? e.target.closest('a[href^="tel:"]') : null;
+  if (a) track('step', 'call_tap');
+}, true);
 $('#acctBtn').addEventListener('click', function () { location.hash = '#/account'; });
 $('#apptBtn').addEventListener('click', function () { location.hash = '#/appointments'; });
 

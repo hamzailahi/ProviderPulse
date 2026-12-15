@@ -194,10 +194,23 @@ var homeBtn = null;
 // Re-apply the picker after each load, so a provider's own specialty (or any
 // specialty chosen) follows them from area to area. Neighbor rings do not go
 // through processData and keep their selection as before.
+// Anonymous product counters (UX plan 3.1, assets/track.js): names only.
+function track(kind, name) { try { if (window.Track) window.Track[kind]('dashboard', name); } catch (e) { /* never breaks the dashboard */ } }
+(function countUse() {
+  if (window.Track) window.Track.view('dashboard');
+  var baseTab = window.switchTab;
+  if (typeof baseTab !== 'function') return;
+  var TAB_STEP = { insights: 'insights_open', procedures: 'procedures_open' };
+  window.switchTab = function (tab) {
+    if (TAB_STEP[tab]) track('step', TAB_STEP[tab]);
+    return baseTab.apply(this, arguments);
+  };
+})();
 (function keepSpecialty() {
   var base = window.processData;
   if (typeof base !== 'function') return;
   window.processData = function () {
+    track('step', 'search_run');
     var r = base.apply(this, arguments);
     Promise.resolve(r).then(function () {
       var sel = $('specialty-select');
@@ -1579,6 +1592,7 @@ if (isProviderAcct) {
   function ask(q, shown, opts) {
     q = String(q || '').trim();
     if (!q || busy) return false;
+    track('step', opts && opts.fresh ? 'report_written' : 'ask_sent');
     input.value = ''; input.style.height = 'auto';
     if (opts && opts.fresh && chat.api.length) {
       chat.api = []; chat.cid = null;

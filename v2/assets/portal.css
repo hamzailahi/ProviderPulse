@@ -471,3 +471,9 @@ a:hover { color: var(--pp-text); }
   .hrow .closed { grid-column: 1 / -1; min-height: 32px; display: inline-flex; align-items: center; gap: 6px; }
   .hrow .closed input { width: 20px; height: 20px; }
 }
+
+/* Demo profile picker (UX plan 3.4) */
+.demo-banner .demo-pick { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 8px; }
+.demo-banner .demo-pick label { display: inline-flex; gap: 6px; align-items: center; }
+.demo-banner .demo-zip { width: 6.5em; }
+.demo-banner .demo-pick select { max-width: 16em; }

@@ -11,18 +11,22 @@
     ['/', 'Patient app'],
     ['/portal', 'Provider portal'],
     ['/dashboard', 'Market dashboard'],
-    ['/admin-review.html', 'Review queue']
+    ['/admin-review.html', 'Review queue'],
+    ['/status', 'Status']
   ];
   var s = null;
   try { s = JSON.parse(sessionStorage.getItem('pp.session.v1') || localStorage.getItem('pp.session.v1') || 'null'); } catch (e) { s = null; }
   if (!s || !(s.admin || s.viewer) || !s.access_token) return;
   if (!s.admin) VIEWS = VIEWS.filter(function (v) { return v[0] !== '/admin-review.html'; });
+  // The status page is for staff and the admin, never a viewer (UX plan 3.3).
+  if (!s.admin) VIEWS = VIEWS.filter(function (v) { return v[0] !== '/status'; });
 
   var path = location.pathname.replace(/\/+$/, '') || '/';
   var here = path === '/' || /\/app\.html$/.test(path) ? '/'
     : /portal/.test(path) ? '/portal'
     : /dashboard|\/index\.html$/.test(path) ? '/dashboard'
-    : /admin-review/.test(path) ? '/admin-review.html' : '';
+    : /admin-review/.test(path) ? '/admin-review.html'
+    : /\/status(\.html)?$/.test(path) ? '/status' : '';
 
   function el(tag, attrs, text) {
     var n = document.createElement(tag);

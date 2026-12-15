@@ -30,6 +30,14 @@
   .btn.no { border-color: color-mix(in srgb, var(--danger) 45%, transparent); color: var(--danger); }
   .btn:disabled { opacity: .5; cursor: wait; }
   .empty { color: var(--muted); font-size: 14px; padding: 20px 0; }
+  .tools { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin: 4px 0 16px; font-size: 13px; }
+  .tools label { display: inline-flex; gap: 8px; align-items: center; margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .tools select { width: auto; margin: 0; min-height: 40px; padding: 0 34px 0 12px; font-size: 13px; }
+  .chip { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--hairline-2); color: var(--muted); }
+  .chip.oig { color: var(--caution); border-color: color-mix(in srgb, var(--caution) 45%, transparent); }
+  .wait { font-size: 12px; color: var(--muted); margin-left: auto; }
+  .pick { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
+  @media (max-width: 640px) { .tools select, input { font-size: 16px; } .wait { margin-left: 0; } }
 </style>
 </head>
 <body>
@@ -46,6 +54,14 @@
   </form>
 
   <div id="queue" class="panel hidden">
+    <div class="tools" id="tools">
+      <label>Kind <select id="fKind"><option value="">All</option><option value="account">Own NPI at sign-up</option><option value="added">NPI added to an account</option></select></label>
+      <label>Reason <select id="fCode"><option value="">All</option></select></label>
+      <span id="count" role="status" aria-live="polite"></span>
+      <button class="btn" type="button" id="selAll">Select all approvable shown</button>
+      <button class="btn ok" type="button" id="bulk" disabled>Approve selected</button>
+    </div>
+    <div class="msg" id="bulkMsg" role="status" aria-live="polite"></div>
     <div id="list"></div>
     <div class="msg" id="qMsg" role="status" aria-live="polite"></div>
   </div>
@@ -97,20 +113,83 @@ $('gate').onsubmit = async e => {
 // Signed in as the admin: open the queue straight away.
 if (ADMIN_TOKEN) $('gate').requestSubmit();
 
+// Queue state (UX plan 3.2): rows arrive oldest first; filters only hide
+// rows here, and bulk approval sends just the checked, approvable ones (the
+// server re-reads each and refuses an OIG name match whatever the page says).
+let ROWS = [];
+const picked = new Set();
 function paint(d) {
   const list = $('list');
   list.textContent = '';
   if (d.unavailable) {
+    $('tools').classList.add('hidden');
     list.appendChild(el('div', { class: 'empty' },
-      'Could not read the queue. The review_status column may not exist yet — run migration 004.'));
+      'Could not read the queue. The review_status column may not exist yet. Run migration 004.'));
     return;
   }
-  if (!d.pending.length) {
+  ROWS = d.pending || [];
+  const labels = d.reason_labels || (window.ReviewCodes ? ReviewCodes.LABELS : {});
+  const sel = $('fCode');
+  if (sel.options.length === 1) Object.keys(labels).forEach(k => sel.appendChild(el('option', { value: k }, labels[k])));
+  paintRows();
+}
+function shownRows() {
+  const k = $('fKind').value, c = $('fCode').value;
+  return ROWS.filter(p => (!k || p.kind === k) && (!c || (p.reason_codes || []).includes(c)) && !p._done);
+}
+function paintRows() {
+  const list = $('list');
+  list.textContent = '';
+  const rows = shownRows();
+  const left = ROWS.filter(p => !p._done).length;
+  $('count').textContent = rows.length === left ? left + ' waiting' : rows.length + ' of ' + left + ' waiting shown';
+  if (!left) {
+    $('tools').classList.add('hidden');
     list.appendChild(el('div', { class: 'empty' }, 'Nothing awaiting review. Every registered provider is visible to patients.'));
     return;
   }
-  d.pending.forEach(p => list.appendChild(row(p)));
+  $('tools').classList.remove('hidden');
+  if (!rows.length) list.appendChild(el('div', { class: 'empty' }, 'Nothing matches these filters.'));
+  rows.forEach(p => list.appendChild(row(p)));
+  syncBulk();
 }
+function syncBulk() {
+  const n = [...picked].filter(npi => ROWS.some(p => p.npi === npi && !p._done)).length;
+  $('bulk').disabled = !n;
+  $('bulk').textContent = n ? 'Approve selected (' + n + ')' : 'Approve selected';
+}
+function approvable(p) { return window.ReviewCodes ? ReviewCodes.bulkOk(p.review_reason) : !(p.reason_codes || []).includes('oig_name'); }
+function waitText(iso) {
+  if (!iso) return 'Waiting since: unknown';
+  const days = Math.floor((Date.now() - Date.parse(iso)) / 86400000);
+  return days < 1 ? 'Waiting under a day' : 'Waiting ' + days + ' day' + (days === 1 ? '' : 's');
+}
+$('fKind').onchange = paintRows;
+$('fCode').onchange = paintRows;
+$('selAll').onclick = () => { shownRows().filter(approvable).slice(0, 50).forEach(p => picked.add(p.npi)); paintRows(); };
+$('bulk').onclick = async () => {
+  const npis = [...picked].filter(npi => ROWS.some(p => p.npi === npi && !p._done)).slice(0, 50);
+  if (!npis.length) return;
+  if (!window.confirm('Publish ' + npis.length + ' listing' + (npis.length === 1 ? '' : 's') + ' to patients?')) return;
+  const btn = $('bulk'); btn.disabled = true;
+  $('bulkMsg').className = 'msg'; $('bulkMsg').textContent = 'Approving…';
+  try {
+    const r = await fetch(FN + '/admin-review', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify({ password: PW || undefined, npis, action: 'clear' })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Failed');
+    const okN = (d.results || []).filter(x => x.ok);
+    const bad = (d.results || []).filter(x => !x.ok);
+    okN.forEach(x => { picked.delete(x.npi); const p = ROWS.find(q => q.npi === x.npi); if (p) p._done = true; });
+    $('bulkMsg').className = bad.length ? 'msg err' : 'msg ok';
+    $('bulkMsg').textContent = okN.length + ' approved.' + (bad.length ? ' Not approved: ' + bad.map(x => x.npi + ' (' + x.error + ')').join(', ') : '');
+  } catch (err) {
+    $('bulkMsg').className = 'msg err'; $('bulkMsg').textContent = err.message;
+  }
+  paintRows();
+};
 
 function row(p) {
   const name = p.entity_type === 2
@@ -146,6 +225,8 @@ function row(p) {
       msg.textContent = action === 'clear' ? 'Cleared. Now visible to patients.'
         : d.removed ? 'Rejected. Removed from the account; the NPI can be claimed again.' : 'Blocked. Stays hidden.';
       wrap.querySelectorAll('.btn').forEach(b => b.disabled = true);
+      p._done = true; picked.delete(p.npi); syncBulk();
+      $('count').textContent = ROWS.filter(q => !q._done).length + ' waiting';
     } catch (err) {
       msg.className = 'msg err'; msg.textContent = err.message; btn.disabled = false;
     }
@@ -160,17 +241,28 @@ function row(p) {
   clearBtn.addEventListener('click', () => decide('clear', clearBtn));
   blockBtn.addEventListener('click', () => decide('block', blockBtn));
 
+  let pick = null;
+  if (approvable(p)) {
+    const cb = el('input', { type: 'checkbox', 'aria-label': 'Select ' + name + ' for bulk approval' });
+    cb.checked = picked.has(p.npi);
+    cb.addEventListener('change', () => { if (cb.checked) picked.add(p.npi); else picked.delete(p.npi); syncBulk(); });
+    pick = el('label', { class: 'pick' }, cb);
+  }
   const wrap = el('div', { class: 'qrow' },
     el('div', { class: 'qhead' },
+      pick,
       el('h3', {}, name),
       el('span', { class: 'npi' }, 'NPI ' + p.npi),
-      el('span', { class: 'npi' }, [p.city, p.state, p.zip].filter(Boolean).join(', '))),
+      el('span', { class: 'npi' }, [p.city, p.state, p.zip].filter(Boolean).join(', ')),
+      el('span', { class: 'wait' }, waitText(p.waiting_since))),
+    el('div', {}, (p.reason_codes || []).map(c => el('span', { class: 'chip' + (c === 'oig_name' ? ' oig' : '') },
+      (window.ReviewCodes && ReviewCodes.LABELS[c]) || c))),
     el('div', { class: 'flag' }, p.review_reason || 'Flagged by name screening'),
     added ? el('div', { class: 'flag' }, 'Added to the account of ' + ((p.account && p.account.name) || 'unknown') +
       ' (NPI ' + ((p.account && p.account.npi) || '?') + ', verified person ' + ((p.account && p.account.person) || '?') +
       '). Check on nppes.cms.hhs.gov that both NPIs belong to the same practice.') : null,
     (added && !oig) ? null : el('div', { class: 'ev' },
-      el('h4', {}, 'Matching OIG exclusion records — verify against oig.hhs.gov before deciding'),
+      el('h4', {}, 'Matching OIG exclusion records: verify against oig.hhs.gov before deciding'),
       (p.matches && p.matches.length) ? table
         : el('div', { class: 'empty' }, 'No matching records found now. The list may have changed since they registered.')),
     el('div', { class: 'acts' }, clearBtn, blockBtn),
@@ -178,6 +270,9 @@ function row(p) {
   return wrap;
 }
 </script>
+<script src="assets/review-codes.js"></script>
+<script src="assets/track.js"></script>
+<script>if (window.Track) Track.view('admin');</script>
 <script src="assets/admin-switch.js"></script>
 <script src="assets/data-dates.js"></script>
 </body>

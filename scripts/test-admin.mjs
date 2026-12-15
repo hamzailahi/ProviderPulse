@@ -50,7 +50,7 @@ ok(await get({}, { password: 'wrong' }) === 401 && await get({}) === 401, 'a wro
 const patient = readFileSync('v2/assets/patient.js', 'utf8');
 ok(/if \(s\.admin \|\| s\.viewer\) return null;/.test(patient), 'the patient app browses as a guest for the admin and viewers');
 const portal = readFileSync('v2/assets/portal.js', 'utf8');
-ok(/session && \(session\.admin \|\| session\.viewer\)\) \{ S\.demo = true; S\.profile = DEMO_PROFILE/.test(portal), 'an admin or viewer with no listing gets the demo listing');
+ok(/session && \(session\.admin \|\| session\.viewer\)\) \{ S\.demo = true; S\.profile = demoProfile\(\)/.test(portal), 'an admin or viewer with no listing gets the demo listing');
 ok(/S\.demo && \(\(opts\.method && opts\.method !== 'GET'\)/.test(portal), 'the demo listing stops every write before it leaves the browser');
 ok(/Demo Family Practice/.test(portal) && !/DEMO_PROFILE = \{[^}]*npi: '\d/.test(portal), 'the demo practice is fictional and carries no real NPI');
 const sw = readFileSync('v2/assets/admin-switch.js', 'utf8');

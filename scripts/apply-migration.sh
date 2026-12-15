@@ -35,6 +35,16 @@ case "$(basename "$FILE")" in
       select 'anon/authenticated grants: ' || count(*) from information_schema.role_table_grants
         where table_schema = 'public' and table_name = 'callback_requests' and grantee in ('anon', 'authenticated');"
     ;;
+  063_*)
+    echo "== product_events"
+    psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -At -c "
+      select 'table: ' || count(*) from information_schema.tables where table_schema = 'public' and table_name = 'product_events';
+      select 'rls enabled: ' || relrowsecurity from pg_class where oid = 'public.product_events'::regclass;
+      select 'policies: ' || count(*) from pg_policies where schemaname = 'public' and tablename = 'product_events';
+      select 'anon/authenticated grants: ' || count(*) from information_schema.role_table_grants
+        where table_schema = 'public' and table_name = 'product_events' and grantee in ('anon', 'authenticated');
+      select 'anon may run product_events_add: ' || has_function_privilege('anon', 'public.product_events_add(date, jsonb)', 'execute');"
+    ;;
   045_*)
     echo "== listings at 600 Mary St, Evansville"
     psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -At -c "

@@ -12,8 +12,16 @@
 //                                  NPIs added to an account (044) carry kind
 //                                  'added' and the account that asked
 // POST {password, npi, action}  -> action: 'clear' | 'block'
+// POST {password, npis, action:'clear'} -> bulk approve, at most 50; each row
+//                                  is re-read and one with an OIG name match
+//                                  is refused (its evidence must be opened)
+// Rows come oldest first, each with reason_codes (assets/review-codes.js,
+// shared with the portal's banner) and waiting_since.
 //
 // Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, ADMIN_PASSWORD
+
+const ReviewCodes = require('../../assets/review-codes.js');
+const BULK_MAX = 50;
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -87,7 +95,7 @@ exports.handler = async (event) => {
   if (event.httpMethod === 'GET') {
     const res = await fetch(
       `${env.SUPABASE_URL}/rest/v1/provider_profiles?review_status=eq.pending` +
-      `&select=npi,first_name,last_name,org_name,entity_type,city,state,zip,review_reason,npi_verified`,
+      `&select=npi,first_name,last_name,org_name,entity_type,city,state,zip,review_reason,npi_verified,created_at`,
       { headers: svc }
     );
     if (!res.ok) {
@@ -101,7 +109,7 @@ exports.handler = async (event) => {
     // which account asked for it. A missing table means none.
     const added = await fetch(
       `${env.SUPABASE_URL}/rest/v1/provider_npis?review_status=eq.pending` +
-      `&select=npi,first_name,last_name,org_name,entity_type,city,state,zip,review_reason,account_id`,
+      `&select=npi,first_name,last_name,org_name,entity_type,city,state,zip,review_reason,account_id,created_at`,
       { headers: svc, signal: AbortSignal.timeout(6000) }).catch(() => null);
     const addedRows = added && added.ok ? await added.json().catch(() => []) : [];
     if (Array.isArray(addedRows) && addedRows.length) {
@@ -140,7 +148,14 @@ exports.handler = async (event) => {
       } catch { /* evidence is best-effort; the flag still shows */ }
     }
 
-    return { statusCode: 200, headers: CORS, body: JSON.stringify({ pending }) };
+    for (const p of pending) {
+      p.reason_codes = ReviewCodes.codes(p.review_reason);
+      p.waiting_since = p.created_at || null;
+      delete p.created_at;
+    }
+    // Oldest first: the longest wait is the next decision. No date sorts last.
+    pending.sort((a, b) => (a.waiting_since ? Date.parse(a.waiting_since) : Infinity) - (b.waiting_since ? Date.parse(b.waiting_since) : Infinity));
+    return { statusCode: 200, headers: CORS, body: JSON.stringify({ pending, reason_labels: ReviewCodes.LABELS }) };
   }
 
   // ----------------------------------------------------------------- POST ---
@@ -148,25 +163,56 @@ exports.handler = async (event) => {
     return { statusCode: 405, headers: CORS, body: JSON.stringify({ error: 'GET or POST only' }) };
   }
 
-  const npi = String(body.npi || '').trim();
   const action = String(body.action || '').trim();
-  if (!/^\d{10}$/.test(npi)) return { statusCode: 400, headers: CORS, body: JSON.stringify({ error: 'Valid NPI required' }) };
   if (action !== 'clear' && action !== 'block') {
     return { statusCode: 400, headers: CORS, body: JSON.stringify({ error: "action must be 'clear' or 'block'" }) };
   }
+
+  // Bulk approve (UX plan 3.2). Only 'clear', only rows still pending, and
+  // never a row with an OIG name match: those are decided one at a time.
+  if (Array.isArray(body.npis)) {
+    if (action !== 'clear') return { statusCode: 400, headers: CORS, body: JSON.stringify({ error: 'Only approval can be done in bulk' }) };
+    const npis = [...new Set(body.npis.map(n => String(n || '').trim()))];
+    if (!npis.length || npis.length > BULK_MAX || npis.some(n => !/^\d{10}$/.test(n))) {
+      return { statusCode: 400, headers: CORS, body: JSON.stringify({ error: `1 to ${BULK_MAX} valid NPIs required` }) };
+    }
+    const list = npis.join(',');
+    const reads = await Promise.all(['provider_profiles', 'provider_npis'].map(t =>
+      fetch(`${env.SUPABASE_URL}/rest/v1/${t}?npi=in.(${list})&review_status=eq.pending&select=npi,review_reason`,
+        { headers: svc, signal: AbortSignal.timeout(6000) }).then(r => r.ok ? r.json() : null).catch(() => null)));
+    if (reads.some(r => !Array.isArray(r))) {
+      return { statusCode: 503, headers: CORS, body: JSON.stringify({ error: 'Could not re-read the queue. Nothing was changed.' }) };
+    }
+    const reasonOf = {};
+    reads.flat().forEach(r => { reasonOf[r.npi] = r.review_reason; });
+    const results = [];
+    for (const n of npis) {
+      if (!(n in reasonOf)) { results.push({ npi: n, ok: false, error: 'Not pending' }); continue; }
+      if (!ReviewCodes.bulkOk(reasonOf[n])) { results.push({ npi: n, ok: false, error: 'OIG name match: decide on its own' }); continue; }
+      const r = await decide(n, 'clear', null);
+      results.push({ npi: n, ok: r.statusCode === 200, ...(r.statusCode === 200 ? {} : { error: r.body.error }) });
+    }
+    return { statusCode: 200, headers: CORS, body: JSON.stringify({ ok: results.every(r => r.ok), results }) };
+  }
+
+  const one = await decide(String(body.npi || '').trim(), action, body.note);
+  return { statusCode: one.statusCode, headers: CORS, body: JSON.stringify(one.body) };
+
+  async function decide(npi, action, note) {
+  if (!/^\d{10}$/.test(npi)) return { statusCode: 400, body: { error: 'Valid NPI required' } };
 
   const patch = action === 'clear'
     ? { review_status: 'clear', review_reason: null }
     // providers-public and patient-match publish only review_status='clear',
     // so 'blocked' stays hidden, and it is distinguishable from never-reviewed.
-    : { review_status: 'blocked', review_reason: String(body.note || 'Confirmed OIG exclusion').slice(0, 300) };
+    : { review_status: 'blocked', review_reason: String(note || 'Confirmed OIG exclusion').slice(0, 300) };
 
   // An account's own NPI, else one added to an account (migration 044).
   let kind = 'account';
   const res = await fetch(`${env.SUPABASE_URL}/rest/v1/provider_profiles?npi=eq.${npi}`, {
     method: 'PATCH', headers: { ...svc, Prefer: 'return=representation' }, body: JSON.stringify(patch)
   });
-  if (!res.ok) return { statusCode: 500, headers: CORS, body: JSON.stringify({ error: 'Update failed' }) };
+  if (!res.ok) return { statusCode: 500, body: { error: 'Update failed' } };
   let changed = await res.json().catch(() => []);
   let removed = false;
   if (!Array.isArray(changed) || !changed.length) {
@@ -185,12 +231,13 @@ exports.handler = async (event) => {
     removed = action === 'block' && Array.isArray(changed) && changed.length > 0;
   }
   if (!Array.isArray(changed) || !changed.length) {
-    return { statusCode: 404, headers: CORS, body: JSON.stringify({ error: 'No provider with that NPI' }) };
+    return { statusCode: 404, body: { error: 'No provider with that NPI' } };
   }
 
   const reason = action === 'block'
-    ? String(body.note || (kind === 'added' ? 'Not the account holder\'s NPI' : 'Confirmed OIG exclusion')).slice(0, 300) : null;
+    ? String(note || (kind === 'added' ? 'Not the account holder\'s NPI' : 'Confirmed OIG exclusion')).slice(0, 300) : null;
   await audit(env, { actor_role: 'admin', action: removed ? 'provider_npi_rejected_removed' : 'provider_review_' + action, target: npi, ip,
     detail: { kind, ...(reason ? { reason } : {}), ...(removed ? { account: changed[0].account_id } : {}) } });
-  return { statusCode: 200, headers: CORS, body: JSON.stringify({ ok: true, npi, action, removed }) };
+  return { statusCode: 200, body: { ok: true, npi, action, removed } };
+  }
 };
