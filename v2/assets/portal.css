@@ -455,3 +455,19 @@ a:hover { color: var(--pp-text); }
 .key-meter a.chip { text-decoration: none; }
 .npi-table td, .npi-table th { white-space: nowrap; }
 .npi-table td:first-child { white-space: normal; }
+
+/* Accessibility and phone pass (UX plan 2.6, 2026-12-15): every form control
+   is 16px on phones (iOS zooms below that), and scrolling tables show a
+   focus ring now that they take keyboard focus. */
+@media (max-width: 640px) { .pmain input, .pmain select, .pmain textarea { font-size: 16px; } }
+.fp-wrap:focus-visible { outline: 3px solid var(--pp-teal, #0F766E); outline-offset: 2px; }
+/* Opening hours on a phone: the day on its own line, the two times share the
+   row (they overflowed by about 30px at 390px wide), "Closed" below; a larger
+   checkbox inside its label. */
+@media (max-width: 640px) {
+  .hrow { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); row-gap: 4px; }
+  .hrow .day { grid-column: 1 / -1; }
+  .hrow input[type=time] { min-width: 0; width: 100%; }
+  .hrow .closed { grid-column: 1 / -1; min-height: 32px; display: inline-flex; align-items: center; gap: 6px; }
+  .hrow .closed input { width: 20px; height: 20px; }
+}

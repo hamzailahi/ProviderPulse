@@ -1433,8 +1433,9 @@ column list.
 - Stylesheets: `tokens.css` plus the page's own sheets, as listed above.
 - `app.html`, the portal and the dashboard are forced to the light theme.
 - Every page has a `max-width: 640px` breakpoint with 16px inputs (stops iOS
-  zoom on focus), visible `:focus-visible` rings, and a
+  zoom on focus; the portal sets it for every control under `.pmain`, 2026-12-15), visible `:focus-visible` rings, and a
   `prefers-reduced-motion` block.
+- **Accessibility pass, 2026-12-15 (UX plan 2.6):** axe-core (WCAG 2.0 to 2.2 A and AA) on all seven portal pages and the dashboard, desktop and a 390px phone, found unnamed address inputs on My listing, no `lang` on `index.html`, a scrolling table with no keyboard access and opening-hours rows 30px wider than a phone; all fixed, rerun clean. Every `<html>` carries `lang`; a horizontally scrolling region gets `tabindex="0"`, `role="region"` and a name. `test-a11y-static.mjs` holds the fixes.
 - Registration forms use `<fieldset class="fs">`, which needs `min-width: 0` or
   the grids inside will not shrink.
 - DOM is built with small `h()` / `el()` helpers that set text via
@@ -2453,6 +2454,7 @@ node scripts/test-gates-and-reports.mjs   # 37: document endpoints closed unless
 node scripts/test-account-role.mjs        # 31: roles come from the database: a provider_profiles or patient_profiles row decides, edited user_metadata gets nothing, a failed lookup is 503, the appointment side follows the row, no function reads user_metadata.role
 node scripts/test-callback-request.mjs    # 31: callback requests: only name, phone, time and the resolved owner written (no health detail, no caller address), cleared listings only, honeypot and throttle, owner-only read and update, 90-day purge, failures never ok
 node scripts/test-zip-scores.mjs          # 36: a missing ACS state from the county FIPS; a failed ACS read is retried, never "no population"; market-score's population row (the populated row wins, ACS stands in, ACS age bands, unknown insured stays unknown); ZIP market scores: one row per specialty from market-score's answer, failures keep old rows (HTTP, bad body, failed listings, directory outage), only an unscorable ZIP is dropped, null stays null, CSV columns match the table, public read only, the dashboard cards and saved reports wired
+node scripts/test-a11y-static.mjs         # 15: every page declares its language, My listing's address inputs are named, scrolling tables are focusable, portal controls 16px on phones, opening hours fit a phone
 node scripts/test-i18n.mjs                # 21: Spanish beta: every care type and specialty translated, patterns (counts, distances, drive time, insurance note), names and typed text untouched, never translated twice
 node scripts/test-patient-phase2.mjs      # 21: pairs mode commits no report and never writes access_e2sfca; drive times only from stored pairs (same ZIP, missing pair and failed read show miles), the 062 table public read only, the access run's pair rules; the Directions link (Apple or Google, address before pin, nothing to send gives no link, never the patient's location) and the insurance note's wording
 node scripts/test-portal-phase1.mjs       # 19: portal Phase 1: specialty searches are a count only over the threshold (hidden otherwise, ZIP only), the three key fields, an added NPI has no pin item, Medicare share summed and never over 100%, CSV quoting and formula guard, Market inside the portal, the five-step checklist

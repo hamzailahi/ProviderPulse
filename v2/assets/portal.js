@@ -666,7 +666,7 @@ function paintFootprint(body, d, npi) {
       return;
     }
     var area = !d.areaFailed;
-    body.appendChild(h('div', { class: 'fp-wrap' }, h('table', { class: 'fp-table' },
+    body.appendChild(h('div', { class: 'fp-wrap', tabindex: '0', role: 'region', 'aria-label': 'Medicare footprint table' }, h('table', { class: 'fp-table' },
       h('thead', {}, h('tr', {}, h('th', {}, 'Code'), h('th', {}, 'You'), h('th', {}, 'Patients'), h('th', {}, 'You were paid'),
         h('th', {}, area ? 'Others nearby' : ''), h('th', {}, area ? 'Your share' : ''), h('th', {}, 'Doctor fee nearby'), h('th', {}, 'Facility fee nearby'))),
       h('tbody', {}, d.rows.map(function (r) {
@@ -961,8 +961,8 @@ VIEWS.listing = function () {
   aboutSave.onclick = saver(aboutSave, function () { return { phone: fPhone.value.trim(), bio: fBio.value.trim() }; });
 
   /* address */
-  var fAddr = h('input', { value: p.address_line || '' }), fCity = h('input', { value: p.city || '' });
-  var fState = h('input', { value: p.state || '', maxlength: '2' }), fZip = h('input', { value: p.zip || '', maxlength: '5', inputmode: 'numeric' });
+  var fAddr = h('input', { value: p.address_line || '', 'aria-label': 'Street address', autocomplete: 'address-line1' }), fCity = h('input', { value: p.city || '', 'aria-label': 'City', autocomplete: 'address-level2' });
+  var fState = h('input', { value: p.state || '', maxlength: '2', 'aria-label': 'State', autocomplete: 'address-level1' }), fZip = h('input', { value: p.zip || '', maxlength: '5', inputmode: 'numeric', 'aria-label': 'ZIP code', autocomplete: 'postal-code' });
   var addrSave = h('button', { class: 'btn primary', type: 'button' }, 'Save');
   addrSave.onclick = saver(addrSave, function () {
     if (fZip.value.trim() && !/^\d{5}$/.test(fZip.value.trim())) { toast('ZIP must be 5 digits.', true); return null; }
@@ -1173,7 +1173,7 @@ VIEWS.npis = function () {
     }));
     var STATUS_W = { live: 'Live', review: 'Under review', blocked: 'Not approved' };
     table.appendChild(h('div', { class: 'card-h pad' }, h('h2', {}, 'All listings (' + all.length + ')')));
-    table.appendChild(h('div', { class: 'fp-wrap' }, h('table', { class: 'fp-table npi-table' },
+    table.appendChild(h('div', { class: 'fp-wrap', tabindex: '0', role: 'region', 'aria-label': 'Your listings table' }, h('table', { class: 'fp-table npi-table' },
       h('thead', {}, h('tr', {}, h('th', {}, 'Listing'), h('th', {}, 'Status'), h('th', {}, 'Complete'), h('th', {}, 'Search filters'), h('th', {}, 'Last check'))),
       h('tbody', {}, all.map(function (a) {
         var n = a[0], k = a[2].filter(function (x) { return x[1]; }).length;
@@ -1220,11 +1220,11 @@ VIEWS.locations = function () {
   }
   function locCard(l) {
     var f = {
-      label: h('input', { value: l.label || '', placeholder: 'Label, e.g. Main office' }),
-      address_line: h('input', { value: l.address_line || '', placeholder: 'Street address' }),
-      city: h('input', { value: l.city || '', placeholder: 'City' }),
-      state: h('input', { value: l.state || '', maxlength: '2', placeholder: 'ST' }),
-      zip: h('input', { value: l.zip || '', maxlength: '5', placeholder: 'ZIP', inputmode: 'numeric' })
+      label: h('input', { value: l.label || '', placeholder: 'Label, e.g. Main office', 'aria-label': 'Location label' }),
+      address_line: h('input', { value: l.address_line || '', placeholder: 'Street address', 'aria-label': 'Street address', autocomplete: 'address-line1' }),
+      city: h('input', { value: l.city || '', placeholder: 'City', 'aria-label': 'City', autocomplete: 'address-level2' }),
+      state: h('input', { value: l.state || '', maxlength: '2', placeholder: 'ST', 'aria-label': 'State (two letters)', autocomplete: 'address-level1' }),
+      zip: h('input', { value: l.zip || '', maxlength: '5', placeholder: 'ZIP', inputmode: 'numeric', 'aria-label': 'ZIP code', autocomplete: 'postal-code' })
     };
     var primary = h('input', { type: 'checkbox', checked: !!l.is_primary });
     var saveBtn = h('button', { class: 'btn primary sm', type: 'button' }, l.id ? 'Save' : 'Add location');
