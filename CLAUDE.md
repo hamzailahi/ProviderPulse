@@ -1236,7 +1236,7 @@ Tables:
   read, no public write. A ZIP whose score failed keeps its old rows; one the
   model cannot score loses them; a specialty no longer scored for a rescored
   ZIP is deleted.
-- `product_events` (063, written 2026-12-15, **not yet applied**; UX plan 3.1):
+- `product_events` (063, applied 2026-12-15 by `apply-migration.yml`; UX plan 3.1):
   `(day, page, kind, name)` primary key and a count `n`, checked by pattern
   (no free text fits). No user, session, IP, ZIP or text column. RLS on, no
   policies, anon/authenticated revoked; `product_events_add(date, jsonb)`
