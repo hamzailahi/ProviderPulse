@@ -314,6 +314,28 @@ ALTER TABLE public.audit_log ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
 
 
 --
+-- Name: callback_requests; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.callback_requests (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    account_id uuid NOT NULL,
+    npi text NOT NULL,
+    name text NOT NULL,
+    phone text NOT NULL,
+    best_time text NOT NULL,
+    status text DEFAULT 'new'::text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT callback_requests_best_time_check CHECK ((best_time = ANY (ARRAY['morning'::text, 'afternoon'::text, 'evening'::text, 'any'::text]))),
+    CONSTRAINT callback_requests_name_check CHECK (((char_length(name) >= 1) AND (char_length(name) <= 80))),
+    CONSTRAINT callback_requests_npi_check CHECK ((npi ~ '^[0-9]{10}$'::text)),
+    CONSTRAINT callback_requests_phone_check CHECK ((phone ~ '^[2-9][0-9]{2}[2-9][0-9]{6}$'::text)),
+    CONSTRAINT callback_requests_status_check CHECK ((status = ANY (ARRAY['new'::text, 'called'::text, 'closed'::text])))
+);
+
+
+--
 -- Name: cdc_places; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1518,6 +1540,37 @@ UNION ALL
 
 
 --
+-- Name: zip_market_scores; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.zip_market_scores (
+    zip text NOT NULL,
+    specialty text NOT NULL,
+    state text,
+    lat double precision,
+    lng double precision,
+    adults integer,
+    score smallint,
+    archetype text,
+    archetype_name text,
+    confidence text,
+    patient_need smallint,
+    viability smallint,
+    access smallint,
+    access_per_1k numeric,
+    national_per_1k numeric,
+    access_basis text,
+    clinicians numeric,
+    nearest_competitor_mi numeric,
+    pay_yield_pct smallint,
+    catchment_zips smallint,
+    catchment_miles numeric,
+    run_date date NOT NULL,
+    CONSTRAINT zip_market_scores_zip_check CHECK ((zip ~ '^[0-9]{5}$'::text))
+);
+
+
+--
 -- Name: zip_pop_centres; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1649,6 +1702,14 @@ ALTER TABLE ONLY public.audit_findings
 
 ALTER TABLE ONLY public.audit_log
     ADD CONSTRAINT audit_log_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: callback_requests callback_requests_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.callback_requests
+    ADD CONSTRAINT callback_requests_pkey PRIMARY KEY (id);
 
 
 --
@@ -2044,6 +2105,14 @@ ALTER TABLE ONLY public.zip_enrichment_queue
 
 
 --
+-- Name: zip_market_scores zip_market_scores_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.zip_market_scores
+    ADD CONSTRAINT zip_market_scores_pkey PRIMARY KEY (zip, specialty);
+
+
+--
 -- Name: zip_pop_centres zip_pop_centres_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2084,6 +2153,13 @@ CREATE INDEX audit_findings_audit_idx ON public.audit_findings USING btree (audi
 --
 
 CREATE INDEX audit_findings_npi_idx ON public.audit_findings USING btree (npi);
+
+
+--
+-- Name: callback_requests_account_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX callback_requests_account_idx ON public.callback_requests USING btree (account_id, created_at DESC);
 
 
 --
@@ -2444,6 +2520,13 @@ CREATE INDEX zip_enrichment_queue_status_idx ON public.zip_enrichment_queue USIN
 
 
 --
+-- Name: zip_market_scores_spec_geo; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX zip_market_scores_spec_geo ON public.zip_market_scores USING btree (specialty, lat, lng);
+
+
+--
 -- Name: appointment_requests trg_appointment_guard; Type: TRIGGER; Schema: public; Owner: -
 --
 
@@ -2714,6 +2797,12 @@ ALTER TABLE public.audit_findings ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE public.audit_log ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: callback_requests; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.callback_requests ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: cdc_places; Type: ROW SECURITY; Schema: public; Owner: -
@@ -3216,6 +3305,19 @@ ALTER TABLE public.zip_county_crosswalk ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.zip_enrichment_queue ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: zip_market_scores; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.zip_market_scores ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: zip_market_scores zip_market_scores_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY zip_market_scores_read ON public.zip_market_scores FOR SELECT TO authenticated, anon USING (true);
+
+
+--
 -- Name: zip_pop_centres; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -3417,6 +3519,13 @@ GRANT ALL ON TABLE public.audit_log TO service_role;
 GRANT ALL ON SEQUENCE public.audit_log_id_seq TO anon;
 GRANT ALL ON SEQUENCE public.audit_log_id_seq TO authenticated;
 GRANT ALL ON SEQUENCE public.audit_log_id_seq TO service_role;
+
+
+--
+-- Name: TABLE callback_requests; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.callback_requests TO service_role;
 
 
 --
@@ -4125,6 +4234,15 @@ GRANT ALL ON TABLE public.zip_enrichment_queue TO service_role;
 GRANT ALL ON TABLE public.zip_geo TO anon;
 GRANT ALL ON TABLE public.zip_geo TO authenticated;
 GRANT ALL ON TABLE public.zip_geo TO service_role;
+
+
+--
+-- Name: TABLE zip_market_scores; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT SELECT,REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE public.zip_market_scores TO anon;
+GRANT SELECT,REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE public.zip_market_scores TO authenticated;
+GRANT ALL ON TABLE public.zip_market_scores TO service_role;
 
 
 --
