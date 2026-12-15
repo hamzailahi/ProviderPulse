@@ -1174,7 +1174,9 @@ Tables:
   policies, anon/authenticated revoked: `callback-request.js` only, like 041.
   Do not add a policy.
 - `zip_market_scores` (061, applied 2026-12-14 by `zip-scores.yml` apply, UX plan 1.3;
-  first run 2026-12-14/15 wrote about 20,000 of 21,552 ZIPs): one row per ZIP and scored
+  first run 2026-12-14/15 wrote about 20,000 of 21,552 ZIPs; after the
+  ACS population fallback, 21,545 are scored and 7 refused, e.g. 11717 and
+  11798, which have no `census_acs_zcta` row at all): one row per ZIP and scored
   specialty, copied from market-score's own answer (score, area type, both
   sub-scores, access factor, per 1,000 and national rate with basis,
   clinicians, nearest competitor, payer yield percentile, catchment), with
