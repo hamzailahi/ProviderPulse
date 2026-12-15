@@ -39,5 +39,24 @@ ok(/if \(whereState && whereState\.key === key\) return;/.test(dash), 'a failed 
 ok(/SAVED_KEY = 'pp\.dash\.savedReports'/.test(dash) && /browser storage is full/.test(dash), 'saved reports live in this browser and say when storage is full');
 ok(!/innerHTML/.test(dash.slice(dash.indexOf('function whereCard'), dash.indexOf('function titleWord'))), 'the new cards never use innerHTML');
 
+// market-score's demographics row (2026-12-15): the populated row wins, the
+// ACS row stands in when none has a population, and neither means refuse.
+const { createRequire } = await import('node:module');
+const { pickDemRow } = createRequire(import.meta.url)('../v2/netlify/functions/market-score.js');
+let pk = pickDemRow([{ state: 'NC', 'Total Population': null }, { state: 'NJ', 'Total Population': 25946 }], { state: 'NJ', pop_total: 26000 });
+ok(pk.basis === 'census' && pk.dem.state === 'NJ', 'a second, empty row in another state is never picked');
+pk = pickDemRow([{ state: 'TX', 'Total Population': 100 }, { state: 'OK', 'Total Population': 900 }], { state: 'TX' });
+ok(pk.dem.state === 'TX', 'with two populated rows, the one in the ACS state wins');
+pk = pickDemRow([{ state: 'KY', 'Total Population': null }], { state: 'KY', pop_total: 31000, ins_universe: 30000, ins_uninsured: 1500 });
+ok(pk.basis === 'acs' && pk.dem['Total Population'] === 31000 && pk.dem['Insured Population'] === 29450, 'no population: the ACS population and insured share stand in');
+pk = pickDemRow([{ state: 'KY', 'Total Population': null }], { state: 'KY', pop_total: 31000, ins_universe: null, ins_uninsured: null });
+ok(pk.basis === 'acs' && pk.dem['Insured Population'] === null, 'an unknown ACS insured share stays unknown, never zero');
+pk = pickDemRow([{ state: 'CA', 'Total Population': 0 }], { state: 'CA', pop_total: 0 });
+ok(!(Number(pk.dem['Total Population']) > 0), 'no population anywhere: still refused');
+ok(pickDemRow([], null).dem === null, 'no rows at all: no demographics');
+const ms = readFileSync('v2/netlify/functions/market-score.js', 'utf8');
+ok(/populationBasis === 'acs' \? \{ insured: insuredRate \}/.test(ms), 'an ACS stand-in never ranks an age mix it does not have');
+ok(/population_basis: populationBasis/.test(ms), 'the response says which population it used');
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

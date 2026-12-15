@@ -88,6 +88,29 @@ function demoShares(r) {
 // income half of the ability-to-pay factor when this ZIP and enough of its
 // state have it; otherwise the coarser demographics_raw share above is used and
 // the evidence says so. ACS top-codes ZIP household income at $200,000 or more.
+// Which demographics row to score from (2026-12-15). A row with a population
+// wins; with several, the one in the ACS row's state, else the largest. With
+// none, a stand-in from the ACS row (population and insured share only; the
+// age and income bands stay unknown, so need leans on PLACES). No row and no
+// ACS population: nothing, and the caller refuses to score.
+function pickDemRow(rows, acs) {
+  rows = Array.isArray(rows) ? rows : [];
+  const popOf = r => Number(r && r['Total Population']) || 0;
+  const withPop = rows.filter(r => popOf(r) > 0);
+  if (withPop.length) {
+    const same = acs && acs.state ? withPop.filter(r => r.state === acs.state) : [];
+    const best = (same.length ? same : withPop).slice().sort((a, b) => popOf(b) - popOf(a))[0];
+    return { dem: best, basis: 'census' };
+  }
+  const apop = Number(acs && acs.pop_total) || 0;
+  const state = (acs && acs.state) || (rows.find(r => r && r.state) || {}).state || null;
+  if (apop > 0 && state) {
+    const u = Number(acs.ins_universe) || 0, un = acs.ins_uninsured == null ? null : Number(acs.ins_uninsured);
+    const insured = u > 0 && un != null ? Math.round(apop * (1 - un / u)) : null;
+    return { dem: { zip: (rows[0] || {}).zip, state, 'Total Population': apop, 'Insured Population': insured }, basis: 'acs' };
+  }
+  return { dem: rows[0] || null, basis: rows[0] ? 'census' : null };
+}
 const ACS_COLS = 'zip,households,median_hh_income,poverty_universe,poverty_below,income_bands,ins_universe,ins_uninsured,ins_medicare,ins_medicaid,signals';
 function acsShares(r) {
   if (!r) return null;
@@ -283,16 +306,28 @@ exports.handler = async (event) => {
     // 1. This ZIP's demographics
     // The age/income columns only feed the model; if they ever fail to
     // resolve, retry without them rather than lose the whole score.
-    let demRows = await get(`demographics_raw?zip=eq.${zip}&select=zip,state,%22Total%20Population%22,%22Insured%20Population%22,${DEM_EXTRA}&limit=1`);
-    if (!demRows.length) demRows = await get(`demographics_raw?zip=eq.${zip}&select=zip,state,%22Total%20Population%22,%22Insured%20Population%22&limit=1`);
-    const dem = demRows[0];
+    //
+    // Every row for the ZIP, not just the first (2026-12-15): some ZIPs have a
+    // second row filed under another state with no population (07869: NC
+    // empty, NJ 25,946), and `limit=1` could pick the empty one.
+    let demRows = await get(`demographics_raw?zip=eq.${zip}&select=zip,state,%22Total%20Population%22,%22Insured%20Population%22,${DEM_EXTRA}&limit=5`);
+    if (!demRows.length) demRows = await get(`demographics_raw?zip=eq.${zip}&select=zip,state,%22Total%20Population%22,%22Insured%20Population%22&limit=5`);
+    // The ACS row is the fallback for a ZIP whose older Census row has no
+    // population (987 ZIPs with 1,000+ adults, e.g. 40517, 42103; found by
+    // the ZIP scoring job). Optional: a failed read means no fallback.
+    const acsOwn = await get(`census_acs_zcta?zip=eq.${zip}&select=state,pop_total,ins_universe,ins_uninsured&limit=1`).catch(() => []);
+    const acsMe = Array.isArray(acsOwn) ? acsOwn[0] : null;
+    const pick = pickDemRow(demRows, acsMe);
+    const dem = pick.dem;
     if (!dem) {
       return { statusCode: 200, headers: CORS, body: JSON.stringify({ zip, available: false, reason: 'No demographic data for this ZIP' }) };
     }
     const state = dem.state;
     const pop = Number(dem['Total Population']) || 0;
-    const insured = Number(dem['Insured Population']) || 0;
-    const insuredRate = pop ? insured / pop : null;
+    // A missing insured count is unknown, never zero insured.
+    const insured = dem['Insured Population'] == null ? null : (Number(dem['Insured Population']) || 0);
+    const insuredRate = pop && insured != null ? insured / pop : null;
+    const populationBasis = pick.basis;
 
     // 2,069 of 27,927 ZIPs have a demographics row but a NULL population — PO-box
     // and non-residential ZIPs, mostly. Every component of the score is per-capita
@@ -710,7 +745,9 @@ exports.handler = async (event) => {
 
           // Age mix and payers, ranked against every ZIP in the state.
           const sample = stateDem.map(demoShares).filter(Boolean);
-          const mine = demoShares(dem) || {};
+          // An ACS stand-in has no age bands: its age mix is unknown (never
+          // "no seniors"), and only its insured share is ranked.
+          const mine = populationBasis === 'acs' ? { insured: insuredRate } : (demoShares(dem) || {});
           const rank = k => MarketModel.rankIn(sample.map(x => x[k]).filter(v => v != null && isFinite(v)), mine[k]);
           const demo = { over65: rank('over65'), under18: rank('under18'), age19to44: rank('age19to44') };
           const pay = { insuredPct: rank('insured'), incomePct: rank('income75'), incomeBasis: 'census75' };
@@ -900,6 +937,9 @@ exports.handler = async (event) => {
         },
         metrics: {
           population: pop,
+          // 'census' (demographics_raw) or 'acs' (census_acs_zcta, when the
+          // older row has no population; its age mix is then unknown).
+          population_basis: populationBasis,
           insured_population: insured,
           insured_rate: insuredRate,
           state_insured_rate: stateRate,
@@ -951,3 +991,4 @@ exports.handler = async (event) => {
     return { statusCode: 200, headers: CORS, body: JSON.stringify({ zip, available: false, reason: 'Scoring is unavailable right now' }) };
   }
 };
+exports.pickDemRow = pickDemRow;
