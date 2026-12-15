@@ -88,6 +88,19 @@ function demoShares(r) {
 // income half of the ability-to-pay factor when this ZIP and enough of its
 // state have it; otherwise the coarser demographics_raw share above is used and
 // the evidence says so. ACS top-codes ZIP household income at $200,000 or more.
+// Age shares from the ACS's 18 five-year bands (Under 5 ... 85+), male plus
+// female: under 18 takes three fifths of 15 to 19, 19 to 44 the other two
+// fifths' last one plus 20 to 44. Null when a band is missing.
+function acsAgeShares(r) {
+  if (!r || !Array.isArray(r.age_male) || !Array.isArray(r.age_female) || r.age_male.length !== 18 || r.age_female.length !== 18) return null;
+  const b = r.age_male.map((m, i) => (m == null || r.age_female[i] == null ? NaN : Number(m) + Number(r.age_female[i])));
+  if (b.some(x => !isFinite(x))) return null;
+  const total = b.reduce((s, x) => s + x, 0);
+  if (!total) return null;
+  const sum = (i, j) => b.slice(i, j + 1).reduce((s, x) => s + x, 0);
+  return { under18: (sum(0, 2) + 0.6 * b[3]) / total, age19to44: (0.2 * b[3] + sum(4, 8)) / total, over65: sum(13, 17) / total };
+}
+
 // Which demographics row to score from (2026-12-15). A row with a population
 // wins; with several, the one in the ACS row's state, else the largest. With
 // none, a stand-in from the ACS row (population and insured share only; the
@@ -749,7 +762,25 @@ exports.handler = async (event) => {
           // "no seniors"), and only its insured share is ranked.
           const mine = populationBasis === 'acs' ? { insured: insuredRate } : (demoShares(dem) || {});
           const rank = k => MarketModel.rankIn(sample.map(x => x[k]).filter(v => v != null && isFinite(v)), mine[k]);
-          const demo = { over65: rank('over65'), under18: rank('under18'), age19to44: rank('age19to44') };
+          let demo = { over65: rank('over65'), under18: rank('under18'), age19to44: rank('age19to44') };
+          // An ACS stand-in ranks its age mix from the ACS's own five-year
+          // bands against the same state's ACS ZIPs, so the comparison stays
+          // like for like (2026-12-15: Kentucky ZIPs with no older Census
+          // population also miss most PLACES measures, so without this their
+          // need factor was empty). A failed read leaves the age mix unknown.
+          if (populationBasis === 'acs') {
+            demo = { over65: null, under18: null, age19to44: null };
+            try {
+              const ageRows = await pagedGet(`census_acs_zcta?state=eq.${encodeURIComponent(state)}&select=zip,age_male,age_female`, 'zip', { cap: 4000, ms: 6000 });
+              const me = (ageRows.rows || []).find(r => String(r.zip).padStart(5, '0') === zip);
+              const mineA = acsAgeShares(me);
+              const sampleA = (ageRows.rows || []).map(acsAgeShares).filter(Boolean);
+              if (mineA && sampleA.length >= ACS_MIN_SAMPLE) {
+                const ar = k => MarketModel.rankIn(sampleA.map(x => x[k]), mineA[k]);
+                demo = { over65: ar('over65'), under18: ar('under18'), age19to44: ar('age19to44') };
+              }
+            } catch (_) { /* unknown age mix */ }
+          }
           const pay = { insuredPct: rank('insured'), incomePct: rank('income75'), incomeBasis: 'census75' };
           // Richer income, when this ZIP and enough of its state have ACS detail:
           // median household income (50%), share of households at $100k+ (25%)
@@ -992,3 +1023,4 @@ exports.handler = async (event) => {
   }
 };
 exports.pickDemRow = pickDemRow;
+exports.acsAgeShares = acsAgeShares;
