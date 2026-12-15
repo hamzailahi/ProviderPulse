@@ -89,11 +89,15 @@ docker run -d --name osrmfoot -p 5001:5000 -v "$WORK/foot:/data" $IMG osrm-route
 for i in $(seq 1 60); do curl -s "http://127.0.0.1:5001/nearest/v1/walking/$MINLON,$MINLAT" >/dev/null && break; sleep 2; done
 
 slug=$(echo "${STATE_LABEL:-region}" | tr 'A-Z ' 'a-z-')
+# mode pairs (2026-12-15): store only the ZIP-to-ZIP drive minutes (062). The
+# access scores and the committed state reports stay as they are: the CMS
+# comment's deposited figure sheet hashes those reports.
+REPORT_DIR="$REF"; [ "${MODE:-dry_run}" = pairs ] && REPORT_DIR="$WORK"
 TRANSIT_ARGS=()
 if [ "${TRANSIT:-0}" = 1 ]; then
   # Transit pilot (2026-11-25): a metro box, its GTFS feeds, r5py. Report under
   # its own name so the state reports stay as they are; never applied.
-  [ "${MODE:-dry_run}" = apply ] && { echo "::error::the transit pilot is a dry run only"; exit 1; }
+  [ "${MODE:-dry_run}" != dry_run ] && { echo "::error::the transit pilot is a dry run only"; exit 1; }
   echo "== Transit (GTFS from the Mobility Database catalog, r5py)"
   python3 scripts/access-transit.py "$WORK/zips.csv" "$WORK/osm/region.osm.pbf" "$WORK/gtfs" "$WORK/transit.csv" "$BBOX"
   TRANSIT_ARGS=(--transit "$WORK/transit.csv"); slug="$slug-transit-pilot"
@@ -102,7 +106,7 @@ echo "== E2SFCA"
 node scripts/access-dry-run.mjs --zips "$WORK/zips.csv" --supply "$WORK/supply.csv" --bench "$WORK/bench.csv" \
   --osrm http://127.0.0.1:5000 --osrm-foot http://127.0.0.1:5001 --nocar "$WORK/nocar.csv" --focus "$FOCUS" --label "${STATE_LABEL:-region}" --sample "${SAMPLE:-}" \
   --td supabase/reference/network-adequacy/time-distance.csv --specmap supabase/reference/network-adequacy/specialty-map.csv --zipcounty "$WORK/zipcounty.csv" --aliases supabase/reference/network-adequacy/county-aliases.csv --pins "$WORK/pins.csv" "${TRANSIT_ARGS[@]}" --burden "$WORK/$slug-burden.csv" \
-  --report "$REF/$slug-dry-run.md" --csv "$WORK/$slug-access.csv" --load "$WORK/load.csv" --pairs "$WORK/pairs.csv"
+  --report "$REPORT_DIR/$slug-dry-run.md" --csv "$WORK/$slug-access.csv" --load "$WORK/load.csv" --pairs "$WORK/pairs.csv"
 gzip -kf "$WORK/$slug-access.csv"; [ -f "$WORK/$slug-burden.csv" ] && gzip -kf "$WORK/$slug-burden.csv"
 docker rm -f osrm osrmfoot >/dev/null || true
 
@@ -125,6 +129,10 @@ SQL
   got=$(psql "$SUPABASE_DB_URL" -At -X -c "select count(*) from public.access_e2sfca where state = '$STATE_CODE'")
   [ "$got" -eq "$n" ] || { echo "::error::wrote $got rows, expected $n"; exit 1; }
   printf '\n## Applied %s\n\n- %s rows (ZIP x specialty) stored in access_e2sfca for %s; market-score now uses drive-time access for these ZIPs.\n' "$(date -u +%F)" "$got" "$STATE_CODE" >> "$REF/$slug-dry-run.md"
+  echo "applied $got rows"
+fi
+if [ "${MODE:-dry_run}" = apply ] || [ "${MODE:-dry_run}" = pairs ]; then
+  [[ "${STATE_CODE:-}" =~ ^[A-Z]{2}$ ]] || { echo "::error::$MODE needs state_code (two letters)"; exit 1; }
   # ZIP-to-ZIP drive minutes for the patient app (062, UX plan 2.1): from this
   # state's ZIPs, within 60 minutes. Replaced per state in one transaction.
   p=$(($(wc -l < "$WORK/pairs.csv") - 1))
@@ -141,7 +149,6 @@ commit;
 SQL
   gp=$(psql "$SUPABASE_DB_URL" -At -X -c "select count(*) from public.zip_drive_minutes where state = '$STATE_CODE'")
   [ "$gp" -eq "$p" ] || { echo "::error::wrote $gp drive-time pairs, expected $p"; exit 1; }
-  printf -- '- %s ZIP pairs within 60 minutes by car stored in zip_drive_minutes for %s (the patient app shows them as drive times).\n' "$gp" "$STATE_CODE" >> "$REF/$slug-dry-run.md"
+  printf -- '- %s ZIP pairs within 60 minutes by car stored in zip_drive_minutes for %s (the patient app shows them as drive times).\n' "$gp" "$STATE_CODE" >> "$REPORT_DIR/$slug-dry-run.md"
   echo "stored $gp drive-time pairs"
-  echo "applied $got rows"
 fi

@@ -12,9 +12,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: dry_run writes nothing; apply stores the state's drive-time access in access_e2sfca (migration 049)
+        description: dry_run writes nothing; apply stores the state's drive-time access in access_e2sfca (049) and drive minutes (062); pairs stores only the drive minutes and commits no report
         type: choice
-        options: [dry_run, apply]
+        options: [dry_run, apply, pairs]
         default: dry_run
       state_code:
         description: Two-letter state code for apply
@@ -99,7 +99,7 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
       - name: Commit the report
-        if: always()
+        if: always() && inputs.mode != 'pairs'
         run: |
           git add supabase/reference/access-e2sfca 2>/dev/null || true
           if git diff --cached --quiet; then exit 0; fi

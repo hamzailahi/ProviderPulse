@@ -41,5 +41,8 @@ ok(/grant select on public\.zip_drive_minutes to anon, authenticated/.test(mig) 
 ok(/between 1 and 60/.test(mig), 'only pairs within 60 minutes');
 const acc = readFileSync('scripts/access-dry-run.mjs', 'utf8');
 ok(/PAIR_MAX_MINUTES = 60/.test(acc) && /unreliable\.has\(z\.zip\)/.test(acc) && /j === i/.test(acc), 'the access run writes nearby pairs, never a ZIP to itself or an implausible ZIP');
+const sh = readFileSync('scripts/access-dry-run.sh', 'utf8'), wf = readFileSync('.github/workflows/access-dry-run.yml', 'utf8');
+ok(/REPORT_DIR="\$WORK"/.test(sh) && /inputs\.mode != 'pairs'/.test(wf), 'pairs mode writes its report off the repo and commits nothing (the CMS figure sheet hashes the state reports)');
+{ const b = sh.slice(sh.indexOf('= pairs ]; then')); ok(!/access_e2sfca/.test(b.slice(0, b.indexOf('\nfi'))), 'pairs mode never touches access_e2sfca'); }
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
