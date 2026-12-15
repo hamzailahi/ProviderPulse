@@ -117,6 +117,8 @@ jobs:
         run: node scripts/test-callback-request.mjs
       - name: ZIP market scores and the dashboard's Phase 1 cards
         run: node scripts/test-zip-scores.mjs
+      - name: Spanish for the patient app (beta string table)
+        run: node scripts/test-i18n.mjs
       - name: Patient app Phase 2 (drive time, directions link, insurance note)
         run: node scripts/test-patient-phase2.mjs
       - name: Portal Phase 1 (market card, specialty searches, key fields, listings table, you vs them)

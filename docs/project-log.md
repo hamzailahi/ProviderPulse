@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 488 changes over 78 working days, 2026-05-13 to 2026-12-15.
-- 2026-08-19 onward: from the README changelog (314 entries, written for a reader).
+- 490 changes over 78 working days, 2026-05-13 to 2026-12-15.
+- 2026-08-19 onward: from the README changelog (316 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 21 |
+| December 2026 | 23 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -19,6 +19,8 @@ Every change to the product, newest first, with the date it shipped. Generated f
 
 ## 2026-12-15
 
+- The patient app has a Spanish version, marked beta. An "Español (beta)" button in the header switches the interface (search, care types, all 44 specialties, results, filters, the detail sheet and the call-back form) and remembers the choice on that device. Provider names, addresses and registry specialty names stay as registered. It waits on a native speaker's review before it is announced.
+- The drive-time access job sizes its swap file to the runner's free disk; a runner image change had sent a fixed 16 GB file to the system disk, which failed the job before it started.
 - Patient results now show an estimated drive time next to the distance ("3.2 mi · 12 min"), and the detail sheet says "about 12 min drive (ZIP to ZIP estimate)". The times come from the same OpenStreetMap road routing the drive-time access scores use, stored for every pair of ZIPs within 60 minutes of each other (migration 062). Farther pairs, the patient's own ZIP and any pair not yet computed show miles only. The table fills state by state through a new `pairs` mode of the access job, which stores only the drive minutes and leaves the access scores and their committed reports unchanged.
 - Patients get a Directions button on every listing's detail sheet. It opens the phone's own maps app (Apple Maps on iPhone and iPad, Google Maps elsewhere) with the practice's address; the patient's own location is never sent.
 - The insurance filter is more honest. With a plan picked, a line under the filters says the "Takes" badge covers only practices that told us their plans, how many did here, and that others may still take it, so call to confirm. A claimed listing that did not list the plan now says "not listed, call to confirm".

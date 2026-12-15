@@ -526,3 +526,8 @@ dl.f dd { font-variant-numeric: tabular-nums; }
 
 /* Insurance honesty note under the filters (UX plan 2.3, 2026-12-15). */
 .ins-note { margin: 6px 0 0; font-size: 13px; color: var(--pp-muted, #64748b); line-height: 1.45; }
+
+/* Spanish switch, beta (UX plan 2.5, 2026-12-15; assets/i18n.js). */
+.pill.lang { font-size: 13px; }
+.lang-beta { margin: 8px 0 0; padding: 6px 10px; border-radius: 8px; font-size: 13px;
+  background: var(--pp-teal-50, #f0fdfa); color: var(--pp-muted, #475569); }
