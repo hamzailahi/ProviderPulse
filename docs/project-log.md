@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 484 changes over 78 working days, 2026-05-13 to 2026-12-15.
-- 2026-08-19 onward: from the README changelog (310 entries, written for a reader).
+- 485 changes over 78 working days, 2026-05-13 to 2026-12-15.
+- 2026-08-19 onward: from the README changelog (311 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 17 |
+| December 2026 | 18 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -20,6 +20,7 @@ Every change to the product, newest first, with the date it shipped. Generated f
 ## 2026-12-15
 
 - The monthly ZIP scoring job no longer stalls when a single market-score call never answers: each ZIP now has a 60-second limit and counts as failed (retried next run) instead. The first full run scored about 20,000 of 21,552 ZIPs before that stall stopped it; the rest were scored by a rerun. About 1,000 ZIPs cannot be scored at all, because the older Census table has no population for them (for example 40517 in Lexington); the dashboard says so for those ZIPs, as it already did.
+- Those ZIPs can now be scored. When the older Census table has no population for a ZIP, the market score uses the newer Census survey's population, insured share and age mix instead (ranked against the same state's ZIPs in that survey), and says which it used. Where a ZIP has two rows, the one with a population is used (07869 had an empty North Carolina row beside its New Jersey one). Most of these ZIPs are in Kentucky, which also lacks most CDC health measures, so the age mix is what gives them a need reading. A ZIP with no population in either table is still not scored.
 
 ## 2026-12-14
 
