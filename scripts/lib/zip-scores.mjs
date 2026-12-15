@@ -17,7 +17,7 @@ export function rowsFrom(zip, res, meta = {}) {
   // it either, so it is unscorable, not a failure to retry (2026-12-15: 987
   // ZIPs, e.g. 40517 and 42103, whose demographics_raw population is null).
   if (!M && d.available === false && /no (population|demographic) data/i.test(d.reason || '')) return { outcome: 'unscorable', reason: d.reason };
-  if (!M) return { outcome: 'failed', reason: d.reason || 'no model' };
+  if (!M) return { outcome: 'failed', reason: (d.reason || 'no model') + (d.detail ? ' (' + d.detail + ')' : '') };
   if (M.available === false || !Array.isArray(M.specialties)) {
     // A directory or data outage is worth a retry; a ZIP with no data is not.
     return /did not answer|try again/i.test(M.reason || '') ? { outcome: 'failed', reason: M.reason } : { outcome: 'unscorable', reason: M.reason || 'not scored' };

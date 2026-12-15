@@ -60,6 +60,9 @@ const sh = acsAgeShares({ age_male: flat, age_female: flat });
 ok(Math.abs(sh.under18 - 3.6 / 18) < 1e-9 && Math.abs(sh.over65 - 5 / 18) < 1e-9 && Math.abs(sh.age19to44 - 5.2 / 18) < 1e-9, 'ACS age shares from the five-year bands');
 ok(acsAgeShares({ age_male: flat, age_female: flat.slice(0, 17) }) === null && acsAgeShares({ age_male: flat.map((x, i) => i === 4 ? null : x), age_female: flat }) === null, 'a missing band means no age mix, never a guess');
 const ms = readFileSync('v2/netlify/functions/market-score.js', 'utf8');
+ok(/if \(!demHasPop && acsStatus !== 200\)/.test(ms) && /'Scoring is unavailable right now', detail: 'acs_read_'/.test(ms), 'a failed ACS read is "unavailable" (retried), never "no population"');
+ok(rowsFrom('1', res({ available: false, reason: 'Scoring is unavailable right now', detail: 'acs_read_503' }), meta).reason.includes('acs_read_503'), 'the job names the failed read');
+
 ok(/populationBasis === 'acs' \? \{ insured: insuredRate \}/.test(ms), 'an ACS stand-in never ranks an age mix it does not have');
 ok(/population_basis: populationBasis/.test(ms), 'the response says which population it used');
 

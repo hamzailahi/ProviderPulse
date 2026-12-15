@@ -328,10 +328,24 @@ exports.handler = async (event) => {
     // The ACS row is the fallback for a ZIP whose older Census row has no
     // population (987 ZIPs with 1,000+ adults, e.g. 40517, 42103; found by
     // the ZIP scoring job). Optional: a failed read means no fallback.
-    const acsOwn = await get(`census_acs_zcta?zip=eq.${zip}&select=state,pop_total,ins_universe,ins_uninsured&limit=1`).catch(() => []);
-    const acsMe = Array.isArray(acsOwn) ? acsOwn[0] : null;
+    // A failed read is not an absent row (2026-12-15: the scoring job, six
+    // ZIPs at a time, had this read fail and the ZIP was refused as having
+    // no population). It is read strictly, once retried, and a failure that
+    // matters answers "unavailable", which the job retries.
+    let acsStatus = 0, acsMe = null;
+    for (let attempt = 0; attempt < 2 && acsStatus !== 200; attempt++) {
+      try {
+        const r = await fetch(`${env.SUPABASE_URL}/rest/v1/census_acs_zcta?zip=eq.${zip}&select=state,pop_total,ins_universe,ins_uninsured&limit=1`, { headers: anon, signal: AbortSignal.timeout(5000) });
+        acsStatus = r.status;
+        if (r.ok) { const j = await r.json(); acsMe = Array.isArray(j) ? j[0] || null : null; }
+      } catch (_) { acsStatus = -1; }
+    }
     const pick = pickDemRow(demRows, acsMe);
     const dem = pick.dem;
+    const demHasPop = (demRows || []).some(r => (Number(r && r['Total Population']) || 0) > 0);
+    if (!demHasPop && acsStatus !== 200) {
+      return { statusCode: 200, headers: CORS, body: JSON.stringify({ zip, available: false, reason: 'Scoring is unavailable right now', detail: 'acs_read_' + acsStatus }) };
+    }
     if (!dem) {
       return { statusCode: 200, headers: CORS, body: JSON.stringify({ zip, available: false, reason: 'No demographic data for this ZIP' }) };
     }
