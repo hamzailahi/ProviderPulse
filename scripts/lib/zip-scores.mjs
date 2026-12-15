@@ -12,7 +12,12 @@ export function rowsFrom(zip, res, meta = {}) {
   const c = d.catchment || {};
   if (c.listings_failed) return { outcome: 'failed', reason: 'listings did not load' };
   const M = d.model;
-  if (!M) return { outcome: 'failed', reason: 'no model' };
+  // market-score refuses a ZIP with no population before it builds a model
+  // ("No population data", "No demographic data"): the live card cannot score
+  // it either, so it is unscorable, not a failure to retry (2026-12-15: 987
+  // ZIPs, e.g. 40517 and 42103, whose demographics_raw population is null).
+  if (!M && d.available === false && /no (population|demographic) data/i.test(d.reason || '')) return { outcome: 'unscorable', reason: d.reason };
+  if (!M) return { outcome: 'failed', reason: d.reason || 'no model' };
   if (M.available === false || !Array.isArray(M.specialties)) {
     // A directory or data outage is worth a retry; a ZIP with no data is not.
     return /did not answer|try again/i.test(M.reason || '') ? { outcome: 'failed', reason: M.reason } : { outcome: 'unscorable', reason: M.reason || 'not scored' };

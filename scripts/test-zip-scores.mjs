@@ -22,7 +22,9 @@ ok(rowsFrom('1', { statusCode: 200, body: 'not json' }, meta).outcome === 'faile
 ok(rowsFrom('1', res({ catchment: { listings_failed: true }, model: { specialties: [spec('A')] } }), meta).outcome === 'failed', 'a failed listing load never stores a score');
 ok(rowsFrom('1', res({ model: { available: false, reason: 'The provider directory did not answer for part of this area, so competitors cannot be counted. Try again in a moment.' } }), meta).outcome === 'failed', 'a directory outage is retried');
 ok(rowsFrom('1', res({ model: { available: false, reason: 'CDC PLACES has no data here' } }), meta).outcome === 'unscorable', 'a ZIP the model cannot score drops its rows');
-ok(rowsFrom('1', res({ available: false, reason: 'No demographic data for this ZIP' }), meta).outcome === 'failed', 'no model at all is a failure, not a drop');
+ok(rowsFrom('1', res({ available: false, reason: 'No population data for this ZIP, so it cannot be scored' }), meta).outcome === 'unscorable', 'no population: the live card cannot score it either, so it is dropped, not retried');
+ok(rowsFrom('1', res({ available: false, reason: 'No demographic data for this ZIP' }), meta).outcome === 'unscorable', 'no demographics row: unscorable');
+ok(rowsFrom('1', res({ available: false, reason: 'Scoring is unavailable right now' }), meta).outcome === 'failed', 'a scoring error with no model is a failure, retried');
 
 const line = csvLine({ ...a, archetype_name: 'Odd, "quoted"' });
 ok(line.split(',').length >= COLUMNS.length && line.includes('"Odd, ""quoted"""'), 'CSV quotes commas and quotes');

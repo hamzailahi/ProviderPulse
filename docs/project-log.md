@@ -19,7 +19,7 @@ Every change to the product, newest first, with the date it shipped. Generated f
 
 ## 2026-12-15
 
-- The monthly ZIP scoring job no longer stalls when a single market-score call never answers: each ZIP now has a 60-second limit and counts as failed (retried next run) instead. The first full run scored about 20,000 of 21,552 ZIPs before that stall stopped it; the rest are scored by a rerun.
+- The monthly ZIP scoring job no longer stalls when a single market-score call never answers: each ZIP now has a 60-second limit and counts as failed (retried next run) instead. The first full run scored about 20,000 of 21,552 ZIPs before that stall stopped it; the rest were scored by a rerun. About 1,000 ZIPs cannot be scored at all, because the older Census table has no population for them (for example 40517 in Lexington); the dashboard says so for those ZIPs, as it already did.
 
 ## 2026-12-14
 
