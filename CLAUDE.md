@@ -411,7 +411,10 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   failed read with no populated older row answers "Scoring is unavailable
   right now" with `detail: 'acs_read_<status>'`, never "no population" (the
   first scoring run after the fallback refused 904 ZIPs that the live check
-  then scored).
+  then scored). An ACS row with no state (its state is copied from
+  `demographics_raw`, so a ZCTA missing there has none, e.g. 80310) takes
+  the state of the ZIP's main county in `zip_county_crosswalk` (`stateFromFips`,
+  `FIPS_STATE`); a failed read is unavailable.
 - **demand-stats.js**: public aggregate read of `demand_log` with suppression
   (see demand logging).
 - **market-assistant.js**: provider-only (staff included). The dashboard's
@@ -2433,7 +2436,7 @@ node scripts/test-appointment-briefing.mjs # 15: briefings only once confirmed, 
 node scripts/test-gates-and-reports.mjs   # 37: document endpoints closed unless exactly "true" (list and delete stay open), the audit report escapes every value, the ZIP backfill queue
 node scripts/test-account-role.mjs        # 31: roles come from the database: a provider_profiles or patient_profiles row decides, edited user_metadata gets nothing, a failed lookup is 503, the appointment side follows the row, no function reads user_metadata.role
 node scripts/test-callback-request.mjs    # 31: callback requests: only name, phone, time and the resolved owner written (no health detail, no caller address), cleared listings only, honeypot and throttle, owner-only read and update, 90-day purge, failures never ok
-node scripts/test-zip-scores.mjs          # 33: a failed ACS read is retried, never "no population"; market-score's population row (the populated row wins, ACS stands in, ACS age bands, unknown insured stays unknown); ZIP market scores: one row per specialty from market-score's answer, failures keep old rows (HTTP, bad body, failed listings, directory outage), only an unscorable ZIP is dropped, null stays null, CSV columns match the table, public read only, the dashboard cards and saved reports wired
+node scripts/test-zip-scores.mjs          # 36: a missing ACS state from the county FIPS; a failed ACS read is retried, never "no population"; market-score's population row (the populated row wins, ACS stands in, ACS age bands, unknown insured stays unknown); ZIP market scores: one row per specialty from market-score's answer, failures keep old rows (HTTP, bad body, failed listings, directory outage), only an unscorable ZIP is dropped, null stays null, CSV columns match the table, public read only, the dashboard cards and saved reports wired
 node scripts/test-portal-phase1.mjs       # 19: portal Phase 1: specialty searches are a count only over the threshold (hidden otherwise, ZIP only), the three key fields, an added NPI has no pin item, Medicare share summed and never over 100%, CSV quoting and formula guard, Market inside the portal, the five-step checklist
 node scripts/test-data-dates.mjs          # 44: the Data as of panel: the dates file is valid, the writer keeps dates only and skips an unchanged release, the commit script on a throwaway git remote (pushes after another job's commit, no [skip netlify], nothing for an unchanged release), every source has a job, every page loads the panel
 node scripts/test-listing-report.mjs      # 14: report a wrong listing: only npi, issue and source written, bad input refused, repeats throttled, failures never ok
