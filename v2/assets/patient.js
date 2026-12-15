@@ -1212,6 +1212,7 @@ function paintFind(refit) {
         } }, 'Search within ' + (RADIUS_CHOICES.filter(function (m) { return m > s.miles; })[0] || 50) + ' miles') : null));
     }
     list.slice(0, s.shown).forEach(function (p, i) { r.appendChild(resultCard(p, i + 1)); });
+    loadDrive(list.slice(0, s.shown), s.zip, function () { if (state.search === s) paintFind(); });
     if (list.length > s.shown) {
       r.appendChild(h('button', { class: 'more', type: 'button', onclick: function () { s.shown += RESULTS_PAGE; paintFind(); } },
         'Show ' + Math.min(RESULTS_PAGE, list.length - s.shown) + ' more of ' + (list.length - s.shown).toLocaleString()));
@@ -1349,6 +1350,43 @@ function fmtPhone(v) {
 function telHref(v) { return 'tel:' + String(v || '').replace(/[^\d+]/g, ''); }
 function fmtMiles(m) { return m < 0.1 ? '< 0.1 mi' : (m < 10 ? m.toFixed(1) : Math.round(m)) + ' mi'; }
 
+// Drive time (UX plan 2.1, 2026-12-15): car minutes between ZIP centres from
+// zip_drive_minutes (062), stored only for pairs within 60 minutes. A pair the
+// table does not hold (farther, unroutable, the same ZIP, or not computed yet)
+// shows miles alone, never a guess. A failed read caches nothing and is not
+// asked again this visit, so the list never flickers.
+var driveMin = {}, driveAsked = {};
+function zip5(z) {
+  var d = String(z || '').replace(/\D/g, '');
+  if (d.length === 4 || d.length === 8) d = '0' + d;
+  return d.length >= 5 ? d.slice(0, 5) : '';
+}
+function driveFor(p, from) {
+  var to = zip5(p && p.zip);
+  if (!/^\d{5}$/.test(from || '') || !to || to === from) return null;
+  var v = driveMin[from + '|' + to];
+  return typeof v === 'number' ? v : null;
+}
+function loadDrive(list, from, repaint) {
+  if (!/^\d{5}$/.test(from || '')) return;
+  var want = [];
+  list.forEach(function (p) {
+    var to = zip5(p.zip), k = from + '|' + to;
+    if (to && to !== from && !(k in driveMin) && !driveAsked[k]) { driveAsked[k] = true; want.push(to); }
+  });
+  if (!want.length) return;
+  inBatches(want, 100, 2, function (g) {
+    return tableQuery('zip_drive_minutes', 'to_zip,minutes', 'from_zip=eq.' + from + '&to_zip=in.(' + g.join(',') + ')');
+  }).then(function (rows) {
+    if (rows.failed) return;
+    var got = false;
+    want.forEach(function (z) { driveMin[from + '|' + z] = null; });
+    rows.forEach(function (r) { if (r.minutes > 0) { driveMin[from + '|' + r.to_zip] = +r.minutes; got = true; } });
+    if (got && repaint) repaint();
+  }).catch(function () {});
+}
+function driveWords(m) { return 'about ' + m + ' min drive'; }
+
 // The listing's own NUCC display name ("General Practice Dentistry",
 // "Urgent Care Clinic/Center"), not the stored text, which mixes vocabularies.
 function plainType(p) {
@@ -1421,7 +1459,7 @@ function resultCard(p, n) {
       h('div', { class: 'res-top' },
         n ? h('span', { class: 'res-num', 'aria-hidden': 'true' }, String(n)) : null,
         h('h3', {}, p.name || 'Provider'),
-        p.miles != null ? h('span', { class: 'dist' }, fmtMiles(p.miles)) : h('span', { class: 'dist' }, [p.city, p.state].filter(Boolean).join(', '))),
+        p.miles != null ? h('span', { class: 'dist' }, fmtMiles(p.miles) + (driveFor(p, s.zip) ? ' · ' + driveFor(p, s.zip) + ' min' : '')) : h('span', { class: 'dist' }, [p.city, p.state].filter(Boolean).join(', '))),
       h('div', { class: 'res-spec' }, plainType(p)),
       h('div', { class: 'res-addr' }, addrLine(p),
         p.sites > 1 ? h('span', { class: 'muted' }, ' · ' + (p.sites - 1) + ' more location' + (p.sites > 2 ? 's' : '')) : null,
@@ -2081,7 +2119,8 @@ function detailSheet(npi) {
       h('dt', {}, 'NPI'), p.campus ? h('dd', {}, p.campus.note ? 'Registered under NPI ' + p.campus.billing_npi + ', ' + p.campus.billing_name + ', with a non-hospital code.' : 'None of its own. It bills under NPI ' + p.campus.billing_npi + ', ' + p.campus.billing_name + '.')
         : h('dd', {}, p.npi),
       h('dt', {}, 'Address'), h('dd', {}, [p.address, p.city, p.state, p.zip].filter(Boolean).join(', ') || '—'),
-      p.miles != null ? h('dt', {}, 'Distance') : null, p.miles != null ? h('dd', {}, fmtMiles(p.miles) + ' from ' + placeWords(state.search) + (state.search.origin ? ' (straight line)' : '')) : null,
+      p.miles != null ? h('dt', {}, 'Distance') : null, p.miles != null ? h('dd', {}, fmtMiles(p.miles) + ' from ' + placeWords(state.search) + (state.search.origin ? ' (straight line)' : '') +
+        (driveFor(p, state.search.zip) ? ', ' + driveWords(driveFor(p, state.search.zip)) + ' (ZIP to ZIP estimate)' : '')) : null,
       h('dt', {}, 'Phone'), phoneDd,
       (p.registered && p.payers && p.payers.length) ? h('dt', {}, 'Accepts') : null,
       (p.registered && p.payers && p.payers.length) ? h('dd', {}, p.payers.join(', ')) : null),

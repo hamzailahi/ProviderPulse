@@ -102,7 +102,7 @@ echo "== E2SFCA"
 node scripts/access-dry-run.mjs --zips "$WORK/zips.csv" --supply "$WORK/supply.csv" --bench "$WORK/bench.csv" \
   --osrm http://127.0.0.1:5000 --osrm-foot http://127.0.0.1:5001 --nocar "$WORK/nocar.csv" --focus "$FOCUS" --label "${STATE_LABEL:-region}" --sample "${SAMPLE:-}" \
   --td supabase/reference/network-adequacy/time-distance.csv --specmap supabase/reference/network-adequacy/specialty-map.csv --zipcounty "$WORK/zipcounty.csv" --aliases supabase/reference/network-adequacy/county-aliases.csv --pins "$WORK/pins.csv" "${TRANSIT_ARGS[@]}" --burden "$WORK/$slug-burden.csv" \
-  --report "$REF/$slug-dry-run.md" --csv "$WORK/$slug-access.csv" --load "$WORK/load.csv"
+  --report "$REF/$slug-dry-run.md" --csv "$WORK/$slug-access.csv" --load "$WORK/load.csv" --pairs "$WORK/pairs.csv"
 gzip -kf "$WORK/$slug-access.csv"; [ -f "$WORK/$slug-burden.csv" ] && gzip -kf "$WORK/$slug-burden.csv"
 docker rm -f osrm osrmfoot >/dev/null || true
 
@@ -125,5 +125,23 @@ SQL
   got=$(psql "$SUPABASE_DB_URL" -At -X -c "select count(*) from public.access_e2sfca where state = '$STATE_CODE'")
   [ "$got" -eq "$n" ] || { echo "::error::wrote $got rows, expected $n"; exit 1; }
   printf '\n## Applied %s\n\n- %s rows (ZIP x specialty) stored in access_e2sfca for %s; market-score now uses drive-time access for these ZIPs.\n' "$(date -u +%F)" "$got" "$STATE_CODE" >> "$REF/$slug-dry-run.md"
+  # ZIP-to-ZIP drive minutes for the patient app (062, UX plan 2.1): from this
+  # state's ZIPs, within 60 minutes. Replaced per state in one transaction.
+  p=$(($(wc -l < "$WORK/pairs.csv") - 1))
+  [ "$p" -ge "${MIN_ROWS:-400}" ] || { echo "::error::only $p drive-time pairs; not writing them"; exit 1; }
+  psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -q -X -f supabase/migrations/062_zip_drive_minutes.sql
+  psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -q -X <<SQL
+begin;
+create temp table dp (from_zip text, to_zip text, minutes smallint) on commit drop;
+\\copy dp from '$WORK/pairs.csv' with (format csv, header true)
+delete from public.zip_drive_minutes where state = '$STATE_CODE';
+insert into public.zip_drive_minutes (from_zip, to_zip, minutes, state) select from_zip, to_zip, minutes, '$STATE_CODE' from dp
+  on conflict (from_zip, to_zip) do update set minutes = excluded.minutes, state = excluded.state, computed_at = now();
+commit;
+SQL
+  gp=$(psql "$SUPABASE_DB_URL" -At -X -c "select count(*) from public.zip_drive_minutes where state = '$STATE_CODE'")
+  [ "$gp" -eq "$p" ] || { echo "::error::wrote $gp drive-time pairs, expected $p"; exit 1; }
+  printf -- '- %s ZIP pairs within 60 minutes by car stored in zip_drive_minutes for %s (the patient app shows them as drive times).\n' "$gp" "$STATE_CODE" >> "$REF/$slug-dry-run.md"
+  echo "stored $gp drive-time pairs"
   echo "applied $got rows"
 fi

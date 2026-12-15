@@ -481,7 +481,7 @@ live schema) are the only record. To build a fresh project, run
 `supabase/schema/public.sql` once it exists; otherwise the migrations, after
 the core tables. `supabase/migrations/README.md` lists every file's status. There's no migration runner: run each file in order, by
 hand, in the Supabase SQL editor. The latest is
-`061_zip_market_scores.sql` (applied 2026-12-14 by `zip-scores.yml`; `060_callback_requests.sql` was applied 2026-12-14 by the "Apply migration" job); concurrent-index files go through `concurrent-indexes.yml`; 031 and 032 are marked do-not-run, and `030_taxonomy_code_indexes.sql` runs after the taxonomy backfill.
+`062_zip_drive_minutes.sql` (applied by `access-dry-run.yml` apply, state by state from 2026-12-15); `061_zip_market_scores.sql` (applied 2026-12-14 by `zip-scores.yml`; `060_callback_requests.sql` was applied 2026-12-14 by the "Apply migration" job); concurrent-index files go through `concurrent-indexes.yml`; 031 and 032 are marked do-not-run, and `030_taxonomy_code_indexes.sql` runs after the taxonomy backfill.
 
 ## Environment variables
 
@@ -655,6 +655,7 @@ browser harness, but don't yet have dedicated scripts in `scripts/`.
 
 ### 2026-12-15
 
+- Patient results now show an estimated drive time next to the distance ("3.2 mi · 12 min"), and the detail sheet says "about 12 min drive (ZIP to ZIP estimate)". The times come from the same OpenStreetMap road routing the drive-time access scores use, stored for every pair of ZIPs within 60 minutes of each other (migration 062). Farther pairs, the patient's own ZIP and any pair not yet computed show miles only. The table fills state by state as the access runs are repeated.
 - Patients get a Directions button on every listing's detail sheet. It opens the phone's own maps app (Apple Maps on iPhone and iPad, Google Maps elsewhere) with the practice's address; the patient's own location is never sent.
 - The insurance filter is more honest. With a plan picked, a line under the filters says the "Takes" badge covers only practices that told us their plans, how many did here, and that others may still take it, so call to confirm. A claimed listing that did not list the plan now says "not listed, call to confirm".
 - The monthly ZIP scoring job no longer stalls when a single market-score call never answers: each ZIP now has a 60-second limit and counts as failed (retried next run) instead. The first full run scored about 20,000 of 21,552 ZIPs before that stall stopped it; the rest were scored by a rerun. About 1,000 ZIPs cannot be scored at all, because the older Census table has no population for them (for example 40517 in Lexington); the dashboard says so for those ZIPs, as it already did.

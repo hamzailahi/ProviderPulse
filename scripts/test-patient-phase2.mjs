@@ -23,5 +23,23 @@ ok(!/origin|saddr/.test(lift('directionsHref')), "the patient's own location nev
 ok(/'Directions'\)/.test(src) && /target: '_blank', rel: 'noopener'/.test(src), 'the sheet offers Directions in a new tab');
 ok(/practices that told us their plans/.test(src) && /Call to confirm/.test(src), 'the insurance filter says it only knows plans practices told us');
 ok(!/not listed —/.test(src), 'no em dash in the insurance badge');
+// Drive time (UX plan 2.1): only stored pairs, never a guess.
+vm.runInContext('var driveMin = {}, driveAsked = {};\n' + lift('zip5') + lift('driveFor'), ctx);
+const r = c => vm.runInContext(c, ctx);
+ok(r("zip5('380181234')") === '38018' && r("zip5('7030')") === '07030' && r("zip5('')") === '', 'ZIPs: nine digits cut, a dropped leading zero restored');
+r("driveMin['38017|38018'] = 12; driveMin['38017|38139'] = null");
+ok(r("driveFor({zip:'38018'}, '38017')") === 12, 'a stored pair gives its minutes');
+ok(r("driveFor({zip:'38139'}, '38017')") === null, 'a pair the table lacks gives none (miles only)');
+ok(r("driveFor({zip:'38017'}, '38017')") === null, 'the same ZIP gives none');
+ok(r("driveFor({zip:'38018'}, '')") === null, 'no origin ZIP gives none');
+const ld = lift('loadDrive');
+ok(/if \(rows\.failed\) return;/.test(ld) && ld.indexOf('rows.failed') < ld.indexOf('= null'), 'a failed read caches nothing');
+ok(/zip_drive_minutes/.test(ld) && /from_zip=eq\./.test(ld), 'reads zip_drive_minutes from the origin ZIP');
+ok(/ZIP to ZIP estimate/.test(src), 'the sheet says the drive time is a ZIP to ZIP estimate');
+const mig = readFileSync('supabase/migrations/062_zip_drive_minutes.sql', 'utf8');
+ok(/grant select on public\.zip_drive_minutes to anon, authenticated/.test(mig) && !/grant (insert|update|delete|all)/i.test(mig), 'the table is public read only');
+ok(/between 1 and 60/.test(mig), 'only pairs within 60 minutes');
+const acc = readFileSync('scripts/access-dry-run.mjs', 'utf8');
+ok(/PAIR_MAX_MINUTES = 60/.test(acc) && /unreliable\.has\(z\.zip\)/.test(acc) && /j === i/.test(acc), 'the access run writes nearby pairs, never a ZIP to itself or an implausible ZIP');
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

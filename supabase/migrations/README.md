@@ -99,6 +99,7 @@ Status as of 2026-10-06, checked against the first schema snapshot.
 | 059 | Population-weighted ZIP centres from 2020 Census blocks (`zip_pop_centres`, public read); applied and loaded by `zip-pop-centres.yml` apply | applied 2026-11-23 (33,774 ZCTAs) |
 | 060 | `060_callback_requests.sql` | `callback_requests`: a guest's name, 10-digit phone and time of day for a cleared claimed listing (no health details); RLS on, no policies, anon/authenticated revoked; written and read only by `callback-request.js` under the service role | applied 2026-12-14 by `apply-migration.yml` (RLS on, 0 policies, 0 anon/authenticated grants) |
 | 061 | `061_zip_market_scores.sql` | `zip_market_scores`: market-score's answer per ZIP and scored specialty, for the dashboard's "Where should I open?" ranking; public read, written only by `zip-scores.yml` | applied 2026-12-14 by `zip-scores.yml` (`mode: apply`), which runs it before scoring |
+| 062 | `062_zip_drive_minutes.sql` | `zip_drive_minutes`: car drive minutes between ZIP centres for pairs within 60 minutes, for the patient app's drive times; public read, written only by `access-dry-run.yml` apply (one origin state at a time) | applied by `access-dry-run.yml` (`mode: apply`), which runs it before loading; rolling out state by state from 2026-12-15 |
 
 Only 014 depends on another file (013). Everything else is creation order.
 

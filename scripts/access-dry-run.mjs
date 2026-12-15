@@ -123,6 +123,28 @@ let unroutable = 0;
 for (const z of focus) { const i = idx.get(z.zip); let any = false; for (let j = 0; j < N; j++) if (j !== i && Number.isFinite(T[i * N + j])) { any = true; break; } if (!any) unroutable++; }
 const minutes = (a, b) => { const v = T[idx.get(a) * N + idx.get(b)]; return Number.isFinite(v) ? v : null; };
 
+// ---- ZIP-to-ZIP drive minutes for the patient app (UX plan 2.1, 2026-12-15,
+// the user's choice: nearby pairs only). From every focus ZIP to every region
+// ZIP reachable by car within PAIR_MAX_MINUTES, rounded to whole minutes;
+// never a ZIP to itself, never a ZIP whose routing still looks implausible.
+const PAIR_MAX_MINUTES = 60;
+let pairCount = 0;
+if (arg('pairs')) {
+  const out = ['from_zip,to_zip,minutes'];
+  for (const z of focus) {
+    if (unreliable.has(z.zip)) continue;
+    const i = idx.get(z.zip);
+    for (let j = 0; j < N; j++) {
+      const v = T[i * N + j];
+      if (j === i || !Number.isFinite(v) || v > PAIR_MAX_MINUTES || unreliable.has(zips[j].zip)) continue;
+      out.push(`${z.zip},${zips[j].zip},${Math.max(1, Math.round(v))}`);
+    }
+  }
+  pairCount = out.length - 1;
+  writeFileSync(arg('pairs'), out.join('\n') + '\n');
+  console.log(`ZIP pairs within ${PAIR_MAX_MINUTES} minutes: ${pairCount}`);
+}
+
 // ---- people without a car (2026-11-19, the user's choice: option 3). The
 // share of households with no vehicle (ACS B25044) is applied to each ZIP's
 // adults; that group is scored on walking times over OpenStreetMap paths
@@ -338,6 +360,7 @@ const lines = [
   'Compares the access factor the market model uses today (listings per adult within about 10 straight-line miles, against the national rate) with the Enhanced Two-Step Floating Catchment Area method (Luo & Qi 2009) using drive time and a Gaussian distance decay (Dai 2010), per scored specialty. Both are mapped to the same 0 to 100 access factor (100 = no supply, 50 = the national rate, 0 = twice it or more), so they can be compared directly.', '',
   '## Inputs', '',
   `- ZIP areas in the region (focus plus a border strip of about 60 miles): ${zips.length.toLocaleString()}; in ${arg('label')}: ${focus.length.toLocaleString()}`,
+  ...(arg('pairs') ? [`- ZIP pairs within ${PAIR_MAX_MINUTES} minutes by car (stored for the patient app on apply): ${pairCount.toLocaleString()}`] : []),
   `- Drive times: OSRM on OpenStreetMap roads (car profile), ${N.toLocaleString()} x ${N.toLocaleString()} ZIP centre pairs; travel inside a ZIP is half the drive to its nearest neighbour, 2 to 10 minutes`,
   `- Focus ZIPs with no road link to any other ZIP (islands, unrouted centres): ${unroutable}`,
   `- Listings read: ${supplyRows.toLocaleString()}; outside the region's ZIP list (no centre, or a mistyped ZIP): ${supplyOutside.toLocaleString()}`,
