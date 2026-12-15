@@ -1986,11 +1986,11 @@ function detailSheet(npi) {
   function lookupCms() {
     clear(cms);
     cms.appendChild(h('span', {}, h('span', { class: 'spin' }), ' Checking Medicare records…'));
-    // Lazy, detail-only. The function allows CMS up to ~18s (netlify.toml,
-    // cms-provider timeout 20) because data.cms.gov is regularly slower than
-    // 10s. The old 10s client timeout gave up first, so the first look at
-    // almost any provider read "unavailable".
-    api('/cms-provider?npi=' + encodeURIComponent(regNpi), { auth: false, timeout: 22000 })
+    // Lazy, detail-only. The function allows CMS up to ~24s (netlify.toml,
+    // cms-provider timeout 26 since 2026-12-15) because data.cms.gov is
+    // regularly slow. The page waits longer than the server (28s), or the
+    // first look at a provider reads "unavailable" while the answer is coming.
+    api('/cms-provider?npi=' + encodeURIComponent(regNpi), { auth: false, timeout: 28000 })
       .then(function (d) {
         clear(cms);
         if (d.unavailable) return unavailable();

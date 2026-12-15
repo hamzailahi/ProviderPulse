@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 500 changes over 78 working days, 2026-05-13 to 2026-12-15.
-- 2026-08-19 onward: from the README changelog (326 entries, written for a reader).
+- 501 changes over 78 working days, 2026-05-13 to 2026-12-15.
+- 2026-08-19 onward: from the README changelog (327 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 33 |
+| December 2026 | 34 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -19,6 +19,7 @@ Every change to the product, newest first, with the date it shipped. Generated f
 
 ## 2026-12-15
 
+- The "From Medicare records" box on a clinician's page now waits longer for CMS (up to about 24 seconds on the server, 28 in the browser, from 20 and 22), so fewer lookups end with "Medicare's records service didn't answer in time".
 - The market dashboard page is now mostly markup: its 4,600-line inline script moved, unchanged, into eight files under `v2/assets/` (`dashboard-core.js` to `dashboard-ai.js`), loaded in the same order. Nothing a user sees changed; checked side by side in a headless browser. Future dashboard changes touch one smaller file instead of the whole page.
 - The Spanish switch is no longer marked beta: the header button now reads "Español", and in Spanish a short note says names, addresses and registry specialties stay in English as the government publishes them. A native speaker's review is still welcome.
 - Listings with no map pin can now be placed where OpenStreetMap and the operator's ArcGIS run agree within 50 metres, but only at healthcare places (hospitals, clinics, doctors, dentists, pharmacies) or plain office, commercial and retail buildings. A new manual job (`nominatim-apply.yml`) dry-runs first, writes only to listings still without a pin and near their own ZIP, and keeps a record of what it placed. It ran the same day and pinned 979 listings (61 organizations, 918 clinicians). The daily Nominatim check, finished since November, no longer runs on a schedule.

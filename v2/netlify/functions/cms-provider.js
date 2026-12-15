@@ -119,13 +119,15 @@ function fetchFromCMS(npi) {
         });
 
         req.on('error', e => { console.log(`[CMS] Request error: ${e.message}`); reject(e); });
-        // Budgeted against the function's 20s cap in netlify.toml: cache read (~1s) +
-        // this + the GET fallback (~6s) + cache write (~1s) must all fit inside it.
+        // Budgeted against the function's 26s cap in netlify.toml (raised from 20s
+        // on 2026-12-15, the user's ask after patients kept seeing "didn't answer in
+        // time"): cache read (~1s) + this (14s) + the GET fallback (8s) + cache
+        // write (~1s) = 24s, inside it.
         // A live database-wide check on 2026-08-14 found CMS regularly takes longer
         // than the previous 10s cap allowed at all -- a slow-but-real answer and an
         // outright failure looked identical to the caller. This is the primary path;
-        // most of the 20s budget belongs here, not the fallback.
-        req.setTimeout(10000, () => { req.destroy(); reject(new Error('CMS API timeout')); });
+        // most of the budget belongs here, not the fallback.
+        req.setTimeout(14000, () => { req.destroy(); reject(new Error('CMS API timeout')); });
         req.write(body);
         req.end();
     });
@@ -153,7 +155,7 @@ function fetchFromCMSGet(npi) {
             });
         });
         req.on('error', e => { console.log(`[CMS-GET] error: ${e.message}`); reject(e); });
-        req.setTimeout(6000, () => { req.destroy(); reject(new Error('CMS-GET timeout')); });
+        req.setTimeout(8000, () => { req.destroy(); reject(new Error('CMS-GET timeout')); });
         req.end();
     });
 }

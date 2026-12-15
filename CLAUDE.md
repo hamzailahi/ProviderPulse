@@ -139,8 +139,8 @@ documents already uploaded.
 Netlify Functions have a **26-second hard timeout**, and the *default* is 10s.
 `netlify.toml` raises everything that chains external calls: 26s for
 `market-assistant`, `report-generate`, `patient-match`, `auth-register-provider`,
-`doc-extract`, `provider-locations`, `audit-run`, `audit-narrate`, `provider-npis`; 20s for
-`cms-provider`, `appointment-briefing`, `market-score` and `listing-self-check`. Each entry carries a
+`doc-extract`, `provider-locations`, `audit-run`, `audit-narrate`, `provider-npis`, `cms-provider` (20s until 2026-12-15: CMS POST 14s + GET 8s + cache 2s); 20s for
+`appointment-briefing`, `market-score` and `listing-self-check`. Each entry carries a
 comment naming the chain that justifies it. Keep those comments current: an
 unexplained ceiling is indistinguishable from a copy-paste.
 
@@ -156,7 +156,7 @@ returns a clean error instead of being killed mid-flight.
 **Client timeouts must exceed server timeouts.** The patient detail sheet once
 gave up on `cms-provider` after 10s while the server was still working for up
 to 18s, so users saw "Credential lookup is unavailable" for lookups that were
-succeeding. It now waits 22s.
+succeeding. It waited 22s from then; since 2026-12-15 the server has 26s and the page waits 28s.
 
 Anything bigger than the budget does not belong in a function. The LEIE
 import, the Medicare imports and the market benchmarks all run in GitHub

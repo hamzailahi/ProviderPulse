@@ -98,8 +98,10 @@
   # found" to the caller and (before a separate fix the same day) got
   # wrongly cached as a confirmed miss. 20s gives the CMS fetch chain in
   # cms-provider.js actual room to finish before the platform kills it,
-  # while staying under the 26s hard ceiling.
-  timeout = 20
+  # while staying under the 26s hard ceiling. Raised again to 26s on
+  # 2026-12-15 (patients still saw "didn't answer in time"): cache read 1s +
+  # CMS POST 14s + GET fallback 8s + cache write 1s = 24s.
+  timeout = 26
 
 # patient-match chains NPPES (6s) + two geocoder attempts (5s each) + Anthropic
 # (15s abort). On Netlify's 10s default it could be killed mid-flight, returning a
