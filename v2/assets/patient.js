@@ -2005,10 +2005,32 @@ function detailSheet(npi) {
       })
       .catch(unavailable);
   }
+  // CMS's live service did not answer (2026-12-15, the user's ask): show what
+  // we hold from CMS's monthly Doctors and Clinicians file (clinician_status,
+  // public read, loaded by dac-load.yml) instead of only an error. Specialty,
+  // enrollment and telehealth only; graduation year stays provider-side.
+  // Not in the file, or a failed read, falls back to the plain message:
+  // absence from Medicare's file never means inactive.
   function unavailable() {
     clear(cms);
-    cms.appendChild(h('span', {}, 'Medicare\'s records service didn\'t answer in time. '));
-    cms.appendChild(h('button', { class: 'act', type: 'button', onclick: lookupCms }, 'Try again'));
+    cms.appendChild(h('span', {}, h('span', { class: 'spin' }), ' Checking Medicare\'s monthly file…'));
+    tableQuery('clinician_status', 'cms_specialty,telehealth,release_date', 'npi=eq.' + regNpi).catch(function () { return null; }).then(function (rows) {
+      clear(cms);
+      var r = rows && !rows.failed && rows[0];
+      if (r) {
+        cms.appendChild(h('p', { class: 'muted', style: 'font-size:13px;margin:0 0 6px' },
+          'Medicare\'s live records service didn\'t answer, so these details come from CMS\'s monthly Doctors and Clinicians file.'));
+        cms.appendChild(h('dl', { class: 'f' },
+          r.cms_specialty ? h('dt', {}, 'Medicare specialty') : null, r.cms_specialty ? h('dd', {}, titleCase(r.cms_specialty)) : null,
+          h('dt', {}, 'Medicare'), h('dd', {}, 'Enrolled in Medicare'),
+          r.telehealth ? h('dt', {}, 'Telehealth') : null, r.telehealth ? h('dd', {}, 'Offers telehealth to Medicare patients') : null,
+          r.release_date ? h('dt', {}, 'File released') : null, r.release_date ? h('dd', { class: 'm' }, String(r.release_date)) : null));
+        cms.appendChild(h('button', { class: 'act', type: 'button', onclick: lookupCms }, 'Try the live lookup again'));
+        return;
+      }
+      cms.appendChild(h('span', {}, 'Medicare\'s records service didn\'t answer in time. '));
+      cms.appendChild(h('button', { class: 'act', type: 'button', onclick: lookupCms }, 'Try again'));
+    });
   }
   cms.appendChild(h('span', {}, h('span', { class: 'spin' }), ' Checking Medicare records…'));
   nppes.then(function (rec) {

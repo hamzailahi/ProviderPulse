@@ -481,7 +481,13 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   query. Medicare publishes these details for **individual clinicians only**:
   the patient sheet decides person vs organization from the NPPES
   `enumeration_type` (NPI-1 vs NPI-2), **not** from which table the row came
-  from.
+  from. When `cms-provider` answers `unavailable` or the page's 28s wait runs
+  out (2026-12-15, the user's ask), the sheet reads `clinician_status` (CMS's
+  monthly Doctors and Clinicians file, public read) through the publishable key
+  and shows Medicare specialty, "Enrolled in Medicare", telehealth and the
+  file's release date, saying it is the monthly file, with "Try the live lookup
+  again"; no graduation year (provider side only). No row or a failed read
+  keeps the plain "didn't answer in time" message, never "not in Medicare".
 - **npi-activity.js** (2026-10-25): public. `?npis=` (at most 50) returns,
   per NPI, the last year it billed traditional Medicare, that year's
   services and PECOS enrollment, read from `npi_activity` under the service
@@ -2503,7 +2509,7 @@ node scripts/test-callback-request.mjs    # 31: callback requests: only name, ph
 node scripts/test-zip-scores.mjs          # 36: a missing ACS state from the county FIPS; a failed ACS read is retried, never "no population"; market-score's population row (the populated row wins, ACS stands in, ACS age bands, unknown insured stays unknown); ZIP market scores: one row per specialty from market-score's answer, failures keep old rows (HTTP, bad body, failed listings, directory outage), only an unscorable ZIP is dropped, null stays null, CSV columns match the table, public read only, the dashboard cards and saved reports wired
 node scripts/test-a11y-static.mjs         # 15: every page declares its language, My listing's address inputs are named, scrolling tables are focusable, portal controls 16px on phones, opening hours fit a phone
 node scripts/test-i18n.mjs                # 21: Spanish beta: every care type and specialty translated, patterns (counts, distances, drive time, insurance note), names and typed text untouched, never translated twice
-node scripts/test-patient-phase2.mjs      # 21: pairs mode commits no report and never writes access_e2sfca; drive times only from stored pairs (same ZIP, missing pair and failed read show miles), the 062 table public read only, the access run's pair rules; the Directions link (Apple or Google, address before pin, nothing to send gives no link, never the patient's location) and the insurance note's wording
+node scripts/test-patient-phase2.mjs      # 27: the Medicare box's fallback to the monthly file (no graduation year, a failed read keeps the plain message) and its 26s / 28s budgets; pairs mode commits no report and never writes access_e2sfca; drive times only from stored pairs (same ZIP, missing pair and failed read show miles), the 062 table public read only, the access run's pair rules; the Directions link (Apple or Google, address before pin, nothing to send gives no link, never the patient's location) and the insurance note's wording
 node scripts/test-portal-phase1.mjs       # 19: portal Phase 1: specialty searches are a count only over the threshold (hidden otherwise, ZIP only), the three key fields, an added NPI has no pin item, Medicare share summed and never over 100%, CSV quoting and formula guard, Market inside the portal, the five-step checklist
 node scripts/test-data-dates.mjs          # 44: the Data as of panel: the dates file is valid, the writer keeps dates only and skips an unchanged release, the commit script on a throwaway git remote (pushes after another job's commit, no [skip netlify], nothing for an unchanged release), every source has a job, every page loads the panel
 node scripts/test-listing-report.mjs      # 14: report a wrong listing: only npi, issue and source written, bad input refused, repeats throttled, failures never ok

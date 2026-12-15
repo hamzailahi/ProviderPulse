@@ -251,6 +251,17 @@
     'National carriers': 'Aseguradoras nacionales',
     'Your health information is encrypted, visible only to you, and never sold or shared without your consent.': 'Su información de salud está cifrada, solo usted puede verla y nunca se vende ni se comparte sin su consentimiento.',
 
+    // From Medicare records (detail sheet)
+    'Checking Medicare records…': 'Consultando los registros de Medicare…',
+    'Checking Medicare\'s monthly file…': 'Consultando el archivo mensual de Medicare…',
+    'Medicare\'s records service didn\'t answer in time.': 'El servicio de registros de Medicare no respondió a tiempo.',
+    'Medicare\'s live records service didn\'t answer, so these details come from CMS\'s monthly Doctors and Clinicians file.': 'El servicio de registros de Medicare no respondió, así que estos datos provienen del archivo mensual de médicos y profesionales clínicos de CMS.',
+    'Medicare specialty': 'Especialidad en Medicare',
+    'Enrolled in Medicare': 'Inscrito en Medicare',
+    'Offers telehealth to Medicare patients': 'Ofrece telesalud a pacientes de Medicare',
+    'File released': 'Archivo publicado',
+    'Try the live lookup again': 'Volver a consultar el servicio de Medicare',
+
     // Data as of panel and the language switch itself
     'Data as of': 'Datos al',
     'Español': 'Español',
