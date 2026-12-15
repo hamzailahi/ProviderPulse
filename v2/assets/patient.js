@@ -241,7 +241,7 @@ function badgesFor(p) {
   // patient has a payer on file AND the provider listed payers, so unknown must
   // never read as positive.
   if (p.takes_your_insurance === true) out.push(h('span', { class: 'badge good' }, 'Takes your ' + payer));
-  else if (p.takes_your_insurance === false) out.push(h('span', { class: 'badge caution' }, payer + ' not listed — call to confirm'));
+  else if (p.takes_your_insurance === false) out.push(h('span', { class: 'badge caution' }, payer + ' not listed, call to confirm'));
   else out.push(h('span', { class: 'badge unknown' }, 'Insurance not confirmed'));
 
   if (p.accepting_new_patients === true) out.push(h('span', { class: 'badge good' }, 'Accepting new patients'));
@@ -1149,6 +1149,14 @@ function paintFind(refit) {
       chip('✓ ' + TRUST.claimed.label + ' (' + claimed.length + ')', f.verified, toggle('verified')));
   }
   if (chips.length) findEls.filters.appendChild(h('div', { class: 'fchips' }, chips));
+  // Insurance honesty (UX plan 2.3): the plan filter only knows what
+  // practices told us, so say so whenever a plan is chosen.
+  if (s.payer && (claimed.length || f.insurance)) {
+    var told = claimed.filter(function (p) { return (p.payers || []).length; }).length;
+    findEls.filters.appendChild(h('p', { class: 'ins-note' },
+      (f.insurance ? 'Showing only' : '"Takes ' + s.payer + '" covers only') + ' practices that told us their plans (' + told + ' of ' +
+      s.all.length.toLocaleString() + ' here). Most listings have not, so a practice without the badge may still take ' + s.payer + '. Call to confirm.'));
+  }
   if (s.all.length && !s.loading) findEls.filters.appendChild(sort);
 
   // results
@@ -1359,6 +1367,21 @@ function kindOf(p) {
 
 // Street and city, without the city twice: some listings store the whole
 // address in the street field ("1001 N Waldrop Dr, Ste 705, Arlington, TX").
+// Directions (UX plan 2.2, 2026-12-15): hand off to the phone's own maps app
+// instead of routing in-app. The destination is the listing's street address
+// (its pin can be a ZIP-level guess); only a listing with no street address
+// falls back to its pin. The patient's own location never goes in the link:
+// the maps app uses the device's. Apple Maps on iPhone and iPad, Google Maps
+// elsewhere. Null when there is nothing to send.
+function directionsHref(p, ua) {
+  var parts = [p.address, p.city, p.state, p.zip].filter(Boolean).map(String);
+  var dest = p.address ? parts.join(', ') : (p.lat && p.lng ? (+p.lat).toFixed(6) + ',' + (+p.lng).toFixed(6) : '');
+  if (!dest) return null;
+  var apple = /iPhone|iPad|iPod/.test(ua || (typeof navigator !== 'undefined' ? navigator.userAgent : ''));
+  return apple ? 'https://maps.apple.com/?daddr=' + encodeURIComponent(dest)
+    : 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(dest);
+}
+
 function addrLine(p) {
   var a = String(p.address || ''), c = String(p.city || '');
   return c && a.toLowerCase().indexOf(c.toLowerCase()) !== -1 ? a : [a, c].filter(Boolean).join(', ');
@@ -1371,7 +1394,7 @@ function resultCard(p, n) {
   if (p.registered) badges.push(trustBadge('claimed', 'verified', true));
   if (p.accepting_new_patients === true) badges.push(h('span', { class: 'badge good' }, 'Accepting new patients'));
   if (p.takes_your_insurance === true) badges.push(h('span', { class: 'badge good' }, 'Takes ' + s.payer));
-  else if (p.takes_your_insurance === false) badges.push(h('span', { class: 'badge caution' }, s.payer + ' not listed'));
+  else if (p.takes_your_insurance === false) badges.push(h('span', { class: 'badge caution' }, s.payer + ' not listed, call to confirm'));
   if (p.telehealth === true) badges.push(h('span', { class: 'badge tele' }, 'Telehealth'));
   if (p.src === 'self') badges.push(trustBadge('selfAddress', 'unknown'));
   var info = codeInfo(p);
@@ -2042,6 +2065,7 @@ function detailSheet(npi) {
       p.registered ? h('button', { class: 'act primary', type: 'button',
         onclick: function () { location.hash = bookHash(p); } }, bookLabel()) : null,
       callSlot,
+      directionsHref(p) ? h('a', { class: 'act', href: directionsHref(p), target: '_blank', rel: 'noopener' }, 'Directions') : null,
       (p.lat && p.lng) ? h('button', { class: 'act', type: 'button', onclick: function () {
         location.hash = ''; setTimeout(function () { focusResult(p.npi, false); }, 0);
       } }, 'Show on map') : null),

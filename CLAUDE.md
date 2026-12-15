@@ -901,8 +901,15 @@ straight from the directory tables through the publishable key, so search
 never waits on the AI and still works if functions are down. Claimed listings
 are overlaid from `providers-public`; the accepting / insurance / telehealth / verified chips read only claimed listings, so they appear only when a search found some, each with its count, and a count from a failed or capped search reads "At least N" (2026-10-24). The results on screen get numbered pins matching their cards (teal = a place, indigo = a clinician, by the code's NUCC section via `kindOf`), the rest small dots, with a map key (2026-10-24); before, one circle marker per listed result
 (results are paged, so density stays bounded). The AI navigator is an optional
-helper that only fills in the search. There is no Directions button; restore it
-only when directions are built in-app.
+helper that only fills in the search. **Directions** (2026-12-15, UX plan 2.2): the
+detail sheet links to the phone's own maps app (`directionsHref`: Apple Maps on
+iPhone and iPad, else Google Maps), sending the listing's street address, or its
+pin when it has none; the patient's own location never goes in the link, and
+there is no in-app routing. **Insurance honesty** (2026-12-15, UX plan 2.3): with a
+plan picked, an `.ins-note` under the filters says "Takes X" covers only
+practices that told us their plans (with the count here) and to call to
+confirm; a claimed listing without the plan reads "X not listed, call to
+confirm".
 
 ### Dashboard (`index.html` + `dashboard-v3.js`)
 
@@ -2439,6 +2446,7 @@ node scripts/test-gates-and-reports.mjs   # 37: document endpoints closed unless
 node scripts/test-account-role.mjs        # 31: roles come from the database: a provider_profiles or patient_profiles row decides, edited user_metadata gets nothing, a failed lookup is 503, the appointment side follows the row, no function reads user_metadata.role
 node scripts/test-callback-request.mjs    # 31: callback requests: only name, phone, time and the resolved owner written (no health detail, no caller address), cleared listings only, honeypot and throttle, owner-only read and update, 90-day purge, failures never ok
 node scripts/test-zip-scores.mjs          # 36: a missing ACS state from the county FIPS; a failed ACS read is retried, never "no population"; market-score's population row (the populated row wins, ACS stands in, ACS age bands, unknown insured stays unknown); ZIP market scores: one row per specialty from market-score's answer, failures keep old rows (HTTP, bad body, failed listings, directory outage), only an unscorable ZIP is dropped, null stays null, CSV columns match the table, public read only, the dashboard cards and saved reports wired
+node scripts/test-patient-phase2.mjs      # 8: the Directions link (Apple or Google, address before pin, nothing to send gives no link, never the patient's location) and the insurance note's wording
 node scripts/test-portal-phase1.mjs       # 19: portal Phase 1: specialty searches are a count only over the threshold (hidden otherwise, ZIP only), the three key fields, an added NPI has no pin item, Medicare share summed and never over 100%, CSV quoting and formula guard, Market inside the portal, the five-step checklist
 node scripts/test-data-dates.mjs          # 44: the Data as of panel: the dates file is valid, the writer keeps dates only and skips an unchanged release, the commit script on a throwaway git remote (pushes after another job's commit, no [skip netlify], nothing for an unchanged release), every source has a job, every page loads the panel
 node scripts/test-listing-report.mjs      # 14: report a wrong listing: only npi, issue and source written, bad input refused, repeats throttled, failures never ok
