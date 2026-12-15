@@ -1,0 +1,621 @@
+// dashboard-map.js: part 2 of 8 of the market dashboard's own script (filters, radius tools, claimed listings, map render and NUCC groupings, routing).
+// Moved verbatim out of index.html on 2026-12-15 (UX plan 3.5). These are plain scripts that share
+// one global scope, loaded in order by index.html: a top-level statement here can use only what
+// this part or an earlier one defines, so keep load-time code below the definitions it calls.
+        // --- Filters & Dropdowns ---
+        document.getElementById('searchInput').addEventListener('input', debounce(renderMap, 300));
+        
+        function buildTaxDropdown(taxArray) {
+            const container = document.getElementById('tax-options-container'); container.innerHTML = '';
+            taxArray.forEach(t => {
+                const label = document.createElement('label'); label.className = 'tax-option';
+                const dot = `<span style="width:10px;height:10px;border-radius:50%;background:${taxonomyColors[t]};display:inline-block;flex-shrink:0;"></span>`;
+                label.innerHTML = `<input type="checkbox" class="tax-chk" value="${escHtml(t)}" checked /> ${dot} <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escHtml(t)}">${escHtml(t)}</span>`;
+                container.appendChild(label);
+            });
+            document.getElementById('chk-all').checked = true;
+        }
+
+        document.getElementById('taxSearchInput').addEventListener('input', function(e) {
+            const term = e.target.value.toLowerCase();
+            document.querySelectorAll('#tax-options-container .tax-option').forEach(label => {
+                label.style.display = label.textContent.toLowerCase().includes(term) ? 'flex' : 'none';
+            });
+        });
+
+        document.getElementById('tax-dropdown-btn').addEventListener('click', e => { e.stopPropagation(); document.getElementById('tax-dropdown-list').classList.toggle('open'); });
+        document.getElementById('tax-dropdown-list').addEventListener('click', e => e.stopPropagation());
+        document.addEventListener('click', () => document.getElementById('tax-dropdown-list').classList.remove('open'));
+
+        document.getElementById('chk-all').addEventListener('change', function() {
+            const checked = this.checked; 
+            document.querySelectorAll('#tax-options-container .tax-option').forEach(label => {
+                if(label.style.display !== 'none') label.querySelector('.tax-chk').checked = checked;
+            });
+            updateSelectedTaxonomiesSet();
+        });
+
+        document.getElementById('tax-options-container').addEventListener('change', function(e) {
+            if (!e.target.classList.contains('tax-chk')) return;
+            updateSelectedTaxonomiesSet();
+        });
+
+        document.querySelectorAll('.src-chk').forEach(chk => {
+            chk.addEventListener('change', function () {
+                selectedSources = new Set(
+                    Array.from(document.querySelectorAll('.src-chk')).filter(c => c.checked).map(c => c.value)
+                );
+                renderMap();
+            });
+        });
+
+        function updateSelectedTaxonomiesSet() {
+            selectedTaxonomies.clear(); let allChecked = true;
+            document.querySelectorAll('.tax-chk').forEach(chk => { if (chk.checked) selectedTaxonomies.add(chk.value); else allChecked = false; });
+            document.getElementById('chk-all').checked = allChecked;
+            updateDropdownLabel(); updateLegend(); renderMap();
+        }
+
+        function updateDropdownLabel() {
+            const total = document.querySelectorAll('.tax-chk').length, selected = selectedTaxonomies.size;
+            document.getElementById('tax-dropdown-btn').textContent = selected === 0 ? 'None selected' : selected === total ? 'All Taxonomies' : `${selected} of ${total} selected`;
+        }
+
+        // Despite the name, this is not just legend UI -- it also recomputes the
+        // marker color map renderMap() reads via window._displayColors, reassigning
+        // colors across only the active taxonomies when filtered so the remaining
+        // markers stay maximally distinct. The visible legend list itself was
+        // removed (it kept overlapping other sidebar panels when the filter rail
+        // was resized narrow), but this recomputation still has to run.
+        function updateLegend() {
+            // When filtered, reassign colors across only active taxonomies for max distinction
+            const allTax = Object.keys(taxonomyColors);
+            const activeTax = allTax.filter(t => selectedTaxonomies.size === 0 || selectedTaxonomies.has(t));
+            const isFiltered = selectedTaxonomies.size > 0 && selectedTaxonomies.size < allTax.length;
+
+            // Build display color map — use dynamic colors when filtered
+            // Colours are the specialty GROUP (see taxonomyColors) and must not
+            // change when a filter is applied, or the map legend stops being true.
+            const displayColors = {};
+            allTax.forEach(t => { displayColors[t] = taxonomyColors[t]; });
+
+            // Update marker colors to match display
+            window._displayColors = displayColors;
+        }
+
+        // --- Radius Tools ---
+        document.getElementById('drawRadiusBtn').addEventListener('click', function() {
+            const miles = parseFloat(document.getElementById('radiusInput').value);
+            if (isNaN(miles) || miles <= 0) return alert("Enter valid radius.");
+            circleRadiusMiles = miles; isPlacingCircle = true;
+            document.getElementById('map').style.cursor = 'crosshair';
+            this.textContent = 'Click Map...'; this.style.background = 'var(--orange)'; this.style.borderColor = 'var(--orange)';
+        });
+
+        document.getElementById('clearRadiusBtn').addEventListener('click', function() {
+            if (searchCircle) map.removeLayer(searchCircle);
+            if (centerMarker) map.removeLayer(centerMarker);
+            searchCircle = null; circleCenter = null; centerMarker = null; isPlacingCircle = false;
+            document.getElementById('map').style.cursor = '';
+            document.getElementById('drawRadiusBtn').textContent = 'Set Center';
+            document.getElementById('drawRadiusBtn').style.background = 'var(--accent)'; document.getElementById('drawRadiusBtn').style.borderColor = 'var(--accent)';
+            renderMap();
+        });
+
+        // Find the state of the clinic nearest to a given lat/lng — used to ensure
+        // ZIP boundaries are loaded for whatever state(s) a catchment circle covers.
+        function findNearestState(latlng) {
+            let best = null, bestDist = Infinity;
+            for (let addr in groupedData) {
+                const node = groupedData[addr];
+                if (node.lat === null || node.lng === null) continue;
+                const d = map.distance(latlng, L.latLng(node.lat, node.lng));
+                if (d < bestDist) {
+                    bestDist = d;
+                    const st = String(node.practices[0]?.['State'] || '').trim().toUpperCase();
+                    if (st) best = st;
+                }
+            }
+            return best;
+        }
+
+        // Ensure ZIP boundaries exist for the state under the circle center plus its
+        // bordering states, since a circle can span further than the originally loaded CSV's states.
+        async function ensureCircleStatesLoaded(center) {
+            const centerState = findNearestState(center);
+            if (!centerState) return;
+            const statesToLoad = [centerState, ...(STATE_NEIGHBORS[centerState] || [])];
+            const loadPromises = statesToLoad
+                .filter(st => STATE_FILES[st] && !loadedStates.has(st))
+                .map(st => loadState(st));
+            if (loadPromises.length > 0) {
+                await Promise.all(loadPromises);
+            }
+        }
+
+        map.on('click', function(e) {
+            if (!isPlacingCircle) return;
+            isPlacingCircle = false; document.getElementById('map').style.cursor = '';
+            document.getElementById('drawRadiusBtn').textContent = 'Set Center';
+            document.getElementById('drawRadiusBtn').style.background = 'var(--accent)'; document.getElementById('drawRadiusBtn').style.borderColor = 'var(--accent)';
+            
+            if (searchCircle) map.removeLayer(searchCircle);
+            if (centerMarker) map.removeLayer(centerMarker);
+            circleCenter = e.latlng;
+            searchCircle = L.circle(circleCenter, { color: '#f0883e', fillColor: '#f0883e', fillOpacity: 0.1, radius: circleRadiusMiles * 1609.34, weight: 2, dashArray: '5, 5', interactive: false }).addTo(map);
+            centerMarker = L.circleMarker(circleCenter, { radius: 5, color: '#fff', fillColor: '#f0883e', fillOpacity: 1, weight: 2, interactive: false }).addTo(map);
+            
+            if (lockedLayer) zipGeoJSONLayer.resetStyle(lockedLayer);
+            lockedZip = null; lockedLayer = null;
+
+            renderMap();
+
+            const statusEl = document.getElementById('dbStatus');
+            const prevStatus = statusEl ? statusEl.textContent : null;
+            if (statusEl) statusEl.textContent = 'Loading boundaries for catchment area...';
+            ensureCircleStatesLoaded(circleCenter).then(() => {
+                if (statusEl) statusEl.textContent = prevStatus || 'Type a city, state, or ZIP';
+                if (searchCircle) updateDemographics();
+            });
+        });
+
+        // --- REGISTERED PROVIDERS (claimed listings) ---
+        // Clinics come from bulk NPPES data, which cannot say whether a practice is
+        // taking new patients or which payers it accepts. Providers who registered and
+        // verified their NPI supply that themselves; join it in by NPI at render time
+        // so the clinics table stays untouched.
+        let registeredProviders = {};
+
+        async function loadRegisteredProviders() {
+            try {
+                const res = await fetch('/.netlify/functions/providers-public?all=1');
+                if (!res.ok) return;
+                const data = await res.json();
+                registeredProviders = data.providers || {};
+                const n = Object.keys(registeredProviders).length;
+                if (n) { console.log(`[providers] ${n} registered listing(s) loaded`); renderMap(); }
+            } catch (e) {
+                console.warn('[providers] enrichment unavailable', e);
+            }
+        }
+
+        // Extra popup detail for a claimed listing. Returns '' for unregistered NPIs,
+        // so unclaimed clinics render exactly as before.
+        function registeredPopupHtml(npi) {
+            const p = registeredProviders[npi];
+            if (!p) return '';
+            const chip = (text, bg, fg) =>
+                `<span style="display:inline-block;margin:2px 3px 0 0;padding:1px 6px;border-radius:8px;background:${bg};color:${fg};font-size:9px;font-weight:700;">${text}</span>`;
+            let html = '<div style="margin-top:5px;padding-top:5px;border-top:1px solid var(--border);">';
+            html += chip('✓ VERIFIED PROVIDER', '#2dd4bf', '#04211d');
+            if (p.accepting_new_patients === true) html += chip('ACCEPTING PATIENTS', '#4ade80', '#04211d');
+            if (p.accepting_new_patients === false) html += chip('NOT ACCEPTING', '#484f58', '#e5eaf0');
+            if (p.telehealth) html += chip('TELEHEALTH', '#3b82f6', '#fff');
+            if (p.payers && p.payers.length) {
+                html += `<div style="margin-top:5px;font-size:10px;color:var(--text-secondary);">Accepts: <span style="color:var(--text-primary);">${
+                    p.payers.slice(0, 8).map(x => String(x).replace(/</g, '&lt;')).join(', ')
+                }${p.payers.length > 8 ? ` +${p.payers.length - 8} more` : ''}</span></div>`;
+            }
+            if (p.office_hours) {
+                var DAY = [['mon','Mon'],['tue','Tue'],['wed','Wed'],['thu','Thu'],['fri','Fri'],['sat','Sat'],['sun','Sun']];
+                var open = DAY.filter(function (d) { return p.office_hours[d[0]]; })
+                    .map(function (d) { return d[1] + ' ' + p.office_hours[d[0]].open + '–' + p.office_hours[d[0]].close; });
+                if (open.length) html += '<div style="margin-top:5px;font-size:10px;color:var(--text-secondary);">Hours: <span style="color:var(--text-primary)">' +
+                    open.slice(0, 3).join(' · ').replace(/</g, '&lt;') + (open.length > 3 ? ' …' : '') + '</span></div>';
+            }
+            if (p.hours_note) html += `<div style="margin-top:3px;font-size:10px;color:var(--text-muted);">${String(p.hours_note).slice(0,90).replace(/</g,'&lt;')}</div>`;
+            if (p.bio) html += `<div style="margin-top:4px;font-size:10px;color:var(--text-secondary);">${String(p.bio).slice(0, 220).replace(/</g, '&lt;')}</div>`;
+            html += '</div>';
+            return html;
+        }
+
+        // --- MAP RENDER & MULTI-TAXONOMY PINS ---
+        // --- NUCC groupings (taxonomy codes phase 2) ---
+        // Every listing is classified by its own NUCC code (taxonomy_code, migration
+        // 029) through the generated assets/taxonomy-map.js: the official Grouping,
+        // verbatim, with no keyword matching and no default bucket. Individual
+        // groupings take a vivid colour family and organizational ones a muted one,
+        // assigned by position in TaxonomyMap.groupings, so a new NUCC release needs
+        // no code change. A code the map hides (show_on_map=false, e.g. Student) is
+        // left off the map on purpose. A missing or unknown code is hidden and
+        // reported (console error naming it, a count under the map key), never
+        // reassigned to a guessed group.
+        const GROUPING_PALETTE = {
+            individual: ['#2563eb', '#dc2626', '#16a34a', '#9333ea', '#ea580c', '#0891b2', '#db2777', '#ca8a04', '#4f46e5',
+                         '#059669', '#e11d48', '#7c3aed', '#0d9488', '#65a30d', '#c026d3', '#b45309', '#1e40af', '#be123c'],
+            organization: ['#78716c', '#64748b', '#a1887f', '#8091ab', '#9ca3af', '#a8a29e', '#7c8b7a', '#94a3b8',
+                           '#8b7d9b', '#a3937a', '#6b7f8e', '#9e8a8a']
+        };
+        const GROUPINGS = (window.TaxonomyMap ? TaxonomyMap.groupings : []).map((g, i, all) => {
+            const family = g.individual ? 'individual' : 'organization';
+            const idx = all.slice(0, i).filter(x => x.individual === g.individual).length;
+            const pal = GROUPING_PALETTE[family];
+            return { key: (g.individual ? 'I|' : 'O|') + g.grouping, grouping: g.grouping, individual: g.individual,
+                     color: pal[idx % pal.length] };
+        });
+        const GROUPING_BY_KEY = Object.fromEntries(GROUPINGS.map(g => [g.key, g]));
+        window.MAP_GROUPINGS = GROUPINGS;
+        let hiddenGroupings = new Set();       // grouping keys the map key has unchecked
+        const _reportedMissingCode = new Set();
+
+        // The NUCC entry for a row, or null when its code is missing or unknown.
+        // TaxonomyMap.get logs an unknown code once; a missing code is logged here.
+        function taxEntry(p) {
+            if (p._tx !== undefined) return p._tx;
+            const code = String(p['Taxonomy Code'] || '').trim();
+            let e = null;
+            if (!code) {
+                const npi = String(p['NPI'] || '');
+                if (!_reportedMissingCode.has(npi)) {
+                    _reportedMissingCode.add(npi);
+                    console.error('[taxonomy-map] listing has no taxonomy code: NPI ' + npi + ' (' + (p['Primary Taxonomy'] || 'no name') + ')');
+                }
+            } else if (window.TaxonomyMap) {
+                e = TaxonomyMap.get(code);
+            }
+            p._tx = e;
+            return e;
+        }
+        function groupingKeyOf(p) { const e = taxEntry(p); return e ? (e.individual ? 'I|' : 'O|') + e.grouping : null; }
+        function practiceColor(p) { const g = GROUPING_BY_KEY[groupingKeyOf(p)]; return g ? g.color : '#3b82f6'; }
+        function hierarchyText(e) {
+            return [e.grouping, e.classification, e.specialization].filter(Boolean).join(' › ');
+        }
+        window.setGroupingVisible = function (key, visible) {
+            if (visible) hiddenGroupings.delete(key); else hiddenGroupings.add(key);
+            renderMap();
+        };
+        // The taxonomy dropdown is still keyed by stored name (specialty filters and
+        // deep links match names until phase 3); its dot shows the grouping colour of
+        // the first listing carrying that name.
+        function colorTaxonomyNames() {
+            for (const addr in groupedData) {
+                groupedData[addr].practices.forEach(p => {
+                    const t = p['Primary Taxonomy'];
+                    if (t && !taxonomyColors[t] && groupingKeyOf(p)) taxonomyColors[t] = practiceColor(p);
+                });
+            }
+            taxonomies.forEach(t => { if (!taxonomyColors[t]) taxonomyColors[t] = '#9ca3af'; });
+        }
+
+        function renderMap() {
+            // Markers live in a cluster layer when markercluster is available.
+            // 1,500 individually-placed pins stacked into an unreadable column;
+            // clustering is the single biggest legibility win on this screen.
+            if (window.clusterLayer) { clusterLayer.clearLayers(); }
+            markers.forEach(m => { try { map.removeLayer(m); } catch (e) {} }); markers = []; currentlyVisiblePractices = [];
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+
+            // Check if search term matches a county name, get its bounds for spatial filter
+            let countyFilterBounds = null;
+            if (searchTerm.length > 2 && countyGeoJSONLayer) {
+                countyGeoJSONLayer.eachLayer(l => {
+                    const lbl = (l.feature.properties._countyLabel || l.feature.properties.NAME || '').toLowerCase();
+                    if (!countyFilterBounds && lbl.includes(searchTerm)) {
+                        countyFilterBounds = l.getBounds();
+                        // Highlight matched county
+                        countyGeoJSONLayer.resetStyle(l);
+                        l.setStyle({ color: '#f0883e', weight: 2.5, fillOpacity: 0.18, fillColor: '#f0883e' });
+                    }
+                });
+            }
+
+            let coordGroups = {};
+            // Per-grouping counts of what passes every other filter, for the map key.
+            const groupingCounts = {};
+            let hiddenUnknown = 0;
+
+            for (let addr in groupedData) {
+                const node = groupedData[addr]; 
+                if (node.lat === null || node.lng === null) continue;
+                if (circleCenter && searchCircle && map.distance(circleCenter, L.latLng(node.lat, node.lng)) > circleRadiusMiles * 1609.34) continue;
+                // If searching by county name, restrict to providers within that county's bounds
+                if (countyFilterBounds && !countyFilterBounds.contains(L.latLng(node.lat, node.lng))) continue;
+                
+                const filtered = node.practices.filter(p => {
+                    const nameMatch = (p['Name'] || '').toLowerCase().includes(searchTerm) || addr.toLowerCase().includes(searchTerm);
+                    // If countyFilterBounds matched, show all providers inside it regardless of name match
+                    const passSearch = countyFilterBounds ? true : nameMatch;
+                    // Rows with no _src tag predate the source split (e.g. recommended-pin
+                    // injections) and should never be hidden by a source toggle.
+                    const passSource = !p._src || selectedSources.has(p._src);
+                    if (!(passSearch && passSource && (selectedTaxonomies.size === 0 || selectedTaxonomies.has(p['Primary Taxonomy'])))) return false;
+                    // Rows with no _src (navigator injections) are never hidden by grouping.
+                    if (!p._src) return true;
+                    if (specialtyCodeSet && !specialtyCodeSet.has(p['Taxonomy Code'])) return false;
+                    const e = taxEntry(p);
+                    if (!e) { hiddenUnknown++; return false; }
+                    if (!e.showOnMap) return false;
+                    const gk = (e.individual ? 'I|' : 'O|') + e.grouping;
+                    groupingCounts[gk] = (groupingCounts[gk] || 0) + 1;
+                    return !hiddenGroupings.has(gk);
+                });
+                if (filtered.length === 0) continue;
+                
+                currentlyVisiblePractices.push(...filtered);
+
+                const coordKey = `${node.lat.toFixed(5)}|${node.lng.toFixed(5)}`;
+                if (!coordGroups[coordKey]) coordGroups[coordKey] = { lat: node.lat, lng: node.lng, items: [] };
+                filtered.forEach(p => coordGroups[coordKey].items.push({ practice: p, address: addr }));
+            }
+
+            // NPIs the care navigator recommended, when arrived via an area deep link
+            const recSet = window._recommendedNPIs || new Set();
+
+            // Markers used to be added to the cluster layer one at a time inside the loop
+            // below via clusterLayer.addLayer(marker). Leaflet.markercluster's chunkedLoading
+            // option (enabled above) only batches the *bulk* addLayers() call -- repeated
+            // single addLayer() calls always run synchronously. With provider_individuals now
+            // routinely outnumbering clinics 5-10x per area, that per-marker loop could block
+            // the tab long enough that unchecking "Clinics" (leaving only the much larger
+            // Individual Physicians / Secondary Locations sets) looked like the map had
+            // rendered nothing. Markers are collected here and added in one addLayers() call
+            // after the loop instead.
+            const newMarkers = [];
+
+            for (let key in coordGroups) {
+                const group = coordGroups[key], items = group.items;
+                const isRecommended = items.some(i => recSet.has(String(i.practice['NPI'] || '')));
+
+                // No stored affiliation link exists yet (migration 015's coordinate-match
+                // stage hasn't been uploaded to production), so a physician sharing this
+                // exact coordinate group with a clinic org is a live inference, not a fact.
+                const clinicHere = items.find(i => i.practice._src === 'clinic');
+
+                // Popup content used to be built eagerly for every marker, even though most
+                // popups are never opened -- with thousands of individual-physician markers
+                // in a single render that string-building work ran synchronously right
+                // alongside the addLayer cost above. Leaflet supports passing a function to
+                // bindPopup() so the HTML is only built the first time a given popup opens.
+                function buildPopupHtml() {
+                    let popupHtml = `<div class="popup-content" style="min-width:220px;">
+                    <b style="font-size:12px;">${items.length === 1 ? escHtml(items[0].address) : 'Multiple Practices at this Location'}</b>
+                    <hr style="margin:5px 0;border-color:var(--border);"/>`;
+
+                    items.forEach(item => {
+                        const npi = item.practice['NPI'] || '';
+                        const recBadge = recSet.has(String(npi))
+                            ? `<div style="display:inline-block;margin-bottom:3px;padding:1px 6px;border-radius:8px;background:#f0883e;color:#0d1117;font-size:9px;font-weight:700;">★ RECOMMENDED FOR YOU</div><br/>`
+                            : '';
+                        const secondaryBadge = item.practice._src === 'secondary'
+                            ? `<div style="display:inline-block;margin-bottom:3px;padding:1px 6px;border-radius:8px;background:var(--bg-hover,#21293a);color:var(--text-secondary);font-size:9px;">ADDITIONAL PRACTICE LOCATION</div><br/>`
+                            : '';
+                        const affiliationNote = (item.practice._src === 'individual' && clinicHere && clinicHere.practice['Name'] !== item.practice['Name'])
+                            ? `<span style="color:var(--text-muted);font-size:10px;">May practice at ${escHtml(clinicHere.practice['Name'])}</span><br/>`
+                            : '';
+                        popupHtml += `
+                    <div style="margin-bottom:10px;" id="clinic-${npi}">
+                        ${recBadge}${secondaryBadge}
+                        <strong style="font-size:12px;">${escHtml(item.practice['Name'] || '—')}</strong><br/>
+                        ${(() => { const e = taxEntry(item.practice); return e
+                            ? `<span style="color:var(--text-secondary);font-size:11px;">${escHtml(hierarchyText(e))}</span><br/><span style="color:var(--text-muted);font-size:10px;">NUCC ${escHtml(e.code)}</span><br/>`
+                            : `<span style="color:var(--text-secondary);font-size:11px;">${escHtml(item.practice['Primary Taxonomy'] || '—')}</span><br/>`; })()}
+                        ${items.length > 1 ? `<span style="color:var(--text-muted);font-size:10px;">${escHtml(item.address)}</span><br/>` : ''}
+                        ${affiliationNote}
+                        <span style="color:var(--text-muted);font-size:10px;">NPI: ${npi}</span><br/>
+                        <div id="nppes-${npi}" style="margin-top:4px;font-size:11px;color:var(--text-secondary);">
+                            <em>Loading contact info...</em>
+                        </div>
+                        <div id="cms-${npi}" style="margin-top:3px;font-size:11px;"></div>
+                        ${registeredPopupHtml(npi) || (npi ? `<div style="margin-top:5px;font-size:10px;">
+                            <a href="register-provider.html#npi=${npi}" target="_blank" style="color:var(--accent);">Is this your practice? Claim this listing →</a>
+                        </div>` : '')}
+                    </div>`;
+                    });
+                    popupHtml += `</div>`;
+                    return popupHtml;
+                }
+
+                // One colour per NUCC grouping present at this spot (not per raw name).
+                const uniqueColors = [...new Set(items.map(i => practiceColor(i.practice)))];
+                let gradientStr = uniqueColors.length === 1
+                    ? uniqueColors[0]
+                    : `conic-gradient(${uniqueColors.map((c, idx) => `${c} ${idx * (100/uniqueColors.length)}% ${(idx + 1) * (100/uniqueColors.length)}%`).join(', ')})`;
+                // Rings, in priority order: amber = recommended to this patient,
+                // teal = a claimed and NPI-verified listing. Both keep the taxonomy fill.
+                // A secondary-location row is aliased to its parent's NPI (migration 014),
+                // so it must not borrow the parent's verified ring -- that address was never
+                // the one NPPES confirmed, only a different bulk-imported site for the same NPI.
+                const isRegistered = items.some(i => {
+                    if (i.practice._src === 'secondary') return false;
+                    const rp = registeredProviders[String(i.practice['NPI'] || '')];
+                    return rp && rp.verified;
+                });
+                const dotSize = isRecommended ? 20 : (isRegistered ? 17 : 14);
+                const iconHtml = isRecommended
+                    ? `<div style="width:20px; height:20px; border-radius:50%; background:${gradientStr}; border: 2.5px solid var(--orange); box-shadow: 0 0 8px 2px rgba(240,136,62,0.75);"></div>`
+                    : isRegistered
+                    ? `<div style="width:17px; height:17px; border-radius:50%; background:${gradientStr}; border: 2px solid var(--accent); box-shadow: 0 0 6px 1px rgba(45,212,191,0.6);"></div>`
+                    : `<div style="width:14px; height:14px; border-radius:50%; background:${gradientStr}; border: 1.5px solid var(--bg-base); box-shadow: 0 0 4px rgba(0,0,0,0.4);"></div>`;
+
+                const marker = L.marker([group.lat, group.lng], {
+                    icon: L.divIcon({ className: 'multi-tax-icon', html: iconHtml, iconSize: [dotSize, dotSize], iconAnchor: [dotSize / 2, dotSize / 2] })
+                })
+                .bindTooltip(items.length === 1
+                    ? (() => { const e = taxEntry(items[0].practice);
+                        return escHtml(items[0].practice['Name'] || '') + (e ? `<br/><span style="font-size:10px;">${escHtml(hierarchyText(e))} · ${escHtml(e.code)}</span>` : ''); })()
+                    : `${items.length} Providers Here`, { direction: 'top', offset: [0, -8], opacity: 0.9 })
+                // maxHeight makes Leaflet add its own .leaflet-popup-scrolled class (overflow-y:auto)
+                // once content exceeds it -- without it a same-coordinate group of 200 individuals
+                // (now routine with provider_individuals merged in) renders a popup taller than the
+                // viewport with no way to reach the rest.
+                .bindPopup(buildPopupHtml, { maxWidth: 280, maxHeight: 360 });
+
+                // Fetch NPPES data when popup opens
+                marker.on('popupopen', () => {
+                    items.forEach(item => {
+                        const npi = item.practice['NPI'];
+                        if (!npi) return;
+                        enrichWithNPPES(npi);
+                        enrichWithCMS(npi);
+                    });
+                });
+
+                newMarkers.push(marker);
+                markers.push(marker);
+            }
+
+            if (window.clusterLayer) clusterLayer.addLayers(newMarkers);
+            else newMarkers.forEach(m => m.addTo(map));
+
+            // Re-added on every render because renderMap clears the marker list, and
+            // the navigator's picks must survive the user changing the taxonomy filter.
+            drawRecommendedPins();
+            drawLocationPins();
+
+            if (zipGeoJSONLayer) markers.forEach(m => { if (m && typeof m.bringToFront === 'function') m.bringToFront(); });
+            if (countyGeoJSONLayer && showCounties && map.hasLayer(countyGeoJSONLayer)) countyGeoJSONLayer.bringToFront();
+            markers.forEach(m => { if (m && typeof m.bringToFront === 'function') m.bringToFront(); });
+            updateDemographics();
+            // The map key (dashboard-v3.js) lists each grouping with its count and
+            // reports listings hidden for a missing or unknown code.
+            if (typeof window.onGroupingCounts === 'function') window.onGroupingCounts(groupingCounts, hiddenUnknown, hiddenGroupings);
+        }
+
+        // --- DASHBOARD ROUTING LOGIC ---
+        // Fetch demographics_raw rows for any ZIPs not already cached in zipDemographics.
+        // Mirrors the same fetch pattern used by the initial load and the neighbors flow,
+        // since the radius circle can capture ZIPs that have no clinic (and so were never fetched).
+        async function ensureDemographicsLoaded(zipList) {
+            const missing = [...zipList].filter(z => {
+                const padded = String(z).padStart(5, '0');
+                const row = zipDemographics[z] || zipDemographics[padded];
+                return !row || row['Total Population'] === undefined;
+            });
+            if (missing.length === 0) return false;
+
+            const zipVariants = [...new Set(missing.flatMap(z => [String(z).padStart(5, '0'), String(parseInt(z, 10))]))];
+            let fetchedAny = false;
+            for (let i = 0; i < zipVariants.length; i += 50) {
+                const batch = zipVariants.slice(i, i + 50);
+                try {
+                    const res = await fetch(
+                        `${SUPABASE_URL}/rest/v1/demographics_raw?zip=in.(${batch.join(',')})&select=*`,
+                        { headers: { 'apikey': SUPABASE_KEY, 'Accept': 'application/json' } }
+                    );
+                    if (!res.ok) continue;
+                    const data = await res.json();
+                    data.forEach(d => {
+                        const z = String(d.zip).padStart(5, '0');
+                        zipDemographics[z] = d;
+                        zipDemographics[d.zip] = d;
+                        fetchedAny = true;
+                    });
+                } catch (e) {
+                    console.warn('Demographics fetch failed for batch', batch, e);
+                }
+            }
+            return fetchedAny;
+        }
+
+        function updateDemographics() {
+            if (lockedZip) {
+                const inCircle = !!searchCircle;
+                const inNeighbors = neighborZipSet.size > 0;
+                const backLabel = inCircle ? 'Back to Catchment Area' : (inNeighbors ? 'Back to Neighbor Area' : 'Clear ZIP');
+
+                document.getElementById('dashboard-title').textContent = `ZIP CODE ${lockedZip}`;
+                document.getElementById('dashboard-context').textContent = "Isolated Demographic View";
+                document.getElementById('closePanelBtn').style.display = 'block';
+                document.getElementById('closePanelBtn').textContent = backLabel + ' ✕';
+                let r = zipDemographics[lockedZip] || zipDemographics[String(lockedZip).padStart(5,'0')] || null;
+                const hasRealData = r && r['Total Population'] !== undefined;
+                acsView = [String(lockedZip).padStart(5, '0')];
+                renderDashboard(hasRealData ? r : null);
+                if (!hasRealData) {
+                    ensureDemographicsLoaded([lockedZip]).then(fetchedAny => {
+                        if (fetchedAny && lockedZip) updateDemographics();
+                    });
+                }
+                // Load PLACES data for this ZIP
+                const zipPadded = String(lockedZip).padStart(5,'0');
+                fetchPLACESData([zipPadded]);
+                fetchProceduresData([zipPadded]);
+                document.getElementById('cmsMetrics').innerHTML = '<em style="color:var(--text-muted);">Click a county boundary to load Medicare utilization data.</em>';
+                return;
+            }
+
+            document.getElementById('closePanelBtn').style.display = 'none';
+            document.getElementById('placesMetrics').innerHTML = '<em style="color: var(--text-muted);">Click a county to load health measures from CDC PLACES.</em>';
+            document.getElementById('cmsMetrics').innerHTML = '<em style="color:var(--text-muted);">Click a county to load Medicare utilization data.</em>';
+            document.getElementById('hpsaMetrics').innerHTML = '<em style="color:var(--text-muted);">Click a county to load shortage area data.</em>';
+            document.getElementById('proceduresContent').innerHTML = '<em style="color:var(--text-muted);font-size:12px;">Click a ZIP boundary or search a ZIP to load Medicare procedure data.</em>';
+
+            function aggregateZips(zipList) {
+                let agg = {};
+                zipList.forEach(z => {
+                    let row = zipDemographics[z] || zipDemographics[String(z).padStart(5,'0')];
+                    if (row) {
+                        for (let key in row) {
+                            if (key.includes('Total') || key.includes('Insured')) {
+                                agg[key] = (agg[key] || 0) + safeParseNum(row[key]);
+                            }
+                        }
+                    }
+                });
+                return agg;
+            }
+
+            if (searchCircle) {
+                const circleBounds = searchCircle.getBounds();
+                let capturedZips = new Set();
+
+                if (zipGeoJSONLayer) {
+                    zipGeoJSONLayer.eachLayer(layer => {
+                        zipGeoJSONLayer.resetStyle(layer);
+                        if (circleBounds.intersects(layer.getBounds())) {
+                            capturedZips.add(layer.feature.properties.ZCTA5CE10);
+                            layer.setStyle({ weight: 2, color: '#f0883e', fillOpacity: 0.15, fillColor: '#f0883e' });
+                        }
+                    });
+                }
+
+                const agg = aggregateZips(capturedZips);
+
+                document.getElementById('dashboard-title').textContent = "CATCHMENT AREA";
+                document.getElementById('dashboard-context').innerHTML = `<span style="color:var(--accent);font-weight:600;font-size:13px;">${currentlyVisiblePractices.length} Providers</span><br/>Capturing ${capturedZips.size} intersecting ZIP codes.<br/><span style="color:var(--text-muted);font-size:10px;">Click any ZIP for its individual demographics.</span>`;
+                acsView = [...capturedZips].map(z => String(z).padStart(5, '0'));
+                renderDashboard(agg);
+
+                ensureDemographicsLoaded(capturedZips).then(fetchedAny => {
+                    if (fetchedAny && searchCircle) updateDemographics();
+                });
+
+            } else if (neighborZipSet.size > 0) {
+                if (zipGeoJSONLayer) {
+                    zipGeoJSONLayer.eachLayer(l => {
+                        zipGeoJSONLayer.resetStyle(l);
+                        const z = String(l.feature.properties.ZCTA5CE10).padStart(5, '0');
+                        if (neighborZipSet.has(z)) {
+                            l.setStyle({ weight: 2, color: '#3fb950', fillOpacity: 0.2, fillColor: '#3fb950' });
+                        }
+                    });
+                }
+
+                const allZips = new Set([...neighborZipSet, ...(ringBaseZips || [])]);
+                if (neighborSeedZip) allZips.add(String(neighborSeedZip).padStart(5, '0'));
+                const agg = aggregateZips(allZips);
+
+                document.getElementById('dashboard-title').textContent = "NEIGHBOR AREA";
+                document.getElementById('dashboard-context').innerHTML = `<span style="color:var(--accent);font-weight:600;font-size:13px;">${currentlyVisiblePractices.length} Providers</span><br/>Covering ${allZips.size} ZIP codes (${ringBaseZips ? 'searched area' : 'seed'} + neighbors).<br/><span style="color:var(--text-muted);font-size:10px;">Click any ZIP for its individual demographics.</span>`;
+                acsView = [...allZips];
+                renderDashboard(agg);
+
+                ensureDemographicsLoaded(allZips).then(fetchedAny => {
+                    if (fetchedAny && neighborZipSet.size > 0) updateDemographics();
+                });
+
+            } else {
+                if (zipGeoJSONLayer) { zipGeoJSONLayer.eachLayer(l => zipGeoJSONLayer.resetStyle(l)); }
+
+                const uniqueZips = [...new Set(currentlyVisiblePractices.map(p => String(p['ZIP Code'] || p['Zipcode'] || '').trim().split('-')[0].padStart(5, '0')))].filter(z => z !== '00000' && (zipDemographics[z] || zipDemographics[String(z).padStart(5,'0')]));
+
+                const agg = aggregateZips(uniqueZips);
+
+                acsView = uniqueZips.slice();
+                document.getElementById('dashboard-title').textContent = "MARKET OVERVIEW";
+                document.getElementById('dashboard-context').innerHTML = `<span style="color:var(--accent);font-weight:600;font-size:13px;">${currentlyVisiblePractices.length} Providers</span> visible on map.`;
+                renderDashboard(agg);
+            }
+        }
+

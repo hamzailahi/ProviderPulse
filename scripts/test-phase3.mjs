@@ -7,6 +7,9 @@ const require = createRequire(import.meta.url);
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+// The dashboard's own script, split out of index.html on 2026-12-15 (UX plan 3.5).
+const DASH_PARTS = ['core', 'map', 'zips', 'health', 'acs', 'ui', 'procedures', 'ai'];
+const DASH = DASH_PARTS.map(n => read('v2/assets/dashboard-' + n + '.js')).join('\n');
 
 Object.assign(process.env, { SUPABASE_URL: 'https://db.example', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'svc',
   ADMIN_EMAILS: 'owner@example.org', STAFF_EMAILS: 'staff@example.org', ADMIN_PASSWORD: 'shared-pw', VIEWER_EMAILS: 'mkt@partner.example' });
@@ -132,7 +135,7 @@ for (const [page, file, re] of uses) {
 }
 { const steps = Object.values(read('v2/assets/portal.js').match(/ROUTE_STEP = \{([^}]*)\}/)[1].match(/'([a-z_]+)'/g)).map(s => s.slice(1, -1));
   ok(steps.every(n => Track.allowed('portal', 'step', n)), 'the portal route counters are listed'); }
-ok(/Track\.step\('app', 'lang_spanish'\)/.test(read('v2/assets/i18n.js')) && /Track\.error\('dashboard', 'load_partial'\)/.test(read('v2/index.html')), 'the Spanish switch and dashboard warning counters are listed names');
+ok(/Track\.step\('app', 'lang_spanish'\)/.test(read('v2/assets/i18n.js')) && /Track\.error\('dashboard', 'load_partial'\)/.test(DASH), 'the Spanish switch and dashboard warning counters are listed names');
 for (const [page, file] of [['app', 'v2/app.html'], ['portal', 'v2/portal.html'], ['dashboard', 'v2/index.html'], ['auth', 'v2/auth.html'], ['register', 'v2/register-provider.html'], ['admin', 'v2/admin-review.html'], ['notfound', 'v2/404.html'], ['status', 'v2/status.html']])
   ok(/assets\/track\.js/.test(read(file)), file + ' loads the counters');
 { const src = read('v2/assets/track.js');
@@ -209,6 +212,18 @@ ok(Object.keys(JSON.parse(read('v2/data-dates.json')).sources).every(k => status
   ok(/No listings in ' \+ zip/.test(portal) && /Could not look up that ZIP right now/.test(portal), 'an unknown ZIP or a failed lookup is said, never guessed');
   const picker = portal.slice(portal.indexOf('function demoPicker()'), portal.indexOf('\nfunction api('));
   ok(!/api\(/.test(picker), 'the picker never calls a function: the choice stays in this browser'); }
+
+// ---- 3.5 the dashboard split ------------------------------------------------
+{ const html = read('v2/index.html');
+  const srcs = [...html.matchAll(/<script src="assets\/(dashboard-[a-z0-9]+)\.js"><\/script>/g)].map(m => m[1]);
+  ok(srcs.join() === DASH_PARTS.map(n => 'dashboard-' + n).join() + ',dashboard-v3', 'index.html loads the eight parts in order, then dashboard-v3.js');
+  const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+  ok(inline.length === 1 && inline[0].length < 3000, 'only the small head script stays inline');
+  ok(html.split('\n').length < 600, 'index.html is markup now (under 600 lines)');
+  const at = f => html.indexOf('<script src="assets/' + f + '"');
+  ok(at('dashboard-ai.js') > 0 && at('dashboard-ai.js') < at('market-model.js') && at('market-model.js') < at('dashboard-v3.js'), 'the parts load before market-model.js and dashboard-v3.js, as the inline script did');
+  for (const n of ['omniSearch', 'processData', 'renderMap', 'switchTab', 'fetchProviderRows', 'loadWarningFor', 'paintAcs', 'runDeepLink'])
+    ok(new RegExp('(function ' + n + '\\b|const ' + n + ' =)').test(DASH) && !new RegExp('(function |const )' + n + '\\b').test(html), n + ' lives in the dashboard parts'); }
 
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

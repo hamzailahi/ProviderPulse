@@ -448,6 +448,7 @@ v2/assets/                   shared browser modules, several also loaded by func
                                market-model.js    the market opportunity model
                                track.js           anonymous product counters (the fixed event list)
                                review-codes.js    review reasons shared by the queue and the portal
+                               dashboard-*.js     the market dashboard's script, in eight parts loaded in order
 v2/netlify/functions/        backend: auth, matching, scoring, screening, audits, appointments
 v2/netlify/functions/lib/    pure logic (scoring, query planning, auth, geocoding)
 supabase/migrations/         schema history, applied by hand through the SQL editor
@@ -600,7 +601,7 @@ node scripts/test-area-zips.mjs           # stray ZIPs a city search leaves out
 node scripts/test-code-list.mjs           # Procedures tab code lists: what counts as a list, the by-code, by-clinician and by-ZIP summaries
 node scripts/test-area-profile.mjs        # the assistant's area profile: the map's ZIPs, topped up to 8, counts add up, health weighted by adults, failures never zero
 node scripts/test-procedure-search.mjs    # the procedures search: words like "colonoscopy" find CMS's own wording, checked against real descriptions
-node scripts/test-phase3.mjs              # demo profiles, the review queue's reasons and bulk approval, the product counters (listed names only, nothing about the caller) and the staff status page
+node scripts/test-phase3.mjs              # the dashboard split's load order, demo profiles, the review queue's reasons and bulk approval, the product counters (listed names only, nothing about the caller) and the staff status page
 ```
 
 The frontends are checked by driving them in a headless browser against
@@ -661,6 +662,7 @@ browser harness, but don't yet have dedicated scripts in `scripts/`.
 
 ### 2026-12-15
 
+- The market dashboard page is now mostly markup: its 4,600-line inline script moved, unchanged, into eight files under `v2/assets/` (`dashboard-core.js` to `dashboard-ai.js`), loaded in the same order. Nothing a user sees changed; checked side by side in a headless browser. Future dashboard changes touch one smaller file instead of the whole page.
 - The Spanish switch is no longer marked beta: the header button now reads "Español", and in Spanish a short note says names, addresses and registry specialties stay in English as the government publishes them. A native speaker's review is still welcome.
 - Listings with no map pin can now be placed where OpenStreetMap and the operator's ArcGIS run agree within 50 metres, but only at healthcare places (hospitals, clinics, doctors, dentists, pharmacies) or plain office, commercial and retail buildings. A new manual job (`nominatim-apply.yml`) dry-runs first, writes only to listings still without a pin and near their own ZIP, and keeps a record of what it placed. The daily Nominatim check, finished since November, no longer runs on a schedule.
 - Phase 3 of the UX plan, for the people who run ProviderPulse. The OIG review queue now lists the longest wait first, shows how many days each listing has waited, can be filtered by kind and by reason, and can approve up to 50 listings at once. Any listing with an OIG name match is still decided one at a time, and the server refuses it in a bulk request whatever the page sends. The reasons use the same wording the provider sees on their portal banner.
