@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 483 changes over 77 working days, 2026-05-13 to 2026-12-14.
-- 2026-08-19 onward: from the README changelog (309 entries, written for a reader).
+- 484 changes over 78 working days, 2026-05-13 to 2026-12-15.
+- 2026-08-19 onward: from the README changelog (310 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 16 |
+| December 2026 | 17 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -16,6 +16,10 @@ Every change to the product, newest first, with the date it shipped. Generated f
 | July 2026 | 37 |
 | June 2026 | 22 |
 | May 2026 | 31 |
+
+## 2026-12-15
+
+- The monthly ZIP scoring job no longer stalls when a single market-score call never answers: each ZIP now has a 60-second limit and counts as failed (retried next run) instead. The first full run scored about 20,000 of 21,552 ZIPs before that stall stopped it; the rest are scored by a rerun.
 
 ## 2026-12-14
 

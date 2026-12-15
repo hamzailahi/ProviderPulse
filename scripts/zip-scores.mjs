@@ -17,7 +17,22 @@ import { rowsFrom, csvLine, COLUMNS } from './lib/zip-scores.mjs';
 const require = createRequire(import.meta.url);
 process.env.SUPABASE_URL = process.env.SUPABASE_URL || 'https://khkmdultmrggpfvkbfzj.supabase.co';
 process.env.SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || 'sb_publishable_20jR_VjWJuUyj2_oiaHeZg_8VWHlJbQ';
-const { handler } = require('../v2/netlify/functions/market-score.js');
+const arg0 = k => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : undefined; };
+// --handler is for tests: a module exporting handler() in market-score's shape.
+const { handler } = require(arg0('handler') ? new URL(arg0('handler'), 'file://' + process.cwd() + '/').pathname : '../v2/netlify/functions/market-score.js');
+// Every call gets its own deadline (2026-12-15): the first full run had a
+// few calls that never settled. Each took a worker out, and when the last one
+// did, Node found nothing left to wait on and quit with code 13 (unsettled
+// top-level await), skipping the summary and the unsaved chunk. This timer
+// is a normal (ref'd) one, so it keeps the process alive and turns a hang
+// into a failed ZIP that the next run retries.
+const ZIP_TIMEOUT_MS = +(arg0('zip-timeout-ms') || 60000);
+function withDeadline(p) {
+  return new Promise(resolve => {
+    const t = setTimeout(() => resolve({ statusCode: 599, body: '', timedOut: true }), ZIP_TIMEOUT_MS);
+    Promise.resolve(p).then(v => { clearTimeout(t); resolve(v); }, () => { clearTimeout(t); resolve({ statusCode: 500, body: '' }); });
+  });
+}
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const out = arg('out', '/tmp/zip-scores'); mkdirSync(out, { recursive: true });
@@ -52,14 +67,14 @@ async function worker() {
     const z = zips[idx++];
     const s = Date.now();
     let res;
-    try { res = await handler({ httpMethod: 'GET', queryStringParameters: { zip: z.zip }, headers: {} }); }
+    try { res = await withDeadline(handler({ httpMethod: 'GET', queryStringParameters: { zip: z.zip }, headers: {} })); }
     catch (e) { res = { statusCode: 500, body: '' }; }
     const ms = Date.now() - s; times.push(ms); stats.slowest = Math.max(stats.slowest, ms);
     const r = rowsFrom(z.zip, res, { state: z.state, lat: z.lat, lng: z.lng, adults: z.adults, runDate });
     stats[r.outcome]++;
     if (r.outcome === 'ok') { chunk.push(...r.rows); stats.rows += r.rows.length; }
     else if (r.outcome === 'unscorable') drop.push(z.zip);
-    else failedZips.push(z.zip + ' ' + r.reason);
+    else { failedZips.push(z.zip + ' ' + (res.timedOut ? 'no answer in ' + ZIP_TIMEOUT_MS / 1000 + 's' : r.reason)); if (res.timedOut) stats.hung = (stats.hung || 0) + 1; }
     if (chunk.length >= chunkSize * 40 || drop.length >= chunkSize) flush();
   }
 }
@@ -69,7 +84,7 @@ times.sort((a, b) => a - b);
 const done = stats.ok + stats.unscorable + stats.failed;
 const summary = [
   `# ZIP market scores, ${runDate}`, '',
-  `- ZIPs scored: ${stats.ok.toLocaleString()} (${stats.rows.toLocaleString()} rows), cannot be scored: ${stats.unscorable}, failed (old rows kept, retried next run): ${stats.failed}`,
+  `- ZIPs scored: ${stats.ok.toLocaleString()} (${stats.rows.toLocaleString()} rows), cannot be scored: ${stats.unscorable}, failed (old rows kept, retried next run): ${stats.failed}${stats.hung ? ` (${stats.hung} gave no answer within ${ZIP_TIMEOUT_MS / 1000}s)` : ''}`,
   `- ZIPs left for the next run: ${(zips.length - done).toLocaleString()}${stopped ? ' (stopped at the time budget)' : ''}`,
   `- time per ZIP: median ${((times[Math.floor(times.length / 2)] || 0) / 1000).toFixed(1)}s, slowest ${(stats.slowest / 1000).toFixed(1)}s; ${conc} at a time; ${((Date.now() - t0) / 60000).toFixed(0)} min in all`,
   load ? '- written to zip_market_scores as it went' : '- dry run: nothing written',
