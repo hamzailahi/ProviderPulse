@@ -63,6 +63,15 @@ jobs:
       # Texas's region (with parts of eight states) ran out of memory building
       # the walking graph while the car server was up (exit 137, 2026-11-23).
       # 16 GB of swap on the runner's spare disk lets the big regions finish.
+      # The runner's spare disk is gone (2026-12-15), so the big regions ran
+      # out of room building the routing graph. Preinstalled toolchains this
+      # job never uses free about 25 GB on the root disk.
+      - name: Free disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo docker image prune -af >/dev/null 2>&1 || true
+          df -h /
       - name: Add swap
         run: |
           # Sized to the disk (2026-12-15: /mnt was no longer writable without
