@@ -191,6 +191,15 @@ function api(path, opts) {
   });
 }
 
+// A destructive button that must be held (HoldConfirm, 2026-12-16); without
+// the helper loaded it falls back to the old confirm dialog.
+function holdBtn(cls, label, hint, run) {
+  var b = h('button', { class: cls, type: 'button' }, label);
+  if (window.HoldConfirm) HoldConfirm.wire(b, { hint: hint, onConfirm: run });
+  else b.addEventListener('click', function () { if (window.confirm(hint)) run(); });
+  return b;
+}
+
 function toast(text, isErr) {
   var t = $('toast');
   if (!t) { t = h('div', { id: 'toast', role: 'status', 'aria-live': 'polite' }); document.body.appendChild(t); }
@@ -1224,12 +1233,13 @@ VIEWS.npis = function () {
         !own && n.status === 'review' && n.review_reason ? h('div', { class: 'muted small' }, 'Why: ' + n.review_reason) : null),
       h('div', { class: 'npi-acts' },
         h('button', { class: 'btn sm', type: 'button', onclick: function () { S.editing = own ? null : n; location.hash = '#/listing'; render(); } }, 'Edit listing'),
-        own ? null : h('button', { class: 'btn sm danger', type: 'button', onclick: function () {
-          if (!window.confirm('Remove NPI ' + n.npi + ' from this account? Its listing details are deleted; it stays in the public registry.')) return;
-          api('/provider-npis?id=' + encodeURIComponent(n.id), { method: 'DELETE' })
-            .then(function () { if (S.editing && S.editing.id === n.id) S.editing = null; return loadNpis(); })
-            .then(paint).catch(function (e) { toast(e.message, true); });
-        } }, 'Remove')));
+        own ? null : holdBtn('btn sm danger', 'Hold to remove',
+          'Removes NPI ' + n.npi + ' from this account. Its listing details are deleted; it stays in the public registry.',
+          function () {
+            return api('/provider-npis?id=' + encodeURIComponent(n.id), { method: 'DELETE' })
+              .then(function () { if (S.editing && S.editing.id === n.id) S.editing = null; return loadNpis(); })
+              .then(paint).catch(function (e) { toast(e.message, true); });
+          })));
   }
   // Every listing at a glance (UX plan 1.6): status, how complete, the three
   // search filters, and the last accuracy check (own NPI only: the check
@@ -1311,11 +1321,10 @@ VIEWS.locations = function () {
         return loadLocations();
       }).then(render).catch(function (e) { saveBtn.disabled = false; toast(e.message, true); });
     };
-    var del = l.id ? h('button', { class: 'btn sm danger', type: 'button', onclick: function () {
-      if (!window.confirm('Remove this location?')) return;
-      api('/provider-locations?id=' + encodeURIComponent(l.id), { method: 'DELETE' })
+    var del = l.id ? holdBtn('btn sm danger', 'Hold to remove', 'Removes this location from your listing.', function () {
+      return api('/provider-locations?id=' + encodeURIComponent(l.id), { method: 'DELETE' })
         .then(loadLocations).then(render).catch(function (e) { toast(e.message, true); });
-    } }, 'Remove') : null;
+    }) : null;
     var badge = !l.id ? null : l.verified ? h('span', { class: 'chip ok' }, '✓ NPPES verified')
       : h('span', { class: 'chip', title: TRUST.selfAddress.tip }, TRUST.selfAddress.label);
     var pin = !l.id ? null : (l.latitude && l.longitude) ? h('span', { class: 'chip ok' }, 'On the map')

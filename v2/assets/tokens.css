@@ -136,6 +136,16 @@ body {
 
 :focus-visible { outline: 3px solid var(--pp-focus); outline-offset: 2px; border-radius: 4px; }
 
+/* Hold to confirm (hold-confirm.js): the fill grows across the button while
+   it is held; the label sits above it. */
+.hold { position: relative; overflow: hidden; isolation: isolate; touch-action: none;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.hold-fill { position: absolute; inset: 0; z-index: -1; transform: scaleX(0); transform-origin: left center;
+  background: color-mix(in srgb, var(--pp-danger) 24%, transparent); pointer-events: none; }
+.hold.ok-hold .hold-fill { background: color-mix(in srgb, var(--pp-teal) 26%, transparent); }
+.hold-label { position: relative; }
+.hold.held { cursor: progress; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: .01ms !important; animation-iteration-count: 1 !important;

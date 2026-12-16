@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 501 changes over 78 working days, 2026-05-13 to 2026-12-15.
-- 2026-08-19 onward: from the README changelog (327 entries, written for a reader).
+- 503 changes over 79 working days, 2026-05-13 to 2026-12-16.
+- 2026-08-19 onward: from the README changelog (329 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 34 |
+| December 2026 | 36 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -16,6 +16,11 @@ Every change to the product, newest first, with the date it shipped. Generated f
 | July 2026 | 37 |
 | June 2026 | 22 |
 | May 2026 | 31 |
+
+## 2026-12-16
+
+- Deleting things now takes a press and hold instead of a pop-up. Removing an NPI or a practice location in the portal, deleting a document or cancelling an appointment request in the patient app, and blocking or rejecting in the review queue all fill a bar across the button while it is held. Letting go early drains it back and the button says "Keep holding". Holding Space or Enter works from the keyboard. A screen reader or switch device that cannot hold still gets the old confirmation dialog. Publishing from the review queue still asks with a dialog.
+- Patient search results no longer snap in over the loading placeholders. On the first paint of a new search, the placeholder's shimmer sweeps across the first six cards and leaves the results behind it. Repaints for drive times or filters do not replay it, and with reduced motion turned on the cards simply appear.
 
 ## 2026-12-15
 

@@ -12,7 +12,7 @@
 
 Live at **https://providerpulse-v2.netlify.app**
 
-*Last updated 2026-12-15. See the [Changelog](#changelog) for what changed and when.*
+*Last updated 2026-12-16. See the [Changelog](#changelog) for what changed and when.*
 
 ## Contents
 
@@ -659,6 +659,11 @@ The appointment and briefing flows are verified by hand and in the
 browser harness, but don't yet have dedicated scripts in `scripts/`.
 
 ## Changelog
+
+### 2026-12-16
+
+- Deleting things now takes a press and hold instead of a pop-up. Removing an NPI or a practice location in the portal, deleting a document or cancelling an appointment request in the patient app, and blocking or rejecting in the review queue all fill a bar across the button while it is held. Letting go early drains it back and the button says "Keep holding". Holding Space or Enter works from the keyboard. A screen reader or switch device that cannot hold still gets the old confirmation dialog. Publishing from the review queue still asks with a dialog.
+- Patient search results no longer snap in over the loading placeholders. On the first paint of a new search, the placeholder's shimmer sweeps across the first six cards and leaves the results behind it. Repaints for drive times or filters do not replay it, and with reduced motion turned on the cards simply appear.
 
 ### 2026-12-15
 

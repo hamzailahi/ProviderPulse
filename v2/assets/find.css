@@ -531,3 +531,17 @@ dl.f dd { font-variant-numeric: tabular-nums; }
 .pill.lang { font-size: 13px; }
 .lang-beta { margin: 8px 0 0; padding: 6px 10px; border-radius: 8px; font-size: 13px;
   background: var(--pp-teal-50, #f0fdfa); color: var(--pp-muted, #475569); }
+
+/* Skeleton handoff (patient.js, 2026-12-16): the skeleton's shimmer band
+   sweeps across each new card, leaving the content behind it. The cover is
+   the skeleton's colour with a light leading edge. Under reduced motion
+   tokens.css cuts the animation to nothing, so the cards simply appear. */
+.res.reveal { position: relative; overflow: hidden; }
+.res.reveal::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 2;
+  background: linear-gradient(90deg, transparent 0, transparent 34%, rgba(255,255,255,.95) 38%, #F1F5F6 43%, #E4EAEC 50%, #E4EAEC 100%);
+  background-size: 300% 100%; background-position: 100% 0;
+  animation: pp-handoff 560ms cubic-bezier(.4,0,.2,1) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+@keyframes pp-handoff { from { background-position: 100% 0; } to { background-position: 0 0; } }

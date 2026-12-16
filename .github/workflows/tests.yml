@@ -127,6 +127,8 @@ jobs:
         run: node scripts/test-i18n.mjs
       - name: Patient app Phase 2 (drive time, directions link, insurance note)
         run: node scripts/test-patient-phase2.mjs
+      - name: Hold to confirm and the skeleton handoff
+        run: node scripts/test-hold-confirm.mjs
       - name: Portal Phase 1 (market card, specialty searches, key fields, listings table, you vs them)
         run: node scripts/test-portal-phase1.mjs
       - name: Data as of panel (dates file, its writer, the jobs that record dates)

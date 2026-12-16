@@ -208,11 +208,10 @@ function row(p) {
       el('td', { class: 'm' }, m.npi || 'none'))));
 
   const msg = el('div', { class: 'msg' });
+  // Publishing still asks with a dialog; blocking and rejecting are held
+  // instead (HoldConfirm, 2026-12-16), so the hold is the confirmation.
   const decide = async (action, btn) => {
-    const label = action === 'clear' ? 'publish this provider'
-      : added ? 'reject this NPI and remove it from the account (the practice can then claim it themselves)'
-      : 'permanently block this provider';
-    if (!window.confirm('Are you sure you want to ' + label + '?')) return;
+    if (action === 'clear' && !window.confirm('Are you sure you want to publish this provider?')) return;
     btn.disabled = true;
     try {
       const r = await fetch(FN + '/admin-review', {
@@ -239,7 +238,10 @@ function row(p) {
   const clearBtn = el('button', { class: 'btn ok', type: 'button' }, added && !oig ? 'Same practice: approve' : 'Not the same person: publish');
   const blockBtn = el('button', { class: 'btn no', type: 'button' }, added && !oig ? 'Not theirs: reject' : 'Confirmed match: block');
   clearBtn.addEventListener('click', () => decide('clear', clearBtn));
-  blockBtn.addEventListener('click', () => decide('block', blockBtn));
+  const blockHint = added && !oig ? 'This rejects the NPI and removes it from the account; the practice can then claim it themselves.'
+    : 'This permanently blocks the provider.';
+  if (window.HoldConfirm) HoldConfirm.wire(blockBtn, { hint: blockHint, onConfirm: () => decide('block', blockBtn) });
+  else blockBtn.addEventListener('click', () => { if (window.confirm(blockHint)) decide('block', blockBtn); });
 
   let pick = null;
   if (approvable(p)) {
@@ -271,6 +273,7 @@ function row(p) {
 }
 </script>
 <script src="assets/review-codes.js"></script>
+<script src="assets/hold-confirm.js"></script>
 <script src="assets/track.js"></script>
 <script>if (window.Track) Track.view('admin');</script>
 <script src="assets/admin-switch.js"></script>

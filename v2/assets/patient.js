@@ -1171,6 +1171,7 @@ function paintFind(refit) {
   if (s.loading) {
     r.appendChild(h('h2', { class: 'rhead' }, h('span', { class: 'spin' }), s.mode === 'name' ? 'Looking up "' + s.text + '"…'
       : 'Searching ' + (s.label || 'providers') + ' within ' + s.miles + ' mi of ' + placeWords(s) + '…'));
+    s._reveal = true;   // the first paint of these results hands off from the skeleton
     for (var i = 0; i < 5; i++) r.appendChild(h('div', { class: 'res skel' }, h('div', { class: 'sk', style: 'width:52%' }), h('div', { class: 'sk', style: 'width:34%' }), h('div', { class: 'sk', style: 'width:70%' })));
   } else if (s.error) {
     r.appendChild(h('div', { class: 'empty' }, h('h3', {}, 'Let\'s fix the search'), h('p', {}, s.error)));
@@ -1217,7 +1218,16 @@ function paintFind(refit) {
           s.miles = RADIUS_CHOICES.filter(function (m) { return m > s.miles; })[0] || 50; runProviderSearch();
         } }, 'Search within ' + (RADIUS_CHOICES.filter(function (m) { return m > s.miles; })[0] || 50) + ' miles') : null));
     }
-    list.slice(0, s.shown).forEach(function (p, i) { r.appendChild(resultCard(p, i + 1)); });
+    // Skeleton handoff (2026-12-16): on the first paint after loading, a
+    // shimmer sweeps over the first cards and leaves the content behind, so
+    // the skeleton turns into the results instead of being swapped out.
+    // Later repaints (drive times, filters) never replay it.
+    var reveal = s._reveal; s._reveal = false;
+    list.slice(0, s.shown).forEach(function (p, i) {
+      var card = resultCard(p, i + 1);
+      if (reveal && i < REVEAL_CARDS) { card.classList.add('reveal'); card.style.setProperty('--i', i); }
+      r.appendChild(card);
+    });
     loadDrive(list.slice(0, s.shown), s.zip, function () { if (state.search === s) paintFind(); });
     if (list.length > s.shown) {
       r.appendChild(h('button', { class: 'more', type: 'button', onclick: function () { s.shown += RESULTS_PAGE; paintFind(); } },
@@ -1226,6 +1236,8 @@ function paintFind(refit) {
   }
   paintMarkers(list, refit);
 }
+
+var REVEAL_CARDS = 6;
 
 // One line under each door on the start screen.
 var DOOR_BLURB = {
@@ -1770,7 +1782,7 @@ function documentsSheet() {
         return h('div', { class: 'doc-row' },
           h('span', { class: 'nm' }, d.filename || 'Document'),
           h('span', { class: 'st' }, d.status),
-          h('button', { class: 'act danger', type: 'button', onclick: function () { deleteDocument(d.id); } }, 'Delete'));
+          holdBtn('act danger', 'Hold to delete', 'Deletes this document and everything read from it. This cannot be undone.', function () { return deleteDocument(d.id); }));
       })) : null,
     h('div', { class: 'phi' },
       'Your documents are encrypted, visible only to you, and never shared. Deleting one removes the file and everything read from it.')
@@ -1778,8 +1790,7 @@ function documentsSheet() {
 }
 
 function deleteDocument(id) {
-  if (!window.confirm('Delete this document and everything read from it? This cannot be undone.')) return;
-  api('/doc-delete', { method: 'POST', body: { document_id: id } }).then(function (data) {
+  return api('/doc-delete', { method: 'POST', body: { document_id: id } }).then(function (data) {
     state.documents = state.documents.filter(function (d) { return d.id !== id; });
     toast(data.message || 'Deleted.');
     render();
@@ -1917,7 +1928,7 @@ function appointmentsSheet() {
         a.reason ? h('div', { class: 'payers' }, 'Reason: ', h('b', {}, a.reason)) : null,
         h('div', { class: 'actions' },
           a.provider_phone ? h('a', { class: 'act', href: 'tel:' + a.provider_phone }, 'Call') : null,
-          canCancel ? h('button', { class: 'act danger', type: 'button', onclick: function () { cancel(a.id); } }, 'Cancel request') : null)));
+          canCancel ? holdBtn('act danger', 'Hold to cancel', 'Cancels this appointment request.', function () { return cancel(a.id); }) : null)));
     });
   }
 
@@ -1926,8 +1937,7 @@ function appointmentsSheet() {
       .catch(function (err) { clear(list); list.appendChild(h('p', { class: 'msg err' }, err.message)); });
   }
   function cancel(id) {
-    if (!window.confirm('Cancel this appointment request?')) return;
-    api('/appointment-request', { method: 'PATCH', body: { id: id, status: 'cancelled' } })
+    return api('/appointment-request', { method: 'PATCH', body: { id: id, status: 'cancelled' } })
       .then(function () { toast('Cancelled.'); load(); })
       .catch(function (err) { toast(err.message, true); });
   }
@@ -2336,6 +2346,15 @@ function signInSheet(what) {
 }
 
 /* ---------- misc ---------------------------------------------------------- */
+// A destructive button that must be held (HoldConfirm, 2026-12-16); without
+// the helper loaded it falls back to the old confirm dialog.
+function holdBtn(cls, label, hint, run) {
+  var b = h('button', { class: cls, type: 'button' }, label);
+  if (window.HoldConfirm) HoldConfirm.wire(b, { hint: hint, onConfirm: run });
+  else b.addEventListener('click', function () { if (window.confirm(hint)) run(); });
+  return b;
+}
+
 function toast(text, isErr) {
   var t = document.getElementById('toast');
   if (!t) {
