@@ -477,3 +477,9 @@ a:hover { color: var(--pp-text); }
 .demo-banner .demo-pick label { display: inline-flex; gap: 6px; align-items: center; }
 .demo-banner .demo-zip { width: 6.5em; }
 .demo-banner .demo-pick select { max-width: 16em; }
+/* Reset sits beside "Show this demo" as its quieter twin: same outline, height
+   and line, grey instead of teal (2026-12-17; the ghost style dropped the
+   border and its 8px top margin pushed it below the row). */
+.demo-banner .demo-pick .btn { margin-top: 0; }
+.demo-banner .demo-pick .btn.ghost { background: #fff; border: 1px solid var(--pp-border, #D3DCDF); color: var(--pp-muted, #475569); }
+.demo-banner .demo-pick .btn.ghost:hover { border-color: var(--pp-muted, #475569); color: var(--pp-text, #0f172a); }
