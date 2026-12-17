@@ -1,11 +1,11 @@
 {
   "retry_npis": [],
-  "last_run": "2026-12-10T00:13:17.789Z",
+  "last_run": "2026-12-17T17:16:31.927Z",
   "last_mode": "file",
-  "last_file": "NPPES_Data_Dissemination_112326_112926_Weekly_V2.zip",
+  "last_file": "NPPES_Data_Dissemination_120726_121326_Weekly_V2.zip",
   "full_done": {
     "file": "NPPES_Data_Dissemination_November_2026_V2.zip",
     "date": "2026-11-04"
   },
-  "last_week_end": "2026-11-29"
+  "last_week_end": "2026-12-13"
 }
