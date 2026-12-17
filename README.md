@@ -663,6 +663,7 @@ browser harness, but don't yet have dedicated scripts in `scripts/`.
 ### 2026-12-17
 
 - Slow buttons now show their own progress. While the market assistant answers, the Ask button turns into a bar ("Working", or "Writing report" for a report from the Reports tab) that rises with each finished step. In the portal, the listing accuracy check runs inside its button the same way, and the bar fills to the end before the results appear. The bar never claims to be done early: it slows near 90% until the answer lands, and a failure empties it at once.
+- In the patient app, the highlight on the Find care / Find a doctor or clinic by name tabs now slides to the tab you pick: its front edge moves first and the back edge catches up.
 - The weekly NPPES refresh and the other data imports no longer fail on one slow database moment. A batch that times out is tried again, then sent in smaller pieces; only a database that keeps refusing stops the run. This week's refresh had died on its first write to the organizations table and was rerun.
 - The admin and viewer "View as" menu now grows out of its button and shrinks back into it, instead of popping in. With reduced motion turned on it opens instantly.
 

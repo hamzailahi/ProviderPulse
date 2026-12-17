@@ -129,7 +129,7 @@ jobs:
         run: node scripts/test-patient-phase2.mjs
       - name: Bulk writes retry a busy database
         run: node scripts/test-bulk-write.mjs
-      - name: Transitions (hold to confirm, skeleton handoff, progress buttons, View as menu)
+      - name: Transitions (hold to confirm, skeleton handoff, progress buttons, View as menu, tab glide)
         run: node scripts/test-hold-confirm.mjs
       - name: Portal Phase 1 (market card, specialty searches, key fields, listings table, you vs them)
         run: node scripts/test-portal-phase1.mjs

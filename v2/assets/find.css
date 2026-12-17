@@ -523,6 +523,13 @@ dl.f dd { font-variant-numeric: tabular-nums; }
 .mode-tab.on { background: var(--pp-teal-tint, #E3F3F1); border-color: var(--pp-teal, #0F766E); color: var(--pp-teal-strong, #115E59); }
 .mode-tab:focus-visible { outline: 3px solid var(--pp-teal, #0F766E); outline-offset: 2px; }
 @media (max-width: 900px) { .find-top.folded .mode-tabs { display: none; } }
+/* Tab pill glide (patient.js placePill, 2026-12-17): the active look is a
+   pill behind the tabs that slides between them. */
+.mode-tabs.has-pill { position: relative; isolation: isolate; }
+.mode-tabs.has-pill .mode-tab { background: transparent; position: relative; }
+.mode-tabs.has-pill .mode-tab.on { border-color: transparent; }
+.mode-pill { position: absolute; z-index: -1; box-sizing: border-box; border-radius: 999px; pointer-events: none;
+  background: var(--pp-teal-tint, #E3F3F1); border: 1px solid var(--pp-teal, #0F766E); }
 
 /* Insurance honesty note under the filters (UX plan 2.3, 2026-12-15). */
 .ins-note { margin: 6px 0 0; font-size: 13px; color: var(--pp-muted, #64748b); line-height: 1.45; }

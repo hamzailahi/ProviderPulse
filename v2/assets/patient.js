@@ -942,6 +942,7 @@ function findView() {
   // Find care or Find by name (2026-11-19). Switching keeps the place.
   function setMode(m) {
     if (s.mode === m) return;
+    pillFrom = pillBox(modeTabs);
     s.mode = m; s.text = ''; s.label = ''; s.terms = []; s.door = null; s.procedure = null; s.related = null;
     s.all = []; s.ran = false; s.error = ''; s.center = null;
     unmountFind(); render();
@@ -949,7 +950,10 @@ function findView() {
   }
   var modeTabs = h('div', { class: 'mode-tabs', role: 'tablist', 'aria-label': 'Search by' },
     h('button', { type: 'button', role: 'tab', class: 'mode-tab' + (byName ? '' : ' on'), 'aria-selected': byName ? 'false' : 'true', onclick: function () { setMode('care'); } }, 'Find care'),
-    h('button', { type: 'button', role: 'tab', class: 'mode-tab' + (byName ? ' on' : ''), 'aria-selected': byName ? 'true' : 'false', onclick: function () { setMode('name'); } }, 'Find a doctor or clinic by name'));
+    h('button', { type: 'button', role: 'tab', class: 'mode-tab' + (byName ? ' on' : ''), 'aria-selected': byName ? 'true' : 'false', onclick: function () { setMode('name'); } }, 'Find a doctor or clinic by name'),
+    h('span', { class: 'mode-pill', 'aria-hidden': 'true' }));
+  modeTabs.classList.add('has-pill');
+  requestAnimationFrame(function () { if (modeTabs.isConnected) placePill(modeTabs, true); });
   var dl = h('datalist', { id: 'specList' }, SPECIALTIES.map(function (x) { return h('option', { value: x[0] }); }));
   var fZip = h('input', { id: 'nearIn', value: s.origin ? s.origin.label : s.zip, maxlength: '120', autocomplete: 'off', placeholder: 'ZIP, address or my location',
     'aria-label': 'ZIP code or address', role: 'combobox', 'aria-autocomplete': 'list', 'aria-controls': 'nearList', 'aria-expanded': 'false' });
@@ -1238,6 +1242,38 @@ function paintFind(refit) {
 }
 
 var REVEAL_CARDS = 6;
+
+// Tab pill glide (2026-12-17): the highlight behind Find care / Find by name
+// slides to the picked tab, front edge first and the back edge catching up.
+// The view is rebuilt on a switch, so the old tab's box is kept in pillFrom
+// and the new pill starts there. Under reduced motion tokens.css cuts the
+// transition, so it simply lands.
+var pillFrom = null;
+function pillBox(wrap) {
+  var on = wrap && wrap.querySelector('.mode-tab.on');
+  if (!on || !wrap.isConnected) return null;
+  return { l: on.offsetLeft, r: wrap.clientWidth - on.offsetLeft - on.offsetWidth, t: on.offsetTop, h: on.offsetHeight };
+}
+function placePill(wrap, glide) {
+  var pill = wrap.querySelector('.mode-pill'), to = pillBox(wrap);
+  if (!pill || !to) return;
+  var from = glide ? pillFrom : null;
+  pillFrom = null;
+  function set(b) { pill.style.left = b.l + 'px'; pill.style.right = b.r + 'px'; pill.style.top = b.t + 'px'; pill.style.height = b.h + 'px'; }
+  pill.style.transition = 'none';
+  if (!from) { set(to); return; }
+  set(from);
+  void pill.offsetWidth;
+  var lead = 'cubic-bezier(.2,.8,.2,1)', trail = 'cubic-bezier(.4,0,.2,1)';
+  var rightward = to.l > from.l;
+  pill.style.transition = (rightward ? 'right 200ms ' + lead + ', left 340ms ' + trail + ' 50ms'
+    : 'left 200ms ' + lead + ', right 340ms ' + trail + ' 50ms') + ', top 260ms ' + trail + ', height 260ms ' + trail;
+  set(to);
+}
+// A resize or late web font can move the tabs: put the pill back, no glide.
+function repinPill() { var w = document.querySelector('.mode-tabs.has-pill'); if (w) placePill(w, false); }
+window.addEventListener('resize', repinPill);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(repinPill);
 
 // One line under each door on the start screen.
 var DOOR_BLURB = {

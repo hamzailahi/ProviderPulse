@@ -63,5 +63,12 @@ t('the menu grows from the button, measured without its own scale', /btn\.offset
 t('the menu still hides after closing', /hideTimer = setTimeout\(function \(\) \{ menu\.hidden = true; \}/.test(sw));
 t('reduced motion turns the menu animation off', /prefers-reduced-motion:reduce\)\{#pp-admin \.menu\{transition:none\}/.test(sw));
 
+// Tab pill glide (2026-12-17).
+t('the switch remembers the old tab before the view is rebuilt', /pillFrom = pillBox\(modeTabs\);\s*s\.mode = m;/.test(patient));
+t('the leading edge moves first, the trailing edge after', /rightward \? 'right 200ms ' \+ lead \+ ', left 340ms ' \+ trail \+ ' 50ms'/.test(patient));
+t('a resize or late font puts the pill back without a glide', /addEventListener\('resize', repinPill\)/.test(patient) && /placePill\(w, false\)/.test(patient));
+t('the pill is hidden from screen readers', /class: 'mode-pill', 'aria-hidden': 'true'/.test(patient));
+t('find.css draws the pill behind the tabs', /\.mode-pill \{ position: absolute; z-index: -1;/.test(find));
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
