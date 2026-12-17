@@ -39,6 +39,9 @@ const rows = DD.rows({ sources: { leie: { updated: '2026-12-08' } } });
 ok(rows.length === KEYS.length && rows.find(r => r.key === 'leie').updated === '2026-12-08' && rows.find(r => r.key === 'nppes').updated === null, 'rows cover every source, unknown is null');
 ok(DD.fmtDate('2026-12-10') === 'Dec 10, 2026', 'date wording');
 const src = readFileSync('v2/assets/data-dates.js', 'utf8');
+ok(/function mount\(\) \{\s*if \(!adminSession\(\)\) \{ hideAll\(\); return; \}/.test(src), 'the panel mounts only for an admin session; everyone else gets nothing');
+ok(/return !!\(s && s\.admin && s\.access_token\)/.test(src), 'admin means the session the server marked admin (not viewer or staff)');
+ok(/\[data-dates-open\],\[data-dates-link\],\.pp-dates-narrow\{display:none!important\}/.test(src), 'links built by page scripts are hidden too');
 ok(!/innerHTML/.test(src), 'panel never uses innerHTML');
 
 // 4. The commit script on a throwaway remote.

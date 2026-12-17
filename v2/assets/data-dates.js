@@ -120,7 +120,24 @@
     return b;
   }
 
+  // Admin only (2026-12-17, the user's choice): the link shows only for a
+  // session the server marked as admin (auth-login / auth-refresh `admin`).
+  // Everyone else gets no button, no footer, and the links page scripts
+  // build ([data-dates-open]) are hidden. This is a display choice, not
+  // protection: /data-dates.json holds dates only and stays public.
+  function adminSession() {
+    var s = null;
+    try { s = JSON.parse(sessionStorage.getItem('pp.session.v1') || localStorage.getItem('pp.session.v1') || 'null'); } catch (e) { s = null; }
+    return !!(s && s.admin && s.access_token);
+  }
+  function hideAll() {
+    var st = document.createElement('style');
+    st.textContent = '[data-dates-open],[data-dates-link],.pp-dates-narrow{display:none!important}';
+    document.head.appendChild(st);
+  }
+
   function mount() {
+    if (!adminSession()) { hideAll(); return; }
     var slots = document.querySelectorAll('[data-dates-link]');
     if (slots.length) {
       [].forEach.call(slots, function (s) { if (!s.firstChild) s.appendChild(button()); });
@@ -134,7 +151,7 @@
     });
   }
 
-  var api = { SOURCES: SOURCES, rows: rows, fmtDate: fmtDate, load: load, open: open };
+  var api = { SOURCES: SOURCES, rows: rows, fmtDate: fmtDate, load: load, open: open, adminSession: adminSession };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
   window.DataDates = api;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();

@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 508 changes over 80 working days, 2026-05-13 to 2026-12-17.
-- 2026-08-19 onward: from the README changelog (334 entries, written for a reader).
+- 509 changes over 80 working days, 2026-05-13 to 2026-12-17.
+- 2026-08-19 onward: from the README changelog (335 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 41 |
+| December 2026 | 42 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -20,6 +20,7 @@ Every change to the product, newest first, with the date it shipped. Generated f
 ## 2026-12-17
 
 - Slow buttons now show their own progress. While the market assistant answers, the Ask button turns into a bar ("Working", or "Writing report" for a report from the Reports tab) that rises with each finished step. In the portal, the listing accuracy check runs inside its button the same way, and the bar fills to the end before the results appear. The bar never claims to be done early: it slows near 90% until the answer lands, and a failure empties it at once.
+- "Data as of" now shows only for the admin account. Patients, providers, staff and viewers no longer see the link or its footer; the data jobs still record their dates, and the staff status page still uses them.
 - The demo banner's Reset button (admin and viewer accounts in the portal) now lines up with "Show this demo" and has the same outline, in grey.
 - In the patient app, the highlight on the Find care / Find a doctor or clinic by name tabs now slides to the tab you pick: its front edge moves first and the back edge catches up.
 - The weekly NPPES refresh and the other data imports no longer fail on one slow database moment. A batch that times out is tried again, then sent in smaller pieces; only a database that keeps refusing stops the run. This week's refresh had died on its first write to the organizations table and was rerun.
