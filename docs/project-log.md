@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 503 changes over 79 working days, 2026-05-13 to 2026-12-16.
-- 2026-08-19 onward: from the README changelog (329 entries, written for a reader).
+- 505 changes over 80 working days, 2026-05-13 to 2026-12-17.
+- 2026-08-19 onward: from the README changelog (331 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 36 |
+| December 2026 | 38 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -16,6 +16,11 @@ Every change to the product, newest first, with the date it shipped. Generated f
 | July 2026 | 37 |
 | June 2026 | 22 |
 | May 2026 | 31 |
+
+## 2026-12-17
+
+- Slow buttons now show their own progress. While the market assistant answers, the Ask button turns into a bar ("Working", or "Writing report" for a report from the Reports tab) that rises with each finished step. In the portal, the listing accuracy check runs inside its button the same way, and the bar fills to the end before the results appear. The bar never claims to be done early: it slows near 90% until the answer lands, and a failure empties it at once.
+- The admin and viewer "View as" menu now grows out of its button and shrinks back into it, instead of popping in. With reduced motion turned on it opens instantly.
 
 ## 2026-12-16
 

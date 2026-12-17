@@ -12,7 +12,7 @@
 
 Live at **https://providerpulse-v2.netlify.app**
 
-*Last updated 2026-12-16. See the [Changelog](#changelog) for what changed and when.*
+*Last updated 2026-12-17. See the [Changelog](#changelog) for what changed and when.*
 
 ## Contents
 
@@ -659,6 +659,11 @@ The appointment and briefing flows are verified by hand and in the
 browser harness, but don't yet have dedicated scripts in `scripts/`.
 
 ## Changelog
+
+### 2026-12-17
+
+- Slow buttons now show their own progress. While the market assistant answers, the Ask button turns into a bar ("Working", or "Writing report" for a report from the Reports tab) that rises with each finished step. In the portal, the listing accuracy check runs inside its button the same way, and the bar fills to the end before the results appear. The bar never claims to be done early: it slows near 90% until the answer lands, and a failure empties it at once.
+- The admin and viewer "View as" menu now grows out of its button and shrinks back into it, instead of popping in. With reduced motion turned on it opens instantly.
 
 ### 2026-12-16
 

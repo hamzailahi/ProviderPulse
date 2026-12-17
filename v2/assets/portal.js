@@ -662,16 +662,24 @@ function selfCheckCard() {
     body.appendChild(h('p', { class: 'muted small' }, 'See your listing the way a directory accuracy audit does: the federal registry, Medicare activity, your saved locations and patient reports, and what to fix.'));
     body.appendChild(h('button', { class: 'btn selfcheck-run', type: 'button', onclick: run }, 'Run the check'));
   }
+  // Button to progress (2026-12-17): while the check runs, its button is the
+  // bar; it fills to the end when the answer lands, then the results replace it.
   function run() {
     clear(body);
-    body.appendChild(h('p', { class: 'muted small' }, 'Checking NPPES, Medicare and your locations… this takes up to 20 seconds.'));
+    body.appendChild(h('p', { class: 'muted small' }, 'Checking NPPES, Medicare and your locations. This takes up to 20 seconds.'));
+    var barBtn = h('button', { class: 'btn selfcheck-run', type: 'button' }, 'Run the check');
+    body.appendChild(barBtn);
+    var bar = window.ProgressButton ? ProgressButton.start(barBtn, { label: 'Checking your listing', expectMs: 12000 }) : null;
     track('step', 'selfcheck_run');
     api('/listing-self-check', { timeout: 24000 }).then(function (d) {
+      return (bar ? bar.done(true) : Promise.resolve()).then(function () { return d; });
+    }).then(function (d) {
       clear(body);
       var first = !checkedOn(); rememberCheck(); saveCheck(d);
       if (first) { var ns = document.querySelector('.next-steps'); if (ns) ns.replaceWith(nextStepsCard()); }
       show(d, null);
     }).catch(function (e) {
+      if (bar) bar.done(false);
       clear(body);
       body.appendChild(h('p', { class: 'muted small' }, (e && e.message) || 'The check did not finish.'));
       body.appendChild(h('button', { class: 'btn', type: 'button', onclick: run }, 'Try again'));

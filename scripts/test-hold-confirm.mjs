@@ -43,5 +43,25 @@ t('only the first cards reveal', /reveal && i < REVEAL_CARDS/.test(patient));
 const find = read('assets/find.css');
 t('the reveal ends fully clear', /transparent 0, transparent 34%/.test(find) && /to \{ background-position: 0 0; \}/.test(find));
 
+// Button to progress (2026-12-17).
+const P = require('../v2/assets/progress-button.js');
+t('progress starts empty', P.fillAt(0, 10000) === 0);
+t('progress is about 81% at the expected time', Math.abs(P.fillAt(10000, 10000) - 0.9 * (1 - Math.exp(-2.3))) < 1e-9);
+t('progress never reaches the end on its own', P.fillAt(1e9, 10000) < 0.96 && P.fillAt(1e9, 10000) > 0.9);
+t('progress only grows', [0, 1, 2, 5, 10, 30].map(x => P.fillAt(x * 1000, 5000)).every((v, i, a) => i === 0 || v >= a[i - 1]));
+const dash = read('assets/dashboard-v3.js');
+t('the Ask button is the bar while an answer runs', /ProgressButton\.start\(send, \{ label: report \? 'Writing report' : 'Working'/.test(dash));
+t('each finished step raises the bar', /bar\.set\(\(hop \+ 1\) \/ \(expectHops \+ 1\)\)/.test(dash));
+t('a failed answer empties the bar', /bar\.done\(!slot\.error\)/.test(dash));
+t('the report flag is never sent', /defineProperty\(first, 'fresh_report', \{ value: true, enumerable: false \}\)/.test(dash));
+t('the accuracy check runs in its own button', /ProgressButton\.start\(barBtn, \{ label: 'Checking your listing'/.test(portal) && /bar\.done\(false\)/.test(portal));
+t('both pages load the progress helper before their script', ['index.html', 'portal.html'].every(f => { const x = read(f); return x.indexOf('progress-button.js') > 0 && x.indexOf('progress-button.js') < x.indexOf(f === 'index.html' ? 'src="assets/dashboard-v3.js' : 'src="assets/portal.js'); }));
+t('tokens.css styles the bar', /\.pb-fill \{/.test(read('assets/tokens.css')));
+// Origin-aware View as menu (2026-12-17).
+const sw = read('assets/admin-switch.js');
+t('the menu grows from the button, measured without its own scale', /btn\.offsetLeft \+ btn\.offsetWidth \/ 2 - menu\.offsetLeft/.test(sw));
+t('the menu still hides after closing', /hideTimer = setTimeout\(function \(\) \{ menu\.hidden = true; \}/.test(sw));
+t('reduced motion turns the menu animation off', /prefers-reduced-motion:reduce\)\{#pp-admin \.menu\{transition:none\}/.test(sw));
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

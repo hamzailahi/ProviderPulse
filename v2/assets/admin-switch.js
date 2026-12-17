@@ -41,6 +41,11 @@
     '#pp-admin>button:focus-visible,#pp-admin a:focus-visible{outline:3px solid #6366f1;outline-offset:2px}' +
     '#pp-admin .menu{position:absolute;left:0;bottom:48px;background:#fff;color:#0f172a;border:1px solid #d5dde8;border-radius:12px;padding:6px;min-width:200px;box-shadow:0 10px 30px rgba(15,23,42,.18)}' +
     '#pp-admin .menu[hidden]{display:none}' +
+    // Origin-aware (2026-12-17): the menu grows out of the button that opened
+    // it; transform-origin is set from the button's position on each open.
+    '#pp-admin .menu{opacity:0;transform:scale(.6);transition:opacity 140ms ease-out,transform 180ms cubic-bezier(.2,.9,.3,1.2)}' +
+    '#pp-admin .menu.open{opacity:1;transform:none}' +
+    '@media (prefers-reduced-motion:reduce){#pp-admin .menu{transition:none}}' +
     '#pp-admin .menu p{margin:4px 8px 6px;color:#64748b;font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.06em}' +
     '#pp-admin a{display:block;padding:10px;border-radius:8px;color:#0f172a;text-decoration:none}' +
     '#pp-admin a:hover{background:#f1f5f9}' +
@@ -57,10 +62,32 @@
     if (v[0] === here) a.setAttribute('aria-current', 'page');
     menu.appendChild(a);
   });
-  function close() { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); }
+  // The point the menu grows from and shrinks back into: the middle of the
+  // button, measured in the menu's own box.
+  function originFromButton() {
+    // Layout offsets, not getBoundingClientRect: they ignore the menu's own
+    // scale, so a half-open menu still measures true.
+    menu.style.transformOrigin = Math.round(btn.offsetLeft + btn.offsetWidth / 2 - menu.offsetLeft) + 'px ' +
+      Math.round(btn.offsetTop + btn.offsetHeight / 2 - menu.offsetTop) + 'px';
+  }
+  var hideTimer = 0;
+  function open() {
+    clearTimeout(hideTimer);
+    menu.hidden = false; btn.setAttribute('aria-expanded', 'true');
+    originFromButton();
+    void menu.offsetWidth;               // start from the closed state
+    menu.classList.add('open');
+  }
+  function close() {
+    if (menu.hidden) return;
+    btn.setAttribute('aria-expanded', 'false');
+    originFromButton();
+    menu.classList.remove('open');
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(function () { menu.hidden = true; }, 190);
+  }
   btn.addEventListener('click', function () {
-    var open = menu.hidden;
-    menu.hidden = !open; btn.setAttribute('aria-expanded', String(open));
+    if (btn.getAttribute('aria-expanded') === 'true') close(); else open();
   });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
   document.addEventListener('click', function (e) { if (!box.contains(e.target)) close(); });

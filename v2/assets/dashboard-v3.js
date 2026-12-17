@@ -1546,6 +1546,12 @@ if (isProviderAcct) {
   async function run(first) {
     var slot = { role: 'assistant', pending: true, steps: [], actions: [], docs: [] };
     chat.ui.push(slot); draw();
+    // Button to progress (2026-12-17): the Ask button is the bar while the
+    // answer runs. A report takes about seven steps and a minute or two; a
+    // question two or three steps. Each finished step raises the bar.
+    var report = !!(first && first.fresh_report);
+    var bar = window.ProgressButton ? ProgressButton.start(send, { label: report ? 'Writing report' : 'Working', expectMs: report ? 90000 : 25000 }) : null;
+    var expectHops = report ? 7 : 3;
     busy = true; send.disabled = true;
     var body = first, resumable = false;
     try {
@@ -1559,6 +1565,7 @@ if (isProviderAcct) {
         (d.actions || []).forEach(function (a) { slot.actions.push(a); });
         (d.deliverables || []).forEach(function (x) { addDoc(slot, x); });
         applyActions(d.actions);
+        if (bar) bar.set((hop + 1) / (expectHops + 1));
         save(); draw();
         if (d.done) { slot.text = d.reply || ''; slot.verification = d.verification || null; break; }
         body = { continue: true, messages: chat.api, npi: profile && profile.npi };
@@ -1577,7 +1584,8 @@ if (isProviderAcct) {
       };
     }
     slot.pending = false;
-    busy = false; send.disabled = false;
+    busy = false;
+    if (bar) bar.done(!slot.error); else send.disabled = false;
     save(); draw();
     input.focus();
   }
@@ -1599,7 +1607,10 @@ if (isProviderAcct) {
       chat.ui.push({ role: 'divider', text: 'New report: a fresh conversation. The messages above are not sent with it.' });
     }
     chat.ui.push({ role: 'user', text: shown || q });
-    run({ question: q, messages: chat.api, context: context(), npi: profile && profile.npi });
+    var first = { question: q, messages: chat.api, context: context(), npi: profile && profile.npi };
+    // Sets the bar's pace only: not enumerable, so JSON.stringify never sends it.
+    if (opts && opts.fresh) Object.defineProperty(first, 'fresh_report', { value: true, enumerable: false });
+    run(first);
     return true;
   }
 
