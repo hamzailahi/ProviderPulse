@@ -127,6 +127,8 @@ jobs:
         run: node scripts/test-i18n.mjs
       - name: Patient app Phase 2 (drive time, directions link, insurance note)
         run: node scripts/test-patient-phase2.mjs
+      - name: Bulk writes retry a busy database
+        run: node scripts/test-bulk-write.mjs
       - name: Transitions (hold to confirm, skeleton handoff, progress buttons, View as menu)
         run: node scripts/test-hold-confirm.mjs
       - name: Portal Phase 1 (market card, specialty searches, key fields, listings table, you vs them)

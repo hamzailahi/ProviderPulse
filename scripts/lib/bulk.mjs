@@ -111,7 +111,10 @@ export const cleanInt = v => {
  * of a row is not itself a signal -- a full refresh would then be churn, and a
  * partially-failed refresh would look like mass deletion.
  */
-export async function batchWrite(rows, { url, key, table, batch = 1000, onConflict = null, label = 'insert' }) {
+const MIN_SPLIT = 25;
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+export async function batchWrite(rows, { url, key, table, batch = 1000, onConflict = null, label = 'insert', retryWaitMs = 5000 }) {
   const headers = {
     apikey: key,
     Authorization: `Bearer ${key}`,
@@ -120,12 +123,35 @@ export async function batchWrite(rows, { url, key, table, batch = 1000, onConfli
   };
   const endpoint = `${url}/rest/v1/${table}` + (onConflict ? `?on_conflict=${onConflict}` : '');
 
-  for (let i = 0; i < rows.length; i += batch) {
-    const chunk = rows.slice(i, i + batch);
-    const res = await fetch(endpoint, { method: 'POST', headers, body: JSON.stringify(chunk) });
-    if (!res.ok) {
-      throw new Error(`${label} failed at row ${i}: HTTP ${res.status} ${(await res.text()).slice(0, 300)}`);
+  // A statement timeout (57014) or a 5xx is often a busy moment, not a bad
+  // row (2026-12-17: the weekly NPPES refresh died on its first 500-row
+  // clinics upsert). Wait and try again, then halve the chunk, down to
+  // MIN_SPLIT rows; only then fail. A 4xx is the data's fault and fails at once.
+  // An upsert can always be sent again. A plain insert is retried only on a
+  // statement timeout, which Postgres rolls back; after a gateway error it may
+  // have landed, and sending it again would write it twice.
+  const retryable = (status, text) => status >= 500 && (onConflict || /57014/.test(text));
+  async function write(chunk, at) {
+    let last = '', again = false;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (attempt) await sleep(retryWaitMs);
+      const res = await fetch(endpoint, { method: 'POST', headers, body: JSON.stringify(chunk) });
+      if (res.ok) return;
+      const text = (await res.text()).slice(0, 300);
+      last = `HTTP ${res.status} ${text}`;
+      again = retryable(res.status, text);
+      if (!again) break;
     }
+    if (again && chunk.length > MIN_SPLIT) {
+      const half = Math.ceil(chunk.length / 2);
+      await write(chunk.slice(0, half), at);
+      await write(chunk.slice(half), at + half);
+      return;
+    }
+    throw new Error(`${label} failed at row ${at}: ${last}`);
+  }
+  for (let i = 0; i < rows.length; i += batch) {
+    await write(rows.slice(i, i + batch), i);
     process.stdout.write(`\r  ${label}: ${Math.min(i + batch, rows.length).toLocaleString()} / ${rows.length.toLocaleString()}`);
   }
   if (rows.length) process.stdout.write('\n');
