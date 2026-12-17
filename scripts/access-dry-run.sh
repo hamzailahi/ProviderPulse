@@ -102,6 +102,29 @@ if [ "${TRANSIT:-0}" = 1 ]; then
   python3 scripts/access-transit.py "$WORK/zips.csv" "$WORK/osm/region.osm.pbf" "$WORK/gtfs" "$WORK/transit.csv" "$BBOX"
   TRANSIT_ARGS=(--transit "$WORK/transit.csv"); slug="$slug-transit-pilot"
 fi
+if [ "${MODE:-dry_run}" = tiers ]; then
+  # Two cut-offs and the primary-care back-test (2026-12-17): its own inputs
+  # and its own report folder; the committed state reports are not written.
+  echo "== Tiers inputs (read only)"
+  psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -q -X <<SQL
+begin transaction read only;
+set local statement_timeout = '30min';
+\\copy (select distinct on (x.zip) x.zip, x.fips, m.county, m.state from public.zip_county_crosswalk x join (select distinct on (fips) fips, county, state from public.medicare_county_enrollment order by fips, data_year desc) m on m.fips = x.fips order by x.zip, x.res_ratio desc) to '$WORK/zipfips.csv' with (format csv, header true)
+\\copy (select fips, rate from public.county_preventable_stays) to '$WORK/stays.csv' with (format csv, header true)
+\\copy (select zip, median_hh_income, age_male::text, age_female::text from public.census_acs_zcta) to '$WORK/acsctl.csv' with (format csv, header true)
+\\copy (select zip from public.medicare_hospitals where lat between $MINLAT and $MAXLAT and lon between $MINLON and $MAXLON) to '$WORK/hospitals.csv' with (format csv, header true)
+commit;
+SQL
+  TIERS_DIR=supabase/reference/access-tiers; mkdir -p "$TIERS_DIR"
+  echo "== Tiers"
+  node scripts/access-dry-run.mjs --zips "$WORK/zips.csv" --supply "$WORK/supply.csv" --bench "$WORK/bench.csv" \
+    --osrm http://127.0.0.1:5000 --osrm-foot http://127.0.0.1:5001 --nocar "$WORK/nocar.csv" --focus "$FOCUS" --label "${STATE_LABEL:-region}" \
+    --td supabase/reference/network-adequacy/time-distance.csv --aliases supabase/reference/network-adequacy/county-aliases.csv \
+    --zipfips "$WORK/zipfips.csv" --stays "$WORK/stays.csv" --acsctl "$WORK/acsctl.csv" --hospitals "$WORK/hospitals.csv" --bbox "$BBOX" \
+    --tiers-report "$TIERS_DIR/$slug-tiers.md"
+  docker rm -f osrm osrmfoot >/dev/null || true
+  exit 0
+fi
 echo "== E2SFCA"
 node scripts/access-dry-run.mjs --zips "$WORK/zips.csv" --supply "$WORK/supply.csv" --bench "$WORK/bench.csv" \
   --osrm http://127.0.0.1:5000 --osrm-foot http://127.0.0.1:5001 --nocar "$WORK/nocar.csv" --focus "$FOCUS" --label "${STATE_LABEL:-region}" --sample "${SAMPLE:-}" \

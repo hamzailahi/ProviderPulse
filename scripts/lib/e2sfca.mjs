@@ -180,3 +180,103 @@ export function spearman(xs, ys) {
   for (let i = 0; i < n; i++) { num += (a[i] - ma) * (b[i] - ma); da += (a[i] - ma) ** 2; db += (b[i] - ma) ** 2; }
   return da && db ? num / Math.sqrt(da * db) : null;
 }
+
+// ---- Two cut-offs, urban and rural (dry run, 2026-12-17, the user's go-ahead
+// after an evidence brief on observed travel). Medicare claims show rural
+// patients travel 1.5 to 2.5 times as far as urban ones (WWAMI RHRC 2021;
+// Onega et al., J Rural Health, PMC10801702, for cancer care), so a single
+// cut-off understates rural reach. [urban, rural] minutes per scored
+// specialty, and whether the pair rests on observed travel ('evidence') or is
+// a stated assumption ('assumption'). Rural means the ZIP's main county is
+// Micro, Rural or CEAC in CMS's network adequacy file. Not live.
+export const TIER_MINUTES = {
+  'Primary care / family doctor': [30, 60, 'evidence'],
+  'Pediatrics (children)': [30, 60, 'assumption'],
+  "Women's health / OB-GYN": [30, 60, 'assumption'],
+  'Mental health & counseling': [45, 90, 'evidence'],
+  'Dental': [30, 60, 'assumption'],
+  'Eye care': [30, 60, 'assumption'],
+  'Chiropractic': [30, 60, 'assumption'],
+  'Physical & occupational therapy': [30, 60, 'assumption'],
+  'Orthopedics & sports injury': [60, 90, 'evidence'],
+  'Heart / cardiology': [60, 90, 'evidence'],
+  'Skin / dermatology': [60, 90, 'assumption'],
+  'Allergy & immunology': [60, 90, 'assumption'],
+  'Lung, breathing & sleep': [60, 90, 'assumption'],
+  'Digestive / gastroenterology': [60, 90, 'assumption'],
+  'Kidney / nephrology': [60, 90, 'assumption'],
+  'Diabetes & hormones': [60, 90, 'assumption'],
+  'Cancer care / oncology': [90, 180, 'evidence'],
+  'Arthritis / rheumatology': [60, 90, 'evidence'],
+  'Brain & nerves / neurology': [60, 90, 'evidence'],
+  'Ear, nose & throat': [60, 90, 'assumption'],
+  'Urology': [60, 90, 'assumption'],
+  'Foot & ankle / podiatry': [60, 90, 'assumption'],
+  'Pain management': [60, 90, 'assumption'],
+  'Plastic & reconstructive surgery': [90, 120, 'assumption'],
+  'Speech & language therapy': [30, 60, 'assumption'],
+  'Nutrition & dietitian': [30, 60, 'assumption'],
+  'Acupuncture, massage & naturopathy': [30, 60, 'assumption'],
+  'Urgent care & emergency': [30, 60, 'assumption'],
+  'Imaging & lab': [30, 60, 'assumption'],
+  'Pharmacy': [30, 60, 'assumption'],
+  'Nursing & assisted living': [60, 90, 'assumption'],
+  'Medical equipment & supplies': [60, 90, 'assumption'],
+  'Hearing & audiology': [30, 60, 'assumption'],
+  'Behavior therapy (ABA)': [30, 60, 'assumption'],
+  'Care coordination & community health': [30, 60, 'assumption'],
+  'General surgery': [60, 90, 'assumption'],
+  'Infectious disease': [90, 120, 'assumption'],
+  'Genetics & genetic counseling': [90, 120, 'assumption']
+};
+// The clinician travels to the patient: a catchment around the agency's
+// office is the wrong measure, so these keep today's single cut-off until a
+// service-area method replaces it.
+export const SERVICE_AREA = new Set(['Home health & in-home care', 'Hospice & palliative care']);
+export const RURAL_DESIGNATIONS = new Set(['Micro', 'Rural', 'CEAC']);
+export function tierFor(label) {
+  if (SERVICE_AREA.has(label)) { const d = catchmentFor(label); return [d, d, 'service_area']; }
+  return TIER_MINUTES[label] || [DEFAULT_MINUTES, 90, 'assumption'];
+}
+
+/**
+ * Multi-mode E2SFCA over typed arrays, with a catchment edge per population
+ * point (a variable-catchment E2SFCA keyed to where people live): a ZIP's
+ * adults count toward a practice only within their own edge, and its access
+ * sums practices within that same edge. With every edge equal it matches
+ * e2sfcaMulti exactly (tested).
+ *
+ * n: number of ZIPs; adults, supply, d0: Float64Array(n) by ZIP index;
+ * modes: [{ T: Float32Array(n*n) minutes (NaN unroutable), share: Float64Array(n) }]
+ * Returns Float64Array(n) access per adult, NaN when unknown (no mode reaches
+ * any supply ZIP).
+ */
+export function e2sfcaVar(n, adults, supply, d0, modes) {
+  const sup = [];
+  for (let j = 0; j < n; j++) if (supply[j] > 0) sup.push(j);
+  const R = new Float64Array(n).fill(NaN);
+  for (const j of sup) {
+    let dem = 0;
+    for (const m of modes) for (let k = 0; k < n; k++) {
+      const a = adults[k] * m.share[k]; if (!(a > 0)) continue;
+      const t = m.T[k * n + j]; if (!(t >= 0)) continue;
+      dem += a * gaussian(t, d0[k]);
+    }
+    if (dem > 0) R[j] = supply[j] / dem;
+  }
+  const out = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    let total = 0, any = false;
+    for (const m of modes) {
+      let a = 0, reach = false;
+      for (const j of sup) {
+        const t = m.T[i * n + j]; if (!(t >= 0)) continue;
+        reach = true;
+        if (R[j] === R[j]) a += R[j] * gaussian(t, d0[i]);
+      }
+      if (reach) { any = true; total += m.share[i] * a; }
+    }
+    out[i] = any || !sup.length ? total : NaN;
+  }
+  return out;
+}

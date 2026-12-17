@@ -202,6 +202,15 @@ for (const [zip, code, n] of csv(arg('supply'))) {
 const bench = new Map(readFileSync(arg('bench'), 'utf8').trim().split('\n').slice(1)
   .map(l => { const i = l.lastIndexOf(','); return [l.slice(0, i).replace(/^"|"$/g, '').replace(/""/g, '"'), +l.slice(i + 1)]; }));
 
+// ---- tiers mode (2026-12-17): the two-cut-off dry run and the primary-care
+// back-test write their own report (scripts/access-tiers.mjs) and stop here,
+// so none of the committed state reports or load files are written.
+if (arg('tiers-report')) {
+  const { runTiers } = await import('./access-tiers.mjs');
+  runTiers({ zips, focus, idx, T, W, noCar, byCode, bench, unreliable, arg, label: arg('label'), bbox: arg('bbox').split(',').map(Number) });
+  process.exit(0);
+}
+
 // ---- per specialty: both measures for every focus ZIP
 const rows = [], summary = [], load = [];
 const fmt = v => (v == null ? '' : (v * 1000).toFixed(3));

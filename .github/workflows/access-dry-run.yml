@@ -12,9 +12,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: dry_run writes nothing; apply stores the state's drive-time access in access_e2sfca (049) and drive minutes (062); pairs stores only the drive minutes and commits no report
+        description: dry_run writes nothing; apply stores the state's drive-time access in access_e2sfca (049) and drive minutes (062); pairs stores only the drive minutes and commits no report; tiers compares an urban and a rural cut-off and back-tests primary care, report in supabase/reference/access-tiers (use a box about 120 miles past the state)
         type: choice
-        options: [dry_run, apply, pairs]
+        options: [dry_run, apply, pairs, tiers]
         default: dry_run
       state_code:
         description: Two-letter state code for apply
@@ -45,7 +45,7 @@ permissions:
 jobs:
   dry_run:
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v5
         with:
@@ -116,7 +116,7 @@ jobs:
       - name: Commit the report
         if: always() && inputs.mode != 'pairs'
         run: |
-          git add supabase/reference/access-e2sfca 2>/dev/null || true
+          git add supabase/reference/access-e2sfca supabase/reference/access-tiers 2>/dev/null || true
           if git diff --cached --quiet; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
