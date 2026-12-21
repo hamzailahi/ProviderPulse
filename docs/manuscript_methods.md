@@ -80,7 +80,7 @@ Two further rules shape the times:
   share is stored as `census_acs_zcta.signals.no_vehicle {n, of}` and read as
   n / of (`scripts/access-dry-run.sh:L40`).
 - **ACS release:** the 2024 ACS 5-year ZCTA release, per the project notes
-  (`CLAUDE.md:L1248`). The import picks the newest release at run time
+  (`.claude/rules/database.md`, `census_acs_zcta`). The import picks the newest release at run time
   (`scripts/import-census-acs.mjs:L176`).
 - **How the share is applied:** a household share is applied to adults, since
   no ZCTA table gives vehicles per adult (`scripts/access-dry-run.mjs:L359`,

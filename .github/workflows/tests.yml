@@ -219,3 +219,6 @@ jobs:
 
       - name: Market concentration (HHI)
         run: node scripts/test-hhi.mjs
+
+      - name: Claude instruction files
+        run: node scripts/test-claude-docs.mjs

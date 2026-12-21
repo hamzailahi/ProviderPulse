@@ -1,0 +1,246 @@
+---
+paths:
+  - "v2/{app,portal,index}.html"
+  - "v2/assets/{patient,portal,directory,area-zips}.js"
+  - "v2/assets/dashboard*"
+  - "v2/netlify/functions/{patient-match,providers-public,provider-locations}.js"
+---
+
+## Maps
+
+Leaflet everywhere, tiles from **MapTiler** (`streets-v2` on the patient app
+and portal, a light dataviz style on the dashboard). The MapTiler key is public
+by design and domain-restricted in the MapTiler console. History: CARTO, then
+Esri Canvas, then MapTiler (2026-09-16). A Google 3D view was tried and
+reverted the same day (2026-09-17).
+
+Leaflet panes carry their own z-index. Any overlay that must sit above a map
+needs the map container isolated (`z-index:0; isolation:isolate`), and sheets
+must be opaque.
+
+A map fitted while hidden has zero size. When a hidden map becomes visible,
+call `invalidateSize()` and refit.
+
+### Patient map (`patient.js`)
+
+Search-first: what (a care-type door, a specialty or plain-language
+condition), where (a ZIP, a street address or the browser's location; 2026-10-25), how far (**5, 10, 25 or 50 miles**, default 10) and
+insurance. A specialty's listings are found by NUCC code (see NUCC codes
+phase 3), a door's by `TaxonomyMap.codesForCare` (2026-10-25). Typed words
+reach a door before any specialty (`DOOR_HINTS` in `patient.js`: "pharmacy"
+is the Pharmacies door, "pharmacist" stays the Pharmacy specialty); the
+Doctors & clinics door (505 codes) opens the specialty list instead of
+searching. A procedure (`ProcedureFinder.match`, checked before doors) runs
+`runProcedureSearch`: ZCTAs whose `cdc_places` centre is inside the radius,
+`cms_procedures_full` for those ZIPs (10 per request, four at a time) and the
+procedure's codes, `summarize` per NPI, then each NPI placed at its
+`provider_individuals` / `clinics` listing (else its ZIP's centre); "Most
+procedures" order, no address folding, a note on what Medicare leaves out
+and "See all <specialty>"; a failed request is partial, never short.
+`fuzzySpecialty` (2026-10-25) is the last resort: a typed word of 7+
+letters (not generic, same first letter) within two edits of a specialty
+word or its person form ("dermotologist" to dermatology), with no tie.
+`CONDITION_PATHS` / `relatedFor` (2026-10-25): a typed condition
+("diabetes") also gets a row of related searches under the count
+(specialties `s`, doors `d`, procedures `p`; each checked to exist by the
+query test), kept while the patient taps through them (`keepRelated`).
+`runProviderSearch` empties `s.all` before loading, because a procedure list
+and a specialty list sort on different fields.
+`LOWCOST_HINT` words ("free clinic", "no insurance") search
+primary care with the Low-cost filter on. `DOOR_NAMES` must equal
+`TaxonomyMap.careTypes` (tested). **Where** (2026-10-25, the user's choices): the Near box (`#nearIn`) takes a ZIP, an address (MapTiler geocoding from the browser with the public key, suggestions in `#nearList`) or the location button (`navigator.geolocation`, reverse geocoded for its ZIP). The point is `s.origin`, kept in memory for this visit only; distances are straight-line miles from it and the sheet says so. Only its ZIP ever reaches a function (demand logging, payers); an origin with no ZIP logs nothing. An address that geocodes to nothing says so and never falls back to a guess. Typed text that was not picked from the suggestions must fit the match (`fitsQuery`, 2026-10-25): a typed house number must be in it, a typed ZIP must agree, and at least half the distinctive words (not street types, directions or states) must appear; the live audit typed "zzzz nowhere street" and the geocoder's first match moved the search to Caddo, Oklahoma. Otherwise the patient is asked to pick from the list. Default order is **Best match**
+(`tierOf`): organizations, physicians and the specialty's lead NUCC grouping
+(most of its clinician codes) first, NPs and PAs next, the rest after, and
+codes with an `eligibility` rule last; distance within each tier. Listings
+at one street address (suite dropped, same ZIP; `addrKey`, never
+coordinates, which ZIP-centroid geocodes share) fold into the first card
+(`here`, "+N more at this address"); the header still counts listings
+(`visibleResults().listings`). Results come
+straight from the directory tables through the publishable key, so search
+never waits on the AI and still works if functions are down. Claimed listings
+are overlaid from `providers-public`; the accepting / insurance / telehealth / verified chips read only claimed listings, so they appear only when a search found some, each with its count, and a count from a failed or capped search reads "At least N" (2026-10-24). The results on screen get numbered pins matching their cards (teal = a place, indigo = a clinician, by the code's NUCC section via `kindOf`), the rest small dots, with a map key (2026-10-24); before, one circle marker per listed result
+(results are paged, so density stays bounded). The AI navigator is an optional
+helper that only fills in the search. **Drive time** (2026-12-15, UX plan 2.1):
+after painting the cards, `loadDrive` asks `zip_drive_minutes` for the origin
+ZIP (`s.zip`) to the shown listings' ZIPs (`zip5`, 100 per request); a card's
+distance reads "3.2 mi · 12 min" and the sheet "about 12 min drive (ZIP to ZIP
+estimate)" (`driveFor`). No row (farther, same ZIP, not run yet) shows miles
+only; a failed read caches nothing and is not retried this visit. **Directions** (2026-12-15, UX plan 2.2): the
+detail sheet links to the phone's own maps app (`directionsHref`: Apple Maps on
+iPhone and iPad, else Google Maps), sending the listing's street address, or its
+pin when it has none; the patient's own location never goes in the link, and
+there is no in-app routing. **Skeleton handoff** (2026-12-16): the loading branch of `paintFind` sets `s._reveal`; the first results paint spends it and gives the first `REVEAL_CARDS` (6) cards `.reveal` with a staggered `--i`, whose `::after` cover in the skeleton's colour is swept off left to right (find.css `pp-handoff`). Drive-time and filter repaints never replay it. **Tab pill glide** (2026-12-17): the Find care / Find by name highlight is a `.mode-pill` behind the tabs; `setMode` keeps the old tab's box in `pillFrom` (the view is rebuilt on a switch) and `placePill` slides the pill from it, leading edge in 200ms and trailing edge in 340ms after 50ms; resize and web-font load repin it without a glide. **Insurance honesty** (2026-12-15, UX plan 2.3): with a
+plan picked, an `.ins-note` under the filters says "Takes X" covers only
+practices that told us their plans (with the count here) and to call to
+confirm; a claimed listing without the plan reads "X not listed, call to
+confirm".
+
+### Dashboard (`index.html` + `dashboard-v3.js`)
+
+**One dashboard** (the My market / Explore switch and `pp.dash.mode` were
+merged away 2026-10-20, the user's choice). A provider's dashboard opens on
+their ZIP and specialty via `#zip=…&tax=…` (unless a deep link is already in
+the hash), any ZIP, city or state can be searched from it, "Where you stand"
+reads their specialty against whatever area is scored, and a top-bar **My
+market** button (`#home-switch`, shown once the profile names a ZIP) goes
+back home. An account with no provider profile (staff demos, or a failed
+profile call) gets the search welcome and no personal parts; "Loading your
+market" shows only while `homePending`. The Insights headline is the map's
+specialty filter first, then the provider's own. A wrapper around
+`processData` re-applies the specialty filter after every new search, so the
+picker never names one specialty over a map showing all of them (neighbor
+rings bypass `processData` and keep their selection). The assistant's
+context says `mode: 'mine'` only while the scored ZIP is the provider's own.
+Filters collapse off the map; a specialty select
+drives `applyNavigatorTaxonomyFilter`. **Insights** is the first tab. Its
+**Procedures and reimbursement** card (`procCard` in `dashboard-v3.js`,
+2026-10-20; the portal's Market tab opens here) reads the Procedures tab's
+per-area loads through `procLoad` (no extra request once that tab has
+loaded; skipped above 100 ZIPs unless already loaded) and shows what the
+headline specialty billed traditional Medicare: clinicians are the map's
+listings whose own NUCC code is in the specialty, matched to Medicare rows
+by **NPI** (the Medicare loader keeps `flat` rows with NPI for this), then
+services, codes, Medicare paid (average paid x services) and the top five
+codes. Medicaid rows carry only the CMS specialty name, so a name counts only
+when every visible code carrying it belongs to the specialty
+(`medicaidNamesFor`; "Nurse Practitioner" spans several and never counts);
+`taxonomy-map.js` carries each code's first CMS name (`cmsSpecialty`) for
+this. A failed load shows "did not load" with Try again, never "nobody
+billed". The
+dashboard loads **every** adjacent ZIP on demand for market sizing; the patient
+side deliberately does not. Keep those separate.
+
+**Neighboring ZIPs** (`loadNeighboringZips` / `addNeighborRing` in
+`index.html`): "neighbor" means **shares a border**, tested by
+`touchingZips()` (a vertex of one ZCTA within ~80 m of an edge of the other,
+both directions, grid-indexed). Never go back to bounding-box intersection: an
+L-shaped or large ZIP's box covers ZIPs that don't touch it. Each click adds
+one ring around the whole loaded area; one run at a time. Loading neighbors
+must **not** reset `selectedTaxonomies`; after a city or multi-ZIP search with no ZIP selected, a ring grows from every searched ZIP (`ringBaseZips`, at most `RING_BASE_MAX` 150; 2026-11-04, before which the button did nothing there), and a new search clears the rings (`ringsAfterSearch` in `dashboard-v3.js`): an unfiltered map stays unfiltered,
+a filtered one keeps its selection, and a first-seen taxonomy joins only if it
+matches the active specialty (`activeSpecialtyTerms()`). Rebuild the checkbox
+list after new taxonomies arrive.
+
+**Stray ZIPs (2026-10-21, the user's choice).** A city search (single or
+multi-city, never a ZIP or state search) finds stray ZIPs before
+demographics load (`dropStrayZips` in `index.html`, rule in
+`assets/area-zips.js`), because every map ZIP feeds Demographics, Health,
+Procedures and the assistant's area: "Fort Worth, TX" pulled in 78705
+(Austin), 26109 (West Virginia) and 76401 (Stephenville), and 78705 came
+third in a Fort Worth code list. **Most were mistyped ZIPs on listings whose
+pins are in Fort Worth** (26109 for 76109), which the first version, judging
+by listing position only, missed live. So each ZIP's official centre
+(`cdc_places` DENTAL, batched 100, 6s; a failed lookup falls back to listing
+positions) decides: a stray ZIP goes into `strayAreaZips` and is kept out of
+the demographics fetch, `zipDemographics`, `zipsWithClinics` and the
+PLACES/procedures ZIP list, while its in-town pins stay on the map; only
+listings whose own pins are far away (`pinsFar`) leave the map. Every
+search resets the set. The map's notice names the ZIPs and both counts. A ZIP with no
+official centre is **kept** (the user's choice, 2026-10-22): such ZIPs are
+often real PO-box ZIPs (76199 in Fort Worth), so dropping them would lose
+real listings; mistyped ones with no centre (26109, 75179, 76100 in the Fort
+Worth search) stay too. Do not drop unknown ZIPs.
+
+`dashboard-v3.js` overrides `window.renderVerdict`. For a city or county
+search there is no single ZIP, so it anchors the score on the most populous
+loaded ZIP that holds at least 1% of the loaded listings (a city-name search
+picks up stray rows elsewhere: "Memphis" once anchored on 37066, Gallatin)
+and says so.
+
+### Dashboard tabs
+
+- **The demographics tab leads with counts** (the user's choice, 2026-10-20): every box shows a number (`fmtCount`: full digits, then 1.2M) with its share in a small `.kpi-sub` line, and the charts plot people or households with the share in the tooltip (`countTip`). Do not turn a box back into a bare percentage. Since 2026-11-03 the tab is the user's "Market" canvas design (`paintAcs` in `index.html`, `.dm-*` in `dashboard-v3.css`), plain DOM from `census_acs_zcta`: summary tiles (counts, share underneath), age pyramid, coverage signals (only when every ZIP has them), 16 income bands (one ZIP: the Census median; an area: the median household of the summed bands, estimated inside its band, never an average of ZIP medians), and a sortable By ZIP table whose rows click like the map's ZIP outline (`dmSelectZip`; the area list, `acsAreaView`, stays while one ZIP is selected). Rows are cached per ZIP (`acsRowCache`, never a failed request), and a failed lookup shows "did not load" with Try again. Median age per ZIP is estimated from the 5-year bands and says so. The old four boxes (`#legacy-kpis`) show only when there is no Census row; the demographics_raw insurance charts stay below. **Health tab (2026-11-03, same canvas):** `healthTab` in `dashboard-v3.js` (`window.ppHealth`, called from `fetchPLACESData` and `fetchCMSCountyData` in `index.html`) reads our own `cdc_places` for the same ZIPs (10 per request, offset pages, four in flight; the newest year per ZIP and measure; rates weighted by `pop_18plus`), the US median ZIP from `market_benchmarks` kind `measure` (only model measures have one; others say "no US figure"), the specialty's `MarketModel.PROFILES` measures first (`market-model.js` is now loaded on the dashboard) and then `CHRONIC`. The county card lists counties holding 1%+ of the map's adults by HUD `res_ratio`, reads `cms_county_utilization` (newest year) and `medicare_county_enrollment`, and sets `window.cmsDataCache`; the old Medicare card is hidden and the CDC API list stays under a details fold. No US figure for the county numbers: we hold none. **Procedures tab (2026-11-03):** only the header changed (`.pr-head`: `#proc-sub` ZIP count and `#proc-meta` source note from `PROC_META` via `procMeta()`, the `.proc-src` buttons kept for `setProcSource` and the audit, `.pr-chip` examples); the result HTML is the same strings, lifted to readable sizes by `#proceduresContent [style*="font-size:.."]` rules in `dashboard-v3.css`, in one teal (the old per-specialty palette, `getSpecColor`, was deleted 2026-11-25). **Reports tab (2026-11-03):** same `reports()` brief, new form: radio-card types (`input[name=rp-type]`), `#rp-focus` (2,000 with counter), `#rp-codes` parsed by `CodeList.parse` and appended to the focus text as "Procedure codes to include: ..." (so the brief's code-list instruction covers it), `.rp-area` strip; the three kinds are still the assistant's `create_deliverable` kinds. **Insights (2026-11-03):** `paintModel`'s verdict is `.ins-v` (archetype badge `.ins-arch`, `.ins-bigscore` with `.ins-sbar`, confidence `.ins-sig` bars, reasons numbered in `.ins-reasons2` with a screen-reader "raises / lowers"); `facBar` stacks the facility verdict counts; `drawProc` lists top codes as `.ins-ptable`. No figure was added: the design's travel, patient-share and vs-2023 numbers are not in our data and were left out (the user's choice, "use what we have"). **Ask AI (2026-11-04):** restyled only (`.as-*` overrides at the end of `dashboard-v3.css`, "Ask" button, no glyphs). **Shade ZIPs by (2026-11-04):** `zipShade` in `dashboard-v3.js` adds a picker to the top of the map key; `window.ppZipShade(zip)` is read by the ZIP layer's `style` in `index.html`, so `resetStyle` keeps the shading. Since 2026-11-24 it shades every ZIP outline in the map's view (up to 800, repainted on pan and zoom; unsearched ZIPs get a thin grey outline when shaded), not only the searched ZIPs: the live audit showed a Collierville search shading 3 of 631 outlines, which the user read as broken; density stays limited to the ZIPs whose listings are loaded (searched ZIPs and neighbor rings; rings were missed until 2026-11-24 and are repainted after they load), and a band never starts and ends on the lowest value. Median household income uses fixed dollar bands (under $50k, 50 to 75, 75 to 100, 100 to 150, 150 to 200, 200 to 250, $250k+; seven colours, ZIP counts per band) and a new mode, households earning $200k or more (the Census's top band, `income_bands[15]` over all 16; under 5% to 40%+), both the user's choice 2026-11-24, so colours mean the same in every city; the other modes keep five equal-count bands. Figures from `acsRowCache` (fetched for missing map ZIPs, failures uncached) or, for density, `currentlyVisiblePractices` per ZIP over `pop_total` (200+ residents). Five quantile bands; equal values say so instead of shading. Per-ZIP opportunity is deliberately absent (a market-score call per ZIP).
+
+### Deep links into `index.html`
+
+The handler runs on whichever of `DOMContentLoaded`/`load` fires first,
+guarded to run once, and re-runs on `hashchange`. **Do not bind it to `load`
+alone**; a slow CDN script delayed it for seconds and a bfcache restore skipped
+it. Hash forms:
+
+- `#goto=<address>`: geocode and drop a pin
+- `#pin=<lat>,<lng>,<name>`: exact coordinates
+- `#zip=<zip>&tax=<terms>&rec=<npis>&pins=<lat,lng,npi,name|…>`: navigator form
+- `#zip=<zip>&tax=<terms>`: specialty browse (also a provider's home autoload)
+- `#q=<search>&spec=<label>`: the dashboard's own remembered search
+  (2026-10-20). `rememberArea()` in `dashboard-v3.js` writes it after every
+  search (from the `processData` wrapper) and on a specialty change, with
+  `pushState` for a new area and `replaceState` for the same one, so neither
+  fires `hashchange`; Back does, and re-runs the search. After a search, a
+  `#zip=` link for that same ZIP is left in place (it carries `rec=`, `pins=`
+  and a provider's home `tax=`). The handler sets the picker, then calls
+  `omniSearch`. A provider's profile sets the picker to their specialty only
+  when it opens home, never over a reopened link. Neighbor rings are not
+  remembered (they bypass `processData`), so a reload reopens the searched
+  area without them
+
+The area form waits for the async loads (polls `groupedData`, ~21s budget),
+narrows `selectedTaxonomies`, and plots every matching clinic. `rec=` NPIs get
+an amber ring and a ★. `pins=` carries recommended providers' coordinates
+because **they come from NPPES and may have no `clinics` row**.
+`drawRecommendedPins()` is called inside `renderMap()` because `renderMap`
+clears markers on every filter change.
+
+**Empty result:** if nothing matches, hide unrelated clinics via a NUL-prefixed `no-match`
+sentinel (written `'\u0000no-match'` in source, never a raw NUL byte) in `selectedTaxonomies` (an *empty* set means "no filter") and say so
+in `dbStatus`. Never render a blank map, and never silently show everything.
+
+## Claimed listings
+
+`clinics` is bulk NPPES data and can never say whether a practice takes new
+patients or which payers it accepts. Registered providers supply that. Their
+data is joined **by NPI at render time as an overlay; `clinics` is never
+mutated.**
+
+Marker rings, in priority order: amber 20px = recommended by the navigator;
+teal **solid** 17px = claimed at its NPPES-verified address; teal **hollow**
+15px = claimed at a **self-reported** address; none = plain NPPES listing.
+
+### Practice locations (`provider_locations`, migrations 006/007)
+
+One account, many sites, self-only RLS, one primary enforced by a partial
+unique index. **`verified` is never writable by providers.** NPPES issues an
+NPI per location, so only the address tied to the registered NPI is verified.
+Migration 006's backfill got this wrong and 007 re-derives the flag from
+`clinics`. Coordinates are stored at save; a failed geocode saves as
+`geocoded:false` and **a location with no coordinates is never drawn**. Both
+maps scope these pins to what's on screen; an unscoped loop scatters pins
+nationwide.
+
+"Claim this listing" links in dashboard popups go to
+`register-provider.html#npi=<npi>`; that page rewrites its `/join` links to
+`/join?role=provider&npi=<npi>`, and `auth.html` opens the provider form with
+the NPI filled in (2026-10-24). Registration still verifies it against NPPES.
+
+The navigator may say a provider takes the patient's insurance only when the
+provider confirmed it. **Never let the model imply unknown means accepted.**
+
+### A claimed listing must practise what was searched
+
+Claimed listings used to be injected into the navigator's candidates with no
+specialty check, so the one registered Family Medicine practice was
+recommended for everything. The model reasoned correctly over a list we had
+corrupted. **When an AI answer looks wrong, check what was put in front of it
+before touching the prompt.** `practisesAny` now gates the injection, and an
+unknown specialty is never a match. Covered by
+`scripts/test-claimed-relevance.mjs`.
+
+## Individual physicians and secondary locations on the map
+
+Both maps read `clinics`, `provider_individuals` and
+`clinic_secondary_locations`, tagging rows `_src: 'clinic' | 'individual' |
+'secondary'`.
+
+- **Secondary rows never wear the verified ring** (they're aliased to the
+  parent NPI).
+- **Affiliation is a live same-coordinate guess** in the dashboard popup ("May
+  practice at …") and the patient detail sheet's "Also at this address"
+  (every listing within about 30 m, any specialty, worded as possibly separate
+  practices; 2026-10-24), because `affiliated_clinic_npi` is NULL in
+  production. A hint, never a fact.
+
+Density fixes on the dashboard (2026-08-12): popups scroll via CSS
+(`.leaflet-popup-content { max-height: 360px; overflow-y: auto; }`), because
+Leaflet's `maxHeight` is measured once before async enrichment lands;
+clustering stays on at every zoom with spiderfy; a Provider Source filter hides
+noisy layers.
