@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 511 changes over 80 working days, 2026-05-13 to 2026-12-17.
-- 2026-08-19 onward: from the README changelog (337 entries, written for a reader).
+- 513 changes over 81 working days, 2026-05-13 to 2026-12-21.
+- 2026-08-19 onward: from the README changelog (339 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 44 |
+| December 2026 | 46 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -16,6 +16,11 @@ Every change to the product, newest first, with the date it shipped. Generated f
 | July 2026 | 37 |
 | June 2026 | 22 |
 | May 2026 | 31 |
+
+## 2026-12-21
+
+- Drive-time access now uses a longer cut-off in rural counties for the six specialties where studies of real patient travel back it: primary care (30 minutes in cities, 60 in rural counties), mental health (45 and 90), and orthopedics, cardiology, rheumatology and neurology (60 and 90). Rural means the ZIP's main county is Micro, Rural or CEAC in CMS's network adequacy file. Every other specialty, oncology included, keeps its single cut-off. Insights says when a figure uses the longer rural cut-off and that it is based on observed travel, not outcome-tested. States switch over one at a time through a new `tiered_apply` mode of the drive-time job; until a state is rerun, its figures use one cut-off. The reports behind the CMS figures are not touched.
+- The urban and rural cut-off dry run was repeated in Montana (every ZIP rural) and New Jersey (none rural). In both, the change behaved as designed, and county preventable hospital stays again could not tell the cut-offs apart.
 
 ## 2026-12-17
 

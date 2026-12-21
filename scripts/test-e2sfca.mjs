@@ -127,6 +127,30 @@ check('spearman: identical order is 1, reversed is -1', near(spearman([1, 2, 3, 
   check('only the tiers folder is named in the report, never the committed state reports', !/access-e2sfca\/[a-z-]+-dry-run\.md/.test(md));
   const pcRow = res.A.find(a => a.lab === 'Primary care / family doctor');
   check('primary care rows report rural and urban change separately', pcRow.ruralN === 20 && pcRow.urbanN === 20);
+
+  // tiered_apply: the live rows, six specialties on two cut-offs, the rest on one.
+  const { tieredLoad } = await import('./access-tiers.mjs');
+  const { ADOPTED_TIERS, liveEdges } = await import('./lib/e2sfca.mjs');
+  const dc = TaxonomyMapCodes('Dental');
+  byCode.set(dc, new Map([['37005', 4], ['37020', 3]]));
+  bench.set('Dental', 0.6);
+  files['tiered-load'] = join(dir, 'load.csv'); files['tiered-report'] = join(dir, 'applied.md');
+  tieredLoad({ zips, focus: zips, idx, T, W, noCar: new Map(zips.map((z, i) => [z.zip, (i % 4) / 10])), byCode, bench, arg, label: 'Testland' });
+  const rowsL = readFileSync(files['tiered-load'], 'utf8').trim().split('\n').slice(1).map(l => { const m = l.match(/^(\d{5}),"(.*)",([\d.]+),(\d+)$/); return m && { zip: m[1], lab: m[2], per: +m[3], edge: +m[4] }; });
+  check('every load row parses', rowsL.every(Boolean));
+  const pcRows = rowsL.filter(r => r.lab === 'Primary care / family doctor');
+  check('primary care stores 30 minutes in urban ZIPs and 60 in rural ones', pcRows.length === 40 && pcRows.every(r => r.edge === (+r.zip % 2 ? 60 : 30)));
+  const dRows = rowsL.filter(r => r.lab === 'Dental');
+  check('a specialty outside the six keeps its single cut-off everywhere', dRows.length === 40 && dRows.every(r => r.edge === catchmentFor('Dental')));
+  const ns = Float64Array.from(zips, (z, i) => (i % 4) / 10), cs2 = Float64Array.from(ns, v => 1 - v);
+  const dSup = new Float64Array(N); dSup[5] = 4; dSup[20] = 3;
+  const dSingle = e2sfcaVar(N, Float64Array.from(zips, z => z.adults), dSup, new Float64Array(N).fill(catchmentFor('Dental')), [{ T, share: cs2 }, { T: W, share: ns }]);
+  check('the single-cut-off rows equal today\'s method', dRows.every(r => Math.abs(r.per - dSingle[idx.get(r.zip)] * 1000) < 1e-3));
+  const ap = readFileSync(files['tiered-report'], 'utf8');
+  check('the applied report names the six and never the committed state reports', /observed travel, not outcome-tested/.test(ap) && !/access-e2sfca\/[a-z-]+-dry-run\.md/.test(ap));
+  check('six adopted specialties, oncology not among them', ADOPTED_TIERS.size === 6 && !ADOPTED_TIERS.has('Cancer care / oncology') && [...ADOPTED_TIERS].every(l => TIER_MINUTES[l][2] === 'evidence'));
+  const MM = createRequire(import.meta.url)('../v2/assets/market-model.js');
+  check('the model\'s TRAVEL_TIERS mirror the adopted cut-offs', Object.keys(MM.TRAVEL_TIERS).length === 6 && [...ADOPTED_TIERS].every(l => JSON.stringify(MM.TRAVEL_TIERS[l]) === JSON.stringify(liveEdges(l))));
 }
 function TaxonomyMapCodes(label) { return createRequire(import.meta.url)('../v2/assets/taxonomy-map.js').codesFor(label)[0]; }
 console.log(`\n${pass} passed, ${fail} failed`);

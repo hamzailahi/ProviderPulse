@@ -102,7 +102,7 @@ if [ "${TRANSIT:-0}" = 1 ]; then
   python3 scripts/access-transit.py "$WORK/zips.csv" "$WORK/osm/region.osm.pbf" "$WORK/gtfs" "$WORK/transit.csv" "$BBOX"
   TRANSIT_ARGS=(--transit "$WORK/transit.csv"); slug="$slug-transit-pilot"
 fi
-if [ "${MODE:-dry_run}" = tiers ]; then
+if [ "${MODE:-dry_run}" = tiers ] || [ "${MODE:-dry_run}" = tiered_apply ]; then
   # Two cut-offs and the primary-care back-test (2026-12-17): its own inputs
   # and its own report folder; the committed state reports are not written.
   echo "== Tiers inputs (read only)"
@@ -116,13 +116,41 @@ set local statement_timeout = '30min';
 commit;
 SQL
   TIERS_DIR=supabase/reference/access-tiers; mkdir -p "$TIERS_DIR"
+  if [ "${MODE}" = tiered_apply ]; then
+    [[ "${STATE_CODE:-}" =~ ^[A-Z]{2}$ ]] || { echo "::error::tiered_apply needs state_code (two letters)"; exit 1; }
+    TIER_OUT=(--tiered-load "$WORK/load.csv" --tiered-report "$TIERS_DIR/$slug-applied.md")
+  else
+    TIER_OUT=(--tiers-report "$TIERS_DIR/$slug-tiers.md")
+  fi
   echo "== Tiers"
   node scripts/access-dry-run.mjs --zips "$WORK/zips.csv" --supply "$WORK/supply.csv" --bench "$WORK/bench.csv" \
     --osrm http://127.0.0.1:5000 --osrm-foot http://127.0.0.1:5001 --nocar "$WORK/nocar.csv" --focus "$FOCUS" --label "${STATE_LABEL:-region}" \
     --td supabase/reference/network-adequacy/time-distance.csv --aliases supabase/reference/network-adequacy/county-aliases.csv \
     --zipfips "$WORK/zipfips.csv" --stays "$WORK/stays.csv" --acsctl "$WORK/acsctl.csv" --hospitals "$WORK/hospitals.csv" --bbox "$BBOX" \
-    --tiers-report "$TIERS_DIR/$slug-tiers.md"
+    "${TIER_OUT[@]}"
   docker rm -f osrm osrmfoot >/dev/null || true
+  # tiered_apply (2026-12-21, the user's go-ahead): the state's rows in
+  # access_e2sfca replaced in one transaction, as apply does, with urban and
+  # rural cut-offs for the six travel-backed specialties. Its report goes to
+  # access-tiers/, never to access-e2sfca/ (the CMS figure sheet hashes those),
+  # and zip_drive_minutes is left alone.
+  if [ "${MODE}" = tiered_apply ]; then
+    n=$(($(wc -l < "$WORK/load.csv") - 1))
+    [ "$n" -ge "${MIN_ROWS:-400}" ] || { echo "::error::only $n rows to load; not writing"; exit 1; }
+    psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -q -X -f supabase/migrations/049_access_e2sfca.sql
+    psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -q -X <<SQL
+begin;
+create temp table s (zip text, specialty text, per_1k numeric, catchment_minutes integer) on commit drop;
+\\copy s from '$WORK/load.csv' with (format csv, header true)
+delete from public.access_e2sfca where state = '$STATE_CODE';
+insert into public.access_e2sfca (zip, specialty, per_1k, catchment_minutes, state) select zip, specialty, per_1k, catchment_minutes, '$STATE_CODE' from s;
+commit;
+SQL
+    got=$(psql "$SUPABASE_DB_URL" -At -X -c "select count(*) from public.access_e2sfca where state = '$STATE_CODE'")
+    [ "$got" -eq "$n" ] || { echo "::error::wrote $got rows, expected $n"; exit 1; }
+    printf '\n## Applied %s\n\n- %s rows (ZIP x specialty) stored in access_e2sfca for %s.\n' "$(date -u +%F)" "$got" "$STATE_CODE" >> "$TIERS_DIR/$slug-applied.md"
+    echo "applied $got rows"
+  fi
   exit 0
 fi
 echo "== E2SFCA"

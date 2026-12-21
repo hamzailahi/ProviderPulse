@@ -12,9 +12,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: dry_run writes nothing; apply stores the state's drive-time access in access_e2sfca (049) and drive minutes (062); pairs stores only the drive minutes and commits no report; tiers compares an urban and a rural cut-off and back-tests primary care, report in supabase/reference/access-tiers (use a box about 120 miles past the state)
+        description: dry_run writes nothing; apply stores the state's drive-time access in access_e2sfca (049) and drive minutes (062); pairs stores only the drive minutes and commits no report; tiers compares an urban and a rural cut-off and back-tests primary care, report in supabase/reference/access-tiers (use a box about 120 miles past the state); tiered_apply stores the state in access_e2sfca with urban and rural cut-offs for six travel-backed specialties, report in access-tiers, no access-e2sfca report
         type: choice
-        options: [dry_run, apply, pairs, tiers]
+        options: [dry_run, apply, pairs, tiers, tiered_apply]
         default: dry_run
       state_code:
         description: Two-letter state code for apply

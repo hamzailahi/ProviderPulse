@@ -205,6 +205,11 @@ const bench = new Map(readFileSync(arg('bench'), 'utf8').trim().split('\n').slic
 // ---- tiers mode (2026-12-17): the two-cut-off dry run and the primary-care
 // back-test write their own report (scripts/access-tiers.mjs) and stop here,
 // so none of the committed state reports or load files are written.
+if (arg('tiered-load')) {
+  const { tieredLoad } = await import('./access-tiers.mjs');
+  tieredLoad({ zips, focus, idx, T, W, noCar, byCode, bench, arg, label: arg('label') });
+  process.exit(0);
+}
 if (arg('tiers-report')) {
   const { runTiers } = await import('./access-tiers.mjs');
   runTiers({ zips, focus, idx, T, W, noCar, byCode, bench, unreliable, arg, label: arg('label'), bbox: arg('bbox').split(',').map(Number) });

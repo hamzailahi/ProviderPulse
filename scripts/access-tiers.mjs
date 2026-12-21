@@ -18,7 +18,7 @@
 //   checked on the other.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { e2sfcaVar, accessFactor, catchmentFor, tierFor, TIER_MINUTES, SERVICE_AREA, RURAL_DESIGNATIONS, spearman, milesBetween } from './lib/e2sfca.mjs';
+import { e2sfcaVar, accessFactor, catchmentFor, tierFor, liveEdges, ADOPTED_TIERS, TIER_MINUTES, SERVICE_AREA, RURAL_DESIGNATIONS, spearman, milesBetween } from './lib/e2sfca.mjs';
 import { ciSpearman, pSpearman, partialSpearman, half } from './lib/stats.mjs';
 const require = createRequire(import.meta.url);
 const TaxonomyMap = require('../v2/assets/taxonomy-map.js');
@@ -187,4 +187,59 @@ export function runTiers(ctx) {
   writeFileSync(arg('tiers-report'), lines.join('\n'));
   console.log('tiers report written: ' + arg('tiers-report'));
   return { A, B, pick };
+}
+
+// ---- tiered_apply (2026-12-21, the user's go-ahead): the rows the live
+// access table gets, ADOPTED_TIERS with an urban and a rural cut-off, every
+// other specialty with today's single one, on the same car and walking groups.
+// catchment_minutes is each ZIP's own edge. Like apply, every focus ZIP is
+// stored: one with no road link to any supply is scored on its own listings
+// over its own adults. Writes the load CSV and a report under access-tiers/,
+// never the committed access-e2sfca/ reports.
+export function tieredLoad(ctx) {
+  const { zips, focus, idx, T, W, noCar, byCode, bench, arg, label } = ctx;
+  const N = zips.length;
+  const zipfips = new Map(qcsv(arg('zipfips')).map(([zip, fips, county, state]) => [zip, { fips, county, state }]));
+  const des = designations(arg('td'), zipfips, arg('aliases'));
+  const rural = new Uint8Array(N), known = new Uint8Array(N);
+  zips.forEach((z, i) => { const d = des.get(z.zip); if (d) { known[i] = 1; rural[i] = RURAL_DESIGNATIONS.has(d) ? 1 : 0; } });
+  const adults = Float64Array.from(zips, z => z.adults || 0);
+  const noShare = Float64Array.from(zips, z => noCar.get(z.zip) ?? 0);
+  const modes = W ? [{ T, share: Float64Array.from(noShare, s => 1 - s) }, { T: W, share: noShare }] : [{ T, share: Float64Array.from(zips, () => 1) }];
+  const fIdx = focus.map(z => idx.get(z.zip));
+  const isRural = i => known[i] === 1 && rural[i] === 1;
+  const load = [], summary = [];
+  for (const [lab] of SCORED) {
+    const s = new Float64Array(N);
+    for (const c of TaxonomyMap.codesFor(lab)) for (const [z, n] of byCode.get(c) || []) { const i = idx.get(z); if (i != null) s[i] += n; }
+    const [u, r] = liveEdges(lab), d0 = catchmentFor(lab), rate = bench.get(lab) || null;
+    const edge = Float64Array.from(zips, (_, i) => (isRural(i) ? r : u));
+    const after = e2sfcaVar(N, adults, s, edge, modes);
+    const before = ADOPTED_TIERS.has(lab) ? e2sfcaVar(N, adults, s, Float64Array.from(zips, () => d0), modes) : after;
+    const dU = [], dR = []; let stored = 0;
+    for (const i of fIdx) {
+      const a = after[i] === after[i] ? after[i] : (adults[i] > 0 ? s[i] / adults[i] : null);
+      if (a == null) continue;
+      load.push([zips[i].zip, '"' + lab.replace(/"/g, '""') + '"', (a * 1000).toFixed(4), edge[i]].join(','));
+      stored++;
+      const fa = accessFactor(after[i] === after[i] ? after[i] * 1000 : null, rate), fb = accessFactor(before[i] === before[i] ? before[i] * 1000 : null, rate);
+      if (fa != null && fb != null) (isRural(i) ? dR : dU).push(fa - fb);
+    }
+    const mean = v => (v.length ? v.reduce((x, y) => x + y, 0) / v.length : null);
+    summary.push({ lab, u, r, d0, tiered: ADOPTED_TIERS.has(lab), stored, urban: mean(dU), ruralM: mean(dR), nU: dU.length, nR: dR.length });
+  }
+  writeFileSync(arg('tiered-load'), 'zip,specialty,per_1k,catchment_minutes\n' + load.join('\n') + '\n');
+  const ruralFocus = fIdx.filter(isRural).length, unknown = fIdx.filter(i => !known[i]).length;
+  const f1 = v => (v == null ? 'n/a' : (v > 0 ? '+' : '') + v.toFixed(1));
+  const lines = [`# Urban and rural cut-offs applied: ${label}`, '',
+    `Run ${new Date().toISOString().slice(0, 10)} by scripts/access-tiers.mjs (tiered_apply mode of access-dry-run.yml). The committed state reports in supabase/reference/access-e2sfca/ were not touched.`, '',
+    '## Region', '',
+    `- ZIPs in the region: ${N.toLocaleString()}; in ${label}: ${focus.length.toLocaleString()}, of them rural (main county Micro, Rural or CEAC in CMS's 2026 network adequacy file): ${ruralFocus.toLocaleString()}; county type unknown (kept on the urban cut-off): ${unknown}`,
+    `- Rows prepared for access_e2sfca (ZIP x specialty): ${load.length.toLocaleString()}`, '',
+    '## Cut-offs stored', '',
+    'Access factor change against today\'s single cut-off on the same region (negative = better access). Only the six travel-backed specialties change.', '',
+    '| Specialty | Cut-off (min) | Basis | ZIPs stored | Mean change, urban ZIPs | Mean change, rural ZIPs |', '|---|---|---|---|---|---|',
+    ...summary.map(x => `| ${x.lab} | ${x.tiered ? x.u + ' urban / ' + x.r + ' rural' : x.d0} | ${x.tiered ? 'observed travel, not outcome-tested' : 'single cut-off (unchanged)'} | ${x.stored} | ${x.tiered ? f1(x.urban) + ' (' + x.nU + ')' : '0'} | ${x.tiered ? f1(x.ruralM) + ' (' + x.nR + ')' : '0'} |`)];
+  writeFileSync(arg('tiered-report'), lines.join('\n') + '\n');
+  return { rows: load.length };
 }

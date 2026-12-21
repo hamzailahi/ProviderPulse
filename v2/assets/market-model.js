@@ -71,6 +71,20 @@
   // (no outcome test: pediatrics, OB-GYN, dermatology ...) keeps 1. Access
   // is still computed and shown, and still drives the archetype. Since 2026-11-24 the back-test
   // tests the stored drive-time access, and this table follows that run.
+  // Drive-time cut-offs that differ for urban and rural counties (2026-12-21,
+  // the user's go-ahead): only these six rest on observed travel (claims-based
+  // studies); every other specialty keeps one cut-off. Not outcome-tested:
+  // county preventable stays could not tell the cut-offs apart (Tennessee,
+  // Montana, New Jersey dry runs). Keep in step with ADOPTED_TIERS in
+  // scripts/lib/e2sfca.mjs (tested). [urban, rural] minutes.
+  var TRAVEL_TIERS = {
+    'Primary care / family doctor': [30, 60],
+    'Mental health & counseling': [45, 90],
+    'Orthopedics & sports injury': [60, 90],
+    'Heart / cardiology': [60, 90],
+    'Arthritis / rheumatology': [60, 90],
+    'Brain & nerves / neurology': [60, 90]
+  };
   var ACCESS_SHARE = {
     'Mental health & counseling': 1, 'Dental': 1, 'Eye care': 0.5, 'Chiropractic': 1,
     'Physical & occupational therapy': 1, 'Nutrition & dietitian': 1,
@@ -440,7 +454,7 @@
         var p2 = Number(e2.per_1k) + (extra / input.adults) * 1000;
         f.access = p2 === 0 ? 100 : clamp(100 - (p2 / rate) * 50);
         ev.access = { basis: 'e2sfca', per_1k: round2(p2), national_per_1k: round2(rate), clinicians: clin,
-          catchment_minutes: e2.catchment_minutes, crude_per_1k: per1k == null ? null : round2(per1k) };
+          catchment_minutes: e2.catchment_minutes, cutoff_basis: TRAVEL_TIERS[label] ? 'observed_travel' : 'fixed', crude_per_1k: per1k == null ? null : round2(per1k) };
       } else if (per1k != null && rate) {
         f.access = clamp(100 - (per1k / rate) * 50);
         ev.access = { basis: 'specialty', per_1k: round2(per1k), national_per_1k: round2(rate), clinicians: clin, weighted_clinicians: round2(fte) };
@@ -663,7 +677,7 @@
   }
 
   var API = {
-    VERSION: VERSION, WEIGHTS: WEIGHTS, YIELD: YIELD, payerYield: payerYield, payerYieldAge: payerYieldAge, ageTilt: ageTilt, payerMix: payerMix, ACCESS_SHARE: ACCESS_SHARE, NEED_SHARE: NEED_SHARE, PAY_SHARE: PAY_SHARE, UNVALIDATED: UNVALIDATED, EVIDENCE: EVIDENCE, evidenceText: evidenceText, weightsFor: weightsFor, PROFILES: PROFILES, ARCHETYPES: ARCHETYPES, SHORTAGE_DISCIPLINE: SHORTAGE_DISCIPLINE,
+    VERSION: VERSION, WEIGHTS: WEIGHTS, YIELD: YIELD, payerYield: payerYield, payerYieldAge: payerYieldAge, ageTilt: ageTilt, payerMix: payerMix, ACCESS_SHARE: ACCESS_SHARE, TRAVEL_TIERS: TRAVEL_TIERS, NEED_SHARE: NEED_SHARE, PAY_SHARE: PAY_SHARE, UNVALIDATED: UNVALIDATED, EVIDENCE: EVIDENCE, evidenceText: evidenceText, weightsFor: weightsFor, PROFILES: PROFILES, ARCHETYPES: ARCHETYPES, SHORTAGE_DISCIPLINE: SHORTAGE_DISCIPLINE,
     score: score, classify: classify, pct: pct, rankIn: rankIn, measureIds: measureIds, MEASURE_NAME: MEASURE_NAME,
     FACILITY_TYPES: FACILITY_TYPES, facilities: facilities, facilityCodes: facilityCodes
   };

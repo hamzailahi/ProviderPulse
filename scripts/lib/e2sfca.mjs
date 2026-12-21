@@ -188,7 +188,8 @@ export function spearman(xs, ys) {
 // cut-off understates rural reach. [urban, rural] minutes per scored
 // specialty, and whether the pair rests on observed travel ('evidence') or is
 // a stated assumption ('assumption'). Rural means the ZIP's main county is
-// Micro, Rural or CEAC in CMS's network adequacy file. Not live.
+// Micro, Rural or CEAC in CMS's network adequacy file. Live only for
+// ADOPTED_TIERS (below); the rest is the dry run's proposal.
 export const TIER_MINUTES = {
   'Primary care / family doctor': [30, 60, 'evidence'],
   'Pediatrics (children)': [30, 60, 'assumption'],
@@ -233,6 +234,18 @@ export const TIER_MINUTES = {
 // office is the wrong measure, so these keep today's single cut-off until a
 // service-area method replaces it.
 export const SERVICE_AREA = new Set(['Home health & in-home care', 'Hospice & palliative care']);
+// Adopted 2026-12-21 (the user's go-ahead after the Tennessee, Montana and New
+// Jersey dry runs): only the specialties whose pair rests on observed travel,
+// oncology excepted (its 180-minute rural edge outruns the routed region).
+// The tiered_apply mode stores these with their two cut-offs and every other
+// specialty with today's single cut-off. Mirrored as TRAVEL_TIERS in
+// v2/assets/market-model.js (tested).
+export const ADOPTED_TIERS = new Set(['Primary care / family doctor', 'Mental health & counseling', 'Orthopedics & sports injury',
+  'Heart / cardiology', 'Arthritis / rheumatology', 'Brain & nerves / neurology']);
+export function liveEdges(label) {
+  if (ADOPTED_TIERS.has(label)) { const [u, r] = TIER_MINUTES[label]; return [u, r]; }
+  const d = catchmentFor(label); return [d, d];
+}
 export const RURAL_DESIGNATIONS = new Set(['Micro', 'Rural', 'CEAC']);
 export function tierFor(label) {
   if (SERVICE_AREA.has(label)) { const d = catchmentFor(label); return [d, d, 'service_area']; }
