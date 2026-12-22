@@ -136,6 +136,7 @@ vm.runInContext(`var registeredNpis = {}, state = {}, leadGroupings = {}, drawn 
   function rec(kind) { return function (where, o) { drawn.push([kind, where, o]); return { addTo: function () { return this; }, bindTooltip: function (t, o) { drawn.push([t, o]); }, on: function () {} }; }; }
   var findMap = { map: { fitBounds: function (b) { drawn.push(['fit', b]); } }, layer: { clearLayers: function () {} }, markers: {} };
   ${src.match(/var PIN = .*;/)[0]}
+  var registryRows = {};
   ${['fmtPhone', 'buildResults', 'codeInfo', 'isLowCost', 'leadGrouping', 'tierOf', 'addrKey', 'visibleResults', 'kindOf', 'dotStyle', 'pinIcon', 'paintMarkers', 'enhancedOf'].map(lift).join('\n')}`, ctx);
 const names = ['PRETEND GROUP', 'SAMPLE PRACTICE', 'SECOND PRACTICE', 'MADE UP CARE', 'SAME DOOR CLINIC', 'NURSE TEST'];
 const rows = ['1999999984', A, B, '1999999992', '1888888882', '1888888890'].map((npi, i) => ({ npi, name: names[i], address: i === 4 ? '9 TEST RD STE 2' : ['5 FAKE ST', '100 EXAMPLE PKWY', '9 TEST RD', '77 NOWHERE LN', '', '8 AWAY ST'][i],

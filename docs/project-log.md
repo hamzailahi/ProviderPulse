@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 536 changes over 82 working days, 2026-05-13 to 2026-12-22.
-- 2026-08-19 onward: from the README changelog (362 entries, written for a reader).
+- 537 changes over 82 working days, 2026-05-13 to 2026-12-22.
+- 2026-08-19 onward: from the README changelog (363 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 69 |
+| December 2026 | 70 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -19,6 +19,7 @@ Every change to the product, newest first, with the date it shipped. Generated f
 
 ## 2026-12-22
 
+- **Claiming a listing no longer changes where a practice ranks.** When a practice's own address was the nearer one, the site lost its specialty code and ranked it with the nurse practitioners, without its "Low cost" badge if it had one. It now keeps the code from the federal registry, and the registry's spot on the map when both are the same address. Practices missing from our copy of the registry use the code given when they signed up. If there is no code at all, the practice's own address is left out of specialty searches; one is never guessed from the specialty's name. The public claimed-listing data now includes that code, which is already public in the registry.
 - **A new "Best match" order was tried on paper; the live order has not changed.** The write-up is in `docs/ranking-trial.md`. On real listings near four ZIPs the trial score changed no top 10 within 10 miles, because only one practice has claimed so far. The write-up covers how much claiming would help, a suggested half mile limit, and two other ways to sort the procedure search. It also reports a flaw in today's order: a claimed practice whose own address entry is used loses its specialty code and drops a group. That is not fixed yet.
 - **"Takes Uninsured / self-pay" now reads "Sees patients without insurance"** on result cards, the filter, the note under it, the listing page and the portal preview, in English and Spanish. A practice that gave us its plans without that one reads "Doesn't say if it sees patients without insurance, call to confirm". The filter and the stored choice work as before.
 - **Patients who find the search form hard can press "Help me search".** It asks one question per screen, in English or Spanish: the kind of care, where, insurance and how far. Then it fills in the same search form and presses Search, so the results and their order are the form's own. The answers show above the results, each with an Edit link. The first screen says to call 911 in an emergency, and picking emergency care, rides or mental health shows 911 or 988 before going on. "Not sure" opens the "Describe it" helper for someone signed in, and offers primary care to everyone else. The answers are never stored, counted or put in the address bar; the counters record only that a guided search started and finished.

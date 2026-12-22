@@ -235,6 +235,9 @@ jobs:
       - name: Trial Best match score (not live)
         run: node scripts/test-ranking-trial.mjs
 
+      - name: Claiming does not change a listing's place
+        run: node scripts/test-claimed-place.mjs
+
       - name: Enhanced listings
         run: node scripts/test-enhanced-listing.mjs
 

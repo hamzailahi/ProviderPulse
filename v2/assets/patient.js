@@ -694,7 +694,8 @@ function runProviderSearch() {
     // that are not a specialty (a navigator suggestion) still match by name.
     var codes = s.door ? TaxonomyMap.codesForCare(s.door) : specialtyCodes(s.label);
     s.codeSet = codes.length ? codes.reduce(function (m, c) { m[c] = true; return m; }, {}) : null;
-    return providerBoxQuery(box, s.codeSet ? codeFilter(codes) : taxonomyPrefilter(s.terms)).then(function (rows) {
+    return Promise.all([providerBoxQuery(box, s.codeSet ? codeFilter(codes) : taxonomyPrefilter(s.terms)), loadClaimedRegistry(s)]).then(function (got) {
+      var rows = got[0];
       if (seq !== s.seq) return;
       // Reviewed hospital campuses with no hospital NPI of their own
       // (hospital-campuses.js); buildResults keeps them only when their code
@@ -790,25 +791,44 @@ function buildResults(rows, s) {
     var at = EnhancedListing.siteKey(r.address, r.zip), seen = places[r.npi] || (places[r.npi] = {});
     if (at) seen[at] = true;
     var cur = byNpi[r.npi];
-    if (!cur || r.miles < cur.miles) byNpi[r.npi] = r;
+    // At one address the registry's row stays, with the practice's own phone if
+    // it gave one; but a bulk secondary row gives way, as it can't wear the badge.
+    if (r.own && cur && r.miles === cur.miles && cur.src !== 'secondary') { cur.phone = r.phone || cur.phone; return; }
+    if (!cur || r.miles < cur.miles || (r.own && r.miles === cur.miles)) byNpi[r.npi] = r;
   }
+  var found = {};   // npi -> its registry rows in this search
   (rows || []).forEach(function (row) {
     if (!row.npi || !(s.codeSet ? s.codeSet[row.taxonomy_code] : taxMatches(row.primary_taxonomy, s.terms))) return;
+    (found[row.npi] = found[row.npi] || []).push(row);
     consider({
       npi: String(row.npi), name: displayName(row.name), specialty: row.primary_taxonomy || '', code: row.taxonomy_code || '', phone: fmtPhone(row.phone),
       address: titleCase(row.address), city: cityName(row.city), state: row.state, zip: row.zip,
       lat: +row.latitude, lng: +row.longitude, src: row._src, campus: row.campus || null
     });
   });
-  // Claimed listings publish sites the bulk tables never saw.
+  // Claimed listings publish sites the bulk tables never saw. Claiming must
+  // neither raise nor lower a practice (2026-12-22): its own address counts under
+  // the registry's specialty code, in the searches the registry row would be in,
+  // and at the registry's spot when it is the same building (two geocoders put
+  // one address 0.15 miles apart). Until then it had no code, so tierOf sent a
+  // claimed family practice behind the nurse practitioners.
   Object.keys(registeredNpis).forEach(function (npi) {
     var r = registeredNpis[npi] || {};
-    if (!taxMatches(r.specialty, s.terms)) return;
+    var known = (found[npi] || []).concat(registryRows[npi] || []);
+    var main = known.filter(function (x) { return s.codeSet && s.codeSet[x.taxonomy_code]; })[0] || known.filter(function (x) { return x.taxonomy_code; })[0] || known[0] || {};
+    // No code anywhere: never guessed from the specialty's name. The address then
+    // stays out of specialty searches, as a registry row without a code does.
+    var code = main.taxonomy_code || r.taxonomy_code || '', type = main.primary_taxonomy || r.specialty || '';
+    if (!(s.codeSet ? s.codeSet[code] : taxMatches(type, s.terms))) return;
     (r.locations || []).forEach(function (loc) {
       if (!loc.latitude || !loc.longitude) return;
-      consider({ npi: String(npi), name: r.name, specialty: r.specialty || '', address: loc.address_line,
-        city: loc.city, state: loc.state, zip: loc.zip, lat: +loc.latitude, lng: +loc.longitude,
-        phone: loc.phone, src: loc.verified ? 'claimed' : 'self' });
+      var k = EnhancedListing.siteKey(loc.address_line, loc.zip);
+      var same = k && known.filter(function (x) { return x.latitude && x.longitude && EnhancedListing.siteKey(x.address, x.zip) === k; })
+        .sort(function (a, b) { return milesBetween(c.lat, c.lng, +a.latitude, +a.longitude) - milesBetween(c.lat, c.lng, +b.latitude, +b.longitude); })[0];
+      var at = same ? { address: titleCase(same.address), city: cityName(same.city), state: same.state, zip: same.zip, lat: +same.latitude, lng: +same.longitude }
+        : { address: loc.address_line, city: loc.city, state: loc.state, zip: loc.zip, lat: +loc.latitude, lng: +loc.longitude };
+      consider(Object.assign(at, { npi: String(npi), name: r.name, specialty: type, code: (same && same.taxonomy_code) || code,
+        phone: fmtPhone(loc.phone), src: loc.verified ? 'claimed' : 'self', own: true }));
     });
   });
 
@@ -831,6 +851,29 @@ function buildResults(rows, s) {
     }
     return p;
   });
+}
+
+// The registry's own rows for claimed practices with an address in this search,
+// read by NPI: the search only returns rows inside the distance and of the
+// specialty. Asked beside the search, so it adds no wait, and kept for the page.
+// A failed read is not kept; buildResults then has the code the registry gave
+// when the practice signed up (providers-public's taxonomy_code).
+var registryRows = {};
+function loadClaimedRegistry(s) {
+  var c = s.center;
+  var npis = Object.keys(registeredNpis).filter(function (npi) {
+    return !registryRows[npi] && (registeredNpis[npi].locations || []).some(function (l) {
+      return l.latitude && l.longitude && milesBetween(c.lat, c.lng, +l.latitude, +l.longitude) <= s.miles;
+    });
+  });
+  if (!npis.length) return Promise.resolve();
+  return Promise.all(['clinics', 'provider_individuals'].map(function (t) {
+    return inBatches(npis, 80, 2, function (g) { return tableQuery(t, PROVIDER_ROW_SELECT, 'npi=in.(' + g.join(',') + ')'); });
+  })).then(function (sets) {
+    var ok = !sets[0].failed && !sets[1].failed, by = {};
+    sets[0].concat(sets[1]).forEach(function (row) { (by[row.npi] = by[row.npi] || []).push(row); });
+    npis.forEach(function (npi) { if (by[npi] || ok) registryRows[npi] = by[npi] || []; });
+  }).catch(function () {});
 }
 
 // The care-type facts of a listing's own code (taxonomy-map.js), or {}.

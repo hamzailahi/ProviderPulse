@@ -45,6 +45,9 @@ hidden group, or hidden groups summing to under 5: until 2026-11-25 a total of
 **before** sorting so the ranking can't leak. Every extra dimension slices the
 same rows thinner; re-derive the threshold before adding one.
 
+`providers-public` also publishes a claimed listing's `taxonomy_code` (2026-12-22):
+the NUCC code NPPES holds for the NPI, public there already.
+
 The guided search's answers (kind of care, place, insurance, distance) are never
 stored, logged, counted or put in the address bar; see `maps-and-dashboard.md`.
 

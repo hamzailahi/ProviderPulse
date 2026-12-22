@@ -81,9 +81,16 @@ Live order: `visibleResults` sorts by `tierOf`, then miles; claiming counts for
 nothing. A trial score sits in `scripts/ranking-trial/` (`docs/ranking-trial.md`)
 and **nothing under `v2/` may load it** (tested). `live-order.mjs` lifts the live
 code by function name, so moving `fmtPhone`, `buildResults` or the "Aggregate
-demand" comment in `patient.js` breaks it loudly. Known flaw, not fixed: a claimed
-listing's own address entry (`buildResults`, `src: 'self'`) has no taxonomy code,
-so when it is nearer than the registry row the listing falls to tier 1.
+demand" comment in `patient.js` breaks it loudly.
+
+**Claiming neither raises nor lowers a practice** (`test-claimed-place.mjs`). In
+`buildResults` a claimed listing's own address takes the registry row's taxonomy
+code, and is searched by that code, not by its specialty text. The code comes from
+the rows in the search, else `loadClaimedRegistry` (by NPI, for claimed listings
+with an address inside the distance), else `taxonomy_code` in `providers-public`
+(NPPES at sign-up). No code: the own address stays out of specialty searches. When
+`siteKey` says it is the registry's building, the registry's coordinates win, as
+two geocoders put one address 0.15 miles apart.
 
 Plan wording goes through `planWords` (`directory.js`): "Uninsured / self-pay" stays
 the stored value and reads "Sees patients without insurance".
