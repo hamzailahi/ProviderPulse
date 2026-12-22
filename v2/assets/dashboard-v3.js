@@ -683,7 +683,8 @@ function procSummary(label, med, mcd) {
 }
 function procCard(M) {
   var sel = $('specialty-select');
-  var label = (M && pickHeadline(M) && pickHeadline(M).specialty) || focusSpec || (sel && sel.value) || (mySpec && mySpec.label) || null;
+  var head = M && pickHeadline(M);   // the verdict card's pick, so the two agree
+  var label = (head && head.specialty) || focusSpec || (sel && sel.value) || (mySpec && mySpec.label) || null;
   var card = el('div', { class: 'ins-card', id: 'ins-proc' }, el('div', { class: 'ins-eyebrow' }, 'Procedures and reimbursement' + (label ? ' · ' + label : '')));
   var canLoad = typeof procLoad === 'function' && typeof procZips !== 'undefined';
   if (!label || !canLoad || !window.TaxonomyMap) {
@@ -906,14 +907,28 @@ function evidenceLine(k, e) {
   if (k === 'competition') return e.nearest_miles == null ? 'None within the catchment' : 'Nearest ' + e.nearest_miles + ' mi away';
   return '';
 }
+// The specialty the verdict and procedures cards open on. The map's filter (or
+// a pick in the card) outranks the practice's own specialty, and both show
+// their real score and label. With neither, the first of MarketModel.openings,
+// never the top score (2026-12-22); null when nothing qualifies.
 function pickHeadline(M) {
   var by = {}; M.specialties.forEach(function (x) { by[x.specialty] = x; });
   var sel = $('specialty-select');
-  // The map's specialty filter outranks the provider's own specialty, so
-  // picking Cardiology anywhere reads Cardiology; "All" falls back to theirs.
-  var want = focusSpec || (sel && sel.value) || (mySpec && mySpec.label) || null;
-  if (want && by[want]) return by[want];
-  return rankSpecs(M)[0];
+  var chosen = focusSpec || (sel && sel.value) || null;
+  var own = mySpec && mySpec.label;
+  if (chosen && by[chosen]) return by[chosen];
+  if (own && by[own]) return by[own];
+  var open = autoOpening(M);
+  return open ? by[open.specialty] : null;
+}
+function autoOpening(M) {
+  return (window.MarketModel && MarketModel.openings && MarketModel.openings(M.specialties)[0]) || null;
+}
+// Why the card opened on a specialty nobody picked; null when somebody did.
+function autoPickNote(M, h) {
+  var sel = $('specialty-select'), open = autoOpening(M);
+  if (!open || open.specialty !== h.specialty || focusSpec === h.specialty || (sel && sel.value === h.specialty) || (mySpec && mySpec.label === h.specialty)) return null;
+  return 'Shown first as the strongest opening here' + (open.tested ? '' : ' (score not yet tested against hospital data)') + '. Pick any specialty above to see its score.';
 }
 function rankSpecs(M) {
   return M.specialties.slice().sort(function (a, b) {
@@ -924,6 +939,7 @@ function rankSpecs(M) {
 
 function paintModel(p, d, M) {
   var h = pickHeadline(M);
+  if (!h) { paintNoOpening(p, d, M); return; }
   var tn = ARCH_TONE[h.archetype] || 'neutral';
   var sw = el('select', { class: 'ins-spec', 'aria-label': 'Specialty to score' },
     rankSpecs(M).map(function (x) { return el('option', { value: x.specialty }, x.specialty); }));
@@ -953,6 +969,7 @@ function paintModel(p, d, M) {
       el('div', { class: 'ins-vcol' },
         el('p', { class: 'ins-confl', title: 'How much of the model is backed by local data' }, bars, h.confidence.charAt(0).toUpperCase() + h.confidence.slice(1) + ' confidence'),
         el('p', { class: 'ins-help' }, h.caveats.length ? h.caveats.length + ' data note' + (h.caveats.length === 1 ? '' : 's') + ' under How the score is built.' : 'Every factor is backed by local data.'))),
+    autoPickNote(M, h) ? el('p', { class: 'ins-help ins-auto' }, autoPickNote(M, h)) : null,
     h.reasons.length ? el('ol', { class: 'ins-reasons2' }, h.reasons.map(function (r, i) {
       return el('li', { class: r.direction === 'up' ? 'up' : 'down' }, el('span', { class: 'ins-num', 'aria-hidden': 'true' }, String(i + 1)),
         el('p', {}, el('span', { class: 'sr-only' }, r.direction === 'up' ? 'Raises the score: ' : 'Lowers the score: '), r.text));
@@ -988,14 +1005,36 @@ function paintModel(p, d, M) {
   p.appendChild(whatIfCard(d, h));
   p.appendChild(whereCard(d, h));
   p.appendChild(compareCard(d, h));
+  p.appendChild(rankCard(d, M, h));
+}
 
-  // Every specialty, ranked: the view to walk a prospect through
+// Nothing chosen and nothing qualifies: say so and let the user pick. The
+// score, factors and what-if cards need a specialty, so they wait for one.
+function paintNoOpening(p, d, M) {
+  var f = openingFinding(M.specialties, catchWords(d));
+  var sw = el('select', { class: 'ins-spec', 'aria-label': 'Specialty to score' },
+    [el('option', { value: '' }, 'Choose a specialty')].concat(rankSpecs(M).map(function (x) { return el('option', { value: x.specialty }, x.specialty); })));
+  sw.value = '';
+  sw.addEventListener('change', function () { focusSpec = sw.value || null; paintInsights(); });
+  p.appendChild(el('article', { class: 'ins-model ins-v t-neutral', 'aria-labelledby': 'ins-verdict-h' },
+    el('div', { class: 'ins-vhead' }, el('h3', { class: 'ins-eyebrow', id: 'ins-verdict-h' }, 'Opportunity verdict'),
+      el('span', { class: 'ins-vmeta' }, 'ZIP ' + d.zip + (d.state ? ', ' + d.state : ''))),
+    el('div', { class: 'ins-vcol' }, el('span', { class: 'ins-arch t-neutral' }, f[1] === 'No strong openings' ? f[1] : 'No specialty chosen'),
+      el('p', { class: 'ins-help' }, f[2] + ' Pick a specialty to see its score and what drives it.')),
+    sw));
+  if (anchorNote) p.appendChild(el('p', { class: 'ins-note' }, anchorNote));
+  p.appendChild(glossaryBox());
+  p.appendChild(rankCard(d, M, null));
+}
+
+// Every specialty, ranked: the view to walk a prospect through
+function rankCard(d, M, h) {
   var ranked = rankSpecs(M);
   var shown = showAllSpecs ? ranked : ranked.slice(0, 8);
-  p.appendChild(el('div', { class: 'ins-card' },
+  return el('div', { class: 'ins-card' },
     el('div', { class: 'ins-eyebrow' }, 'Opportunities by specialty · ' + catchWords(d)),
     el('ol', { class: 'ins-rank' }, shown.map(function (x) {
-      return el('li', {}, el('button', { type: 'button', class: x.specialty === h.specialty ? 'on' : '',
+      return el('li', {}, el('button', { type: 'button', class: h && x.specialty === h.specialty ? 'on' : '',
         onclick: function () { focusSpec = x.specialty; paintInsights(); insightsPanel.scrollTop = 0; } },
         el('span', { class: 'ins-rname' }, x.specialty),
         el('span', { class: 'ins-achip t-' + (ARCH_TONE[x.archetype] || 'neutral'), title: (window.MarketModel && MarketModel.ARCHETYPES && MarketModel.ARCHETYPES[x.archetype] || {}).strategy || '' }, x.archetype_name),
@@ -1004,7 +1043,7 @@ function paintModel(p, d, M) {
     ranked.length > 8 ? el('button', { type: 'button', class: 'ins-more', onclick: function () { showAllSpecs = !showAllSpecs; paintInsights(); } },
       showAllSpecs ? 'Show top 8' : 'Show all ' + ranked.length) : null,
     el('p', { class: 'ins-src' }, 'Model ' + M.version + '. ' + (M.benchmarks === 'specialty'
-      ? 'Benchmarked against national rates per specialty.' : 'National per-specialty rates did not load, so supply is left out of the score.'))));
+      ? 'Benchmarked against national rates per specialty.' : 'National per-specialty rates did not load, so supply is left out of the score.')));
 }
 
 /* "What if?": re-score this ZIP and specialty with N more clinicians. Supply
@@ -1773,6 +1812,9 @@ if (isProviderAcct) {
     if (cl && cl.codes.length) focusText = (focusText ? focusText + ' ' : '') + 'Procedure codes to include: ' + cl.codes.join(', ') + '.';
     if (focusText) brief += ' Make sure it answers: ' + focusText.slice(0, FOCUS_MAX + 1200) +
       ' (If that lists procedure codes, call get_procedures with all of them as one query, specialty null and use_map_area true, for medicare_clinicians and medicaid, and show every code in a table, naming the codes with no rows.)';
+    // The same openings rule as the site and Ask AI (2026-12-22).
+    brief += ' For anything the report says about openings or opportunities, use only the openings list from get_market_insights for ZIP ' + z +
+      '. In the summary say whether ' + spec.value + ' is on that list. If it is not, say so with its label and back-test result and do not call it an opening; if the list is empty, say no specialty qualifies; and say when a score is not yet tested against hospital data.';
     // Volumes and payments come from get_procedures; without this the reports
     // said procedure data did not exist (2026-10-20). Across the map's ZIPs,
     // not "within 10 miles" (2026-10-22).

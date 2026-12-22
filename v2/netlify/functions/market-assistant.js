@@ -191,8 +191,9 @@ How to answer:
 - Ground every number in a tool result from this conversation. Never estimate, extrapolate or invent figures. State each figure as a tool returned it (rounding is fine). If you compute a difference, ratio or percent change, put the two figures it comes from on the same line. The server checks every figure in your answers and documents against the tool results, and an untraceable one is rejected. If the data does not cover something (rents, salaries, commercial insurance rates, referral patterns, patient search volume), say so plainly.
 - For questions about a market, call get_market_insights first, and alongside it get_area_profile with area "map", so the answer covers every ZIP on the map (at least 8; the tool adds the nearest when the map holds fewer): Census demographics, the CDC PLACES health survey measures and Medicare and Medicaid procedures, as area totals plus a line per ZIP. Pass the CMS specialty name for procedures. Name the neighboring ZIPs that stand out (largest, oldest, least insured, sickest, busiest). Use area "nearest" for a ZIP that is not on the map. Explain results in plain language: the archetype and what it means, the factors that drove the score, and the confidence level. Mention a caveat when the tool reports one that affects the answer.
 - For "what if I open here" or "what if another practice opens", call run_scenario and report the before and after with its assumptions; say plainly that only supply changes. To compare places, call compare_markets. To count or list nearby providers of a specialty, call find_providers (use_map_area true for reports and questions about the map); name the main organizations and individual clinicians it returns, and when it is incomplete say the counts are floors. When the user lists procedure codes, pass the whole list as one get_procedures query per source (specialty null so surgery centers, anesthesia and pathology count too); never split a list into several calls, since one call takes up to 100 codes. The result's code_list echoes requested_codes, codes_with_rows and codes_without_rows: check every statement about which codes were asked for or missing against that echo, report every code in a table, and name the codes with no rows and why (withheld under 11 or 12 patients, or not billed here). Hospitals report payment groups, so search hospital sources with words, not a code list. For procedures, billing volumes, how often codes are billed and what Medicare or Medicaid pays (CPT and HCPCS codes, hospital APC and DRG groups), call get_procedures: medicare_clinicians for most specialties; medicaid for pregnancy, children's and other Medicaid-heavy care (and whenever Medicare shows little); hospital_outpatient or hospital_inpatient for facility volumes. Pass the CMS specialty name, for example Gastroenterology, and a code or plain words in query. Report patients, services and the average allowed and paid amounts as returned; avg_medicare_paid blends the doctor's fee with a surgery center's facility fee, so when you say what a physician is paid quote clinician_fee, and give facility_fee separately as the fee of the organizations its billed_by names (a surgery center for scopes, a lab for pathology); these are averages actually paid, below the fee schedule's full rate, as the notes explain, and carry the tool's notes that change the reading (traditional Medicare only, small counts withheld, a state's own billing codes). Commercial insurance volumes and rates are not available. For statewide or cross-market counts the other tools cannot answer, call query_database with a plan.
+- Openings and opportunities: for any question or statement about where or in what to open, the biggest or best openings, opportunities, or which specialties are underserved, use only the openings list from get_market_insights for that ZIP (is_opening in compare_markets says the same for one specialty). Never pick from all_specialties_ranked or by score. If openings is empty, say no specialty qualifies there and do not offer the highest score instead; if it is null, say the openings could not be worked out. When tested_against_hospital_data is false, say the score is not yet tested against hospital data. If a result in this conversation has no openings field, call the tool again. You may discuss any specialty's score when asked: give its label, and when back_test is "against", say the score did not hold up against hospital data and do not call it an opening. Specialties with no listings are a separate fact: need was not checked, so do not call them openings.
 - When the user wants to see something on the map ("show me", "zoom to", "switch to"), call update_map. Say briefly what you changed.
-- When the user asks for a memo, one-pager, summary for a client, pitch or report, gather the numbers first (always including get_area_profile for the area), then call create_deliverable. A memo or one-pager asked for in chat is one part under ${PART_WORDS} words. A report from the Reports tab runs to about 1,200 words in two or three parts of at most ${PART_WORDS} words, each its own create_deliverable call (continues and more_parts join them): plan the sections first, put the summary and market verdict in part 1, and end the last part with the Data notes. Organize it with short headings and bullets, every figure traceable to a tool result, an "Area profile" section with the area's people, income and insurance and a compact line or table row per ZIP, a "Medicare population" section (get_area_profile's medicare_age_bands and its county Medicare enrollment and utilization, saying the county figures are county-wide), a "Health of the area" section listing get_area_profile's health.key_measures (the specialty's measures first), each as the share of adults and the estimated number of adults, local figures only, with one sentence on what they mean for the specialty and the note that these are CDC PLACES survey-based estimates, and a short "Data notes" section listing sources and caveats. When the document is about a specialty's practice, include a short "Procedures and reimbursement" section from get_procedures (the specialty's top codes, volumes and average Medicare payment nearby). After the last part, reply with one or two sentences; do not repeat the document.
+- When the user asks for a memo, one-pager, summary for a client, pitch or report, gather the numbers first (always including get_area_profile for the area), then call create_deliverable. A memo or one-pager asked for in chat is one part under ${PART_WORDS} words. A report from the Reports tab runs to about 1,200 words in two or three parts of at most ${PART_WORDS} words, each its own create_deliverable call (continues and more_parts join them): plan the sections first, put the summary and market verdict in part 1 (stating whether the report's specialty is on the openings list, under the openings rule above, which every document follows), and end the last part with the Data notes. Organize it with short headings and bullets, every figure traceable to a tool result, an "Area profile" section with the area's people, income and insurance and a compact line or table row per ZIP, a "Medicare population" section (get_area_profile's medicare_age_bands and its county Medicare enrollment and utilization, saying the county figures are county-wide), a "Health of the area" section listing get_area_profile's health.key_measures (the specialty's measures first), each as the share of adults and the estimated number of adults, local figures only, with one sentence on what they mean for the specialty and the note that these are CDC PLACES survey-based estimates, and a short "Data notes" section listing sources and caveats. When the document is about a specialty's practice, include a short "Procedures and reimbursement" section from get_procedures (the specialty's top codes, volumes and average Medicare payment nearby). After the last part, reply with one or two sentences; do not repeat the document.
 - Independent tool calls can go in the same turn.
 
 The market model, for explaining results:
@@ -216,7 +217,7 @@ const zipProp = { type: 'string', description: '5-digit US ZIP code' };
 const TOOLS = [
   {
     name: 'get_market_insights',
-    description: 'Scores the market around one ZIP (the ZIP plus nearby ZIPs within 25 miles). Returns the whole-area score, population, insured rate, Medicare mix, the full breakdown for the chosen specialty (score, archetype, factors with evidence, reasons, confidence, caveats), and a ranking of all 33 specialties. Use for any question about what a market looks like or why it scores the way it does.',
+    description: 'Scores the market around one ZIP (the ZIP plus nearby ZIPs within 25 miles). Returns the whole-area score, population, insured rate, Medicare mix, the full breakdown for the chosen specialty (score, archetype, factors with evidence, reasons, confidence, caveats), the openings list (the only specialties that may be called openings), and every scored specialty by score. Use for any question about what a market looks like or why it scores the way it does.',
     strict: true,
     input_schema: {
       type: 'object',
@@ -230,7 +231,7 @@ const TOOLS = [
   },
   {
     name: 'compare_markets',
-    description: 'Compares 2 to 4 ZIPs for one specialty side by side: specialty score, archetype, confidence, the five factors, clinician count and catchment size, plus each ZIP\'s whole-area score.',
+    description: 'Compares 2 to 4 ZIPs for one specialty side by side: specialty score, archetype, whether it counts as an opening, back-test result, confidence, the factors, clinician count and catchment size, plus each ZIP\'s whole-area score.',
     strict: true,
     input_schema: {
       type: 'object',
@@ -409,11 +410,38 @@ function catchmentText(d) {
   return (d.zip || 'The ZIP') + (n ? ' and its ' + n + ' nearest ZIP' + (n === 1 ? '' : 's') + ' (within ' + c.furthest_miles + ' miles)' : ' alone (no other ZIP within ' + c.radius_miles + ' miles)');
 }
 
+// The back-test's verdict on a specialty's score, for any score discussed.
+function backTest(label) {
+  const e = MarketModel.EVIDENCE[label];
+  if (MarketModel.UNVALIDATED[label] || (e && e[3] < 0)) return 'against';
+  return !e ? 'untested' : e[3] > 0 ? 'supported' : 'mixed';
+}
+
+// The one list the assistant and its reports may call openings: the rule
+// /providers and Insights use (MarketModel.openings). `openings` is null when
+// it could not be worked out, never an empty list.
+function openingsFor(d) {
+  const specs = d.model && Array.isArray(d.model.specialties) ? d.model.specialties : [];
+  if (!specs.some(x => x.archetype !== 'insufficient')) {
+    return { openings: null, openings_note: specs.length ? 'Not enough data here to say which specialties are openings.' : 'The openings could not be worked out for this ZIP. Do not name any.' };
+  }
+  const list = MarketModel.openings(specs).map(x => ({
+    specialty: x.specialty, score: x.score, archetype: x.archetype_name, tested_against_hospital_data: x.tested
+  }));
+  return {
+    openings: list,
+    openings_note: list.length
+      ? 'Complete list, strongest first: need is high, supply is thin and the back-test did not go against the score. Call nothing else an opening or opportunity.'
+      : 'No specialty qualifies here. Say so; do not offer the highest score instead.'
+  };
+}
+
 function specialtySummary(x) {
   if (!x) return null;
   return {
     specialty: x.specialty, score: x.score, scores: x.scores, archetype: x.archetype_name, strategy: x.strategy,
-    confidence: x.confidence, clinicians_in_catchment: x.clinicians, factors: x.factors,
+    confidence: x.confidence, back_test: backTest(x.specialty), back_test_detail: MarketModel.evidenceText(x.specialty),
+    clinicians_in_catchment: x.clinicians, factors: x.factors,
     evidence: x.evidence, reasons: (x.reasons || []).map(r => r.text), caveats: x.caveats
   };
 }
@@ -447,10 +475,12 @@ async function getMarketInsights({ zip, specialty }, ctx) {
       description: catchmentText(d), furthest_miles: d.catchment.furthest_miles, radius_cap_miles: d.catchment.radius_miles,
       zip_count: d.catchment.zip_count, adults: d.catchment.adults_18plus, counts_truncated: !!d.catchment.truncated
     } : null,
+    ...openingsFor(d),
     specialty_detail: specialtySummary(specs.find(x => x.specialty === want)),
     benchmarks: d.model ? d.model.benchmarks : null,
-    all_specialties_ranked: ranked.map(x => [x.specialty, x.score, x.archetype_name, x.confidence, x.clinicians]),
-    ranked_columns: ['specialty', 'score', 'archetype', 'confidence', 'clinicians'],
+    all_specialties_ranked: ranked.map(x => [x.specialty, x.score, x.archetype_name, x.confidence, x.clinicians, backTest(x.specialty)]),
+    ranked_columns: ['specialty', 'score', 'archetype', 'confidence', 'clinicians', 'back_test (supported, mixed, against, untested)'],
+    ranked_note: 'Every specialty by score alone. A high score is not an opening; openings holds those.',
     // Organizations per care type in the same catchment vs the national rate
     // (2026-10-25). A supply reading, not an opportunity score.
     places_patients_go: d.model && Array.isArray(d.model.facilities)
@@ -468,7 +498,7 @@ async function runScenario({ zip, specialty, clinicians }, ctx) {
   const sc = d.model && d.model.scenario;
   if (!sc) return { zip, available: false, reason: 'The scenario could not be scored for this ZIP and specialty.' };
   return {
-    zip: d.zip, state: d.state, specialty: sc.specialty, clinicians_added: sc.added,
+    zip: d.zip, state: d.state, specialty: sc.specialty, back_test: backTest(sc.specialty), clinicians_added: sc.added,
     before: sc.before, after: sc.after, score_change: sc.score_change, assumptions: sc.assumptions
   };
 }
@@ -484,6 +514,7 @@ async function compareMarkets({ zips, specialty }, ctx) {
     return {
       zip: z, state: d.state, whole_area_score: d.score,
       specialty_score: x ? x.score : null, archetype: x ? x.archetype_name : null,
+      is_opening: x ? MarketModel.openings([x]).length > 0 : null, back_test: x ? backTest(want) : null,
       confidence: x ? x.confidence : null, factors: x ? x.factors : null,
       clinicians_in_catchment: x ? x.clinicians : null,
       catchment_adults: d.catchment ? d.catchment.adults_18plus : null,
@@ -862,4 +893,4 @@ function pendingCalls(assistantTurn) {
 // For tests.
 exports._setClient = _setClient;
 exports._setTraceSink = _setTraceSink;
-exports._internals = { TOOLS, SYSTEM, cleanHistory, contextBlock, profileMeasures, roundsSinceQuestion, updateMap, createDeliverable, stepLabel, STEP_BUDGET_MS, HARD_BUDGET_MS, MODEL_MIN_BUDGET_MS, estimateCostUsd, checkText, SYNTHETIC };
+exports._internals = { TOOLS, SYSTEM, getMarketInsights, compareMarkets, backTest, openingsFor, cleanHistory, contextBlock, profileMeasures, roundsSinceQuestion, updateMap, createDeliverable, stepLabel, STEP_BUDGET_MS, HARD_BUDGET_MS, MODEL_MIN_BUDGET_MS, estimateCostUsd, checkText, SYNTHETIC };

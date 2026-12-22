@@ -50,6 +50,14 @@ AI tab in `dashboard-v3.js`.
   prefix (tools + system) never changes. Tools read the newest block back
   from `ctx.messages` (`mapZips()` in `lib/area-profile.js`), so
   continuation steps see it too.
+- **Openings come from a list, never from the ranking (2026-12-22, the user's
+  choice).** `get_market_insights` returns `openings` (`openingsFor`, from
+  `MarketModel.openings`, each with `tested_against_hospital_data`) and
+  `openings_note`; `[]` means none qualify, `null` means it could not be worked
+  out. `back_test` (supported, mixed, against, untested) rides on the specialty
+  detail, the ranking, comparisons and scenarios; `compare_markets` adds
+  `is_opening`. The system prompt allows only that list for openings and
+  opportunities, in answers and documents, and the Reports brief repeats it.
 - **Tools** (all read-only): `get_market_insights`, `compare_markets` and
   `run_scenario` (1 to 5 more clinicians; before/after; capped server-side)
   (call `market-score.js`'s handler in-process, cached 10 min per warm

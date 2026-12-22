@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 525 changes over 82 working days, 2026-05-13 to 2026-12-22.
-- 2026-08-19 onward: from the README changelog (351 entries, written for a reader).
+- 526 changes over 82 working days, 2026-05-13 to 2026-12-22.
+- 2026-08-19 onward: from the README changelog (352 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 58 |
+| December 2026 | 59 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -19,6 +19,7 @@ Every change to the product, newest first, with the date it shipped. Generated f
 
 ## 2026-12-22
 
+- **The verdict card, Ask AI and written reports now follow the same openings rule.** With no specialty chosen, the dashboard's "Opportunity verdict" card opened on the highest score, which was oncology in a crowded market for 38017. It now opens on the strongest real opening, says when that score is not yet tested, and shows "No strong openings" with a specialty picker when nothing qualifies; the procedures card follows it. A specialty you choose, or the practice's own, still shows its real score and label. Ask AI and reports are now sent the openings as a separate list worked out on the server, with instructions to call nothing else an opening, to say when the list is empty and to say when a score is untested. No score or label changed.
 - **The dashboard's "Biggest opening" line now names real openings only.** It ranked by score alone, so 38017 could show oncology in a crowded market. It now follows the same rule as `/providers`: high need, thin supply, and not one of the seven specialties the back-test went against. A specialty that was never tested says so, and when nothing qualifies the line reads "No strong openings". Scores and the full specialty table are unchanged.
 - **Physicians no longer see patient search counts.** The `/providers` ZIP check said "9 patient searches for Primary care / family doctor here in the last 90 days", and the portal had a "Patient searches" tile, a "What patients search for near you" card and a line on the Market page. Only signed-in patient accounts are counted and patient sign-up has been closed since 2026-09-30, so those are most likely test searches. The counts are now withheld by the server for everyone except the admin, whose portal still shows them, marked "Admin only". Nothing stored was deleted. They return only when patient sign-up is open and the new `SEARCH_COUNTS_SINCE` setting holds a start date; searches before that date are never shown to practices.
 - **"Strongest openings" on `/providers` now lists real openings only.** For 38017 it began with oncology, labelled "Crowded premium market". It now lists only specialties labelled "Prime expansion" or "Safety-net opportunity", the two labels that need both high need and thin supply, and leaves out the seven specialties where the back-test found the federal shortage measure did better: allergy, oncology, rheumatology, ENT, urgent care, imaging and hospice. A specialty the back-test never covered, such as pediatrics, says its score is not yet tested. When nothing qualifies, the page says so. No score changed.
