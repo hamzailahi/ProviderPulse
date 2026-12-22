@@ -75,6 +75,19 @@ practices that told us their plans (with the count here) and to call to
 confirm; a claimed listing without the plan reads "X not listed, call to
 confirm".
 
+### Best match order, and the trial score (2026-12-22)
+
+Live order: `visibleResults` sorts by `tierOf`, then miles; claiming counts for
+nothing. A trial score sits in `scripts/ranking-trial/` (`docs/ranking-trial.md`)
+and **nothing under `v2/` may load it** (tested). `live-order.mjs` lifts the live
+code by function name, so moving `fmtPhone`, `buildResults` or the "Aggregate
+demand" comment in `patient.js` breaks it loudly. Known flaw, not fixed: a claimed
+listing's own address entry (`buildResults`, `src: 'self'`) has no taxonomy code,
+so when it is nearer than the registry row the listing falls to tier 1.
+
+Plan wording goes through `planWords` (`directory.js`): "Uninsured / self-pay" stays
+the stored value and reads "Sees patients without insurance".
+
 ### Guided search (`guided-search.js`, 2026-12-22)
 
 "Help me search" asks one question per screen, then `findEls.fill` puts the

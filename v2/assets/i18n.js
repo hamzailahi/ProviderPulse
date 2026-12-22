@@ -132,8 +132,8 @@
     'Edit distance': 'Cambiar la distancia',
     'We do not know what these practices charge. Ask about the cost when you call.': 'No sabemos cuánto cobran estas consultas. Pregunte por el costo cuando llame.',
     'Uninsured / self-pay': 'Sin seguro / pago propio',
-    'Takes Uninsured / self-pay': 'Atiende a pacientes sin seguro',
-    'Uninsured / self-pay not listed, call to confirm': 'No indica si atiende sin seguro, llame para confirmar',
+    'Sees patients without insurance': 'Atiende a pacientes sin seguro',
+    'Doesn\'t say if it sees patients without insurance, call to confirm': 'No indica si atiende sin seguro, llame para confirmar',
 
     // Care types (doors) and their lines
     'Doctors & clinics': 'Médicos y clínicas',
@@ -378,8 +378,8 @@
     [/^Takes ([^.]{1,80})$/, function (m) { return 'Acepta ' + m[1]; }],
     [/^(.+) not listed, call to confirm$/, function (m) { return m[1] + ' no aparece, llame para confirmar'; }],
     [/^([\d,]+) (.+)$/, function (m) { return ES[m[2]] ? m[1] + ' ' + ES[m[2]] : null; }],
-    [/^"Takes (.+)" covers only practices that told us their plans \(([\d,]+ of [\d,]+) here\)\. Most listings have not, so a practice without the badge may still take (.+)\. Call to confirm\.$/,
-      function (m) { return '"' + translate('Takes ' + m[1]) + '" solo incluye consultas que nos dijeron sus planes (' + m[2].replace(' of ', ' de ') + ' aquí). La mayoría no lo ha hecho, así que una consulta sin la etiqueta puede ' + (m[3] === 'Uninsured / self-pay' ? 'atender a pacientes sin seguro' : 'aceptar ' + m[3]) + '. Llame para confirmar.'; }]
+    [/^(?:"(Takes .+|Sees patients without insurance)" covers|Showing) only practices that told us their plans \(([\d,]+ of [\d,]+) here\)\. Most listings have not, so a practice without the badge may still (?:take (.+)|see patients without insurance)\. Call to confirm\.$/,
+      function (m) { return (m[1] ? '"' + translate(m[1]) + '" solo incluye' : 'Solo se muestran las') + ' consultas que nos dijeron sus planes (' + m[2].replace(' of ', ' de ') + ' aquí). La mayoría no lo ha hecho, así que una consulta sin la etiqueta puede ' + (m[3] ? 'aceptar ' + m[3] : 'atender a pacientes sin seguro') + '. Llame para confirmar.'; }]
   ];
 
   function translate(text) {

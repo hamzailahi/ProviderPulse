@@ -1371,7 +1371,7 @@ function previewCard(p, ins) {
   var badges = [trustBadge('claimed', 'verified', true)];
   if (p.accepting_new_patients === true) badges.push(h('span', { class: 'badge good' }, 'Accepting new patients'));
   if (p.accepting_new_patients === false) badges.push(h('span', { class: 'badge unknown' }, 'Not taking new patients'));
-  if (ins.length) badges.push(h('span', { class: 'badge good' }, 'Takes ' + ins[0]));
+  if (ins.length) badges.push(h('span', { class: 'badge good' }, planWords(ins[0]).takes));
   if (p.telehealth === true) badges.push(h('span', { class: 'badge tele' }, 'Telehealth'));
   return h('article', { class: 'res' },
     h('div', { class: 'res-main' },

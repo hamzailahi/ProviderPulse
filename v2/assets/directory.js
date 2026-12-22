@@ -324,6 +324,16 @@ function hueFor(key) {
 // Management PLLC" -> "Ty Ortho Management"). The suffix only goes when
 // something is left in front of it, so a name is never emptied.
 var LEGAL_SUFFIX = /[\s,]+(inc|incorporated|llc|l\.l\.c|pllc|p\.l\.l\.c|llp|lp|ltd|limited|corp|corporation|co|pc|p\.c|pa|p\.a|psc|sc|s\.c|apc|apmc|lc|l\.c)\.?$/i;
+// How a plan reads on cards, filters and the portal preview. The stored value
+// for no insurance stays 'Uninsured / self-pay'; only its wording is different
+// ("Takes Uninsured / self-pay" read as a plan name, 2026-12-22).
+function planWords(plan) {
+  if (String(plan || '').trim().toLowerCase() === 'uninsured / self-pay') {
+    return { takes: 'Sees patients without insurance', yours: 'Sees patients without insurance',
+      unlisted: 'Doesn\'t say if it sees patients without insurance, call to confirm', may: 'see patients without insurance' };
+  }
+  return { takes: 'Takes ' + plan, yours: 'Takes your ' + plan, unlisted: plan + ' not listed, call to confirm', may: 'take ' + plan };
+}
 // One set of trust labels for the patient app and the portal (UX plan 0.8,
 // 2026-12-14): the same words on cards, sheets, filters and previews, each
 // with its explanation as a tooltip. The dashboard map key (dashboard-v3.js)
