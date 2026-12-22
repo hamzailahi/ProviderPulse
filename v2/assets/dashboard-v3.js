@@ -1395,6 +1395,7 @@ if (isProviderAcct) {
         box.appendChild(el('div', { class: 'as-check ok' }, v.checked + (v.checked === 1 ? ' figure' : ' figures') + ' checked against the data'));
       }
     }
+    (m.corrected || []).forEach(function (t) { box.appendChild(el('div', { class: 'as-action' }, t)); });
     (m.actions || []).forEach(function (a) {
       if (a.type === 'provider_list') { box.appendChild(listCard(a)); return; }
       box.appendChild(el('div', { class: 'as-action' }, 'Map moved to: ' + [a.zip, a.specialty].filter(Boolean).join(' · ')));
@@ -1488,7 +1489,7 @@ if (isProviderAcct) {
     var area = (lastZip ? (n > 1 ? n + ' ZIPs around ' + lastZip : 'ZIP ' + lastZip) : '') + (currentSpec() ? ' · ' + currentSpec() : '');
     var list = savedReports().filter(function (s) { return s.id !== d.id; });
     list.unshift({ id: d.id || ('r' + Date.now()), kind: d.kind, title: d.title, body: d.body, area: area, saved: new Date().toISOString(),
-      unverified: d.unverified && d.unverified.length ? d.unverified : undefined });
+      corrected: d.corrected || undefined, unverified: d.unverified && d.unverified.length ? d.unverified : undefined });
     if (list.length > SAVED_MAX) list = list.slice(0, SAVED_MAX);
     var ok = writeSaved(list);
     listeners.forEach(function (f) { try { f(); } catch (e) {} });
@@ -1504,6 +1505,7 @@ if (isProviderAcct) {
     var card = el('div', { class: 'as-doc collapsed' },
       el('div', { class: 'as-doc-head' }, el('span', { class: 'as-doc-kind' }, KIND[d.kind] || 'Document'), el('b', {}, d.title)),
       d.unverified && d.unverified.length ? el('div', { class: 'as-check warn' }, 'Could not trace to the data: ' + d.unverified.join(', ') + '. Check these before sharing.') : null,
+      d.corrected ? el('div', { class: 'as-check' }, 'Corrected in ' + d.corrected + (d.corrected === 1 ? ' place' : ' places') + ' after it was written. Copies you already sent or downloaded are not updated.') : null,
       d.more ? el('div', { class: 'as-check' }, 'Part ' + d.part + ' written; the rest is on its way.') : null,
       body);
     var toggle = el('button', { type: 'button', class: 'as-doc-btn', onclick: function () {
@@ -1583,13 +1585,22 @@ if (isProviderAcct) {
 
   // A long report arrives in parts sharing one id (part 2 and 3 continue
   // part 1); they join into one document, wherever part 1 landed.
+  // A correction carries the whole corrected document and replaces the text
+  // wherever it is shown, a saved copy in this browser included.
   function addDoc(slot, x) {
     var prev = null;
-    if (x.part > 1) {
+    if (x.part > 1 || x.corrected) {
       [slot].concat(chat.ui.slice().reverse()).some(function (m) {
         prev = (m.docs || []).filter(function (d) { return d.id === x.id; })[0] || null;
         return !!prev;
       });
+    }
+    if (x.corrected) {
+      var list = savedReports(), hit = false;
+      list.forEach(function (s) { if (s.id === x.id) { s.body = x.body; s.unverified = x.unverified; s.corrected = x.corrected; hit = true; } });
+      var kept = !hit || writeSaved(list);
+      (slot.corrected = slot.corrected || []).push('Document corrected: ' + x.title + (kept ? '' : '. The saved copy could not be updated; save it again.'));
+      if (prev) { prev.body = x.body; prev.unverified = x.unverified; prev.corrected = x.corrected; return; }
     }
     if (!prev) { slot.docs.push(x); return; }
     prev.body = prev.body.replace(/\s+$/, '') + '\n\n' + x.body;

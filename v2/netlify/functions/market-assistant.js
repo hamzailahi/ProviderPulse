@@ -53,6 +53,7 @@ const MODEL = 'claude-opus-5-5';
 // joined by id in the browser.
 const PART_WORDS = 450;
 const MAX_DOC_PARTS = 3;
+const MAX_PART_CHARS = 20000;
 // A model call that writes a document (~900 tokens) needs 15 to 20 seconds, so
 // it must never start late in an invocation. It is only started while at least
 // MODEL_MIN_BUDGET_MS remain before HARD_BUDGET_MS; otherwise the step is handed
@@ -63,7 +64,7 @@ const HARD_BUDGET_MS = 23500;     // every model call and tool must finish befor
 const MODEL_MIN_BUDGET_MS = 18000; // only start a model call with at least this much left
 const TOOL_START_BUDGET_MS = 16000; // stop starting tool runs after this
 const STEP_BUDGET_MS = HARD_BUDGET_MS - MODEL_MIN_BUDGET_MS;   // = 5500ms into an invocation
-const MAX_ROUNDS_PER_QUESTION = 8;
+const MAX_ROUNDS_PER_QUESTION = 10;   // 8 until 2026-12-22: a three-part report plus a correction needs up to 10; the browser allows 12 steps
 const MAX_HISTORY_BYTES = 350000;
 const SPEC_LABELS = SPECIALTIES.map(s => s[0]);
 const SCORED_LABELS = SCORED.map(s => s[0]);
@@ -99,6 +100,7 @@ function _setTraceSink(f) { traceSink = f || (line => console.log(line)); }
 // ---------------------------------------------------------------------------
 const SYNTHETIC = '[automatic check]';
 const MAX_DOC_REJECTIONS = 2;
+const SYNTHETIC_DOC = SYNTHETIC + ' Your reply';   // the uncorrected-document nudge, apart from the figure check
 
 function blocksOf(m) { return Array.isArray(m.content) ? m.content : []; }
 function isRealQuestion(m) {
@@ -134,7 +136,7 @@ function checkText(text, messages) {
 }
 function figureList(check) { return [...new Set(check.unverified.map(u => u.raw))].slice(0, 12); }
 function alreadyRepaired(messages) {
-  return sinceQuestion(messages).some(m => m.role === 'user' && blocksOf(m).some(b => b.type === 'text' && String(b.text).startsWith(SYNTHETIC)));
+  return sinceQuestion(messages).some(m => m.role === 'user' && blocksOf(m).some(b => b.type === 'text' && String(b.text).startsWith(SYNTHETIC) && !String(b.text).startsWith(SYNTHETIC_DOC)));
 }
 // Rejections of the part being written: a document part that was issued
 // resets the count, so each part of a long report gets its own two tries.
@@ -189,11 +191,13 @@ Each user turn starts with a <dashboard> block describing what the user is looki
 
 How to answer:
 - Ground every number in a tool result from this conversation. Never estimate, extrapolate or invent figures. State each figure as a tool returned it (rounding is fine). If you compute a difference, ratio or percent change, put the two figures it comes from on the same line. The server checks every figure in your answers and documents against the tool results, and an untraceable one is rejected. If the data does not cover something (rents, salaries, commercial insurance rates, referral patterns, patient search volume), say so plainly.
+- Supply rates per 1,000 adults are adjusted rates, as each result's rate_basis explains: never present one as the clinician count divided by adults ("N clinicians, or R per 1,000 adults"). Give the count and the rate as separate facts and call the rate adjusted. Write income cutoffs as the tool's label gives them, never as a bracket. For the nearest listing of a specialty use find_providers' distance when you have it; the score's nearest_miles can point to the middle of a ZIP's listings, so never give both.
 - For questions about a market, call get_market_insights first, and alongside it get_area_profile with area "map", so the answer covers every ZIP on the map (at least 8; the tool adds the nearest when the map holds fewer): Census demographics, the CDC PLACES health survey measures and Medicare and Medicaid procedures, as area totals plus a line per ZIP. Pass the CMS specialty name for procedures. Name the neighboring ZIPs that stand out (largest, oldest, least insured, sickest, busiest). Use area "nearest" for a ZIP that is not on the map. Explain results in plain language: the archetype and what it means, the factors that drove the score, and the confidence level. Mention a caveat when the tool reports one that affects the answer.
 - For "what if I open here" or "what if another practice opens", call run_scenario and report the before and after with its assumptions; say plainly that only supply changes. To compare places, call compare_markets. To count or list nearby providers of a specialty, call find_providers (use_map_area true for reports and questions about the map); name the main organizations and individual clinicians it returns, and when it is incomplete say the counts are floors. When the user lists procedure codes, pass the whole list as one get_procedures query per source (specialty null so surgery centers, anesthesia and pathology count too); never split a list into several calls, since one call takes up to 100 codes. The result's code_list echoes requested_codes, codes_with_rows and codes_without_rows: check every statement about which codes were asked for or missing against that echo, report every code in a table, and name the codes with no rows and why (withheld under 11 or 12 patients, or not billed here). Hospitals report payment groups, so search hospital sources with words, not a code list. For procedures, billing volumes, how often codes are billed and what Medicare or Medicaid pays (CPT and HCPCS codes, hospital APC and DRG groups), call get_procedures: medicare_clinicians for most specialties; medicaid for pregnancy, children's and other Medicaid-heavy care (and whenever Medicare shows little); hospital_outpatient or hospital_inpatient for facility volumes. Pass the CMS specialty name, for example Gastroenterology, and a code or plain words in query. Report patients, services and the average allowed and paid amounts as returned; avg_medicare_paid blends the doctor's fee with a surgery center's facility fee, so when you say what a physician is paid quote clinician_fee, and give facility_fee separately as the fee of the organizations its billed_by names (a surgery center for scopes, a lab for pathology); these are averages actually paid, below the fee schedule's full rate, as the notes explain, and carry the tool's notes that change the reading (traditional Medicare only, small counts withheld, a state's own billing codes). Commercial insurance volumes and rates are not available. For statewide or cross-market counts the other tools cannot answer, call query_database with a plan.
 - Openings and opportunities: for any question or statement about where or in what to open, the biggest or best openings, opportunities, or which specialties are underserved, use only the openings list from get_market_insights for that ZIP (is_opening in compare_markets says the same for one specialty). Never pick from all_specialties_ranked or by score. If openings is empty, say no specialty qualifies there and do not offer the highest score instead; if it is null, say the openings could not be worked out. When tested_against_hospital_data is false, say the score is not yet tested against hospital data. If a result in this conversation has no openings field, call the tool again. You may discuss any specialty's score when asked: give its label, and when back_test is "against", say the score did not hold up against hospital data and do not call it an opening. Specialties with no listings are a separate fact: need was not checked, so do not call them openings.
 - When the user wants to see something on the map ("show me", "zoom to", "switch to"), call update_map. Say briefly what you changed.
 - When the user asks for a memo, one-pager, summary for a client, pitch or report, gather the numbers first (always including get_area_profile for the area), then call create_deliverable. A memo or one-pager asked for in chat is one part under ${PART_WORDS} words. A report from the Reports tab runs to about 1,200 words in two or three parts of at most ${PART_WORDS} words, each its own create_deliverable call (continues and more_parts join them): plan the sections first, put the summary and market verdict in part 1 (stating whether the report's specialty is on the openings list, under the openings rule above, which every document follows), and end the last part with the Data notes. Organize it with short headings and bullets, every figure traceable to a tool result, an "Area profile" section with the area's people, income and insurance and a compact line or table row per ZIP, a "Medicare population" section (get_area_profile's medicare_age_bands and its county Medicare enrollment and utilization, saying the county figures are county-wide), a "Health of the area" section listing get_area_profile's health.key_measures (the specialty's measures first), each as the share of adults and the estimated number of adults, local figures only, with one sentence on what they mean for the specialty and the note that these are CDC PLACES survey-based estimates, and a short "Data notes" section listing sources and caveats. When the document is about a specialty's practice, include a short "Procedures and reimbursement" section from get_procedures (the specialty's top codes, volumes and average Medicare payment nearby). After the last part, reply with one or two sentences; do not repeat the document.
+- If you find an error in a document you already wrote in this conversation, or the user points one out, correct the document itself with correct_document before you reply, everywhere the error appears, then say in one sentence what you corrected. Never only mention the error in chat. If correct_document says the document is not in this conversation, or the correction is refused, say plainly that the document still holds the error.
 - Independent tool calls can go in the same turn.
 
 The market model, for explaining results:
@@ -372,6 +376,31 @@ const TOOLS = [
       required: ['kind', 'title', 'body_markdown', 'continues', 'more_parts'],
       additionalProperties: false
     }
+  },
+  {
+    name: 'correct_document',
+    description: 'Corrects a document already written in this conversation: replaces exact passages in it, and the user\'s card, copy, download and saved copy all show the corrected text. Use it whenever a written document holds an error. Send every edit in one call, with no other document call beside it. Nothing is changed unless every edit fits.',
+    strict: true,
+    input_schema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'The id create_deliverable returned' },
+        edits: {
+          type: 'array', description: 'One edit per place, applied in order',
+          items: {
+            type: 'object',
+            properties: {
+              old_text: { type: 'string', description: 'The wrong passage, copied exactly from the document, long enough to occur only once' },
+              new_text: { type: 'string', description: 'The corrected passage, in full' }
+            },
+            required: ['old_text', 'new_text'],
+            additionalProperties: false
+          }
+        }
+      },
+      required: ['id', 'edits'],
+      additionalProperties: false
+    }
   }
 ];
 
@@ -436,13 +465,60 @@ function openingsFor(d) {
   };
 }
 
-function specialtySummary(x) {
+// What a supply rate is, in words. It is never the clinician count beside it
+// divided by adults: a report wrote "66 clinicians, or 0.25 per 1,000 adults"
+// from an adjusted rate and a head count (2026-12-22).
+function rateBasis(a) {
+  if (!a || a.per_1k == null) return null;
+  if (!a.clinicians) return 'No listing of this specialty in the catchment.';
+  const not = ' It is not the clinician count divided by adults, so do not present the two as one calculation.';
+  return a.basis === 'e2sfca'
+    ? 'Drive-time adjusted rate per 1,000 adults: listings within about ' + a.catchment_minutes + ' minutes\' drive, nearer ones counting more, each shared among all the communities that can drive to it.' + not
+    : 'Weighted rate per 1,000 adults in the catchment: a clinician listed at several sites counts as less than one.' + not;
+}
+
+// market-score's evidence with every unit and threshold in words, for the
+// model only (the dashboard reads the original). The figure check takes no
+// number from a key name, and several "_pct" fields there are percentile
+// ranks, not percents.
+function plainEvidence(e, d) {
+  const out = Object.assign({}, e || {});
+  if (e && e.access) {
+    const a = e.access;
+    out.access = { adjusted_rate_per_1k_adults: a.per_1k, national_rate_per_1k_adults: a.national_per_1k, rate_basis: rateBasis(a), clinicians_in_catchment: a.clinicians };
+    if (a.basis === 'e2sfca') {
+      Object.assign(out.access, { drive_minutes: a.catchment_minutes, catchment_only_rate_per_1k_adults: a.crude_per_1k,
+        catchment_only_rate_basis: 'Weighted listings in the catchment per 1,000 adults, before the drive-time adjustment; a clinician listed at several sites counts as less than one. For reference, not scored.' });
+    }
+  }
+  if (e && e.pay) {
+    const p = e.pay, i = p.income_detail;
+    out.pay = {
+      note: 'Percentiles rank this ZIP among ZIPs in its state; they are not percents of people.',
+      insured_rate_percentile: p.insured_pct, income_percentile: p.income_pct,
+      income_measure: p.income_basis == null ? null : p.income_basis === 'acs' ? 'median household income, households with $100,000 or more, and low poverty' : 'households with income of $75,000 or more',
+      payer_yield_percentile: p.yield_pct, payer_mix: p.payer_mix,
+      income_detail: i ? {
+        median_household_income: i.median_income, median_household_income_percentile: i.median_pct,
+        high_income_households: { label: 'Households with income of $100,000 or more a year', threshold_usd: 100000, share_pct: i.share_100k, percentile: i.share_100k_pct },
+        poverty_rate_pct: i.poverty_rate, low_poverty_percentile: i.low_poverty_pct
+      } : null
+    };
+  }
+  if (e && e.competition && e.competition.nearest_miles != null) {
+    out.competition = Object.assign({}, e.competition, { measured: 'from where the ZIP\'s residents live' + (d && d.catchment && d.catchment.counts_basis === 'zip_totals'
+      ? ' to the middle point of the nearest ZIP\'s listings of this specialty; find_providers gives the nearest single listing, so use its distance when both are at hand' : ' to the nearest listing') });
+  }
+  return out;
+}
+
+function specialtySummary(x, d) {
   if (!x) return null;
   return {
     specialty: x.specialty, score: x.score, scores: x.scores, archetype: x.archetype_name, strategy: x.strategy,
     confidence: x.confidence, back_test: backTest(x.specialty), back_test_detail: MarketModel.evidenceText(x.specialty),
     clinicians_in_catchment: x.clinicians, factors: x.factors,
-    evidence: x.evidence, reasons: (x.reasons || []).map(r => r.text), caveats: x.caveats
+    evidence: plainEvidence(x.evidence, d), reasons: (x.reasons || []).map(r => r.text), caveats: x.caveats
   };
 }
 
@@ -458,7 +534,8 @@ async function getMarketInsights({ zip, specialty }, ctx) {
     zip: d.zip, state: d.state,
     whole_area: { score: d.score, label: d.label },
     population: m.population, insured_rate: m.insured_rate, state_insured_rate: m.state_insured_rate,
-    listings_per_1k_residents: m.providers_per_1k, state_average_listings_per_1k: m.benchmark_per_1k, state: d.state,
+    listings_per_1k_residents: m.providers_per_1k, state_average_listings_per_1k: m.benchmark_per_1k,
+    listings_rate_basis: 'Every listing at an address in this ZIP, organizations and clinicians of every specialty, per 1,000 residents of the ZIP.',
     // The count is this ZIP's (Census estimate); the share is its county's or
     // state's (CMS), so each carries its own place and source.
     medicare: d.medicare && (d.medicare.available || d.medicare.zip_beneficiaries_status) ? {
@@ -476,7 +553,7 @@ async function getMarketInsights({ zip, specialty }, ctx) {
       zip_count: d.catchment.zip_count, adults: d.catchment.adults_18plus, counts_truncated: !!d.catchment.truncated
     } : null,
     ...openingsFor(d),
-    specialty_detail: specialtySummary(specs.find(x => x.specialty === want)),
+    specialty_detail: specialtySummary(specs.find(x => x.specialty === want), d),
     benchmarks: d.model ? d.model.benchmarks : null,
     all_specialties_ranked: ranked.map(x => [x.specialty, x.score, x.archetype_name, x.confidence, x.clinicians, backTest(x.specialty)]),
     ranked_columns: ['specialty', 'score', 'archetype', 'confidence', 'clinicians', 'back_test (supported, mixed, against, untested)'],
@@ -485,7 +562,7 @@ async function getMarketInsights({ zip, specialty }, ctx) {
     // (2026-10-25). A supply reading, not an opportunity score.
     places_patients_go: d.model && Array.isArray(d.model.facilities)
       ? d.model.facilities.map(x => [x.type, x.sites, x.per_10k_adults, x.national_per_10k, x.verdict, x.nearest_miles]) : null,
-    places_columns: ['kind_of_place', 'sites', 'per_10k_adults', 'us_per_10k_adults', 'verdict (none/thin/below/typical/above; null = no rate or a capped count)', 'nearest_miles']
+    places_columns: ['kind_of_place', 'sites', 'sites per 10,000 adults in the catchment', 'US sites per 10,000 adults', 'verdict (none/thin/below/typical/above; null = no rate or a capped count)', 'nearest_miles']
   };
 }
 
@@ -497,9 +574,12 @@ async function runScenario({ zip, specialty, clinicians }, ctx) {
   if (!d.available) return { zip, available: false, reason: d.reason || d.error || 'No score for this ZIP' };
   const sc = d.model && d.model.scenario;
   if (!sc) return { zip, available: false, reason: 'The scenario could not be scored for this ZIP and specialty.' };
+  const now = ((d.model && d.model.specialties) || []).find(x => x.specialty === sc.specialty);
+  const access = now && now.evidence && now.evidence.access;
   return {
     zip: d.zip, state: d.state, specialty: sc.specialty, back_test: backTest(sc.specialty), clinicians_added: sc.added,
-    before: sc.before, after: sc.after, score_change: sc.score_change, assumptions: sc.assumptions
+    before: sc.before, after: sc.after, score_change: sc.score_change, assumptions: sc.assumptions,
+    listings_rate_basis: access && access.clinicians ? rateBasis(access) : 'An adjusted rate per 1,000 adults, not the clinician count divided by adults.'
   };
 }
 
@@ -554,7 +634,7 @@ function updateMap({ zip, specialty }, ctx) {
 }
 
 function createDeliverable({ kind, title, body_markdown, continues, more_parts }, ctx) {
-  const body = String(body_markdown || '').slice(0, 20000);
+  const body = String(body_markdown || '').slice(0, MAX_PART_CHARS);
   if (!body.trim()) return { error: 'body_markdown is empty' };
   let id = null, part = 1;
   if (continues != null && continues !== '') {
@@ -586,6 +666,87 @@ function createDeliverable({ kind, title, body_markdown, continues, more_parts }
   return out;
 }
 
+// Document `id` as the user now has it: its parts joined as the browser joins
+// them, with the corrections made since, read from this conversation.
+function documentNow(messages, id) {
+  const calls = new Map();
+  let doc = null;
+  for (const m of messages || []) {
+    for (const b of blocksOf(m)) {
+      if (m.role === 'assistant' && b.type === 'tool_use') { calls.set(b.id, b); continue; }
+      if (m.role !== 'user' || b.type !== 'tool_result' || b.is_error) continue;
+      const c = calls.get(b.tool_use_id);
+      if (!c || (c.name !== 'create_deliverable' && c.name !== 'correct_document')) continue;
+      let out; try { out = JSON.parse(b.content); } catch (e) { continue; }
+      if (!out || out.id !== id) continue;
+      if (c.name === 'correct_document') {
+        const fixed = doc && applyEdits(doc.body, c.input.edits);
+        if (fixed && !fixed.error) { doc.body = fixed.body; doc.corrections += c.input.edits.length; }
+      } else {
+        const body = String(c.input.body_markdown || '').slice(0, MAX_PART_CHARS);
+        if (!doc) doc = { kind: c.input.kind, title: String(c.input.title || 'Market memo').slice(0, 200), body, corrections: 0 };
+        else doc.body = doc.body.replace(/\s+$/, '') + '\n\n' + body;
+        doc.part = out.part; doc.more = !!out.next;
+      }
+    }
+  }
+  return doc;
+}
+
+// Every edit fits exactly once, or nothing changes.
+function applyEdits(body, edits) {
+  let out = String(body);
+  for (const e of Array.isArray(edits) ? edits : []) {
+    const from = String((e && e.old_text) || ''), to = String((e && e.new_text) || '');
+    const n = from ? out.split(from).length - 1 : 0;
+    if (n !== 1) return { error: 'Not corrected: ' + (n ? 'this passage occurs ' + n + ' times; include more of the text around it, one edit per place' : 'this passage is not in the document; copy it exactly') + ': "' + from.slice(0, 120) + '"' };
+    out = out.split(from).join(to);
+  }
+  return { body: out };
+}
+
+function correctDocument({ id, edits }, ctx) {
+  const messages = ctx.messages || [];
+  // Two document calls in one turn cannot see each other's result, so one
+  // would undo the other.
+  const turn = messages[messages.length - 1];
+  if (turn && turn.role === 'assistant' && pendingCalls(turn).filter(c => c.name === 'create_deliverable' || c.name === 'correct_document').length > 1) {
+    return { error: 'Not corrected: send correct_document alone, with every edit in that one call and no other document call beside it.' };
+  }
+  const doc = documentNow(messages, String(id || ''));
+  if (!doc) return { error: 'No document with that id was written in this conversation, so it cannot be corrected here. Tell the user the document still holds the error.' };
+  if (!Array.isArray(edits) || !edits.length) return { error: 'Give at least one edit' };
+  const fixed = applyEdits(doc.body, edits);
+  if (fixed.error) return fixed;
+  if (fixed.body === doc.body) return { error: 'Not corrected: the edits change nothing.' };
+  if (!fixed.body.trim()) return { error: 'Not corrected: the document would be empty.' };
+  // The changed lines meet the same rule as a new document, without its
+  // give-up: a correction with an untraced figure is never issued.
+  const before = new Set(doc.body.split('\n'));
+  const check = checkText(fixed.body.split('\n').filter(l => !before.has(l)).join('\n'), messages);
+  traceCheck(ctx.tr, 'correction', check, false);
+  if (check.unverified.length) {
+    return { error: 'Not corrected: these figures do not appear in any tool result from this conversation: ' + figureList(check).join(', ') + '. State each figure exactly as a tool returned it, then call correct_document again.' };
+  }
+  const left = figureList(checkText(fixed.body, messages));
+  ctx.deliverables.push({ id: String(id), kind: doc.kind, title: doc.title, body: fixed.body, part: doc.part, more: doc.more,
+    corrected: doc.corrections + edits.length, unverified: left.length ? left : undefined });
+  return { ok: true, id: String(id), corrected: true, places_changed: edits.length };
+}
+
+// A reply that talks about an error in a document without a correction made
+// since the question. A cheap wording test: a false alarm costs one model
+// call, and the model is told to answer again unchanged if nothing is wrong.
+const ERROR_TALK = /\b(correction|corrected|incorrect(ly)?|inaccurate|mistake(nly)?|misstat\w*|erroneous(ly)?|errors?|wrong(ly)?|should (?:read|say|have (?:said|read|been)))\b/i;
+function mentionsUncorrectedDocument(text, messages) {
+  if (!ERROR_TALK.test(text)) return false;
+  const results = toolResultTexts(messages);
+  if (!results.some(t => t.includes('"shown_to_user":true'))) return false;
+  const since = sinceQuestion(messages);
+  if (toolResultTexts(since).some(t => t.includes('"corrected":true'))) return false;
+  return !since.some(m => m.role === 'user' && blocksOf(m).some(b => b.type === 'text' && String(b.text).startsWith(SYNTHETIC_DOC)));
+}
+
 const RUNNERS = {
   get_market_insights: getMarketInsights,
   compare_markets: compareMarkets,
@@ -607,7 +768,8 @@ const RUNNERS = {
   get_area_profile: (input, ctx) => getAreaProfile(input, { messages: ctx && ctx.messages, keyMeasures: profileMeasures(ctx && ctx.messages) }),
   query_database: queryDatabase,
   update_map: updateMap,
-  create_deliverable: createDeliverable
+  create_deliverable: createDeliverable,
+  correct_document: correctDocument
 };
 
 // The PLACES measures behind the dashboard specialty's need score, for the
@@ -638,6 +800,7 @@ function stepLabel(name, input) {
     case 'get_area_profile': return `Reading demographics, health and procedures for ${i.area === 'nearest' ? 'the ZIPs nearest ' + i.zip : 'every ZIP on the map'}`;
     case 'query_database': return `Querying ${i.table || 'the database'}`;
     case 'update_map': return 'Updating the map';
+    case 'correct_document': return 'Correcting the document';
     case 'create_deliverable': return `Writing "${String(i.title || 'document').slice(0, 60)}"`;
     default: return name;
   }
@@ -839,6 +1002,10 @@ async function handle(event, tr) {
     }
     if (res.stop_reason !== 'tool_use') {
       const text = textOf(res.content);
+      if (mentionsUncorrectedDocument(text, messages) && roundsSinceQuestion(messages) <= MAX_ROUNDS_PER_QUESTION - 2) {
+        messages.push({ role: 'user', content: [{ type: 'text', text: SYNTHETIC_DOC + ' may describe an error in a document you wrote in this conversation, and that document has not been corrected. If the document holds the error, call correct_document now, everywhere it appears, then say in one sentence what you corrected. If no document is wrong, give the same answer again. Do not mention this check.' }] });
+        continue;
+      }
       const check = checkText(text, messages);
       const repaired = alreadyRepaired(messages);
       traceCheck(tr, 'answer', check, repaired);
@@ -893,4 +1060,4 @@ function pendingCalls(assistantTurn) {
 // For tests.
 exports._setClient = _setClient;
 exports._setTraceSink = _setTraceSink;
-exports._internals = { TOOLS, SYSTEM, getMarketInsights, compareMarkets, backTest, openingsFor, cleanHistory, contextBlock, profileMeasures, roundsSinceQuestion, updateMap, createDeliverable, stepLabel, STEP_BUDGET_MS, HARD_BUDGET_MS, MODEL_MIN_BUDGET_MS, estimateCostUsd, checkText, SYNTHETIC };
+exports._internals = { TOOLS, SYSTEM, getMarketInsights, compareMarkets, runScenario, backTest, openingsFor, cleanHistory, contextBlock, profileMeasures, roundsSinceQuestion, updateMap, createDeliverable, correctDocument, documentNow, plainEvidence, rateBasis, stepLabel, STEP_BUDGET_MS, HARD_BUDGET_MS, MODEL_MIN_BUDGET_MS, estimateCostUsd, checkText, SYNTHETIC };
