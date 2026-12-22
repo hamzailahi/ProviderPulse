@@ -15,7 +15,7 @@
 // allowed() for the function and the tests.
 (function (root) {
   var EVENTS = {
-    app:       { step: ['search_run', 'sheet_open', 'call_tap', 'callback_sent', 'directions_open', 'booking_sent', 'booking_link_open', 'lang_spanish'],
+    app:       { step: ['search_run', 'sheet_open', 'call_tap', 'callback_sent', 'directions_open', 'booking_sent', 'booking_link_open', 'lang_spanish', 'guided_start', 'guided_done'],
                  error: ['search_failed', 'search_partial'] },
     portal:    { step: ['market_open', 'competition_open', 'selfcheck_run', 'listing_saved', 'callbacks_open'],
                  error: ['load_failed', 'market_failed'] },

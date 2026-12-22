@@ -75,6 +75,25 @@ practices that told us their plans (with the count here) and to call to
 confirm; a claimed listing without the plan reads "X not listed, call to
 confirm".
 
+### Guided search (`guided-search.js`, 2026-12-22)
+
+"Help me search" asks one question per screen, then `findEls.fill` puts the
+answers in the search form and submits it. **Never give it a search of its own**:
+`test-guided-search.mjs` compares every choice with the form. Specialties the form
+answers with a whole group (`FORM_GROUPS`: "Pharmacy" finds Pharmacies) are offered
+as that group only. A new specialty lands in Doctors & clinics unless `IN_GROUP`
+names it.
+
+- "No insurance" is the form's own "Uninsured / self-pay" option. It never turns on
+  the low-cost filter or says a practice is free or cheap.
+- Answers stay in page memory (`run.a`, then `state.search.guided` for the answers
+  row). The hash holds the step number, `history.state` a position; a reload starts
+  at step 1. Two screens can share a step, so `popstate` repaints, not only
+  `hashchange`.
+- Counters: `guided_start` and `guided_done` only. The 911 and 988 links carry
+  `data-no-count`, or the `tel:` listener would count them as calls to a practice.
+- `state.search.guided` is cleared by any search from the form, a tile or the helper.
+
 ### Dashboard (`index.html` + `dashboard-v3.js`)
 
 **One dashboard** (the My market / Explore switch and `pp.dash.mode` were

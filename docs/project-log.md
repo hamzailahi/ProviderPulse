@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 532 changes over 82 working days, 2026-05-13 to 2026-12-22.
-- 2026-08-19 onward: from the README changelog (358 entries, written for a reader).
+- 534 changes over 82 working days, 2026-05-13 to 2026-12-22.
+- 2026-08-19 onward: from the README changelog (360 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 65 |
+| December 2026 | 67 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -19,6 +19,8 @@ Every change to the product, newest first, with the date it shipped. Generated f
 
 ## 2026-12-22
 
+- **Patients who find the search form hard can press "Help me search".** It asks one question per screen, in English or Spanish: the kind of care, where, insurance and how far. Then it fills in the same search form and presses Search, so the results and their order are the form's own. The answers show above the results, each with an Edit link. The first screen says to call 911 in an emergency, and picking emergency care, rides or mental health shows 911 or 988 before going on. "Not sure" opens the "Describe it" helper for someone signed in, and offers primary care to everyone else. The answers are never stored, counted or put in the address bar; the counters record only that a guided search started and finished.
+- On a 320px-wide phone the patient app's header and care tiles no longer run off the side. The note about which practices told us their insurance plans now appears in Spanish; it had stayed in English.
 - Practices can see booking link clicks and count patients who booked. The "Leads from ProviderPulse" card, its CSV and the admin's view now show "Booking link clicks", taps on a listing's Book online link, which are never called bookings. A new "+1 booked" button lets a practice count a patient who says they found it on ProviderPulse, with an undo for that day; only the listing, the day and a count (0 to 50) are stored, and there is nowhere to type a patient's details. The admin sees the counts and cannot change them, and the viewers' demo shows invented numbers. All of this starts once migration `065_booking_counts.sql` is applied, which has not been done yet; until then the other lead counts carry on and the button stays hidden. In Spanish, the "Takes [plan]" badge on result cards is now translated.
 - **Four small listing fixes.** A listing's page no longer says "Insurance not confirmed" above the practice's own list of plans when the patient hasn't chosen a plan. Office hours read as 12-hour times ("8:00 AM to 5:00 PM") on search cards, in the portal preview and in the market map's popups, in English and Spanish. On phones, the button bar on an enhanced listing's page fits one row: the call button says "Call", screen readers still hear the number, and the number stays printed further down the page. "More locations" now counts separate addresses, so a practice with two offices says "1 more location"; different suites in one building are one location. Search order, distances and pins did not change.
 - **On a computer, a claimed listing's buttons now sit under its details instead of beside them.** In Spanish the call button covered the last digit of the phone number, and in English it squeezed the address into a narrow column. "1 more location" on standard cards is now translated into Spanish.
