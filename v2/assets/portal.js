@@ -802,8 +802,12 @@ function stat(big, label, sub, href, cls) {
 // Leads from ProviderPulse (2026-12-22, listing-leads): what patients did on
 // this account's claimed listings, or on every claimed listing for the admin.
 // The server decides whose. Loaded by the card itself so a slow or failed read
-// never holds up the page.
-var LEAD_LABELS = [['sheet_open', 'Profile views'], ['call_tap', 'Call clicks'], ['directions_open', 'Directions clicks']];
+// never holds up the page. A booking link click is never called a booking:
+// patients who booked are only what the practice itself counts (065).
+var LEAD_LABELS = [['sheet_open', 'Profile views'], ['call_tap', 'Call clicks'], ['directions_open', 'Directions clicks'], ['booking_link_open', 'Booking link clicks']];
+var BOOKED_LABEL = ['booked', 'Booked (counted by the practice)'];
+// The booked row appears only once its table is there (migration 065).
+function leadLabels(d) { return d.booked && d.booked.ready ? LEAD_LABELS.concat([BOOKED_LABEL]) : LEAD_LABELS; }
 function dayWords(d, year) {
   return new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: year ? 'numeric' : undefined, timeZone: 'UTC' });
 }
@@ -813,54 +817,133 @@ function leadChange(now, prev) {
   return (now > prev ? 'Up ' : 'Down ') + Math.abs(now - prev).toLocaleString() + ' from ' + prev.toLocaleString();
 }
 // One line per listing and day, zeros included, from the day counting began.
+// A count that had not started yet is left empty, not zero.
 function leadsCsv(d) {
-  var rows = [['Date (UTC)', 'NPI', 'Listing'].concat(LEAD_LABELS.map(function (l) { return l[1]; }))], by = {};
+  var labels = leadLabels(d), by = {};
+  var rows = [['Date (UTC)', 'NPI', 'Listing'].concat(labels.map(function (l) { return l[1]; }))];
+  function started(k, day) {
+    var b = k === 'booking_link_open' ? d.booking : k === 'booked' ? d.booked : null;
+    return !b || !!(b.since && day >= b.since);
+  }
   d.daily.forEach(function (r) { by[r.npi + r.day] = r; });
   for (var t = Date.parse(d.periods.d30.from); t <= Date.parse(d.periods.d30.to); t += 86400000) {
     var day = new Date(t).toISOString().slice(0, 10);
     d.listings.forEach(function (l) {
       if (!l.since || day < l.since) return;
       var r = by[l.npi + day] || {};
-      rows.push([day, l.npi, l.name].concat(LEAD_LABELS.map(function (x) { return r[x[0]] || 0; })));
+      rows.push([day, l.npi, l.name].concat(labels.map(function (x) { return started(x[0], day) ? r[x[0]] || 0 : ''; })));
     });
   }
   return rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n') + '\r\n';
+}
+// Invented counts for a viewer's demo listing. Built here and sent nowhere.
+function demoLeads() {
+  var DAY = 86400000, today = Date.parse(new Date().toISOString().slice(0, 10)), npi = '0000000000';
+  function day(ago) { return new Date(today - ago * DAY).toISOString().slice(0, 10); }
+  function sum(from, to) {
+    var o = { sheet_open: 0, call_tap: 0, directions_open: 0, booking_link_open: 0, booked: 0 };
+    for (var i = from; i <= to; i++) { var c = counts(i); for (var k in o) o[k] += c[k]; }
+    return o;
+  }
+  function counts(i) {   // the same every time, a little lower the further back
+    var v = 6 + (i * 5) % 4 - Math.floor(i / 20);
+    return { sheet_open: v, call_tap: i % 3 ? 1 : 2, directions_open: i % 2, booking_link_open: i % 4 === 1 ? 2 : i % 2, booked: i % 5 === 2 ? 1 : 0 };
+  }
+  function period(n) { return { from: day(n), to: day(1), prev_from: day(2 * n), prev_to: day(n + 1), complete: true, prev_complete: true }; }
+  var daily = [];
+  for (var i = 30; i >= 1; i--) daily.push(Object.assign({ npi: npi, day: day(i) }, counts(i)));
+  return { available: true, demo: true, scope: 'own', since: day(90), periods: { d7: period(7), d30: period(30) },
+    booking: { ready: true, since: day(90) }, booked: { ready: true, since: day(90), day: day(0), today: { '0000000000': 1 }, max: 50, can_edit: false },
+    totals: { d7: sum(1, 7), d7_prev: sum(8, 14), d30: sum(1, 30), d30_prev: sum(31, 60) },
+    listings: [{ npi: npi, name: listingName(), since: day(90), d7: sum(1, 7), d30: sum(1, 30) }], daily: daily };
 }
 function leadsCard() {
   var body = h('div', { class: 'pad' }, h('p', { class: 'muted small' }, 'Loading your leads…'));
   var head = h('div', { class: 'card-h' }, h('h2', {}, 'Leads from ProviderPulse'));
   var card = h('div', { class: 'card leads' }, head, body);
-  // A viewer's demo listing is fictional and has no leads to read.
-  if (S.demo && !session.admin) { clear(body); body.appendChild(h('p', { class: 'muted small' }, 'A practice sees its own profile views, call clicks and directions clicks here.')); return card; }
   function show(d) { clear(body); paintLeads(head, body, d); }
-  if (S.leads) show(S.leads);
+  // A viewer's demo listing is fictional and has no leads to read.
+  if (S.demo && !session.admin) show(demoLeads());
+  else if (S.leads) show(S.leads);
   else api('/listing-leads', { timeout: 20000 }).then(function (d) { S.leads = d; show(d); })
     .catch(function () { clear(body); body.appendChild(h('p', { class: 'muted small' }, 'Your leads did not load. Reload to try again.')); });
   return card;
 }
+// "+1 booked" and its undo, for today. Only a press and which listing are sent:
+// never add a text box here. Hidden until the server says the table is ready,
+// and for the admin, whose view is read only. The demo shows it switched off.
+function bookedControl(d) {
+  var b = d.booked;
+  if (!b || !b.ready || !(b.can_edit || d.demo) || !d.listings.length) return null;
+  var busy = false, npi = d.listings[0].npi;
+  var count = h('b', { class: 'booked-n' }), say = h('p', { class: 'small booked-say', role: 'status' });
+  var add = h('button', { class: 'btn primary', type: 'button', onclick: function () { press('add'); } }, '+1 booked');
+  var undo = h('button', { class: 'btn', type: 'button', onclick: function () { press('undo'); } }, 'Undo last');
+  var pick = d.listings.length > 1 ? h('select', { onchange: function () { npi = pick.value; say.textContent = ''; paint(); } },
+    d.listings.map(function (l) { return h('option', { value: l.npi }, l.name + ' (NPI ' + l.npi + ')'); })) : null;
+  function paint() {
+    var n = b.today[npi] || 0;
+    count.textContent = n.toLocaleString();
+    add.disabled = busy || !b.can_edit || n >= b.max;
+    undo.disabled = busy || !b.can_edit || n < 1;
+    if (pick) pick.disabled = busy;
+  }
+  function press(action) {
+    if (busy) return;
+    var forNpi = npi, from = document.activeElement;
+    busy = true; say.textContent = ''; paint();
+    api('/booked-count', { method: 'POST', body: { npi: forNpi, action: action } }).then(function (r) {
+      if (r.day !== b.day) { b.day = r.day; b.today = {}; }   // the page was left open overnight
+      b.today[forNpi] = r.n;
+      say.textContent = (action === 'add' ? 'Added.' : 'Taken back.') + ' Today: ' + r.n + '.';
+    }).catch(function (e) { say.textContent = e.status && e.message ? e.message : 'That did not save. Check today\'s count before trying again.'; })
+      .then(function () { busy = false; paint(); if (from && !from.disabled && from.focus) from.focus(); });
+  }
+  paint();
+  var next = new Date(Date.parse(b.day) + 86400000).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  return h('div', { class: 'booked', role: 'group', 'aria-label': 'Patients who booked' },
+    h('h3', {}, 'Did a patient book?'),
+    h('p', { class: 'small' }, 'When a patient books and says they found you on ProviderPulse, press the button once.'),
+    pick ? h('label', { class: 'booked-pick' }, 'Listing', pick) : null,
+    h('div', { class: 'booked-row' }, add, undo, h('span', { class: 'booked-today' }, 'Today: ', count)),
+    say,
+    h('p', { class: 'small booked-rule' }, h('b', {}, 'Counted by your practice. Don\'t enter patient details.')),
+    h('p', { class: 'muted small' }, d.demo ? 'The buttons are switched off in this demo.'
+      : 'Today\'s count can be changed until ' + next + ', when a new day starts, and then joins the totals. At most ' + b.max + ' a day.'));
+}
 function paintLeads(head, body, d) {
   function say(t) { body.appendChild(h('p', { class: 'muted small' }, t)); }
+  if (d.demo) body.appendChild(h('p', { class: 'small' }, h('b', {}, 'Invented numbers. '), 'A practice sees its own counts here.'));
   if (!d.available) return say('Lead counting is not switched on yet.');
   if (!d.listings.length) return say(d.scope === 'all' ? 'No claimed listing is live yet.' : 'Counting starts once your listing is live.');
-  if (!d.since || d.since > d.periods.d30.to) return say('Counting has started. The first totals appear the day after your first lead.');
+  var control = bookedControl(d);
+  if (!d.since || d.since > d.periods.d30.to) { say('Counting has started. The first totals appear the day after your first lead.'); if (control) body.appendChild(control); return; }
+  var labels = leadLabels(d);
   head.appendChild(h('button', { class: 'btn sm', type: 'button', onclick: function () {
-    downloadCsv(leadsCsv(d), 'providerpulse-leads-' + d.periods.d30.from + '-to-' + d.periods.d30.to + '.csv');
+    downloadCsv(leadsCsv(d), 'providerpulse-leads-' + (d.demo ? 'demo-' : '') + d.periods.d30.from + '-to-' + d.periods.d30.to + '.csv');
   } }, 'Download CSV'));
   if (d.scope === 'all') say('Every live claimed listing (' + d.listings.length.toLocaleString() + ').');
   function cell(k, ev) {
-    return h('td', {}, h('b', {}, d.totals[k][ev].toLocaleString()), h('span', { class: 'muted small' }, leadChange(d.totals[k][ev], (d.totals[k + '_prev'] || {})[ev])));
+    var n = d.totals[k][ev];
+    if (n == null) return h('td', {}, h('span', { class: 'muted small' }, 'Not counted yet'));
+    return h('td', {}, h('b', {}, n.toLocaleString()), h('span', { class: 'muted small' }, leadChange(n, (d.totals[k + '_prev'] || {})[ev])));
   }
   function th(label, p) { return h('th', { scope: 'col' }, label, h('span', { class: 'muted small' }, dayWords(p.from) + ' to ' + dayWords(p.to))); }
   body.appendChild(h('table', { class: 'leads-table' },
     h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, h('span', { class: 'sr-only' }, 'Lead type')), th('Last 7 days', d.periods.d7), th('Last 30 days', d.periods.d30))),
-    h('tbody', {}, LEAD_LABELS.map(function (l) { return h('tr', {}, h('th', { scope: 'row' }, l[1]), cell('d7', l[0]), cell('d30', l[0])); }))));
+    h('tbody', {}, labels.map(function (l) { return h('tr', {}, h('th', { scope: 'row' }, l[1]), cell('d7', l[0]), cell('d30', l[0])); }))));
+  if (control) body.appendChild(control);
   if (d.listings.length > 1) body.appendChild(h('details', { class: 'leads-by' }, h('summary', {}, 'By listing, last 30 days'),
     h('div', { class: 'leads-scroll', tabindex: '0', role: 'region', 'aria-label': 'Leads by listing' }, h('table', { class: 'leads-table' },
-      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Listing'), LEAD_LABELS.map(function (l) { return h('th', { scope: 'col' }, l[1]); }))),
+      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Listing'), labels.map(function (l) { return h('th', { scope: 'col' }, l[1]); }))),
       h('tbody', {}, d.listings.map(function (l) {
-        return h('tr', {}, h('th', { scope: 'row' }, l.name, h('span', { class: 'muted small' }, 'NPI ' + l.npi)), LEAD_LABELS.map(function (x) { return h('td', {}, l.d30[x[0]].toLocaleString()); }));
+        return h('tr', {}, h('th', { scope: 'row' }, l.name, h('span', { class: 'muted small' }, 'NPI ' + l.npi)),
+          labels.map(function (x) { var n = l.d30[x[0]]; return h('td', {}, n == null ? h('span', { class: 'muted small' }, 'Not counted yet') : n.toLocaleString()); }));
       }))))));
   if (!d.periods.d30.complete) say('Counting began ' + dayWords(d.since, true) + ', so ' + (d.periods.d7.complete ? 'the 30-day totals cover' : 'these totals cover') + ' only the days since.');
+  var bs = d.booking && d.booking.since;
+  if (bs && bs > d.since && bs >= d.periods.d30.from && bs <= d.periods.d30.to) say('Booking link clicks are counted from ' + dayWords(bs, true) + '.');
+  say('A booking link click means a patient opened your booking page, not that they booked. It is counted only where patients see a "Book online" button.');
   say('A click does not prove that a call connected or that anyone visited. Repeat clicks, and your own, count each time. Some visitors are not counted, such as those whose browser asks not to be tracked. Days follow UTC time and end yesterday.');
 }
 

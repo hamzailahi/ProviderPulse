@@ -37,7 +37,7 @@ function reset() {
       { id: 'xxx', npi: BLOCKED, org_name: 'Blocked Clinic', review_status: 'blocked', created_at: '2026-01-05T00:00:00Z' }],
     provider_npis: [{ id: 'n1', account_id: 'aaa', npi: A2, org_name: 'Alpha North', review_status: 'clear', created_at: '2026-01-05T00:00:00Z' }],
     patient_profiles: [{ id: 'pat' }],
-    listing_events: [], site: {}, noTable: false, down: {}
+    listing_events: [], listing_booked: [], site: {}, noTable: false, before065: false, down: {}
   };
 }
 const put = (npi, event, day, n) => DB.listing_events.push({ npi, event, day, n });
@@ -49,15 +49,25 @@ globalThis.fetch = async (url, opts = {}) => {
   const table = u.pathname.replace('/rest/v1/', '');
   if (DB.down[table] === 'throw') throw new TypeError('network');
   if (DB.down[table]) return J({}, DB.down[table]);
-  if (DB.noTable && /listing_events/.test(table)) return J({ code: 'PGRST205' }, 404);
+  if ((DB.noTable && /listing_(events|booked)/.test(table)) || (DB.before065 && /listing_booked/.test(table))) return J({ code: 'PGRST205' }, 404);
   if (table === 'rpc/product_events_add') { for (const r of JSON.parse(opts.body).p_rows) DB.site[r.name] = (DB.site[r.name] || 0) + r.n; return J(null, 204); }
   if (table === 'rpc/listing_events_add') {
     const { p_day, p_rows } = JSON.parse(opts.body);
+    // One statement, as in Postgres: a row the event check refuses stops the whole batch.
+    const takes = ['sheet_open', 'call_tap', 'directions_open'].concat(DB.before065 ? [] : ['booking_link_open']);
+    if (p_rows.some(r => !takes.includes(r.event))) return J({ code: '23514', message: 'violates check constraint "listing_events_event_check"' }, 400);
     for (const r of p_rows) {
       const at = DB.listing_events.find(x => x.npi === r.npi && x.event === r.event && x.day === p_day);
       if (at) at.n += r.n; else put(r.npi, r.event, p_day, r.n);
     }
     return J(null, 204);
+  }
+  if (table === 'rpc/listing_booked_step') {   // 065: 0 to 50, null when nothing changed
+    const { p_npi, p_day, p_step } = JSON.parse(opts.body);
+    let at = DB.listing_booked.find(x => x.npi === p_npi && x.day === p_day);
+    if (p_step === 1 && !at) DB.listing_booked.push(at = { npi: p_npi, day: p_day, n: 0 });
+    if (!at || at.n + p_step < 0 || at.n + p_step > 50) return J(null);
+    at.n += p_step; return J(at.n);
   }
   if (!Array.isArray(DB[table])) return J({}, 404);
   let rows = DB[table].slice();
@@ -100,6 +110,21 @@ reset();
   ok(rowsFor(A)[0].n === 1 && rowsFor(B)[0].n === 1 && DB.listing_events.length === 2 && DB.site.call_tap === 3, 'listings are kept apart, and a click with no listing counts site-wide only'); }
 { reset(); await post({ events: [step('sheet_open', A2)] }); ok(rowsFor(A2).length === 1, 'an NPI added to an account counts too'); }
 
+// ---- booking link clicks, and a database still without 065 -----------------
+const all4 = [step('sheet_open', A, 3), step('call_tap', A, 2), step('directions_open', A), step('booking_link_open', A, 2)];
+const kept = npi => rowsFor(npi).map(x => x.event + x.n).sort().join();
+{ reset(); const r = await post({ events: all4 });
+  ok(r.statusCode === 204 && kept(A) === 'booking_link_open2,call_tap2,directions_open1,sheet_open3', 'a booking link click is counted for the listing beside the others'); }
+{ reset(); DB.before065 = true;
+  const one = await fetch('https://db.example/rest/v1/rpc/listing_events_add', { method: 'POST', body: JSON.stringify({ p_day: '2026-12-22', p_rows: [{ npi: A, event: 'call_tap', n: 1 }, { npi: A, event: 'booking_link_open', n: 1 }] }) });
+  ok(one.status === 400 && !DB.listing_events.length, 'the danger: before 065 one booking row in a shared batch drops the call too');
+  const r = await post({ events: all4 });
+  ok(r.statusCode === 204 && kept(A) === 'call_tap2,directions_open1,sheet_open3', 'before 065: views, calls and directions are all kept and the send succeeds');
+  ok(DB.site.booking_link_open === 2, 'before 065: the booking click still counts site-wide');
+  ok(sent.filter(s => s.path.endsWith('listing_events_add')).slice(1).every(s => { const ev = JSON.parse(s.body).p_rows.map(x => x.event); return !ev.includes('booking_link_open') || ev.every(e => e === 'booking_link_open'); }), 'booking clicks never share a batch with the other counts');
+  reset(); DB.before065 = true; ok((await post({ events: [step('booking_link_open', A)] })).statusCode === 204 && !DB.listing_events.length, 'before 065: a booking click alone is no error'); }
+{ reset(); await post({ events: [step('booking_link_open', UNCLAIMED), step('booking_link_open', PENDING)] }); ok(!DB.listing_events.length && DB.site.booking_link_open === 2, 'booking clicks on unclaimed or pending listings count site-wide only'); }
+
 // ---- claimed and cleared only ----------------------------------------------
 for (const [npi, what] of [[UNCLAIMED, 'an unclaimed'], [PENDING, 'a pending'], [BLOCKED, 'a blocked']]) {
   reset(); const r = await post({ events: [step('call_tap', npi)] });
@@ -135,7 +160,7 @@ function browser(nav = {}, extra = {}) {
 { const b = browser(); b.T.step('app', 'search_run', A); b.T.step('app', 'call_tap', 'campus-1'); b.leave();
   ok(b.out[0].events.length === 2 && b.out[0].events.every(e => !('npi' in e)), 'an NPI that may not be sent is dropped, the event still counts'); }
 for (const [nav, extra, why] of [[{ doNotTrack: '1' }, {}, 'Do Not Track'], [{}, { doNotTrack: '1' }, 'Do Not Track on the window'], [{ globalPrivacyControl: true }, {}, 'Global Privacy Control']]) {
-  const b = browser(nav, extra); b.T.step('app', 'call_tap', A); b.T.step('app', 'sheet_open', A); b.leave(); ok(!b.out.length, why + ' sends nothing');
+  const b = browser(nav, extra); b.T.step('app', 'call_tap', A); b.T.step('app', 'sheet_open', A); b.T.step('app', 'booking_link_open', A); b.leave(); ok(!b.out.length, why + ' sends nothing');
 }
 { let threw = false; const b = browser({ sendBeacon: () => { throw new Error('blocked'); } }, { fetch: () => { throw new Error('blocked'); } });
   try { b.T.step('app', 'call_tap', A); b.leave(); } catch { threw = true; } ok(!threw, 'a browser that blocks the counter gets no error'); }
@@ -190,6 +215,46 @@ ok((await get()).status === 401 && (await get('nope')).status === 401, 'signed o
 ok((await get('tokPat')).status === 403 && (await get('tokView')).status === 403, 'a patient and a viewer are 403');
 ok((await get('tokA', { npi: 'x' })).status === 400 && (await get('tokA', {}, 'POST')).status === 405, 'a bad NPI is 400, a write is 405');
 
+// ---- booking clicks and booked counts in the read --------------------------
+const book = (npi, day, n) => DB.listing_booked.push({ npi, day, n });
+{ reset(); DB.before065 = true; put(A, 'call_tap', '2026-10-01', 1); put(A, 'call_tap', '2026-12-20', 5); const { status, body: d } = await get('tokA');
+  ok(status === 200 && d.totals.d7.call_tap === 5 && d.totals.d7.booking_link_open === null && d.totals.d7.booked === null && d.booking.ready === false && d.booked.ready === false, 'before 065 the card still loads; booking clicks are not counted yet, not 0, and the booked button is off'); }
+{ reset(); put(A, 'call_tap', '2026-10-01', 1); put(A, 'booking_link_open', '2026-12-10', 1); put(A, 'booking_link_open', '2026-12-20', 4);
+  book(A, '2026-12-18', 2); book(A, '2026-12-22', 3); book(B, '2026-12-20', 9); book(B, '2026-12-22', 7);
+  const { body: d } = await get('tokA');
+  ok(d.totals.d7.booking_link_open === 4 && d.totals.d30.booking_link_open === 5 && d.totals.d7_prev.call_tap === 0 && d.totals.d7_prev.booking_link_open === null, 'booking clicks have their own first day: no earlier period is claimed for them');
+  ok(d.totals.d7.booked === 2 && d.totals.d30.booked === 2 && d.booked.today[A] === 3 && d.booked.day === '2026-12-22' && d.booked.can_edit === true, 'booked totals end yesterday and today is given apart');
+  ok(!JSON.stringify(d.booked).includes(B) && d.listings.find(l => l.npi === A).d30.booked === 2, 'and never another practice\'s');
+  const ad = (await get('tokAdmin')).body; ok(ad.totals.d7.booked === 11 && ad.booked.can_edit === false && ad.listings.find(l => l.npi === B).d30.booked === 9 && ad.totals.d7.booking_link_open === 4, 'the admin sees every practice\'s counts, read only'); }
+{ reset(); put(A, 'call_tap', '2026-10-01', 1); book(A, '2026-12-18', 5); DB.provider_profiles[0].created_at = '2026-12-20T00:00:00Z'; DB.provider_npis = []; const { body: d } = await get('tokA'); ok(d.totals.d7.booked === 0, 'a new owner never sees booked counts from before they claimed the listing'); }
+{ reset(); DB.down.listing_booked = 500; ok((await get('tokA')).status === 503, 'a failed booked read is 503, never none booked'); }
+
+// ---- +1 booked and undo ----------------------------------------------------
+const booked = require('../v2/netlify/functions/booked-count.js');
+const press = async (token, body, method = 'POST') => { const r = await booked.handler({ httpMethod: method, headers: token ? { authorization: 'Bearer ' + token } : {}, body: typeof body === 'string' ? body : JSON.stringify(body) }); return { status: r.statusCode, body: JSON.parse(r.body || '{}') }; };
+const add = npi => ({ npi, action: 'add' }), undo = npi => ({ npi, action: 'undo' });
+{ reset(); const a = await press('tokA', add(A)), b = await press('tokA', add(A)), c = await press('tokA', undo(A));
+  ok(a.body.n === 1 && b.body.n === 2 && c.body.n === 1 && c.body.day === '2026-12-22', 'add, add, undo: 1, 2, 1');
+  const w = JSON.parse(sent.filter(s => s.path.endsWith('listing_booked_step'))[0].body);
+  ok(Object.keys(w).sort().join() === 'p_day,p_npi,p_step' && w.p_day === '2026-12-22', 'only the NPI, the day and the step reach the database');
+  ok((await press('tokA', add(A2))).body.n === 1, 'an NPI added to the account can be counted too'); }
+{ reset(); const r = await press('tokA', undo(A)); ok(r.status === 409 && !DB.listing_booked.length, 'undo with nothing today: refused, never below 0');
+  book(A, '2026-12-21', 4); ok((await press('tokA', undo(A))).status === 409 && DB.listing_booked[0].n === 4, 'undo never reaches into yesterday');
+  let r2; for (let i = 0; i < 51; i++) r2 = await press('tokA', add(A)); ok(r2.status === 409 && DB.listing_booked.find(x => x.day === '2026-12-22').n === 50, 'the 51st in a day is refused'); }
+for (const [tok, npi, status, who] of [['tokB', A, 403, 'another practice'], ['tokB', A2, 403, 'another practice, for an added NPI'], ['tokPend', PENDING, 403, 'a practice under review'], ['tokA', UNCLAIMED, 403, 'an unclaimed listing'],
+  ['tokAdmin', A, 403, 'the admin'], ['tokView', A, 403, 'a viewer'], ['tokPat', A, 403, 'a patient'], [null, A, 401, 'signed out'], ['nope', A, 401, 'a bad token']]) {
+  reset(); book(A, '2026-12-22', 2); const x = await press(tok, add(npi)), y = await press(tok, undo(npi));
+  ok(x.status === status && y.status === status && !sent.some(s => s.path.endsWith('listing_booked_step')), who + ' can neither add nor undo');
+}
+{ reset(); DB.provider_profiles.push({ id: 'adm', npi: '7000000001', org_name: 'Own', review_status: 'clear', created_at: '2026-01-01T00:00:00Z' }, { id: 'vvv', npi: '7000000002', org_name: 'Own', review_status: 'clear', created_at: '2026-01-01T00:00:00Z' });
+  ok((await press('tokAdmin', add('7000000001'))).status === 403 && (await press('tokView', add('7000000002'))).status === 403 && (await get('tokView')).body.booked.can_edit === false, 'the admin and a viewer stay read only even with a listing of their own'); }
+for (const [b, why] of [[{ ...add(A), name: 'x' }, 'a name'], [{ ...add(A), note: 'x' }, 'a note'], [{ ...add(A), day: '2026-12-01' }, 'a day'], [{ ...add(A), n: 5 }, 'a number'], [{ npi: A }, 'no action'], [{ npi: A, action: 'constructor' }, 'an odd action'], [{ npi: 1000000001, action: 'add' }, 'an NPI that is not text'], ['[]', 'a list'], ['', 'an empty body']]) {
+  reset(); ok((await press('tokA', b)).status === 400 && !DB.listing_booked.length, why + ' in the request is refused, nothing is stored');
+}
+{ reset(); ok((await press('tokA', add(A), 'GET')).status === 405, 'a read is 405');
+  DB.before065 = true; const r = await press('tokA', add(A)); ok(r.status === 503 && /not switched on/.test(r.body.error), 'before 065 a press is told so');
+  for (const [t, how] of [['provider_profiles', 500], ['provider_npis', 500], ['provider_profiles', 'throw'], ['rpc/listing_booked_step', 500]]) { reset(); DB.down[t] = how; const x = await press('tokA', add(A)); ok(x.status === 503 && !DB.listing_booked.length, `${t} failing (${how}) is 503, never "not yours"`); } }
+
 // ---- reading: missing table, failures, long answers ------------------------
 { reset(); DB.noTable = true; const r = await get('tokA'); ok(r.status === 200 && r.body.available === false && !r.body.totals, 'before migration 064 the card is told so, with no zeros'); }
 { reset(); DB.down.listing_events = 500; const r = await get('tokA'); ok(r.status === 503 && !r.body.totals, 'a failed read is 503, never no leads'); }
@@ -206,20 +271,36 @@ for (const v of [undefined, 'true']) { if (v) process.env.CALLBACK_REQUESTS_ENAB
 const portal = read('v2/assets/portal.js');
 { const part = portal.slice(portal.indexOf('var LEAD_LABELS'), portal.indexOf('function leadsCard()'));
   const cell = portal.slice(portal.indexOf('function csvCell(v)'), portal.indexOf('function competitionCsv(c)'));
-  const box = {}; vm.runInNewContext(part + cell + '; out.csv = leadsCsv; out.change = leadChange; out.labels = LEAD_LABELS;', { out: box, Date: RealDate });
-  ok(box.labels.map(l => l[1]).join() === 'Profile views,Call clicks,Directions clicks', 'the three labels');
+  const box = {}; vm.runInNewContext(part + cell + '; out.csv = leadsCsv; out.change = leadChange; out.labels = LEAD_LABELS;', { out: box, Date: RealDate, listingName: () => 'Demo' });
+  ok(box.labels.map(l => l[1]).join() === 'Profile views,Call clicks,Directions clicks,Booking link clicks', 'the four labels');
   ok(box.change(5, null) === 'No earlier period yet' && box.change(5, 3) === 'Up 2 from 3' && box.change(1, 3) === 'Down 2 from 3' && box.change(3, 3) === 'Same as before (3)' && box.change(2, 0) === 'Up 2 from 0', 'the change in words');
   reset(); DB.provider_profiles[0].org_name = '=Alpha, "Clinic"'; put(A, 'call_tap', '2026-12-19', 4); put(A, 'sheet_open', '2026-12-21', 6);
-  const { body: d } = await get('tokA'), lines = box.csv(d).trim().split('\r\n');
-  ok(lines[0] === 'Date (UTC),NPI,Listing,Profile views,Call clicks,Directions clicks' && lines.length === 7, 'CSV: a header, then both listings for the 3 days counted, zeros included');
-  ok(lines[1] === `2026-12-19,${A},"'=Alpha, ""Clinic""",0,4,0`, 'CSV: quoted, and a name a spreadsheet would run is made text'); }
+  DB.before065 = true; const { body: d } = await get('tokA'), lines = box.csv(d).trim().split('\r\n');
+  ok(lines[0] === 'Date (UTC),NPI,Listing,Profile views,Call clicks,Directions clicks,Booking link clicks' && lines.length === 7, 'CSV: a header, then both listings for the 3 days counted, zeros included');
+  ok(lines[1] === `2026-12-19,${A},"'=Alpha, ""Clinic""",0,4,0,`, 'CSV: quoted, a name a spreadsheet would run is made text, and booking clicks not counted yet are empty, not 0');
+  DB.before065 = false; put(A, 'booking_link_open', '2026-12-20', 2); DB.listing_booked.push({ npi: A, day: '2026-12-21', n: 3 });
+  const { body: d2 } = await get('tokA'), l2 = box.csv(d2).trim().split('\r\n').filter(l => l.includes(A));
+  ok(box.csv(d2).startsWith('Date (UTC),NPI,Listing,Profile views,Call clicks,Directions clicks,Booking link clicks,Booked (counted by the practice)\r\n') &&
+    l2[0].endsWith(',0,4,0,,') && l2[1].endsWith(',0,0,0,2,') && l2[2].endsWith(',6,0,0,0,3'), 'CSV: both booking columns, each empty before its first day');
+  ok(!/book(ed|ings)/i.test(box.labels.find(l => l[0] === 'booking_link_open')[1]), 'a click is never labelled a booking');
+  const demo = vm.runInNewContext(part + cell + '; [demoLeads(), leadsCsv(demoLeads())]', { Date: RealDate, listingName: () => 'Demo' });
+  ok(demo[0].demo && demo[0].booked.can_edit === false && ['sheet_open', 'call_tap', 'directions_open', 'booking_link_open', 'booked'].every(k => demo[0].daily.reduce((s, r) => s + r[k], 0) === demo[0].totals.d30[k] && demo[0].totals.d30[k] > 0) && demo[1].split('\r\n').length === 32, 'the demo: invented, read only, and its days add up to its totals'); }
+{ const ctl = portal.slice(portal.indexOf('function bookedControl(d)'), portal.indexOf('function paintLeads('));
+  ok(/Counted by your practice\. Don\\'t enter patient details\./.test(ctl) && !/h\('(input|textarea)'|contenteditable/.test(ctl), 'the booked box says whose count it is and has no text box');
+  ok(/if \(!b \|\| !b\.ready \|\| !\(b\.can_edit \|\| d\.demo\)/.test(ctl), 'and is hidden before 065 and for the admin');
+  ok(/body: \{ npi: forNpi, action: action \} \}/.test(ctl), 'the page sends only the listing and the press'); }
 ok(/does not prove that a call connected/.test(portal) && /Some visitors are not counted/.test(portal), 'the card says what the counts cannot show');
 
 // ---- the migration ---------------------------------------------------------
 { const mig = read('supabase/migrations/064_listing_events.sql'), sql = mig.replace(/--.*$/gm, '');
   ok(/enable row level security/.test(sql) && /revoke all on public\.listing_events from anon, authenticated/.test(sql) && !/create policy/i.test(sql), '064: RLS on, no policies, no public grants');
   ok(/revoke all on function public\.listing_events_add\(date, jsonb\) from public, anon, authenticated/.test(sql), '064: only the service role may add counts');
-  const Track = require('../v2/assets/track.js'); ok(sql.includes("event in ('" + Track.LISTING_EVENTS.join("', '") + "')"), '064: the table takes exactly the events the page names');
+  const Track = require('../v2/assets/track.js'); const mig65 = read('supabase/migrations/065_booking_counts.sql'), sql65 = mig65.replace(/--.*$/gm, '');
+  ok(sql65.includes("event in ('" + Track.LISTING_EVENTS.join("', '") + "')"), '065: the table takes exactly the events the page names');
+  ok(/enable row level security/.test(sql65) && /revoke all on public\.listing_booked from public, anon, authenticated/.test(sql65) && !/create policy/i.test(sql65) && !/to (anon|authenticated)/.test(sql65) && /revoke all on function public\.listing_booked_step\(text, date, integer\) from public, anon, authenticated/.test(sql65), '065: RLS on, no policies, no public or signed-in access');
+  ok(sql65.match(/listing_booked \(([\s\S]*?)\n\);/)[1].trim().split('\n').map(l => l.trim().split(/\s+/)[0]).join() === 'npi,day,n,primary' && /n between 0 and 50/.test(sql65), '065: only an NPI, a day and a count from 0 to 50');
+  ok(/drop constraint if exists listing_events_event_check/.test(sql65) && /create table if not exists/.test(sql65) && /create or replace function/.test(sql65) && !/drop table|truncate|delete from/i.test(sql65), '065: safe to run twice, removes no counts');
+  ok(/065_booking_counts\.sql/.test(read('.github/workflows/apply-migration.yml')), '065 can be chosen in the apply-migration job');
   ok(!/\b(user_id|ip|session|zip|timestamptz|created_at)\b/i.test(sql), '064: no column for a person or a time of day');
   ok(/064_listing_events\.sql/.test(read('.github/workflows/apply-migration.yml')), '064 can be chosen in the apply-migration job'); }
 

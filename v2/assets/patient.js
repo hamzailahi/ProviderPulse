@@ -1502,12 +1502,12 @@ function enhancedOf(p) {
   var r = p && p.registered && p.src !== 'secondary' && window.EnhancedListing ? registeredNpis[p.npi] : null;
   return r && r.enhanced === true ? r : null;
 }
-// The practice's own booking page. Counted for the site, not per listing: the
-// per-listing table (migration 064) holds views, calls and directions only.
-function bookLink(r, cls) {
+// The practice's own booking page. A click on it is counted for the listing as
+// a booking link click; whether the patient then booked is not known here.
+function bookLink(r, cls, npi) {
   var url = EnhancedListing.httpsUrl(r.booking_url);
   return url ? h('a', { class: cls, href: url, target: '_blank', rel: 'noopener noreferrer', title: 'Opens the practice\'s own booking page',
-    onclick: function (e) { e.stopPropagation(); track('step', 'booking_link_open'); } }, 'Book online') : null;
+    onclick: function (e) { e.stopPropagation(); track('step', 'booking_link_open', npi); } }, 'Book online') : null;
 }
 function directionsLink(p, cls, npi) {
   var href = directionsHref(p);
@@ -1525,7 +1525,7 @@ function barCallLink(phone, cls, p, onclick) {
 function enhancedActions(p, r, bar) {
   var stop = function (e) { e.stopPropagation(); }, out = [], cls = function () { return out.length ? 'act' : 'act primary'; };
   var add = function (n) { if (n) out.push(n); };
-  add(bookLink(r, cls()));
+  add(bookLink(r, cls(), leadNpi(p)));
   if (canAsk()) add(h('button', { class: cls(), type: 'button', onclick: function (e) { e.stopPropagation(); location.hash = bookHash(p); } }, bookLabel()));
   if (practicePhone(p)) add((bar ? barCallLink : callLink)(practicePhone(p), cls(), p, stop));
   add(directionsLink(p, cls(), leadNpi(p)));

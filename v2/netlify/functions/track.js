@@ -7,12 +7,13 @@
 // session, no IP. The address is used only in memory to cap how much one
 // caller can add per warm instance, and is never written or logged.
 //
-// Per listing (2026-12-22, migration 064): sheet_open, call_tap and
-// directions_open may carry the listing's NPI. Those are also added to
+// Per listing (2026-12-22, migrations 064 and 065): sheet_open, call_tap,
+// directions_open and booking_link_open may carry the listing's NPI. Those are also added to
 // listing_events, one row per NPI, event and day, but only for a listing that
 // is claimed and cleared, checked here. The two counts are separate: a problem
 // with the listing one never loses the site one, and before 064 is applied it
-// is simply skipped.
+// is simply skipped. booking_link_open goes in a call of its own: until 065 is
+// applied the table refuses it, and a refused row takes its whole batch along.
 //
 // POST {events: [{page, kind, name, n, npi?}]} -> 204 | 400 | 429 | 503
 //   sendBeacon posts text/plain, so the body is parsed whatever its type.
@@ -91,6 +92,19 @@ async function clearedNpis(env, npis) {
   }));
   return new Set([].concat(...found).map(r => String(r.npi).trim()));
 }
+// One batch to listing_events. true, or false when it was lost. Never throws,
+// so one batch failing cannot hide what happened to the other.
+async function sendListings(env, day, rows, isBooking) {
+  try {
+    const res = await addRows(env, 'listing_events_add', day, rows);
+    if (res.ok || res.status === 404) return true;   // 404: 064 not applied yet
+    // 23514, a check violation: 065 not applied yet, so booking clicks are not
+    // kept per listing. Any other refusal is a real failure.
+    if (isBooking && res.status === 400 && (await res.json().catch(() => ({}))).code === '23514') return true;
+    console.error('[track] listing add failed: HTTP ' + res.status);
+  } catch (e) { console.error('[track] listing add failed: ' + (e.name || 'error')); }
+  return false;
+}
 // true, or false when the counts were lost. Never throws.
 async function addListings(env, day, rows) {
   if (!rows.length) return true;
@@ -98,9 +112,10 @@ async function addListings(env, day, rows) {
     const clear = await clearedNpis(env, [...new Set(rows.map(r => r.npi))]);
     const keep = rows.filter(r => clear.has(r.npi));
     if (!keep.length) return true;
-    const res = await addRows(env, 'listing_events_add', day, keep);
-    if (res.ok || res.status === 404) return true;   // 404: 064 not applied yet
-    console.error('[track] listing add failed: HTTP ' + res.status);
+    const booking = r => r.event === 'booking_link_open';
+    const sends = [[keep.filter(r => !booking(r)), false], [keep.filter(booking), true]].filter(([part]) => part.length);
+    const done = await Promise.all(sends.map(([part, isBooking]) => sendListings(env, day, part, isBooking)));
+    return done.every(Boolean);
   } catch (e) { console.error('[track] listing add failed: ' + (e.name || 'error')); }
   return false;
 }
