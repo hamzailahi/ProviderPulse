@@ -23,6 +23,15 @@ one topic per file, and load when you open a matching file.
 - No em dashes, in chat, docs, code comments or user-facing text. Vary sentence
   structure.
 
+## Pilot
+
+- We are preparing a pilot with about 50 physicians. Each must see what leads the
+  site sent them.
+- `PATIENT_SIGNUP_ENABLED` stays off until an attorney approves patient enrollment.
+- The user reviews and applies migrations. Write the file and stop there: never
+  apply one, and never start a job to apply one.
+- Work on a branch, never directly on `main`.
+
 ## Before you push or start a job
 
 The user switches this repository between public and private. While it is private,
@@ -47,6 +56,30 @@ GitHub's billing limit stops every Actions run, tests included.
    in the testing rules). CI runs them all.
 
 Commits by the scheduled jobs are exempt from step 2.
+
+## Run the tests and the site
+
+Tests, from the repo root (Git Bash):
+
+```bash
+npm ci --prefix v2
+for f in scripts/test-*.mjs; do node "$f" || echo "FAILED $f"; done
+pip install duckdb==1.1.3
+for f in scripts/test-*.py; do python "$f" || echo "FAILED $f"; done
+for f in build-taxonomy-map build-hospital-campuses build-project-log build-nad-counties data-dates; do node "scripts/$f.mjs" --check || echo "FAILED $f"; done
+```
+
+In PowerShell, the Node tests are
+`Get-ChildItem scripts/test-*.mjs | ForEach-Object { node $_.FullName; if ($LASTEXITCODE) { "FAILED $($_.Name)" } }`.
+
+Site, at `http://localhost:8888` (needs `npm install -g netlify-cli` once, and the
+README's variables in `v2/.env`, which the user creates):
+
+```bash
+cd v2
+npm ci
+netlify dev
+```
 
 ## Rules that hold everywhere
 
