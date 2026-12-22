@@ -14,7 +14,7 @@ const ok = (c, m) => { if (c) pass++; else { fail++; console.error('FAIL', m); }
 function lift(name, from = src) {
   const i = from.indexOf('function ' + name + '(');
   if (i < 0) throw new Error('no function ' + name);
-  let j = src.indexOf('{', i), depth = 0, k = j;
+  let j = from.indexOf('{', i), depth = 0, k = j;
   for (; k < from.length; k++) { if (from[k] === '{') depth++; else if (from[k] === '}' && --depth === 0) break; }
   return from.slice(i, k + 1);
 }

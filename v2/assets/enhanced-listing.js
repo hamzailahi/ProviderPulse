@@ -63,10 +63,33 @@
     return r ? r.text : null;
   }
 
-  // Street without suite, plus ZIP: enough to tell two of a practice's sites apart.
+  // The whole week on one line, days with the same hours together:
+  // "Mon–Wed 8:00 AM to 5:00 PM · Fri 8:00 AM to 12:00 PM". Standard cards, the
+  // portal and the market map print this. A time that cannot be read is left out.
+  function weekLine(hours) {
+    var out = [], run = null;
+    DAYS.forEach(function (d) {
+      var v = hours && hours[d[0]], text = v ? dayWords(v) : null, name = d[1].slice(0, 3);
+      if (run && text && run.text === text) { run.end = name; return; }
+      run = text ? { text: text, start: name, end: name } : null;
+      if (run) out.push(run);
+    });
+    return out.map(function (r) { return (r.start === r.end ? r.start : r.start + '–' + r.end) + ' ' + r.text; }).join(' · ') || 'Not listed';
+  }
+
+  // One building: the street without its suite, plus ZIP. "100 Example Parkway,
+  // Suite 4" and "100 EXAMPLE PKWY STE 210" are the same place. Tells a
+  // practice's sites apart (hours, "2 more locations"); search results fold by
+  // patient.js addrKey, which this must not replace: that would change the list.
+  var SHORT = { STREET: 'ST', ROAD: 'RD', AVENUE: 'AVE', AV: 'AVE', DRIVE: 'DR', BOULEVARD: 'BLVD', LANE: 'LN', COURT: 'CT', PLACE: 'PL',
+    PARKWAY: 'PKWY', PKY: 'PKWY', HIGHWAY: 'HWY', CIRCLE: 'CIR', TERRACE: 'TER', TRAIL: 'TRL', SQUARE: 'SQ', PLAZA: 'PLZ',
+    NORTH: 'N', SOUTH: 'S', EAST: 'E', WEST: 'W', NORTHEAST: 'NE', NORTHWEST: 'NW', SOUTHEAST: 'SE', SOUTHWEST: 'SW' };
   function siteKey(address, zip) {
-    var a = String(address || '').toUpperCase().replace(/[.,#]/g, ' ')
-      .replace(/\b(STE|SUITE|UNIT|APT|BLDG|BUILDING|FL|FLOOR|RM|ROOM)\b.*$/, '').replace(/\s+/g, ' ').trim();
+    // A suite word counts only after a number and a street word, so "100 Space
+    // Center Blvd" keeps its name.
+    var a = String(address || '').toUpperCase().replace(/#.*$/, '').replace(/[.,]/g, ' ').replace(/\s+/g, ' ').trim()
+      .replace(/^(\S+ \S+.*?) (?:\d+(?:ST|ND|RD|TH) )?(?:STE|SUITE|UNIT|APT|BLDG|BUILDING|FL|FLOOR|RM|ROOM|SPC|SPACE)(?:\d+\w*)?(?: .*)?$/, function (all, street) { return street; })
+      .split(' ').map(function (w) { return Object.prototype.hasOwnProperty.call(SHORT, w) ? SHORT[w] : w; }).join(' ');
     return a ? a + '|' + String(zip || '').slice(0, 5) : null;
   }
   // Hours for the address shown: that location's own when it has them, else
@@ -156,7 +179,7 @@
     ];
   }
 
-  var api = { parseNpis: parseNpis, httpsUrl: httpsUrl, clock: clock, week: week, today: today, hoursAt: hoursAt,
+  var api = { parseNpis: parseNpis, httpsUrl: httpsUrl, clock: clock, week: week, weekLine: weekLine, today: today, siteKey: siteKey, hoursAt: hoursAt,
     phone: phone, addressOf: addressOf, checklist: checklist, cardParts: cardParts, detailParts: detailParts };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.EnhancedListing = api;

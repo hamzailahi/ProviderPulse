@@ -1296,7 +1296,7 @@ function previewCard(p, ins) {
       h('div', { class: 'res-spec' }, p.taxonomy_desc || 'Your specialty'),
       h('div', { class: 'res-addr' }, [titleCase(p.address_line || ''), titleCase(p.city || '')].filter(Boolean).join(', ') || 'Add your address'),
       h('div', { class: 'badges' }, badges),
-      p.office_hours && Object.keys(p.office_hours).length ? h('div', { class: 'res-hours' }, 'Hours: ', summariseHours(p.office_hours)) : null,
+      p.office_hours && Object.keys(p.office_hours).length ? h('div', { class: 'res-hours' }, 'Hours: ', EnhancedListing.weekLine(p.office_hours)) : null,
       h('div', { class: 'actions' },
         S.callbacksOpen === true ? inert('act primary', 'Ask them to call you') : null,
         p.phone ? inert(S.callbacksOpen === true ? 'act' : 'act primary', 'Call ' + EnhancedListing.phone(p.phone)) : null,

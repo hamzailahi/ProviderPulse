@@ -160,14 +160,65 @@ ok(JSON.parse(r0)['best,telehealth,0'].order.length === 1 && JSON.parse(r0)['nea
 ok(r0 === r1, 'setting on or off: every sort, filter and suggestion gives the same results, order and pins (36 searches)');
 ok(!/enhanced/i.test(r1), 'no result carries the setting, so nothing later can sort by it');
 ok(vm.runInContext(`!!enhancedOf({ npi: '${A}', registered: true, src: 'clinic' }) && !enhancedOf({ npi: '${A}', registered: true, src: 'secondary' }) && !enhancedOf({ npi: '${A}' }) && !enhancedOf({ npi: '1999999984', registered: true })`, ctx), 'a card asks at draw time; an address borrowed from a parent NPI is never enhanced');
-{ const rest = ['enhancedOf', 'resultCard', 'detailSheet', 'enhancedActions', 'bookLink'].reduce((s, f) => s.replace(lift(f), ''), src).replace(/\/\/.*/g, '');
+{ const rest = ['enhancedOf', 'resultCard', 'detailSheet', 'enhancedActions', 'bookLink'].reduce((s, f) => s.replace(lift(f), ''), src).replace(/\/\/.*/g, '').replace(/EnhancedListing\.(siteKey|weekLine)\(/g, '(');   // address and hours helpers, not the setting
   ok(!/enhanced|EnhancedListing/i.test(rest), 'in the patient app only the card and the sheet read it'); }
 
 // ---- lead counts on the new buttons ----------------------------------------------
 ok(/track\('step', 'directions_open', npi\)/.test(lift('directionsLink')) && /'data-lead-npi': leadNpi\(p\)/.test(lift('callLink')), 'call and directions carry the listing');
-ok(/callLink\(practicePhone\(p\)/.test(lift('enhancedActions')) && /directionsLink\(p, cls\(\), leadNpi\(p\)\)/.test(lift('enhancedActions')), 'the new buttons use them');
+ok(/\(bar \? barCallLink : callLink\)\(practicePhone\(p\)/.test(lift('enhancedActions')) && /directionsLink\(p, cls\(\), leadNpi\(p\)\)/.test(lift('enhancedActions')), 'the new buttons use them');
 ok(Track.allowed('app', 'step', 'booking_link_open') && !Track.forListing('app', 'step', 'booking_link_open', A), 'booking clicks are counted for the site; the per-listing table does not hold them');
 ok(/noopener noreferrer/.test(lift('bookLink')) && /EnhancedListing\.httpsUrl/.test(lift('bookLink')), 'the booking link is checked again in the page and sends no referrer');
+
+// ---- one row of buttons on a phone --------------------------------------------------
+vm.runInContext(`var h = function (tag, attrs) { return { tag: tag, attrs: attrs || {}, kids: [].slice.call(arguments, 2) }; };
+  ${['telHref', 'leadNpi', 'callLink', 'barCallLink', 'chosenPlan', 'badgesFor'].map(lift).join('\n')}
+  function trustBadge() { return h('span', {}, 'TRUST'); }`, ctx);
+{ const b = vm.runInContext(`barCallLink('(901) 555-0104', 'act', { npi: '${A}', registered: true })`, ctx), css = read('v2/assets/enhanced.css');
+  ok(b.attrs['aria-label'] === 'Call (901) 555-0104' && b.attrs['data-lead-npi'] === A && /^tel:/.test(b.attrs.href), 'the bar\'s call button: a screen reader gets the number, and it still counts for the listing');
+  ok(b.kids[0].kids[0] === 'Call (901) 555-0104' && b.kids[1].kids[0] === 'Call', 'the number in full on a wide screen, "Call" on a phone');
+  ok(I.translate('Call') === 'Llamar' && I.translate('Call (901) 555-0104') === 'Llamar al (901) 555-0104', 'both in Spanish');
+  ok(/max-width: 640px[^]*\.sheet \.en-contact \{ flex-wrap: nowrap; \}/.test(css), 'the bar does not wrap on a phone');
+  ok(/enhancedActions\(p, rich, true\)/.test(lift('detailSheet')) && /enhancedOf\(p\) \? barCallLink/.test(lift('detailSheet')) && /enhancedActions\(p, rich\)/.test(lift('resultCard')), 'the bar only: the search card keeps the number');
+  ok(/'Phone'\), phoneDd/.test(lift('detailSheet')), 'the number is still printed on the page'); }
+
+// ---- insurance label --------------------------------------------------------------------
+{ const badges = (p, search, profile) => vm.runInContext(`(function () { state.search = ${JSON.stringify(search || {})}; state.profile = ${JSON.stringify(profile || null)}; var p = ${JSON.stringify(p)};
+    return badgesFor(p, !chosenPlan() && p.registered && (p.payers || []).length > 0).map(function (b) { return b.kids[0]; }); })()`, ctx).slice(1).join();
+  ok(/badgesFor\(p, !chosenPlan\(\) && p\.registered && \(p\.payers \|\| \[\]\)\.length > 0\)/.test(lift('detailSheet')), 'the standard page passes that rule');
+  const has = { registered: true, payers: ['Aetna'] };
+  ok(badges(has) === '', 'plans listed, none chosen: no "Insurance not confirmed"');
+  ok(badges({ registered: true, payers: [] }) === 'Insurance not confirmed' && badges({}) === 'Insurance not confirmed', 'no plans listed, or not claimed: the label stays');
+  ok(badges({ ...has, takes_your_insurance: true }, { payer: 'Aetna' }) === 'Takes your Aetna' && badges({ ...has, takes_your_insurance: false }, { payer: 'Cigna' }) === 'Cigna not listed, call to confirm', 'a plan chosen: as before');
+  ok(badges(has, { payer: 'Aetna' }) === 'Insurance not confirmed' && badges(has, {}, { insurance_payer: 'Aetna' }) === 'Insurance not confirmed', 'a plan chosen but not compared: as before'); }
+
+// ---- 12-hour times everywhere ------------------------------------------------------------
+{ const wk = (o, c) => ({ open: o, close: c }), H = { mon: wk('08:00', '17:00'), tue: wk('08:00', '17:00'), wed: wk('08:00', '17:00'), thu: wk('08:00', '19:00'), sat: wk('09:30', '12:00') };
+  const line = 'Mon–Wed 8:00 AM to 5:00 PM · Thu 8:00 AM to 7:00 PM · Sat 9:30 AM to 12:00 PM';
+  ok(E.weekLine(H) === line, 'days with the same hours together, in 12-hour time');
+  ok(E.weekLine({ mon: wk('08:00', '17:00'), wed: wk('08:00', '17:00') }) === 'Mon 8:00 AM to 5:00 PM · Wed 8:00 AM to 5:00 PM', 'a closed day breaks a run');
+  ok(E.weekLine(null) === 'Not listed' && E.weekLine({}) === 'Not listed' && E.weekLine({ mon: wk('<b>', 'x') }) === 'Not listed', 'nothing readable: not listed, and no raw text gets through');
+  ok(I.translate(line) === 'lun–mié 8:00 AM a 5:00 PM · jue 8:00 AM a 7:00 PM · sáb 9:30 AM a 12:00 PM' && I.translate('Hours: ') === 'Horario: ', 'the same line in Spanish');
+  const users = ['patient.js', 'portal.js', 'dashboard-map.js'].map(f => read('v2/assets/' + f));
+  ok(users.every(t => /EnhancedListing\.weekLine\(p\.office_hours\)/.test(t) && !/summariseHours|\.open \+ '/.test(t)), 'the patient card, the portal preview and the market map all print it');
+  const ix = read('v2/index.html'); ok(ix.indexOf('enhanced-listing.js') > 0 && ix.indexOf('enhanced-listing.js') < ix.indexOf('dashboard-map.js'), 'the market map loads the shared file'); }
+
+// ---- how many locations ---------------------------------------------------------------------
+{ const k = E.siteKey, one = k('100 EXAMPLE PKWY STE 4', '38017');
+  ok(['100 Example Parkway, Suite 210', '100 Example Pkwy #7', '100 Example Pkwy. STE4', '100 example pkwy 2nd Floor', '100 Example Pkwy'].every(a => k(a, '38017-1234') === one), 'suites and spellings of one building are one place');
+  ok(k('200 Example Pkwy', '38017') !== one && k('100 Example Pkwy', '38018') !== one && k('100 Space Center Blvd', '77058') !== k('100 Space Park Dr', '77058'), 'another number, ZIP or street is another place');
+  ok(k('', '38017') === null && k(null) === null, 'no address: no place');
+  const count = (reg, list) => { ctx.registeredNpis = reg; ctx.rows = JSON.stringify(list);
+    return JSON.parse(vm.runInContext(`JSON.stringify(buildResults(JSON.parse(rows), { center: { lat: 35.045, lng: -89.665 }, miles: 25, terms: ['Family Medicine'], codeSet: { '207Q00000X': true } }))`, ctx)); };
+  const loc = (address_line, latitude) => ({ address_line, city: 'Collierville', state: 'TN', zip: '38017', latitude, longitude: -89.66, verified: true });
+  const reg = l => ({ [A]: { npi: A, name: 'Sample Practice', specialty: 'Family Medicine Physician', payers: [], locations: l } });
+  const main = { ...rows[1], address: '100 EXAMPLE PKWY STE 4' };
+  const two = count(reg([loc('100 Example Parkway, Suite 4', 35.0601), loc('200 Sample Street', 35.09)]), [main]);
+  ok(two.length === 1 && two[0].sites === 2, 'the registry row and the same claimed address count once: two offices, "1 more location"');
+  ok(count(reg([loc('100 Example Pkwy Ste 9', 35.06)]), [main])[0].sites === 1, 'two suites in one building: one location');
+  ok(count({}, [main, { ...main, address: '7 OTHER RD', latitude: 35.1 }, { ...main, address: '8 OTHER RD', latitude: 35.11 }])[0].sites === 3, 'three addresses: three');
+  ok(count({}, [{ ...main, address: null }])[0].sites === 1, 'no address: still one');
+  const near = count(reg([loc('100 Example Parkway, Suite 4', 35.0601), loc('200 Sample Street', 35.046)]), [main])[0];
+  ok(near.address === '200 Sample Street' && near.miles < 0.5, 'the nearest site is still the one shown'); }
 
 // ---- Spanish, the portal and the wording -------------------------------------------
 const mod = read('v2/assets/enhanced-listing.js');
