@@ -231,3 +231,6 @@ jobs:
 
       - name: For providers page tests
         run: node scripts/test-provider-page.mjs
+
+      - name: Dashboard biggest opening tests
+        run: node scripts/test-dashboard-openings.mjs
