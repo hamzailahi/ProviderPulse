@@ -49,6 +49,12 @@
   to = "/portal.html"
   status = 200
 
+# The page we send physicians to: what claiming gives them, and how to do it.
+[[redirects]]
+  from = "/providers"
+  to = "/register-provider.html"
+  status = 200
+
 # Staff status page (UX plan 3.3): data freshness and product counters. The
 # page is public HTML; job-status.js decides who sees anything in it.
 [[redirects]]

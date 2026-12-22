@@ -23,6 +23,8 @@
     'Your appointment requests': 'Sus solicitudes de cita',
     'Your account': 'Su cuenta',
     'Sign in': 'Iniciar sesión',
+    'For providers': 'Para proveedores',
+    'Do you run a practice?': '¿Tiene un consultorio?',
     'Sign out': 'Cerrar sesión',
     'Sign in to continue': 'Inicie sesión para continuar',
     'Sign in to see your account. Searching, details and phone numbers work without an account.': 'Inicie sesión para ver su cuenta. Puede buscar, ver detalles y números de teléfono sin una cuenta.',

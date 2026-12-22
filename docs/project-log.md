@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 517 changes over 82 working days, 2026-05-13 to 2026-12-22.
-- 2026-08-19 onward: from the README changelog (343 entries, written for a reader).
+- 522 changes over 82 working days, 2026-05-13 to 2026-12-22.
+- 2026-08-19 onward: from the README changelog (348 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 50 |
+| December 2026 | 55 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -19,6 +19,11 @@ Every change to the product, newest first, with the date it shipped. Generated f
 
 ## 2026-12-22
 
+- **A page to send physicians to, at `/providers`.** The patient app now links to it as "For providers" in the header and footer, in English and Spanish. The page itself is in English and is rewritten around three benefits (be found by patients, see your leads, know your local market), each with a picture of the real screen filled with invented data, then how to claim a listing in three steps. It says claiming is free. The old address still works.
+- "Claim your listing" now opens the provider sign-up form. It used to open the patient form unless the visitor switched tabs.
+- Removed from that page: two counts that live data did not support (20,272 "shortage areas" also counted facilities and population groups, from a June load; 2,353 of the 27,927 "ZIP codes with census data" have no population figure), and a shortage score shown as the visitor's area that was really a state median. Its ZIP check now says "not claimed yet" instead of "no hours or insurance on file", and "individual clinicians" instead of "individual physicians", and gives the Medicare Advantage share as the ZIP's county figure. "More than 9 million listings" was checked: the live count was 9,621,579.
+- The providers page's ZIP check now says how far its scoring area really reaches. It printed the outer limit, "within 25 miles", when most areas stop at about 10.
+- On phones, the patient app's page now takes its full height, so the footer sits below the results.
 - Corrected the Medicare count in Insights. It was labelled "in this ZIP" but was close to a whole county's total: ZIP 38017 showed 153,684 beneficiaries among 56,456 residents, and the figure was above the population in 28,463 of 31,794 ZIPs. It is now the Census estimate of the ZIP's own residents with Medicare (9,331 in 38017), and a figure above the population is never shown. The Medicare Advantage share is now labelled with the county or state it describes, in Insights, the market verdict, provider registration and Ask AI, and a ZIP that crosses county lines now weighs each county by where the ZIP's homes are (38017 goes from 48.2% to 47.4%; 1,414 ZIPs move by more than a point). Opportunity scores do not change.
 - Physicians can now see the leads ProviderPulse sent them. A "Leads from ProviderPulse" card on the portal Overview shows profile views, call clicks and directions clicks for the practice's own claimed listings: the last 7 and 30 days, the change from the period before, and a CSV download. The admin sees every live claimed listing. The site's anonymous counters now also count these three per listing and day, storing only the NPI, event, day and count, and still nothing for browsers that send Do Not Track or Global Privacy Control. Migration `064_listing_events.sql`, which holds the counts, was applied on 2026-12-22; earlier days cannot be filled in.
 - Patients can no longer leave a name and phone number for a practice to call them, until an attorney approves collecting them. The new `CALLBACK_REQUESTS_ENABLED` setting is off unless it is exactly `true`. While it is off, the server refuses new requests before reading or storing anything, and claimed listings show the practice's phone number where "Ask them to call you" was, in English and Spanish. Practices can still view and close the requests they already have, the portal says why no new ones arrive, and no existing request was deleted. Automatic 90-day deletion must be in place before the setting is ever turned on.

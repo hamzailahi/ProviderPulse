@@ -15,7 +15,7 @@ paths:
 | `portal.html` | providers | Overview, Appointments, My listing, Locations, My NPIs, Competition, Market |
 | `index.html` | providers + staff | market dashboard (`/dashboard`) |
 | `auth.html` | both | the only sign-in / sign-up surface |
-| `register-provider.html` | prospects | pitch page only; signed-in providers are sent to `/portal` |
+| `register-provider.html` | prospects | `/providers`, the page physicians are sent to; signed-in providers go on to `/portal` |
 | `admin-review.html` | operator | OIG review queue (oldest first, filters by kind and reason, bulk approval; UX plan 3.2) |
 | `status.html` | admin + `STAFF_EMAILS` (not viewers) | `/status`: data freshness and product counters (UX plan 3.3) |
 | `404.html` | everyone | explicit not-found page |
@@ -39,6 +39,7 @@ second copy. The `access_requests` table still holds v1's data.
 | `/dashboard` | `index.html` |
 | `/index.html` | `index.html`. **Must stay at this exact path**: it is the target of map deep links built relatively |
 | `/portal` | `portal.html` |
+| `/providers` | `register-provider.html` (2026-12-22); the file name still works, so its asset paths are absolute |
 | `/register-patient.html` | 301 to `app.html` (the URL was shared externally) |
 | `/signin`, `/join` | `auth.html` as **rewrites (200), not redirects**, so the typed URL survives. `mode()` reads the path *and* the hash, because a rewrite arrives with no hash |
 | `/status` | `status.html` (rewrite, 200). The page is plain HTML; `job-status.js` decides who sees anything |
@@ -149,11 +150,30 @@ Not built, because the backend cannot honor them: guest navigator chat
 (`patient-match` requires a token) and Google/Apple SSO (`auth-login` is a
 password grant).
 
-## The provider pitch is scarcity-led, never demand-led
+## The provider page never claims patient demand
 
-Every figure on `register-provider.html` is a live count or a live
-`market-score` / `providers-public` response. **Never claim patient demand.**
-`demand_log` started empty on 2026-08-04, so a trend ("searches up 34%") is
-unsupportable. Reinstate a demand figure only when the log supports the exact
-sentence, read through `demand-stats`. When `market-score` returns
-`available: false`, print the reason; do not synthesize a verdict.
+`register-provider.html` (`/providers`, rewritten 2026-12-22, the user's brief):
+be found by patients, see your leads, know your local market, then three claim
+steps. It says claiming is free and mentions no price, no promised patients and
+no AI. Its sign-up links must keep `?role=provider`: a bare `/join` opens the
+patient form.
+
+- Figures in the ZIP check are live `market-score` / `providers-public`
+  responses. The only fixed one is "more than 9 million" listings
+  (9,621,579 live on 2026-12-22; 9,581,558 in
+  `supabase/reference/listing-counts.md`, 2026-12-17);
+  `test-provider-page.mjs` fails on any other number.
+- `metrics.hpsa_score` is a state median. Never show it as an area's score.
+- The openings' area is worded by `areaText` from `furthest_miles` and
+  `zip_count`; `radius_miles` is only the 25-mile cap, never printed.
+- **Never claim patient demand.** `demand_log` started empty on 2026-08-04, so a
+  trend ("searches up 34%") is unsupportable. Show a demand figure only when the
+  log supports the exact sentence, read through `demand-stats`. When
+  `market-score` returns `available: false`, print the reason; do not
+  synthesize a verdict.
+- The pictures in `v2/assets/img/` are screenshots of the real screens with
+  invented data, taken at 390px wide. Retake them when those screens change and
+  keep the "Sample data" captions.
+
+The patient app links to the page from its header (a bar above the header row on
+phones, where there is no room) and its footer.

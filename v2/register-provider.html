@@ -4,49 +4,78 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
-<title>ProviderPulse · Provider registration</title>
+<title>ProviderPulse · For providers</title>
+<meta name="description" content="Claim your free ProviderPulse listing: be found by patients, see your leads and know your local market.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600&display=swap">
-<link rel="stylesheet" href="assets/tokens.css">
-<link rel="stylesheet" href="assets/forms.css">
+<link rel="stylesheet" href="/assets/tokens.css">
+<link rel="stylesheet" href="/assets/forms.css">
 </head>
-<body>
-<div class="aurora" aria-hidden="true"></div>
+<body class="pv">
+<!-- Served at /providers (netlify.toml); this file name keeps working. Asset
+     paths are absolute so both addresses find them. Every fixed number here
+     needs a source in scripts/test-provider-page.mjs. Never claim patient
+     demand, promise patients, or mention a price other than free. -->
+<div class="brand pv-top">
+  <h1><a href="/">ProviderPulse</a></h1>
+  <a href="/signin">Sign in</a>
+</div>
 
-<!-- The pitch. Deliberately scarcity-led, not demand-led: no search-history
-     table exists, so any "patients are looking for you" claim would be
-     invented. The figures below are the ones the data can actually support. -->
-<section class="pitch" id="pitch">
-  <div class="brand">
-    <h1>ProviderPulse</h1>
-    <a href="/signin" id="toggleLogin">Already registered? Sign in</a>
+<main class="pv-main">
+<section class="pv-hero">
+  <h2 class="pitch-head">Your practice is probably already listed. Make the listing yours.</h2>
+  <p class="pv-lead">ProviderPulse is a healthcare directory with <b>more than 9 million</b> listings, built
+    from the federal provider registry. Claim yours to tell patients what the registry can't.</p>
+  <div class="pv-acts">
+    <a class="submit" href="/join?role=provider">Claim your listing</a>
+    <a class="pv-link" href="#how">How claiming works</a>
   </div>
+  <p class="pv-free">Claiming is free.</p>
+</section>
 
-  <div id="pitchBody">
-  <h2 class="pitch-head">The registry proves you exist.<br>It can't tell a patient <em>you're taking them</em>.</h2>
-
-  <p class="pitch-sub">
-    Every NPI in the federal registry is already on our map, yours included. What
-    the registry cannot say is whether you're accepting new patients, which plans you
-    take, or when you're open. Only you can, and until you do, that's blank next to
-    your name.
-  </p>
-
-  <div class="stats" role="list">
-    <div class="stat" role="listitem">
-      <b id="providerCount">9,000,000+</b><span>provider records already on the map</span>
-    </div>
-    <div class="stat" role="listitem">
-      <b>20,272</b><span>federally designated primary-care shortage areas</span>
-    </div>
-    <div class="stat" role="listitem">
-      <b>27,927</b><span>ZIP codes with census + coverage data</span>
-    </div>
+<section class="pv-ben">
+  <div>
+    <h2>Be found by patients</h2>
+    <p>Patients search by specialty, place and insurance. A claimed listing is marked Verified and can show
+      whether you're accepting new patients, the insurance you take, your hours and telehealth.</p>
+    <p>Patients can filter their results by those answers.</p>
   </div>
+  <figure>
+    <img src="/assets/img/provider-search.png" width="945" height="1160" loading="lazy"
+         alt="Two patient search results. The claimed one, Sample Family Practice, shows Verified, Accepting new patients, Takes Medicare, Telehealth, its hours and a call button. The unclaimed one shows only a name, specialty and address.">
+    <figcaption>Patient search: a claimed listing above an unclaimed one. Sample data.</figcaption>
+  </figure>
+</section>
 
+<section class="pv-ben">
+  <div>
+    <h2>See your leads</h2>
+    <p>Your portal counts how often someone on ProviderPulse opened your listing, clicked to call you or
+      clicked for directions. Compare the last 7 and 30 days, or download the counts.</p>
+    <p>A click doesn't prove a call connected, and some visitors aren't counted.</p>
+  </div>
+  <figure>
+    <img src="/assets/img/provider-leads.png" width="895" height="1428" loading="lazy"
+         alt="The Leads from ProviderPulse card, with invented counts of profile views, call clicks and directions clicks for the last 7 and 30 days, each with the change from the period before.">
+    <figcaption>The leads card in your portal. Sample data.</figcaption>
+  </figure>
+</section>
+
+<section class="pv-ben">
+  <div>
+    <h2>Know your local market</h2>
+    <p>See how your area looks for your specialty: health need, how many clinicians serve it, how well
+      insured it is and how close the nearest competitor is.</p>
+    <p>It comes from public Census, CDC and CMS data, with the reasons behind each score.</p>
+  </div>
+  <figure>
+    <img src="/assets/img/provider-market.png" width="895" height="885" loading="lazy"
+         alt="The Market page for an invented practice: an opportunity score of 58 out of 100, labelled Balanced, with the reasons for it and the distance to the nearest competitor.">
+    <figcaption>The Market page in your portal. Sample data.</figcaption>
+  </figure>
   <div class="zipcheck">
-    <h3>Check your area</h3>
+    <h3>Try it with your ZIP</h3>
     <form class="zipform" id="formZip">
       <label class="sr-only" for="zipProbe">Practice ZIP code</label>
       <input id="zipProbe" inputmode="numeric" maxlength="5" placeholder="Practice ZIP"
@@ -55,35 +84,33 @@
     </form>
     <div class="readout" id="zipReadout" role="status" aria-live="polite"></div>
   </div>
-  </div><!-- /pitchBody -->
 </section>
 
-<div class="card">
-  <div class="eyebrow">Claim your listing · verified against the NPPES registry ·
-    <a href="/" style="color:var(--a1);text-decoration:none">Looking for care instead?</a>
+<!-- Sign-in and sign-up live on ONE page for both roles (auth.html, served at
+     /signin and /join). This page links there and carries no form of its own.
+     role=provider matters: without it /join opens the patient form. -->
+<section class="pv-how panel" id="how">
+  <h2>Claim your listing in three steps</h2>
+  <ol>
+    <li><b>Enter your NPI</b>
+      <span>Use your 10-digit NPI and your name as the federal registry has it. For an organization, use its
+        authorized official's name.</span></li>
+    <li><b>Confirm your email</b>
+      <span>We check your NPI and name against the registry and the federal exclusion list, then email you a
+        link.</span></li>
+    <li><b>Complete your listing</b>
+      <span>Sign in and add your insurance, your hours and whether you're accepting new patients.</span></li>
+  </ol>
+  <p class="hint">If your name and state match a record on the exclusion list, we review the listing before
+    patients can see it.</p>
+  <div class="pv-acts">
+    <a class="submit" href="/join?role=provider">Claim your listing</a>
+    <a class="pv-link" href="/signin">Already claimed? Sign in</a>
   </div>
-
-  <!-- Sign-in and sign-up live on ONE page for both roles (auth.html, served
-       at /signin and /join). This page keeps the pitch and, once signed in, the
-       provider's own listing -- but it no longer carries a second copy of the
-       auth forms. Two copies is what let the two sides drift apart. -->
-  <div id="cta" class="panel">
-    <h2 class="fs-title">Claim your listing</h2>
-    <p class="hint" style="margin:-4px 0 16px">
-      Free, and verified against the federal NPPES registry. You control what patients see:
-      accepted plans, whether you're taking new patients, hours and locations.
-    </p>
-    <a class="submit" href="/join" style="display:block;text-align:center;text-decoration:none">
-      Create a provider account
-    </a>
-    <a class="submit" href="/signin"
-       style="display:block;text-align:center;text-decoration:none;background:none;border:1px solid var(--hairline-2);color:var(--text);margin-top:10px">
-      Already registered? Sign in
-    </a>
-    <div class="msg" id="rMsg" role="status" aria-live="polite"></div>
-  </div>
-
-</div>
+  <p class="pv-free">Claiming is free.</p>
+</section>
+<p class="pv-back"><a href="/">Looking for care instead?</a></p>
+</main>
 
 <script>
 const FN = '/.netlify/functions';
@@ -114,7 +141,7 @@ if (session) location.replace('/portal');
 (function () {
   const m = /(?:^#|&)npi=(\d{10})\b/.exec(location.hash || '');
   if (!m) return;
-  document.querySelectorAll('a[href="/join"]').forEach(a => { a.href = '/join?role=provider&npi=' + m[1]; });
+  document.querySelectorAll('a[href^="/join"]').forEach(a => { a.href = '/join?role=provider&npi=' + m[1]; });
 })();
 
 // Escapes & < " for values placed into innerHTML by the ZIP readout below.
@@ -129,8 +156,7 @@ const escAttr = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').repl
 //
 // The claimed count is the honest version of a demand stat. We cannot say
 // patients searched for you (nothing records that), but we CAN say how many
-// practices nearby have filled in hours and insurance — which is the gap this
-// page is asking them to close.
+// practices nearby have claimed their listing.
 // ---------------------------------------------------------------------------
 const fmt = n => Number(n).toLocaleString('en-US');
 // escAttr (declared above) escapes & < ", which is strictly more than text
@@ -152,15 +178,21 @@ function verdictClass(label) {
 // EVERY score here describes the CATCHMENT named in `catchment`, not the ZIP
 // alone -- market-score pools nearby ZIPs because most ZIPs have too few
 // listings in any one specialty to score in isolation (see market-score.js).
-// The radius is stated explicitly so this is never mistaken for a ZIP-only
-// figure.
+// The area's real reach (furthest_miles) is stated so this is never mistaken
+// for a ZIP-only figure. radius_miles is only the outer cap: never print it.
+function areaText(c, zip) {
+  if (!c) return '';
+  const others = (c.zip_count || 1) - 1;
+  if (others < 1) return ' in ' + zip + ' alone';
+  return ' in ' + zip + ' and ' + others + ' nearby ZIP' + (others === 1 ? '' : 's') +
+    (c.furthest_miles > 0 ? ' (up to ' + c.furthest_miles + ' miles away)' : '');
+}
 const SPECIALTY_ROWS = 6;
 function specialtyHtml(model, catchment, zip) {
   if (!model) return '';
   if (model.available === false || !Array.isArray(model.specialties)) {
     return '<div class="specialty-note">' + esc(model.reason || 'Per-specialty breakdown unavailable for this ZIP.') + '</div>';
   }
-  const radius = catchment ? catchment.radius_miles : null;
   // Specialties with listings here, strongest first; unserved ones are counted below.
   const ranked = model.specialties
     .filter(x => x.clinicians > 0 && x.archetype !== 'insufficient' && typeof x.score === 'number')
@@ -172,7 +204,7 @@ function specialtyHtml(model, catchment, zip) {
   const none = model.specialties.filter(x => x.clinicians === 0).length;
   if (!rows && !none) return '';
   return '<div class="specialty-note">Strongest openings' +
-    (radius ? ', within ' + radius + ' miles of ' + esc(zip) : '') +
+    esc(areaText(catchment, zip)) +
     '. Each specialty is scored from health need, supply against the national rate and payers, not from patient searches.</div>' +
     '<div class="specialty-rows">' + rows + '</div>' +
     (none ? '<div class="specialty-note">' + none + ' of ' + model.specialties.length + ' specialties have no listing in this area at all.</div>' : '');
@@ -269,23 +301,20 @@ $('formZip').onsubmit = async e => {
         (m.benchmark_per_1k ? ' · ' + esc(m.benchmark_state || 'state') + ' average ' + m.benchmark_per_1k : '') + '</span></div>';
     }
     // Breakdown behind the total above: as of 2026-08-19 "providers" is
-    // organizations + individual physicians merged (see market-score.js), so
+    // organizations + individual clinicians merged (see market-score.js), so
     // this makes the number checkable rather than opaque.
     if (m.organizations != null && m.individual_physicians != null) {
       html += '<div class="fig"><b>' + fmt(m.organizations) + '</b>' +
-        '<span>organizations · ' + fmt(m.individual_physicians) + ' individual physicians</span></div>';
+        '<span>organizations · ' + fmt(m.individual_physicians) + ' individual clinicians</span></div>';
     }
     if (m.population != null) {
       html += '<div class="fig"><b>' + fmt(m.population) + '</b><span>residents in this ZIP</span></div>';
     }
     if (unclaimed !== null) {
       html += '<div class="fig lead"><b>' + fmt(unclaimed) + ' of ' + fmt(total) + '</b>' +
-        '<span>listings here have no hours or insurance on file</span></div>';
+        '<span>listings here not claimed yet</span></div>';
     }
-    if (m.hpsa_score != null) {
-      html += '<div class="fig"><b>' + m.hpsa_score + '<span style="font-size:11px;color:var(--faint)"> / 25</span></b>' +
-        '<span>HRSA shortage score for this area</span></div>';
-    }
+    // metrics.hpsa_score is a STATE median, so it is not shown as this area's.
     html += '</div>';
 
     if (scoreRes.finding) html += '<div class="note">' + esc(scoreRes.finding) + '</div>';
@@ -308,24 +337,8 @@ $('formZip').onsubmit = async e => {
     $('zipGo').disabled = false;
   }
 };
-
-
-
-// Trust-line provider count, live from the database (clinics + provider_individuals).
-// The markup ships with a rounded fallback so a slow/failed fetch never shows
-// a blank or broken-looking number -- this just upgrades it when it lands.
-(function loadProviderCount() {
-  fetch(`${FN}/provider-count`)
-    .then(r => r.json())
-    .then(d => {
-      if (d && d.available && Number.isFinite(d.count)) {
-        $('providerCount').textContent = d.count.toLocaleString('en-US');
-      }
-    })
-    .catch(() => {});
-})();
 </script>
-<script src="assets/track.js"></script>
+<script src="/assets/track.js"></script>
 <script>
 // Anonymous product counters (UX plan 3.1): a view, and taps on Join.
 if (window.Track) {
@@ -336,6 +349,6 @@ if (window.Track) {
   }, true);
 }
 </script>
-<script src="assets/data-dates.js"></script>
+<script src="/assets/data-dates.js"></script>
 </body>
 </html>

@@ -398,7 +398,7 @@
                         </div>
                         <div id="cms-${npi}" style="margin-top:3px;font-size:11px;"></div>
                         ${registeredPopupHtml(npi) || (npi ? `<div style="margin-top:5px;font-size:10px;">
-                            <a href="register-provider.html#npi=${npi}" target="_blank" style="color:var(--accent);">Is this your practice? Claim this listing →</a>
+                            <a href="/providers#npi=${npi}" target="_blank" style="color:var(--accent);">Is this your practice? Claim this listing →</a>
                         </div>` : '')}
                     </div>`;
                     });

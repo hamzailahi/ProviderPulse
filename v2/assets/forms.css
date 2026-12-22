@@ -488,3 +488,58 @@ form.zipform { background: none; border: 0; box-shadow: none; padding: 0; }
 .readout { font-size: 15px; }
 .verdict .chip { font: 600 14px/20px var(--sans); letter-spacing: 0; text-transform: none; border-radius: var(--pp-radius); }
 .auth-swap a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; }
+
+/* ============================================================================
+   FOR PROVIDERS (register-provider.html, served at /providers; 2026-12-22).
+   One wide column: hero, three benefits each beside a picture of the real
+   screen, the three claim steps. Pictures are 1x-readable on a phone.
+   ========================================================================= */
+.pv { padding: 0 24px 56px; }
+.pv-top { width: 100%; max-width: 1080px; min-height: 64px; align-items: center; margin: 0; }
+.pv-top a { display: inline-flex; align-items: center; min-height: 44px; font-size: 16px; }
+.pv-top h1 a { color: var(--pp-text); font: inherit; }
+.pv-main { width: 100%; max-width: 1080px; display: flex; flex-direction: column; gap: 72px; }
+.pv-hero { padding-top: 40px; max-width: 760px; }
+.pv-hero .pitch-head { font-size: 44px; line-height: 52px; margin: 0 0 16px; letter-spacing: 0; }
+.pv-main p { font: 400 17px/27px var(--sans); color: var(--pp-muted); margin: 0 0 12px; }
+.pv-main .pv-lead { font-size: 19px; line-height: 30px; }
+.pv-lead b { color: var(--pp-text); font-weight: 600; }
+.pv-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin-top: 24px; }
+.pv-acts .submit { width: auto; margin: 0; padding: 12px 24px; text-decoration: none; text-align: center; }
+.pv-link, .pv-back a { display: inline-flex; align-items: center; min-height: 44px; color: var(--pp-teal-strong); font: 600 16px/24px var(--sans); }
+.pv-main .pv-free { margin: 12px 0 0; color: var(--pp-text); font-weight: 600; }
+.pv-main h2:not(.pitch-head) { font: 600 30px/38px var(--serif); color: var(--pp-text); margin: 0 0 12px; }
+.pv-ben { display: grid; grid-template-columns: 1fr 460px; gap: 24px 72px; align-items: center; }
+.pv-ben:nth-of-type(odd) { grid-template-columns: 460px 1fr; }
+.pv-ben:nth-of-type(odd) > div:first-child { order: 1; }
+.pv-ben:nth-of-type(odd) > .zipcheck { order: 2; }
+.pv-ben figure { margin: 0; padding: 16px; background: var(--pp-teal-tint); border-radius: var(--pp-radius); }
+.pv-ben img { display: block; width: 100%; height: auto; border-radius: var(--pp-radius); }
+.pv-ben figcaption { margin-top: 12px; font: 400 14px/20px var(--sans); color: var(--pp-text); }
+.pv-ben .zipcheck { grid-column: 1 / -1; margin: 0; }
+.pv .zipform { max-width: 480px; }
+.pv .readout { max-width: 720px; }
+.pv .readout .note, .pv .readout .src, .pv .specialty-note, .pv .fig span { font: 400 14px/20px var(--sans); color: var(--pp-muted); }
+.pv-how { padding: 32px; }
+.pv-how ol { list-style: none; counter-reset: s; display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px 32px; padding: 0; margin: 20px 0; }
+.pv-how li { counter-increment: s; }
+.pv-how li::before { content: counter(s); display: grid; place-items: center; width: 36px; height: 36px; margin-bottom: 12px; border-radius: 50%;
+  background: var(--pp-teal-tint); color: var(--pp-teal-strong); font: 600 16px/24px var(--sans); }
+.pv-how li b { display: block; font: 600 18px/28px var(--sans); color: var(--pp-text); }
+.pv-how li span { font: 400 16px/24px var(--sans); color: var(--pp-muted); }
+.pv-main .hint { font-size: 15px; line-height: 22px; }
+.pv-main .pv-back { margin: -32px 0 0; }
+@media (max-width: 900px) {
+  .pv { padding: 0 16px 40px; }
+  .pv-main { gap: 48px; }
+  .pv-hero { padding-top: 16px; }
+  .pv-hero .pitch-head { font-size: 32px; line-height: 40px; }
+  .pv-main .pv-lead { font-size: 17px; line-height: 27px; }
+  .pv-main h2:not(.pitch-head) { font-size: 26px; line-height: 34px; }
+  .pv-ben, .pv-ben:nth-of-type(odd) { grid-template-columns: minmax(0, 1fr); }
+  .pv-ben:nth-of-type(odd) > div:first-child { order: 0; }
+  .pv-ben figure { padding: 10px; max-width: 480px; }
+  .pv-how { padding: 20px 17px; }
+  .pv-how ol { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) { .pv-acts .submit { width: 100%; } }
