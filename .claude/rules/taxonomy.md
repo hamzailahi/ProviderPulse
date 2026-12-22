@@ -251,7 +251,7 @@ section and `metrics.facilities` the Non-Individual ones (uncoded rows are
 neither). The HPSA discipline is chosen per specialty (`SHORTAGE_DISCIPLINE`
 in `market-model.js`: mental health and ABA to mental, dental to dental, the
 rest primary). Insights' "Where you stand" uses the provider's specialty in
-the model; "Biggest opening" ranks specialties that have listings here
+the model; "Biggest opening" uses `MarketModel.openings` since 2026-12-22
 (unserved ones get their own line); the "Opportunity by specialty group" card
 and index.html's `buildVgroups` are gone. The pitch page shows the top 6
 served specialties and a count of unserved ones. A PLACES-less ZIP (Puerto

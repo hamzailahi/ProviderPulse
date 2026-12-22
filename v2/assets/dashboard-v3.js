@@ -589,17 +589,8 @@ function paintInsights() {
       m.providers_per_1k.toFixed(1) + ' listings per 1,000 residents. ' + fmtN(m.organizations) + ' organizations and ' + fmtN(m.individual_physicians) +
       ' individual clinicians. Not compared: the ' + (d.state || 'state') + ' benchmark has not been built yet, so this area\'s score rests on payer mix only.']);
   }
-  // From the per-specialty model: the strongest scores among specialties that
-  // already have listings here (unserved ones get their own line below), and
-  // never "not enough data".
-  var ranked = specs.filter(function (x) { return x.clinicians > 0 && x.archetype !== 'insufficient' && typeof x.score === 'number'; })
-    .sort(function (a, b) { return b.score - a.score; });
   var unserved = specs.filter(function (x) { return x.clinicians === 0; }).map(function (x) { return x.specialty; });
-  if (ranked.length) {
-    F.push([ranked[0].score >= 70 ? 'good' : 'neutral', 'Biggest opening',
-      ranked[0].specialty + ' scores ' + ranked[0].score + ' (' + ranked[0].archetype_name.toLowerCase() + ') in ' + catchWords(d) +
-      (ranked.length > 1 ? '; next are ' + ranked.slice(1, 3).map(function (x) { return x.specialty + ' at ' + x.score; }).join(' and ') : '') + '.']);
-  }
+  if (M) F.push(openingFinding(M.specialties, catchWords(d)));
   if (unserved.length) {
     F.push(['good', 'No providers at all', unserved.slice(0, 5).join(', ') + (unserved.length > 5 ? ' and ' + (unserved.length - 5) + ' more' : '') +
       (unserved.length === 1 ? ' has' : ' have') + ' no listings in ' + catchWords(d) + '.']);
@@ -841,6 +832,24 @@ function glossaryBox() {
     }).reduce(function (a, b) { return a.concat(b); }, []).concat(
       [el('dt', { style: 'font-weight:600;margin-top:12px' }, 'Area types')],
       Object.keys(arch).map(function (k) { return el('dd', { style: 'margin:4px 0 0' }, el('b', {}, arch[k].name + ': '), arch[k].strategy); }))));
+}
+
+// "Biggest opening" in What stands out. MarketModel.openings holds the rule
+// that /providers uses too: need is high and supply is thin, and the back-test
+// did not go against the specialty. Never the top score alone (2026-12-22).
+function openingFinding(specs, where) {
+  if (!window.MarketModel || !MarketModel.openings) return ['neutral', 'Biggest opening', 'The list of openings could not be loaded.'];
+  var open = MarketModel.openings(specs);
+  if (!open.length) {
+    return specs.some(function (x) { return x.archetype !== 'insufficient'; })
+      ? ['neutral', 'No strong openings', 'No specialty qualifies in ' + where + '. We name one only when modelled need is high and supply is thin, and leave out those whose scores did not hold up against hospital data.']
+      : ['neutral', 'Biggest opening', 'Not enough data to name an opening in ' + where + '.'];
+  }
+  var note = function (x) { return x.tested ? '' : ' (score not yet tested against hospital data)'; };
+  var next = open.slice(1, 3).map(function (x) { return x.specialty + ' at ' + x.score + note(x); });
+  return [open[0].score >= 70 ? 'good' : 'neutral', 'Biggest opening',
+    open[0].specialty + ' scores ' + open[0].score + ', ' + open[0].archetype_name.toLowerCase() + note(open[0]) + ', in ' + where +
+    (next.length ? '. Next ' + (next.length > 1 ? 'are ' : 'is ') + next.join(' and ') : '') + '.'];
 }
 
 function catchWords(d) {
