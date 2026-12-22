@@ -123,14 +123,16 @@ With no plan chosen, the trial score pushes out 1.1 from the top 10 and 1.6 from
 
 **Today's order ranks our one claimed practice too low, because it claimed.** The public registry lists it as a family medicine clinic, which belongs in the first group. When a practice claims, it can add its own address. If that address is the nearer one, the site uses it, but it carries no specialty code. The site then treats the listing as second group, with the nurse practitioners.
 
-In a 38017 primary care search, this practice sits behind a neighbor's card in 26th place. With its specialty code back, it would have its own card in 26th place. Under the trial score that card would be 24th, or 20th for a patient with Aetna.
+In a 38017 primary care search, this practice sits behind a neighbor's card in 26th place. With its specialty code back and its own map spot, it would have its own card in 26th place. Under the trial score that card would be 24th, or 20th for a patient with Aetna.
 
-This was left alone, because the live order must not change in this work. It should be fixed before any new score goes live, or claiming will cost practices places.
+**Fixed later the same day, in its own change.** The practice now keeps its registry code, and the registry's spot on the map when both addresses are the same. It is ranked exactly like the same practice unclaimed. That puts it back in the first group, but still behind a neighbor's card in 26th place, because 22 listings share its building. The card figures above used the practice's own map spot, which is slightly nearer. Run again after the fix, the trial score would put its card 25th, or 20th for a patient with Aetna.
+
+In the trial itself this was left alone, because the live order must not change in this work. Leaving it would have meant claiming cost practices places.
 
 ## Recommendation
 
 1. **Keep today's order for now.** The new score adds complexity and would change almost nothing patients see.
-2. **Fix the missing specialty code** for claimed practices, in its own pull request.
+2. **Fix the missing specialty code** for claimed practices, in its own pull request. (Done, see above.)
 3. **Start storing a real confirmed date**, set only when a practice presses something like "These details are still right".
 4. **Run this trial again once more practices have claimed**, for example after the pilot. The script takes about a minute.
 5. **If it goes live, use the half mile limit**, and tell patients in one line what the order is based on.

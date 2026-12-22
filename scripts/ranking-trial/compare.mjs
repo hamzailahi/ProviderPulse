@@ -36,6 +36,7 @@ async function load(zip, label, miles) {
     rows.push(...got);
   }
   const terms = SPECIALTIES.find(x => x[0] === label)[1].split(',');
+  await L.loadClaimedRegistry({ center: centre, miles });
   return { zip, label, miles, centre, rows: rows.concat(L.HospitalCampuses.inBox(box)), terms, codeSet: Object.fromEntries(codes.map(c => [c, true])) };
 }
 function searchFor(d, payer) {
@@ -74,15 +75,6 @@ function compare(d, short, payer, moves) {
   people.filter(p => p.registered).forEach(p => {
     const spot = list => { const i = list.findIndex(x => x === p || (keyOf(x) && keyOf(x) === keyOf(p))); return `card ${i + 1}${list[i] === p ? '' : ', folded under a neighbour'}`; };
     out.why.push(`   the claimed listing: ${spot(today)} -> ${spot(trial)}  ${p.miles.toFixed(1)} mi, ${KIND[p.tier]}, its plan ${p.takes_your_insurance}, new patients ${p.accepting_new_patients}`);
-    // Its own address entry carries no specialty code, so claiming moved it down a
-    // group. The same listing with the registry's code back, as a check:
-    const row = p.code ? null : d.rows.find(r => String(r.npi) === p.npi && r.taxonomy_code);
-    if (row) {
-      const fixed = { ...p, code: row.taxonomy_code }; fixed.tier = L.tierOf(fixed, s);
-      const again = people.map(x => x === p ? fixed : x).sort((x, y) => x.tier - y.tier || x.miles - y.miles);
-      const at = list => { const i = list.findIndex(x => x === fixed || (keyOf(x) && keyOf(x) === keyOf(fixed))); return `card ${i + 1}${list[i] === fixed ? '' : ', folded'}`; };
-      out.why.push(`   with its registry specialty code back: ${at(fold(again.map(x => ({ p: x }))).map(x => x.p))} -> ${at(trialCards(again, ctx))}`);
-    }
   });
   if (moves) {
     const names = new Map(); [...a, ...b].forEach(p => { if (!names.has(p.npi)) names.set(p.npi, 'Listing ' + letter(names.size)); });

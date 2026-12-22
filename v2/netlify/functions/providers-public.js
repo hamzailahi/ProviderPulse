@@ -24,10 +24,11 @@ const CORS = {
 };
 
 // Safe to publish. `id` is deliberately absent: it is the auth user id.
+// taxonomy_code is the NUCC code NPPES gave at sign-up, public in the registry.
 // address_line is the PRACTICE street address. It is already public in the
 // federal NPPES registry, and without it the map could show a claimed listing's
 // city but not where it actually is. Still business data, never PHI.
-const PUBLIC_COLUMNS = 'npi,npi_verified,accepting_new_patients,telehealth,bio,org_name,first_name,last_name,address_line,city,state,zip,phone,taxonomy_desc,office_hours,hours_note,booking_mode,booking_url';
+const PUBLIC_COLUMNS = 'npi,npi_verified,accepting_new_patients,telehealth,bio,org_name,first_name,last_name,address_line,city,state,zip,phone,taxonomy_code,taxonomy_desc,office_hours,hours_note,booking_mode,booking_url';
 // Availability columns arrive with migration 005. Until it runs, selecting them
 // 400s and would take the whole endpoint down with it — including the verified
 // badge, which already works. Fall back to the columns that definitely exist.
@@ -40,7 +41,7 @@ const MAX_NPIS = 80;
 // NPIs added to an account (provider_npis, migration 044): each is its own
 // listing with the same published fields as PUBLIC_COLUMNS, and only once its
 // review_status is 'clear'. `id` and `account_id` are never selected.
-const ADDED_COLUMNS = 'npi,accepting_new_patients,telehealth,bio,org_name,first_name,last_name,address_line,city,state,zip,phone,taxonomy_desc,office_hours,hours_note,booking_mode,booking_url';
+const ADDED_COLUMNS = 'npi,accepting_new_patients,telehealth,bio,org_name,first_name,last_name,address_line,city,state,zip,phone,taxonomy_code,taxonomy_desc,office_hours,hours_note,booking_mode,booking_url';
 
 // PostgREST caps every response at 1000 rows regardless of `limit`, and a
 // truncated reply is byte-for-byte indistinguishable from a complete one. The
@@ -297,7 +298,7 @@ exports.handler = async (event) => {
         state: r.state || null,
         zip: r.zip || null,
         phone: r.phone || null,
-        specialty: r.taxonomy_desc || null,
+        specialty: r.taxonomy_desc || null, taxonomy_code: r.taxonomy_code || null,
         address_line: r.address_line || null,
         bio: r.bio || null,
         locations: locsByNpi[r.npi] || [],
@@ -317,7 +318,7 @@ exports.handler = async (event) => {
         org_name: a.org_name || null,
         name: a.org_name || [a.first_name, a.last_name].filter(Boolean).join(' ') || null,
         city: a.city || null, state: a.state || null, zip: a.zip || null, phone: a.phone || null,
-        specialty: a.taxonomy_desc || null, address_line: a.address_line || null, bio: a.bio || null,
+        specialty: a.taxonomy_desc || null, taxonomy_code: a.taxonomy_code || null, address_line: a.address_line || null, bio: a.bio || null,
         locations: [], office_hours: a.office_hours || null, hours_note: a.hours_note || null,
         booking_mode: a.booking_mode || 'phone', booking_url: Enhanced.httpsUrl(a.booking_url),
         payers: a.payers || []
