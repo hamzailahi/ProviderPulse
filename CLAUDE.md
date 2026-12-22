@@ -28,6 +28,8 @@ one topic per file, and load when you open a matching file.
 - We are preparing a pilot with about 50 physicians. Each must see what leads the
   site sent them.
 - `PATIENT_SIGNUP_ENABLED` stays off until an attorney approves patient enrollment.
+- Store no real patient data until an attorney approves it. This includes the callback
+  form and accounts listed in PATIENT_SIGNUP_EMAILS. Use invented test data.
 - The user reviews and applies migrations. Write the file and stop there: never
   apply one, and never start a job to apply one.
 - Work on a branch, never directly on `main`.
