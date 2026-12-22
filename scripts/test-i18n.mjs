@@ -34,6 +34,20 @@ ok(noPlan[0] === 'Atiende a pacientes sin seguro' && noPlan[1] === 'No indica si
 ok(/^"Acepta Aetna" solo incluye .*\(2 de 4 aquí\)/.test(t('"Takes Aetna" covers only practices that told us their plans (2 of 4 here). Most listings have not, so a practice without the badge may still take Aetna. Call to confirm.')), 'the insurance note');
 ok(t('No Pharmacies within 10 miles') === 'No hay farmacias a menos de 10 millas', 'empty results');
 ok(t('Something unknown 5') === 'Something unknown 5', 'no entry: unchanged');
+// The listing page (2026-12-22): every line it can show, composed as the page composes it
+{ const others = n => `${n} other listing${n === 1 ? '' : 's'} at this address. They may be separate practices; the registry does not record who works where.`;
+  const lines = ['✓ Billed Medicare in 2024 (1,575 services).', '✓ Billed Medicare in 2024.', 'Last billed Medicare in 2021. They may have retired, moved or stopped seeing Medicare patients, so call to check.',
+    'Enrolled in Medicare, so they can order tests and make referrals for Medicare patients.', 'Billed Medicare 1 time in 2024', 'Billed Medicare 1,204 times in 2024 · at least 300 patients', 'Colonoscopy: billed Medicare 40 times in 2024, at least 30 patients (45380 ×40).',
+    'Looking for other listings here…', others(1), others(15), 'At least ' + others(40), 'No other listings at this address.', 'Other listings at this address could not be loaded.', 'and 3 more.', '+ 2 more at this address', '− Hide 2 more at this address', 'Also practises at',
+    'From Medicare enrollment. Call to confirm which office they see patients at.', 'Not listed', 'Low cost', 'Suggested for you', 'Request an appointment', 'Send request', 'Sending…',
+    'A campus of SAMPLE HOSPITAL, with an emergency room. The federal registry lists only its parent hospital, so we added this site by hand. Call ahead to confirm services.',
+    'Registered under NPI 1500000000, SAMPLE HOSPITAL, with a non-hospital code.', 'None of its own. It bills under NPI 1500000000, SAMPLE HOSPITAL.', 'Sent. The practice has your number and will call you.', 'Request sent. The practice will confirm or suggest another time.', '21 billed Medicare for colonoscopy', '926 hidden by filters', 'See all Digestive / gastroenterology'];
+  const english = lines.filter(x => t(x) === x || /\b(Medicare in|times|patients|listings?|the|The|with|at least)\b/.test(t(x)));
+  ok(!english.length, 'the listing page reads in Spanish: ' + english.map(t).join(' | '));
+  const procs = require('../v2/assets/procedure-finder.js').PROCEDURES.map(p => p.label); ok(procs.length > 20 && procs.every(p => I.ES[p]), 'every procedure has Spanish');
+  const notes = [...new Set(TM.codes().flatMap(c => { const x = TM.get(c); return [x.safetyNet, x.patientNote, x.eligibility && 'For: ' + x.eligibility, x.eligibility]; }).filter(Boolean))];
+  const left = notes.filter(n => t(n) === n || /^For/.test(t(n))); ok(notes.length > 80 && !left.length, `all ${notes.length} notes about a kind of place have Spanish: ` + left.join(', '));
+  ok([...lines, ...notes].every(x => t(t(x)) === t(x)), 'and none is translated twice'); }
 const ES = Object.values(I.ES);
 ok(ES.every(v => t(v) === v || I.ES[v] === v), 'Spanish is never translated twice');
 const app = readFileSync('v2/app.html', 'utf8');

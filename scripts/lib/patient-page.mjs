@@ -111,9 +111,9 @@ export function open({ session, hash = '', place, listings = LISTINGS, claimed =
     return J([]);
   };
   const pins = [];
-  const layer = { addTo() { return layer; }, clearLayers() { pins.length = 0; }, bindTooltip() {}, on() {} };
+  const layer = { addTo() { return layer; }, clearLayers() { pins.length = 0; }, bindTooltip() {}, on() {}, setIcon() {}, setZIndexOffset() {}, setStyle() {}, bringToFront() {}, openTooltip() {}, getLatLng: () => [0, 0] };
   const pin = kind => (p, o) => { pins.push([kind, p, o && o.icon ? o.icon.html : null]); return layer; };
-  const map = { setView: () => map, fitBounds() {}, invalidateSize() {}, remove() {}, getZoom: () => 11 };
+  const map = { setView: () => map, fitBounds() {}, invalidateSize() {}, remove() {}, getZoom: () => 11, panTo() {}, getBounds: () => ({ pad: () => ({ contains: () => true }) }) };
   const ctx = vm.createContext(Object.assign(win, { document: doc, location, history, fetch, console, setTimeout, clearTimeout, setInterval, clearInterval, URL, URLSearchParams, AbortController, AbortSignal,
     navigator: { userAgent: '', sendBeacon: (u, b) => { beacons.push(b); return true; }, geolocation: { getCurrentPosition: (y, n) => place ? y({ coords: { latitude: 35.045, longitude: -89.66 } }) : n({ code: 1 }) } },
     sessionStorage: store(), localStorage: store(), Node: Node_, atob, btoa,

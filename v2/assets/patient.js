@@ -341,7 +341,7 @@ var DOOR_HINTS = [
   [/\b(addiction|substance|detox|opioids?|methadone|suboxone|alcohol\w*|sober)\b/, 'Mental health & addiction'],
   [/\b(ambulance|rides?|transportation|medical transport)\b/, 'Rides & transport'],
   [/\b(medical equipment|medical supplies|wheelchairs?|walkers?|cpap|oxygen|diabetic supplies|dme)\b/, 'Medical equipment & supplies'],
-  [/\b(surgery cent\w*|surgical cent\w*|endoscopy cent\w*|ambulatory surg\w*|outpatient surgery)/, 'Surgery & procedure centers'],
+  [/\b(surgery cent\w*|surgical cent\w*|ambulatory surg\w*|outpatient surgery)/, 'Surgery & procedure centers'],
   [/\b(senior care|elder care|adult day)/, 'Home & senior care'],
   [/\b(food bank|meals|social services|community services)\b/, 'Community & support services']
 ];
@@ -353,10 +353,6 @@ function doorHit(door) { return { label: door, terms: [door], door: door }; }
 // low-cost filter on (FQHCs, community and rural health clinics, health
 // departments, charities).
 var LOWCOST_HINT = /\b(low.?cost|free (clinic|care|health)|sliding.?scale|community health (center|clinic)|fqhc|uninsured|no insurance|cannot afford|can'?t afford)/;
-
-// Dialysis is a treatment a patient asks for by name (2026-12-22): the same
-// kidney search, with the dialysis centers first instead of the doctors.
-var DIALYSIS = /dialysis|di[aá]lisis/, DIALYSIS_TEXT = 'Dialysis centers';
 
 function specialtyByLabel(label) {
   for (var i = 0; i < SPECIALTIES.length; i++) if (SPECIALTIES[i][0] === label) return SPECIALTIES[i];
@@ -381,9 +377,12 @@ function resolveQuery(text) {
   if (!t) return null;
   var i, s;
   var raw = String(text).trim().toLowerCase();
+  // A treatment or test site asked for by name (specialties.js, 2026-12-22): its
+  // specialty's search, with those places first instead of the doctors.
+  var site = treatmentSiteTyped(raw);
+  if (site) { s = specialtyByLabel(site.label); return { label: s[0], text: site.name, terms: s[1].split(','), first: site.name }; }
   var proc = typeof ProcedureFinder !== 'undefined' ? ProcedureFinder.match(text) : null;
   if (proc) return { label: proc.label, terms: [proc.label], procedure: proc };
-  if (DIALYSIS.test(raw)) { s = specialtyByLabel('Kidney / nephrology'); return { label: s[0], text: DIALYSIS_TEXT, terms: s[1].split(','), first: 'dialysis' }; }
   if (LOWCOST_HINT.test(raw)) { s = specialtyByLabel('Primary care / family doctor'); return { label: s[0], terms: s[1].split(','), lowcost: true }; }
   for (i = 0; i < DOOR_NAMES.length; i++) if (qNorm(DOOR_NAMES[i]) === t) return doorHit(DOOR_NAMES[i]);
   for (i = 0; i < DOOR_HINTS.length; i++) if (DOOR_HINTS[i][0].test(raw)) return doorHit(DOOR_HINTS[i][1]);
@@ -485,7 +484,7 @@ function isPlainName(text) {
   if (!plainNames) {
     plainNames = {};
     SPECIALTIES.forEach(function (x) { plainNames[qNorm(x[0])] = plainNames[qNorm(x[2])] = true; });
-    DOOR_NAMES.concat(ProcedureFinder.PROCEDURES.map(function (p) { return p.label; }), DIALYSIS_TEXT).forEach(function (x) { plainNames[qNorm(x)] = true; });
+    DOOR_NAMES.concat(ProcedureFinder.PROCEDURES.map(function (p) { return p.label; }), TREATMENT_SITES.map(function (x) { return x.name; })).forEach(function (x) { plainNames[qNorm(x)] = true; });
   }
   return plainNames[qNorm(text)] === true;
 }
@@ -508,7 +507,7 @@ function newSearch() {
   return {
     mode: 'care',   // 'care' (a kind of care) or 'name' (a doctor or clinic by name, 2026-11-19)
     text: '', label: '', terms: [], door: null, procedure: null, related: null,
-    first: '',      // 'dialysis': the patient asked for dialysis, so its centers lead (tierOf)
+    first: '',      // a TREATMENT_SITES name: the patient asked for those places, so they lead (tierOf)
     guided: null,   // the guided search's answers, shown above its results (this page only)
     origin: null,   // {lat, lng, label, zip}: a typed address or the browser's location (this visit only)
     zip: /^\d{5}$/.test(String(p.zip || '')) ? p.zip : '',
@@ -923,6 +922,10 @@ function leadGrouping(label) {
     var t = TaxonomyMap.get(code);
     if (t && t.individual) n[t.grouping] = (n[t.grouping] || 0) + 1;
   });
+  // Nurses never lead a specialty that has physicians, and physicians win a tie:
+  // three dialysis nurse codes outnumbered the two for kidney doctors.
+  var doctors = 'Allopathic & Osteopathic Physicians';
+  if (n[doctors]) { delete n['Nursing Service Providers']; best = doctors; }
   Object.keys(n).forEach(function (g) { if (best === null || n[g] > n[best]) best = g; });
   return (leadGroupings[label] = best);
 }
@@ -932,15 +935,10 @@ function tierOf(p, s) {
   // follow the ones open to everyone: a VA pharmacy is no use to most.
   if (t.eligibility) return 3;
   if (s.door) return 0;
-  // Kidney only, until the other specialties are decided (2026-12-22): most
-  // people looking for a kidney doctor do not need dialysis, so its centers
-  // follow the doctors and their practices, and lead when asked for by name.
-  // Dialysis nurses and technicians come last (the rule below counted three
-  // nurse codes to two doctor codes and ranked nurses with the doctors).
-  if (s.label === 'Kidney / nephrology') {
-    if (p.code === '261QE0700X') return s.first === 'dialysis' ? -1 : 0.5;
-    if (t.individual && t.grouping !== 'Allopathic & Osteopathic Physicians') return 1;
-  }
+  // Places that only treat, test or sell (treatmentSite, specialties.js) follow
+  // everyone who sees patients, and lead when asked for by name.
+  var site = treatmentSite(p.code, s.label);
+  if (site) return s.first === site.name ? -1 : 1.5;
   if (!t.grouping) return 1;
   if (!t.individual || t.grouping === 'Allopathic & Osteopathic Physicians' || t.grouping === leadGrouping(s.label)) return 0;
   return t.grouping === 'Physician Assistants & Advanced Practice Nursing Providers' ? 1 : 2;
@@ -1339,7 +1337,7 @@ function paintFind(refit) {
       s.procedure ? h('b', {}, (floor ? 'At least ' : '') + list.listings.toLocaleString() + ' billed Medicare for ' + s.procedure.label.toLowerCase())
         : h('b', {}, (floor ? 'At least ' : '') + list.listings.toLocaleString() + ' ' + (s.label || 'providers')),
       ' within ' + s.miles + ' mi of ' + placeWords(s),
-      s.first === 'dialysis' && s.sort === 'best' ? h('span', {}, ' · ', h('span', {}, 'dialysis centers first')) : null,
+      s.first && s.sort === 'best' ? h('span', {}, ' · ', h('span', {}, s.first.toLowerCase() + ' first')) : null,
       filtered ? h('span', { class: 'muted' }, ' · ' + (s.all.length - list.listings) + ' hidden by filters') : null));
     var head = r.firstChild, words = h('span', { class: 'rtext' });
     while (head.firstChild) words.appendChild(head.firstChild);
@@ -1445,9 +1443,10 @@ var DOOR_BLURB = {
   'Community & support services': 'Meals, case management, day programs',
   'Surgery & procedure centers': 'Scheduled surgery and scopes'
 };
-// Dialysis centers, from the related care strip: what typing "dialysis" does.
-function pickDialysis() {
-  for (var k = 0; k < SPECIALTIES.length; k++) if (SPECIALTIES[k][0] === 'Kidney / nephrology') pickSpecialty(k, true, false, true);
+// Treatment places from the related care strip: what typing their name does.
+function pickSite(name) {
+  var site = treatmentSiteTyped(name);
+  for (var k = 0; k < SPECIALTIES.length; k++) if (SPECIALTIES[k][0] === site.label) pickSpecialty(k, true, false, site.name);
 }
 // A procedure picked from the related-care strip.
 function pickProcedure(label) {
@@ -1468,7 +1467,7 @@ function relatedEl(s) {
       return h('button', { class: 'rel', type: 'button', onclick: function () {
         if (it[0] === 'd') pickDoor(it[1], true);
         else if (it[0] === 'p') pickProcedure(it[1]);
-        else if (it[0] === 't') pickDialysis();
+        else if (it[0] === 't') pickSite(it[1]);
         else { for (var k = 0; k < SPECIALTIES.length; k++) if (SPECIALTIES[k][0] === it[1]) pickSpecialty(k, true); }
       } }, it[1]);
     }));
@@ -1518,14 +1517,14 @@ function startEl() {
       h('button', { class: 'pp-dates-link', type: 'button', 'data-dates-open': '1' }, 'Data as of')));
 }
 
-function pickSpecialty(i, keepRelated, lowcost, dialysis) {
+function pickSpecialty(i, keepRelated, lowcost, site) {
   var sp = SPECIALTIES[i];
   if (!sp) return;
   var s = state.search;
   s.guided = null;
   s.filters.lowcost = !!lowcost;
   s.text = sp[0]; s.label = sp[0]; s.terms = sp[1].split(','); s.door = null; s.first = ''; s.procedure = null; s.suggested = {};
-  if (dialysis) { s.text = DIALYSIS_TEXT; s.first = 'dialysis'; }
+  if (site) s.text = s.first = site;
   if (!keepRelated) s.related = null;
   if (findEls) findEls.what.value = s.text;
   searchWhenPlaced();
@@ -2455,7 +2454,8 @@ function detailSheet(npi) {
       directionsHref(p) ? h('a', { class: 'act', href: directionsHref(p), target: '_blank', rel: 'noopener', onclick: function () { track('step', 'directions_open', leadNpi(p)); } }, 'Directions') : null,
       showOnMap)],
     info.safetyNet || info.eligibility || info.patientNote ? h('div', { class: 'note', style: 'margin-top:12px' },
-      [info.safetyNet, info.eligibility ? 'For: ' + info.eligibility : null, info.patientNote].filter(Boolean).join('. ') + '.') : null,
+      // One element per part, so each is translated whole.
+      [info.safetyNet, info.eligibility ? 'For: ' + info.eligibility : null, info.patientNote].filter(Boolean).map(function (x) { return [h('span', {}, x), '. ']; })) : null,
     p.campus ? h('div', { class: 'note info', style: 'margin-top:12px' }, p.campus.note ? p.campus.note + ' Call ahead to confirm services.' : 'A campus of ' + p.campus.billing_name +
       (p.campus.emergency ? ', with an emergency room' : '') + '. The federal registry lists only its parent hospital, so we added this site by hand. Call ahead to confirm services.') : null,
     p.bio && !rich ? h('p', { style: 'margin-top:14px;color:var(--muted);font-size:14px' }, p.bio) : null,

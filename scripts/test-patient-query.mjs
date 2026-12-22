@@ -15,7 +15,7 @@ const ok = (cond, name) => { if (cond) pass++; else { fail++; console.log('FAIL'
 const src = readFileSync('v2/assets/patient.js', 'utf8');
 const code = src.slice(src.indexOf('var CONDITION_HINTS'), src.indexOf('function newSearch'));
 const ProcedureFinder = require('../v2/assets/procedure-finder.js');
-const lifted = new Function('SPECIALTIES', 'ProcedureFinder', code + ';return { resolveQuery, relatedFor, CONDITION_PATHS, DOOR_NAMES };')(SPECIALTIES, ProcedureFinder);
+const lifted = new Function('SPECIALTIES', 'ProcedureFinder', 'TREATMENT_SITES', 'treatmentSiteTyped', code + ';return { resolveQuery, relatedFor, CONDITION_PATHS, DOOR_NAMES };')(SPECIALTIES, ProcedureFinder, SPECIALTIES.TREATMENT_SITES, SPECIALTIES.treatmentSiteTyped);
 const resolveQuery = lifted.resolveQuery;
 const label = q => { const r = resolveQuery(q); return r ? r.label : null; };
 const doorOf = q => { const r = resolveQuery(q); return r ? r.door || null : null; };
@@ -54,7 +54,7 @@ const CASES = [
   ['opioid treatment', 'Mental health & addiction'], ['alcohol', 'Mental health & addiction'],
   ['ambulance', 'Rides & transport'], ['ride to my appointment', 'Rides & transport'],
   ['wheelchair', 'Medical equipment & supplies'], ['cpap', 'Medical equipment & supplies'],
-  ['surgery center', 'Surgery & procedure centers'], ['endoscopy center', 'Surgery & procedure centers'],
+  ['surgery center', 'Surgery & procedure centers'], ['endoscopy center', 'Digestive / gastroenterology'],
   ['therapy & rehab', 'Therapy & rehab'], ['dental', 'Dental'],
   // low cost: primary care with the low-cost filter on
   ['free clinic', 'Primary care / family doctor'], ['sliding scale clinic', 'Primary care / family doctor'], ['I have no insurance', 'Primary care / family doctor'],
@@ -83,9 +83,24 @@ ok(JSON.stringify(doorNames) === JSON.stringify(TaxonomyMap.careTypes), 'patient
 for (const [, cond, items] of lifted.CONDITION_PATHS) {
   for (const [kind, name] of items) {
     const real = kind === 's' ? SPECIALTIES.some(x => x[0] === name) : kind === 'd' ? lifted.DOOR_NAMES.includes(name)
-      : kind === 'p' ? ProcedureFinder.PROCEDURES.some(x => x.label === name) : kind === 't' && lifted.resolveQuery(name).first === 'dialysis';
+      : kind === 'p' ? ProcedureFinder.PROCEDURES.some(x => x.label === name) : kind === 't' && lifted.resolveQuery(name).first === name;
     ok(real, `${cond}: ${kind} "${name}" exists`);
   }
+}
+// Treatment and test sites asked for by name (2026-12-22)
+{
+  const S = SPECIALTIES.TREATMENT_SITES, first = q => (resolveQuery(q) || {}).first || '';
+  const typed = { 'Dialysis centers': ['dialysis', 'hemodialysis', 'diálisis'], 'Sleep labs': ['sleep lab', 'Sleep Center', 'sleep clinic near me', 'laboratorio del sueño'],
+    'Infusion centers': ['infusion', 'infusion center', 'iv therapy', 'centro de infusión'], 'Cardiac rehab centers': ['cardiac rehab', 'rehabilitación cardíaca'],
+    'Endoscopy centers': ['endoscopy', 'endoscopy center', 'endoscopia'], 'Lithotripsy centers': ['lithotripsy'], 'Residential treatment centers': ['residential treatment', 'drug rehab', 'drug and alcohol rehab', 'tratamiento residencial'],
+    'Medical day care for children': ['medical day care'], 'Mammography centers': ['mammography center'], 'Eyewear stores': ['glasses', 'eyeglass'.concat('es'), 'optical shop', 'anteojos'], 'Hearing aid stores': ['hearing aids', 'audífonos'] };
+  for (const x of S) {
+    ok((typed[x.name] || []).length && [x.name, ...typed[x.name]].every(q => first(q) === x.name && label(q) === x.label), x.name + ' lead when asked for by name');
+    ok(SPECIALTIES.some(s => s[0] === x.label) && x.codes.every(c => { const t = TaxonomyMap.get(c); return t && !t.individual && TaxonomyMap.codesFor(x.label).includes(c); }), x.name + ': real places its specialty searches');
+  }
+  const doctors = [...SPECIALTIES.flatMap(s => [s[0], s[2]]), ...lifted.DOOR_NAMES, ...ProcedureFinder.PROCEDURES.map(p => p.label), 'sleep study', 'sleep apnea', 'upper endoscopy', 'colonoscopy', 'mammogram', 'eye exam for glasses', 'cancer', 'oncologist',
+    'chemo', 'home infusion', 'rehab', 'hearing test', 'cardiologist', 'kidney disease', 'heart disease', 'urologist', 'cpap', 'autism'];
+  const led = doctors.filter(first); ok(!led.length, 'a doctor, specialty, procedure or condition never puts them first: ' + led.join(', '));
 }
 // A name is not a condition (2026-12-22): choosing any specialty, care group or
 // procedure never shows the strip; the conditions behind the same words do.
@@ -96,7 +111,7 @@ for (const [, cond, items] of lifted.CONDITION_PATHS) {
   ok(['kidney', 'kidney doctor', 'nephrology'].every(t => lifted.relatedFor(t, '') === null), 'nor for a bare "kidney" or "kidney doctor"');
   for (const t of ['kidney disease', 'kidney failure', 'kidney stones', 'my kidneys hurt', 'dialysis']) ok(lifted.relatedFor(t, 'Kidney / nephrology')?.items.map(i => i[1]).join() === 'Dialysis centers,Labs & imaging,Nutrition & dietitian', t + ' offers dialysis centers, labs and a dietitian');
   for (const [t, c] of [['cancer', 'cancer care'], ['arthritis', 'arthritis'], ['trouble breathing', 'breathing'], ['addiction', 'recovery'], ['diabetes', 'diabetes']]) ok(lifted.relatedFor(t, '')?.condition === c, 'the condition "' + t + '" still shows it');
-  for (const t of ['dialysis', 'Dialysis centers', 'hemodialysis', 'kidney dialysis', 'diálisis']) { const q = lifted.resolveQuery(t); ok(q.first === 'dialysis' && q.label === 'Kidney / nephrology', t + ': the kidney search, dialysis first'); }
+  for (const t of ['dialysis', 'Dialysis centers', 'hemodialysis', 'kidney dialysis', 'diálisis']) { const q = lifted.resolveQuery(t); ok(q.first === 'Dialysis centers' && q.label === 'Kidney / nephrology', t + ': the kidney search, dialysis first'); }
   ok(!lifted.resolveQuery('kidney disease').first && !lifted.resolveQuery('Kidney / nephrology').first, 'anything else about kidneys leads with doctors');
 }
 {
