@@ -195,6 +195,10 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   returned; it falls back without the filter only on a 400 (column missing),
   never on other errors. `address_line` is published deliberately (it is
   already public in NPPES). Fails soft with `{providers:{}, degraded:true}`.
+  `ENHANCED_LISTINGS` (2026-12-22, a trial) adds `enhanced: true` to those
+  NPIs when claimed, verified and cleared; it changes nothing else in the
+  answer. `booking_url` is published only if https (`EnhancedListing.httpsUrl`);
+  `profile.js` and `provider-npis.js` refuse to save any other link.
 - **provider-locations.js**: CRUD on a provider's own practice sites under the
   caller's JWT. Only an account that owns a `provider_profiles` row may use it
   (`hasProviderProfile` in `lib/auth.js`, 2026-11-25; it read

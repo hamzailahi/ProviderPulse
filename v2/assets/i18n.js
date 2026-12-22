@@ -187,6 +187,22 @@
     'Details': 'Detalles',
     'Directions': 'Cómo llegar',
     'Show on map': 'Ver en el mapa',
+
+    // Enhanced listings (enhanced-listing.js)
+    'Enhanced listing': 'Ficha ampliada',
+    'Hours today': 'Horario de hoy',
+    'Closed all day': 'Cerrado todo el día',
+    'Insurance taken': 'Seguros que acepta',
+    'Book online': 'Reservar en línea',
+    'Opens the practice\'s own booking page': 'Abre la página de reservas de la propia consulta',
+    'Office hours': 'Horario de atención',
+    'Today': 'Hoy',
+    'Monday': 'Lunes', 'Tuesday': 'Martes', 'Wednesday': 'Miércoles', 'Thursday': 'Jueves',
+    'Friday': 'Viernes', 'Saturday': 'Sábado', 'Sunday': 'Domingo',
+    'Location': 'Ubicación',
+    'Locations': 'Ubicaciones',
+    'Address added by the practice': 'Dirección agregada por la consulta',
+    'The practice gave us this list. Call to confirm your plan.': 'La consulta nos dio esta lista. Llame para confirmar su plan.',
     'No matches with these filters': 'No hay resultados con estos filtros',
     'Try turning some filters off.': 'Pruebe a quitar algunos filtros.',
     'Try a wider distance or a nearby ZIP.': 'Pruebe una distancia mayor o un código postal cercano.',
@@ -287,6 +303,9 @@
   // match returning Spanish]. `tr` translates a fragment that is itself in ES.
   function tr(x) { return Object.prototype.hasOwnProperty.call(ES, x) ? ES[x] : x; }
   var PATTERNS = [
+    [/^(\d{1,2}:\d{2} [AP]M) to (\d{1,2}:\d{2} [AP]M)$/, function (m) { return m[1] + ' a ' + m[2]; }],
+    [/^(\d+) more locations?$/, function (m) { return m[1] + (m[1] === '1' ? ' ubicación más' : ' ubicaciones más'); }],
+    [/^and (\d+) more$/, function (m) { return 'y ' + m[1] + ' más'; }],
     [/^Call (\(\d{3}\) \d{3}-\d{4}|[+\d][\d ().-]{6,})$/, function (m) { return 'Llamar al ' + m[1]; }],
     [/^Within (\d+) mi$/, function (m) { return 'Hasta ' + m[1] + ' mi'; }],
     [/^within (\d+) mi of (.+)$/, function (m) { return 'a menos de ' + m[1] + ' mi de ' + m[2]; }],

@@ -8,7 +8,13 @@
 // published to anyone, and NOTHING that identifies the account (id, email) or is
 // patient data may be added to it. Providers opt into this by registering.
 //
-// Env vars: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
+// Env vars: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, ENHANCED_LISTINGS
+//   ENHANCED_LISTINGS (2026-12-22, a trial): comma-separated NPIs whose claimed,
+//   verified, cleared listing the patient app draws larger. Empty means nobody.
+//   It adds `enhanced: true` to those listings and changes nothing else, order
+//   included; a listing without it carries no such field.
+
+const Enhanced = require('../../assets/enhanced-listing.js');
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -138,6 +144,9 @@ exports.handler = async (event) => {
   const REVIEW_FILTER = 'review_status=eq.clear';
 
   let truncated = false;
+  // False once a fallback drops the review filter: then nothing here is known
+  // to be cleared, so nothing is enhanced.
+  let cleared = true;
 
   try {
     let rows;
@@ -146,6 +155,7 @@ exports.handler = async (event) => {
         `${env.SUPABASE_URL}/rest/v1/provider_profiles?${filter}&${REVIEW_FILTER}&select=${PUBLIC_COLUMNS}`,
         'npi', svc);
       if (!page.ok && page.status === 400) {
+        cleared = false;
         page = await pagedAll(
           `${env.SUPABASE_URL}/rest/v1/provider_profiles?${filter}&select=${PUBLIC_COLUMNS}`, 'npi', svc);
       }
@@ -164,6 +174,7 @@ exports.handler = async (event) => {
         { headers: svc, signal: AbortSignal.timeout(6000) }
       );
       if (profRes.status === 400) {
+        cleared = false;
         profRes = await fetch(
           `${env.SUPABASE_URL}/rest/v1/provider_profiles?${filter}&select=${PUBLIC_COLUMNS}`,
           { headers: svc, signal: AbortSignal.timeout(6000) }
@@ -293,7 +304,7 @@ exports.handler = async (event) => {
         office_hours: r.office_hours || null,
         hours_note: r.hours_note || null,
         booking_mode: r.booking_mode || 'phone',
-        booking_url: r.booking_url || null,
+        booking_url: Enhanced.httpsUrl(r.booking_url),
         payers: payersByNpi[r.npi] || []
       };
     }
@@ -308,9 +319,17 @@ exports.handler = async (event) => {
         city: a.city || null, state: a.state || null, zip: a.zip || null, phone: a.phone || null,
         specialty: a.taxonomy_desc || null, address_line: a.address_line || null, bio: a.bio || null,
         locations: [], office_hours: a.office_hours || null, hours_note: a.hours_note || null,
-        booking_mode: a.booking_mode || 'phone', booking_url: a.booking_url || null,
+        booking_mode: a.booking_mode || 'phone', booking_url: Enhanced.httpsUrl(a.booking_url),
         payers: a.payers || []
       };
+    }
+
+    // Added NPIs are read with review_status=eq.clear and no fallback, so they
+    // are cleared either way.
+    const own = new Set(rows.map(r => r.npi));
+    for (const npi of Enhanced.parseNpis(env.ENHANCED_LISTINGS)) {
+      const p = Object.prototype.hasOwnProperty.call(providers, npi) ? providers[npi] : null;
+      if (p && p.verified && (cleared || !own.has(npi))) p.enhanced = true;
     }
 
     return {

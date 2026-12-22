@@ -24,6 +24,8 @@
 
 const { getUser, isProvider } = require('./lib/auth.js');
 const { validNpi, nppesRecord, describeRecord, namesMatch, isExcluded, exclusionNameHits, npiClaimed, audit, svc } = require('./lib/npi-verify.js');
+const { httpsUrl } = require('../../assets/enhanced-listing.js');
+const BOOKING_ERROR = 'A booking link must be a full web address that starts with https://';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -172,6 +174,12 @@ exports.handler = async (event) => {
     try { row = await owned(body.id); } catch { return reply(503, { error: 'Your NPIs did not load. Try again.' }); }
     if (!row) return reply(404, { error: 'No such NPI on this account' });
     const updates = pick(body, LISTING_FIELDS);
+    // A booking link is sent to patients, so it is https or nothing.
+    if ('booking_url' in updates) {
+      const typed = String(updates.booking_url == null ? '' : updates.booking_url).trim();
+      updates.booking_url = httpsUrl(typed);
+      if (typed && !updates.booking_url) return reply(400, { error: BOOKING_ERROR });
+    }
     if (Object.keys(updates).length) {
       const r = await rest(`provider_npis?id=eq.${row.id}&account_id=eq.${encodeURIComponent(user.id)}`, {
         method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify(updates)

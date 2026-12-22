@@ -5,6 +5,9 @@
 // All reads/writes use the caller's JWT against PostgREST, so RLS is the enforcement layer.
 // Env vars: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY
 
+const { httpsUrl } = require('../../assets/enhanced-listing.js');
+const BOOKING_ERROR = 'A booking link must be a full web address that starts with https://';
+
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
@@ -83,6 +86,12 @@ exports.handler = async (event) => {
     catch { return { statusCode: 400, headers: CORS, body: JSON.stringify({ error: 'Invalid JSON' }) }; }
 
     const updates = pick(body, role === 'provider' ? PROVIDER_FIELDS : PATIENT_FIELDS);
+    // A booking link is sent to patients, so it is https or nothing.
+    if ('booking_url' in updates) {
+      const typed = String(updates.booking_url == null ? '' : updates.booking_url).trim();
+      updates.booking_url = httpsUrl(typed);
+      if (typed && !updates.booking_url) return { statusCode: 400, headers: CORS, body: JSON.stringify({ error: BOOKING_ERROR }) };
+    }
     if (Object.keys(updates).length) {
       // Ensure a row exists. Accounts created outside the registration flow
       // (e.g. manually in the Supabase dashboard) have no profile row, and a

@@ -1,0 +1,50 @@
+/* Enhanced listings (2026-12-22): the larger search card and the fuller page,
+   used by the patient app and by the portal's preview. Every rule is scoped to
+   an en- class or .res.enhanced, so a standard listing is untouched. */
+.en-label { font: 600 13px/18px var(--sans); color: var(--pp-teal-strong); margin-bottom: 4px; }
+.res.enhanced { border-top: 3px solid var(--pp-teal); }
+.res.enhanced .res-main { display: block; }
+.res.enhanced .actions { margin-top: 14px; flex-wrap: wrap; }
+.en-bio { font: 400 15px/22px var(--sans); color: var(--pp-text); margin: 10px 0 0; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
+.en-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; margin: 12px 0 0; font: 400 14px/20px var(--sans); }
+.en-facts dt { color: var(--pp-muted); }
+.en-facts dd { margin: 0; color: var(--pp-text); overflow-wrap: anywhere; }
+
+.en-about { font: 400 16px/25px var(--sans); color: var(--pp-text); margin: 0 0 12px; overflow-wrap: anywhere; white-space: pre-line; }
+.en-sec { margin-top: 22px; }
+.en-h { font: 600 17px/24px var(--sans); color: var(--pp-text); margin: 0 0 8px; }
+.en-small { font: 400 14px/20px var(--sans); color: var(--pp-muted); margin: 6px 0 0; }
+.en-week { width: 100%; border-collapse: collapse; font: 400 15px/22px var(--sans); }
+.en-week th, .en-week td { padding: 5px 0; text-align: left; font-weight: 400; color: var(--pp-text); }
+.en-week th { width: 46%; }
+.en-week td { font-variant-numeric: tabular-nums; }
+.en-week .now th, .en-week .now td { font-weight: 600; }
+.en-today { margin-left: 8px; font: 600 13px/18px var(--sans); color: var(--pp-teal-strong); }
+.en-locs { list-style: none; margin: 0; padding: 0; font: 400 15px/22px var(--sans); color: var(--pp-text); }
+.en-locs li { padding: 10px 0; border-top: 1px solid #E8EDEF; overflow-wrap: anywhere; }
+.en-locs li:first-child { border-top: 0; padding-top: 0; }
+.en-loc-acts { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.en-loc-acts > * { display: inline-flex; align-items: center; min-height: 44px; font: 600 14px/20px var(--sans); color: var(--pp-teal-strong); text-decoration: underline; text-underline-offset: 3px; }
+.en-plans { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 16px; font: 400 15px/22px var(--sans); color: var(--pp-text); }
+/* Contact actions come last on the page and stay in reach: they stick to the
+   foot of the sheet until the reader gets to them. */
+.sheet .en-contact { position: sticky; bottom: -24px; z-index: 2; background: #fff; margin: 20px -2px 0; padding: 12px 2px 24px; border-top: 1px solid #E8EDEF; }
+@media (max-width: 900px) { .sheet .en-contact { bottom: -18px; padding-bottom: 18px; } }
+
+/* The portal's Listing preview: standard beside enhanced, stacked on phones.
+   Nothing in it is a control. */
+.pv-status { background: #fff; border: 1px solid var(--pp-border); color: var(--pp-text); }
+.pv-status.on { background: var(--pp-success-tint); border-color: var(--pp-success); }
+.pv-page .kv { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; margin: 14px 0 0; font: 400 14px/20px var(--sans); }
+.pv-page .kv dt { color: var(--pp-muted); }
+.pv-page .kv dd { margin: 0; overflow-wrap: anywhere; }
+.pv, .pv + .pv { margin-top: 16px; }
+.pv-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; padding: 4px 20px 20px; align-items: start; }
+.pv-side > h3 { font: 600 15px/22px var(--sans); color: var(--pp-muted); margin: 0 0 8px; }
+.pv-page { border: 1px solid var(--pp-border); border-radius: var(--pp-radius); padding: 16px; background: #fff; }
+.pv-name { font: var(--pp-text-lg); color: var(--pp-text); padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid #E8EDEF; overflow-wrap: anywhere; }
+.pv-page .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.pv .act, .pv .en-loc-acts > * { cursor: default; }
+.pv .en-h { font-size: 16px; }
+@media (max-width: 800px) { .pv-cols { grid-template-columns: minmax(0, 1fr); padding: 4px 14px 16px; } }

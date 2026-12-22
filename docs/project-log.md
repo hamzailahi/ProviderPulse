@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 527 changes over 82 working days, 2026-05-13 to 2026-12-22.
-- 2026-08-19 onward: from the README changelog (353 entries, written for a reader).
+- 529 changes over 82 working days, 2026-05-13 to 2026-12-22.
+- 2026-08-19 onward: from the README changelog (355 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 60 |
+| December 2026 | 62 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -19,6 +19,8 @@ Every change to the product, newest first, with the date it shipped. Generated f
 
 ## 2026-12-22
 
+- **A trial of enhanced listings: a claimed practice you choose gets a larger card and a fuller page in the patient app.** The new `ENHANCED_LISTINGS` setting in Netlify holds the NPIs, separated by commas. Empty or missing means nobody, and only claimed, verified, cleared listings qualify. The card, labelled "Enhanced listing", adds the practice's description, today's hours, the plans it takes and booking, call and directions buttons, and leaves out anything not filled in. Search order, filters, map pins and the AI navigator's picks are the same with the setting on or off, which a test checks. English and Spanish.
+- **The portal has a "Listing preview" page** showing a practice its own standard and enhanced listing side by side, with what is still missing. The demo practice now has invented hours, phone, locations and a booking link. My listing gains an optional booking link, which must start with https, and its small preview card now shows the buttons patients really see. Booking link clicks are counted for the whole site only, not yet per practice.
 - **Written reports state incomes, supply rates and distances correctly, and a report found to be wrong is corrected.** Income cutoffs now reach the assistant as figures with a plain label, so "52.9% of households earn $100,000 or more" passes the figure check, which is unchanged. Supply rates say they are adjusted, not the clinician count divided by adults, and percentile ranks are named as such. Ask AI's provider lists now measure distance from where a ZIP's residents live, as the market score does, so counts within a radius change a little and Puerto Rico ZIPs can be searched. When the assistant finds an error in a report it wrote in the same chat, it changes the report itself, a copy saved in the browser included; copies already sent or downloaded are not updated. No score, label or opening changed.
 - **The verdict card, Ask AI and written reports now follow the same openings rule.** With no specialty chosen, the dashboard's "Opportunity verdict" card opened on the highest score, which was oncology in a crowded market for 38017. It now opens on the strongest real opening, says when that score is not yet tested, and shows "No strong openings" with a specialty picker when nothing qualifies; the procedures card follows it. A specialty you choose, or the practice's own, still shows its real score and label. Ask AI and reports are now sent the openings as a separate list worked out on the server, with instructions to call nothing else an opening, to say when the list is empty and to say when a score is untested. No score or label changed.
 - **The dashboard's "Biggest opening" line now names real openings only.** It ranked by score alone, so 38017 could show oncology in a crowded market. It now follows the same rule as `/providers`: high need, thin supply, and not one of the seven specialties the back-test went against. A specialty that was never tested says so, and when nothing qualifies the line reads "No strong openings". Scores and the full specialty table are unchanged.
