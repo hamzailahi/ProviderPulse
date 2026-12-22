@@ -232,6 +232,9 @@ jobs:
       - name: Guided search gives the form's results
         run: node scripts/test-guided-search.mjs
 
+      - name: Trial Best match score (not live)
+        run: node scripts/test-ranking-trial.mjs
+
       - name: Enhanced listings
         run: node scripts/test-enhanced-listing.mjs
 

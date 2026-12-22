@@ -27,6 +27,10 @@ ok(t('0.3 mi from 38017, about 12 min drive (ZIP to ZIP estimate)') === '0.3 mi 
 ok(t('+ 2 more at this address') === '+ 2 más en esta dirección', 'more at this address');
 ok(t('Medicare not listed, call to confirm') === 'Medicare no aparece, llame para confirmar', 'insurance badge');
 ok(t('Takes Aetna') === 'Acepta Aetna' && t('Takes BlueCross BlueShield of Tennessee') === 'Acepta BlueCross BlueShield of Tennessee' && t('Takes your Aetna') === 'Acepta su Aetna' && t('Takes my insurance') === 'Acepta mi seguro', 'the plan badge on a card, beside the other "Takes" wordings');
+const noPlan = ['Sees patients without insurance', "Doesn't say if it sees patients without insurance, call to confirm",
+  '"Sees patients without insurance" covers only practices that told us their plans (2 of 4 here). Most listings have not, so a practice without the badge may still see patients without insurance. Call to confirm.',
+  'Showing only practices that told us their plans (2 of 4 here). Most listings have not, so a practice without the badge may still see patients without insurance. Call to confirm.'].map(t);
+ok(noPlan[0] === 'Atiende a pacientes sin seguro' && noPlan[1] === 'No indica si atiende sin seguro, llame para confirmar' && /^"Atiende a pacientes sin seguro" solo incluye .*atender a pacientes sin seguro\. Llame/.test(noPlan[2]) && /^Solo se muestran las consultas .*\(2 de 4 aquí\).*atender a pacientes sin seguro/.test(noPlan[3]), 'patients without insurance: badge, not listed, and both notes');
 ok(/^"Acepta Aetna" solo incluye .*\(2 de 4 aquí\)/.test(t('"Takes Aetna" covers only practices that told us their plans (2 of 4 here). Most listings have not, so a practice without the badge may still take Aetna. Call to confirm.')), 'the insurance note');
 ok(t('No Pharmacies within 10 miles') === 'No hay farmacias a menos de 10 millas', 'empty results');
 ok(t('Something unknown 5') === 'Something unknown 5', 'no entry: unchanged');

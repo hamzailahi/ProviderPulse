@@ -245,8 +245,8 @@ function badgesFor(p, plansShown) {
   // undefined is NOT false. patient-match only sets takes_your_insurance when the
   // patient has a payer on file AND the provider listed payers, so unknown must
   // never read as positive.
-  if (p.takes_your_insurance === true) out.push(h('span', { class: 'badge good' }, 'Takes your ' + payer));
-  else if (p.takes_your_insurance === false) out.push(h('span', { class: 'badge caution' }, payer + ' not listed, call to confirm'));
+  if (p.takes_your_insurance === true) out.push(h('span', { class: 'badge good' }, planWords(payer).yours));
+  else if (p.takes_your_insurance === false) out.push(h('span', { class: 'badge caution' }, planWords(payer).unlisted));
   else if (!plansShown) out.push(h('span', { class: 'badge unknown' }, 'Insurance not confirmed'));
 
   if (p.accepting_new_patients === true) out.push(h('span', { class: 'badge good' }, 'Accepting new patients'));
@@ -1208,7 +1208,7 @@ function paintFind(refit) {
     var n = function (test) { return ' (' + claimed.filter(test).length + ')'; };
     chips.push(
       chip('Accepting new patients' + n(function (p) { return p.accepting_new_patients === true; }), f.accepting, toggle('accepting')),
-      chip((s.payer ? 'Takes ' + s.payer : 'Takes my insurance') + n(function (p) { return p.takes_your_insurance === true; }), f.insurance, toggle('insurance')),
+      chip((s.payer ? planWords(s.payer).takes : 'Takes my insurance') + n(function (p) { return p.takes_your_insurance === true; }), f.insurance, toggle('insurance')),
       chip('Telehealth' + n(function (p) { return p.telehealth === true; }), f.telehealth, toggle('telehealth')),
       chip('✓ ' + TRUST.claimed.label + ' (' + claimed.length + ')', f.verified, toggle('verified')));
   }
@@ -1218,8 +1218,8 @@ function paintFind(refit) {
   if (s.payer && (claimed.length || f.insurance)) {
     var told = claimed.filter(function (p) { return (p.payers || []).length; }).length;
     findEls.filters.appendChild(h('p', { class: 'ins-note' },
-      (f.insurance ? 'Showing only' : '"Takes ' + s.payer + '" covers only') + ' practices that told us their plans (' + told + ' of ' +
-      s.all.length.toLocaleString() + ' here). Most listings have not, so a practice without the badge may still take ' + s.payer + '. Call to confirm.'));
+      (f.insurance ? 'Showing only' : '"' + planWords(s.payer).takes + '" covers only') + ' practices that told us their plans (' + told + ' of ' +
+      s.all.length.toLocaleString() + ' here). Most listings have not, so a practice without the badge may still ' + planWords(s.payer).may + '. Call to confirm.'));
   }
   if (s.all.length && !s.loading) findEls.filters.appendChild(sort);
 
@@ -1585,8 +1585,8 @@ function resultCard(p, n) {
   if (s.suggested[p.npi]) badges.push(h('span', { class: 'badge sug' }, 'Suggested for you'));
   if (p.registered) badges.push(trustBadge('claimed', 'verified', true));
   if (p.accepting_new_patients === true) badges.push(h('span', { class: 'badge good' }, 'Accepting new patients'));
-  if (p.takes_your_insurance === true) badges.push(h('span', { class: 'badge good' }, 'Takes ' + s.payer));
-  else if (p.takes_your_insurance === false) badges.push(h('span', { class: 'badge caution' }, s.payer + ' not listed, call to confirm'));
+  if (p.takes_your_insurance === true) badges.push(h('span', { class: 'badge good' }, planWords(s.payer).takes));
+  else if (p.takes_your_insurance === false) badges.push(h('span', { class: 'badge caution' }, planWords(s.payer).unlisted));
   if (p.telehealth === true) badges.push(h('span', { class: 'badge tele' }, 'Telehealth'));
   if (p.src === 'self') badges.push(trustBadge('selfAddress', 'unknown'));
   var info = codeInfo(p);
