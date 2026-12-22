@@ -29,7 +29,15 @@ One `demand_log` row per search: ZIP, taxonomy terms, payer, source, match
 count. **No user id, no JWT subject, no free text, no IP.** Fire-and-forget
 with a 3s budget.
 
-`demand-stats.js` is public. **`MIN_GROUP = 5` over `WINDOW_DAYS = 90` is not
+**Closed to all but the admin since 2026-12-22 (the user's choice).** Only
+signed-in patients are logged and patient sign-up is closed, so the rows are
+test searches. `publicSince` in `demand-stats.js` opens it only when
+`PATIENT_SIGNUP_ENABLED` is `true` and `SEARCH_COUNTS_SINCE` is a date that has
+come, and earlier searches are never counted for the public. Until then
+everyone gets `available:false, reason:'not_counting_patients'` before the log
+is read; an admin token gets the counts with `admin_only:true`, `no-store`.
+
+`demand-stats.js` is public once open. **`MIN_GROUP = 5` over `WINDOW_DAYS = 90` is not
 optional**: below it a group returns `{suppressed:true}` with no count, the
 total is withheld when it could reconstruct them (under 5 searches, exactly one
 hidden group, or hidden groups summing to under 5: until 2026-11-25 a total of

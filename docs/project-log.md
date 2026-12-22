@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 522 changes over 82 working days, 2026-05-13 to 2026-12-22.
-- 2026-08-19 onward: from the README changelog (348 entries, written for a reader).
+- 524 changes over 82 working days, 2026-05-13 to 2026-12-22.
+- 2026-08-19 onward: from the README changelog (350 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 55 |
+| December 2026 | 57 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -19,6 +19,8 @@ Every change to the product, newest first, with the date it shipped. Generated f
 
 ## 2026-12-22
 
+- **Physicians no longer see patient search counts.** The `/providers` ZIP check said "9 patient searches for Primary care / family doctor here in the last 90 days", and the portal had a "Patient searches" tile, a "What patients search for near you" card and a line on the Market page. Only signed-in patient accounts are counted and patient sign-up has been closed since 2026-09-30, so those are most likely test searches. The counts are now withheld by the server for everyone except the admin, whose portal still shows them, marked "Admin only". Nothing stored was deleted. They return only when patient sign-up is open and the new `SEARCH_COUNTS_SINCE` setting holds a start date; searches before that date are never shown to practices.
+- **"Strongest openings" on `/providers` now lists real openings only.** For 38017 it began with oncology, labelled "Crowded premium market". It now lists only specialties labelled "Prime expansion" or "Safety-net opportunity", the two labels that need both high need and thin supply, and leaves out the seven specialties where the back-test found the federal shortage measure did better: allergy, oncology, rheumatology, ENT, urgent care, imaging and hospice. A specialty the back-test never covered, such as pediatrics, says its score is not yet tested. When nothing qualifies, the page says so. No score changed.
 - **A page to send physicians to, at `/providers`.** The patient app now links to it as "For providers" in the header and footer, in English and Spanish. The page itself is in English and is rewritten around three benefits (be found by patients, see your leads, know your local market), each with a picture of the real screen filled with invented data, then how to claim a listing in three steps. It says claiming is free. The old address still works.
 - "Claim your listing" now opens the provider sign-up form. It used to open the patient form unless the visitor switched tabs.
 - Removed from that page: two counts that live data did not support (20,272 "shortage areas" also counted facilities and population groups, from a June load; 2,353 of the 27,927 "ZIP codes with census data" have no population figure), and a shortage score shown as the visitor's area that was really a state median. Its ZIP check now says "not claimed yet" instead of "no hours or insurance on file", and "individual clinicians" instead of "individual physicians", and gives the Medicare Advantage share as the ZIP's county figure. "More than 9 million listings" was checked: the live count was 9,621,579.

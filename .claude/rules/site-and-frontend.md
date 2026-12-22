@@ -166,7 +166,11 @@ patient form.
 - `metrics.hpsa_score` is a state median. Never show it as an area's score.
 - The openings' area is worded by `areaText` from `furthest_miles` and
   `zip_count`; `radius_miles` is only the 25-mile cap, never printed.
-- **Never claim patient demand.** `demand_log` started empty on 2026-08-04, so a
+- "Strongest openings" lists only what `MarketModel.openings` returns: `prime`
+  or `safety_net`, with the back-test verdict not against it; an untested
+  specialty says so, and none qualifying is said plainly (2026-12-22).
+- **Never claim patient demand.** `demand-stats` answers only the admin until real
+  patients are counted. `demand_log` started empty on 2026-08-04, so a
   trend ("searches up 34%") is unsupportable. Show a demand figure only when the
   log supports the exact sentence, read through `demand-stats`. When
   `market-score` returns `available: false`, print the reason; do not

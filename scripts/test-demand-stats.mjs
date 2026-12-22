@@ -11,8 +11,10 @@ const ok = (c, n) => { if (c) pass++; else { fail++; console.log('FAIL', n); } }
 process.env.SUPABASE_URL = 'https://db.example';
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'service';
 const fn = require('../v2/netlify/functions/demand-stats.js');
-let rows = [], status = 200, urls = [];
-globalThis.fetch = async (url) => { urls.push(String(url)); if (status === 'throw') throw new Error('timeout'); return { ok: status === 200, status, json: async () => rows }; };
+// Public counting is open for the suppression checks below; section 2 closes it.
+process.env.PATIENT_SIGNUP_ENABLED = 'true'; process.env.SEARCH_COUNTS_SINCE = '2026-01-01';
+let rows = [], status = 200, urls = [], user = null;
+globalThis.fetch = async (url) => { urls.push(String(url)); if (String(url).includes('/auth/v1/user')) return { ok: !!user, status: user ? 200 : 401, json: async () => user }; if (status === 'throw') throw new Error('timeout'); return { ok: status === 200, status, json: async () => rows }; };
 const get = async (q) => { const r = await fn.handler({ httpMethod: 'GET', queryStringParameters: q }); return { status: r.statusCode, body: JSON.parse(r.body) }; };
 const searches = (term, n, matched = 3) => Array.from({ length: n }, () => ({ taxonomies: [term], matched_count: matched }));
 
@@ -62,6 +64,32 @@ rows = [...searches('Family Medicine Physician', 6), ...searches('Neurology', 6)
   const n = await get({ zip: '38017', taxonomy: 'urology' });
   ok(n.body.groups.length === 0, '"urology" does not match "Neurology"');
 }
+
+// Closed until real patients are counted (2026-12-22).
+{
+  const { publicSince } = fn, now = Date.parse('2027-03-10T12:00:00Z');
+  ok(publicSince({ PATIENT_SIGNUP_ENABLED: 'true', SEARCH_COUNTS_SINCE: '2027-03-01' }, now) === Date.parse('2027-03-01T00:00:00Z'), 'both settings open it');
+  ok([{}, { PATIENT_SIGNUP_ENABLED: 'true' }, { SEARCH_COUNTS_SINCE: '2027-03-01' }, { PATIENT_SIGNUP_ENABLED: 'TRUE', SEARCH_COUNTS_SINCE: '2027-03-01' },
+    { PATIENT_SIGNUP_ENABLED: 'true', SEARCH_COUNTS_SINCE: 'true' }, { PATIENT_SIGNUP_ENABLED: 'true', SEARCH_COUNTS_SINCE: '2027-13-45' },
+    { PATIENT_SIGNUP_ENABLED: 'true', SEARCH_COUNTS_SINCE: '2027-04-01' }].every(e => publicSince(e, now) === null), 'one setting, a bad date or a future date keeps it closed');
+  rows = searches('Family Medicine', 9);
+  const start = new Date(Date.now() - 10 * 86400000).toISOString().slice(0, 10);
+  process.env.SEARCH_COUNTS_SINCE = start; urls = [];
+  let b = (await get({ zip: '38017' })).body;
+  ok(decodeURIComponent(urls.at(-1)).includes('created_at=gte.' + start) && b.window_days <= 11 && b.window_days >= 10 && !b.admin_only, 'searches before the start date are never counted, and the window says so');
+  delete process.env.SEARCH_COUNTS_SINCE; process.env.ADMIN_EMAILS = 'boss@example.com'; process.env.SUPABASE_ANON_KEY = 'anon'; urls = [];
+  const ask = async h => { const r = await fn.handler({ httpMethod: 'GET', headers: h, queryStringParameters: { zip: '38017' } }); return { h: r.headers, b: JSON.parse(r.body), raw: r.body }; };
+  let r = await ask({});
+  ok(r.b.available === false && r.b.reason === 'not_counting_patients' && !/\d+ ?search|count"|total/.test(r.raw) && !urls.some(u => u.includes('demand_log')), 'closed: no count, and the log is not even read');
+  user = { id: 'u1', email: 'doctor@example.com', user_metadata: { role: 'admin' } };
+  r = await ask({ authorization: 'Bearer t' });
+  ok(r.b.available === false && !urls.some(u => u.includes('demand_log')), 'a physician account gets nothing, whatever its metadata says');
+  user = { id: 'u2', email: 'boss@example.com' };
+  r = await ask({ authorization: 'Bearer t' });
+  ok(r.b.available === true && r.b.admin_only === true && r.b.groups[0].count === 9 && r.h['Cache-Control'] === 'no-store', 'the admin keeps the counts, marked and never cached');
+  process.env.SEARCH_COUNTS_SINCE = '2026-01-01';
+}
+
 status = 404;
 { const { body } = await get({ zip: '38017' }); ok(body.available === false && body.groups.length === 0 && body.total_searches === undefined, 'a missing table is not available, never zero'); }
 status = 'throw';

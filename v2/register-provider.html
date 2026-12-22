@@ -112,6 +112,7 @@
 <p class="pv-back"><a href="/">Looking for care instead?</a></p>
 </main>
 
+<script src="/assets/market-model.js"></script>
 <script>
 const FN = '/.netlify/functions';
 const $ = id => document.getElementById(id);
@@ -193,21 +194,27 @@ function specialtyHtml(model, catchment, zip) {
   if (model.available === false || !Array.isArray(model.specialties)) {
     return '<div class="specialty-note">' + esc(model.reason || 'Per-specialty breakdown unavailable for this ZIP.') + '</div>';
   }
-  // Specialties with listings here, strongest first; unserved ones are counted below.
-  const ranked = model.specialties
-    .filter(x => x.clinicians > 0 && x.archetype !== 'insufficient' && typeof x.score === 'number')
-    .sort((a, b) => b.score - a.score)
-    .slice(0, SPECIALTY_ROWS);
-  const rows = ranked.map(x => '<div class="spec-row"><span class="spec-name">' + esc(x.specialty) + '</span>' +
+  // Only labels that mean a real opening, and nothing the back-test went
+  // against: MarketModel.openings holds the rule. Scores are shown unchanged.
+  if (!window.MarketModel) return '<div class="specialty-note">The list of openings could not be loaded.</div>';
+  const area = esc(areaText(catchment, zip));
+  const all = MarketModel.openings(model.specialties);
+  const none = model.specialties.filter(x => x.clinicians === 0).length;
+  const noneLine = none ? '<div class="specialty-note">' + none + ' of ' + model.specialties.length + ' specialties have no listing in this area at all.</div>' : '';
+  const floor = catchment && catchment.truncated ? '<div class="specialty-note">This area has more listings than we can count at once, so supply may be higher than these scores assume.</div>' : '';
+  if (!all.length) {
+    const known = model.specialties.some(x => x.archetype !== 'insufficient');
+    return '<div class="specialty-note"><b>' + (known ? 'No strong openings' : 'Not enough data to list openings') + area + '.</b>' +
+      (known ? ' We list a specialty only when modelled need is high and supply is thin, and leave out those whose scores did not hold up against hospital data.' : '') +
+      '</div>' + noneLine;
+  }
+  const rows = all.slice(0, SPECIALTY_ROWS).map(x => '<div class="spec-row"><span class="spec-name">' + esc(x.specialty) +
+    (x.tested ? '' : ' <small>(score not yet tested against hospital data)</small>') + '</span>' +
     '<span class="chip ' + (x.score >= 70 ? 'under' : x.score >= 50 ? 'bal' : 'well') + '">' +
     esc(x.archetype_name) + ' · ' + x.score + '</span></div>').join('');
-  const none = model.specialties.filter(x => x.clinicians === 0).length;
-  if (!rows && !none) return '';
-  return '<div class="specialty-note">Strongest openings' +
-    esc(areaText(catchment, zip)) +
-    '. Each specialty is scored from health need, supply against the national rate and payers, not from patient searches.</div>' +
-    '<div class="specialty-rows">' + rows + '</div>' +
-    (none ? '<div class="specialty-note">' + none + ' of ' + model.specialties.length + ' specialties have no listing in this area at all.</div>' : '');
+  return '<div class="specialty-note">Strongest openings' + area +
+    ': high modelled need and thin supply. Each specialty is scored from health need, supply against the national rate and payers, not from patient searches.</div>' +
+    '<div class="specialty-rows">' + rows + '</div>' + floor + noneLine;
 }
 
 async function claimedInZip(zip) {
@@ -220,17 +227,10 @@ async function claimedInZip(zip) {
   } catch (e) { return null; }   // never let this block the score
 }
 
-// Real search counts, or nothing.
-//
-// This page was scarcity-led because nothing recorded searches. demand_log now
-// does, so the claim is available -- but ONLY where it is real. demand-stats
-// suppresses any taxonomy group under 5 searches, and a suppressed group comes
-// back with no count at all. Those are never rendered as a number, never
-// extrapolated, and never turned into a projection: the whole reason this page
-// could be trusted was that every figure on it was independently checkable.
-//
-// When there is no publishable demand, the scarcity readout is left exactly as
-// it was.
+// Real search counts, or nothing. Until real patients are counted demand-stats
+// answers available:false to everyone but the admin (2026-12-22: the rows so
+// far are test searches), so nothing shows here. Once it opens, a group under
+// 5 searches comes back with no count and is never rendered or extrapolated.
 async function demandInZip(zip) {
   try {
     const r = await fetch(FN + '/demand-stats?zip=' + encodeURIComponent(zip));
