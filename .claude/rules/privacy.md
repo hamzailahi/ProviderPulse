@@ -14,7 +14,7 @@ paths:
 - Roles are checked server-side (see access model), never read from
   `user_metadata`.
 - The published surface, to re-read before shipping any change to it:
-  `providers-public.js` (`PUBLIC_COLUMNS`, `ADDED_COLUMNS`), `npi-activity.js` (`ACTIVITY_COLUMNS`), `demand-stats.js` (`MIN_GROUP`), `track.js` (`Track.EVENTS`: what may be counted; `Track.LISTING_EVENTS`: what may name a claimed listing), `listing-leads.js` (a practice sees only its own counts, by day; never add a time of day, ZIP or anything about the visitor),
+  `providers-public.js` (`PUBLIC_COLUMNS`, `ADDED_COLUMNS`), `npi-activity.js` (`ACTIVITY_COLUMNS`), `demand-stats.js` (`MIN_GROUP`), `track.js` (`Track.EVENTS`: what may be counted; `Track.LISTING_EVENTS`: what may name a claimed listing), `listing-leads.js` (a practice sees only its own counts, by day; never add a time of day, ZIP or anything about the visitor), `booked-count.js` (a listing, a day and a count the practice keeps; never a text box or a field about the patient),
   `lib/query-plan.js` (`TABLES`), `appointment-briefing.js`
   (`BRIEFING_FIELDS`), `market-score.js` (aggregate public data only), and
   `market-assistant.js` (`TOOLS`: anything a tool returns reaches the model

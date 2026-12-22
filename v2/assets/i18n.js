@@ -325,6 +325,7 @@
     [/^No (.+) within (\d+) miles$/, function (m) { return ES[m[1]] ? 'No hay ' + ES[m[1]].toLowerCase() + ' a menos de ' + m[2] + ' millas' : null; }],
     [/^Show (\d+) more of ([\d,]+)$/, function (m) { return 'Mostrar ' + m[1] + ' más de ' + m[2]; }],
     [/^Takes your (.+)$/, function (m) { return 'Acepta su ' + m[1]; }],
+    [/^Takes ([^.]{1,80})$/, function (m) { return 'Acepta ' + m[1]; }],
     [/^(.+) not listed, call to confirm$/, function (m) { return m[1] + ' no aparece, llame para confirmar'; }],
     [/^([\d,]+) (.+)$/, function (m) { return ES[m[2]] ? m[1] + ' ' + ES[m[2]] : null; }],
     [/^"Takes (.+)" covers only practices that told us their plans \(told of ([\d,]+) here\)\. Most listings have not, so a practice without the badge may still take (.+)\. Call to confirm\.$/,

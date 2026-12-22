@@ -166,7 +166,7 @@ ok(vm.runInContext(`!!enhancedOf({ npi: '${A}', registered: true, src: 'clinic' 
 // ---- lead counts on the new buttons ----------------------------------------------
 ok(/track\('step', 'directions_open', npi\)/.test(lift('directionsLink')) && /'data-lead-npi': leadNpi\(p\)/.test(lift('callLink')), 'call and directions carry the listing');
 ok(/\(bar \? barCallLink : callLink\)\(practicePhone\(p\)/.test(lift('enhancedActions')) && /directionsLink\(p, cls\(\), leadNpi\(p\)\)/.test(lift('enhancedActions')), 'the new buttons use them');
-ok(Track.allowed('app', 'step', 'booking_link_open') && !Track.forListing('app', 'step', 'booking_link_open', A), 'booking clicks are counted for the site; the per-listing table does not hold them');
+ok(Track.forListing('app', 'step', 'booking_link_open', A) && /track\('step', 'booking_link_open', npi\)/.test(lift('bookLink')) && /bookLink\(r, cls\(\), leadNpi\(p\)\)/.test(lift('enhancedActions')), 'Book online carries the listing too');
 ok(/noopener noreferrer/.test(lift('bookLink')) && /EnhancedListing\.httpsUrl/.test(lift('bookLink')), 'the booking link is checked again in the page and sends no referrer');
 
 // ---- one row of buttons on a phone --------------------------------------------------

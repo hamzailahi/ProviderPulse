@@ -6,7 +6,7 @@
 // day, page, kind and name, and never stores or logs the caller's address.
 // Browsers that send Do Not Track or Global Privacy Control send nothing.
 //
-// Three app steps (LISTING_EVENTS) may also name the claimed listing they were
+// Four app steps (LISTING_EVENTS) may also name the claimed listing they were
 // for, by NPI (2026-12-22): the server adds those to listing_events as well,
 // once it has checked the listing is claimed and cleared.
 //
@@ -27,7 +27,7 @@
     status:    { step: [], error: [] },
     notfound:  { step: [], error: [] }
   };
-  var LISTING_EVENTS = ['sheet_open', 'call_tap', 'directions_open'];
+  var LISTING_EVENTS = ['sheet_open', 'call_tap', 'directions_open', 'booking_link_open'];
   var MAX_N = 50;      // one name's count in one send
   var MAX_ITEMS = 30;  // names in one send
 

@@ -496,3 +496,15 @@ a:hover { color: var(--pp-text); }
 .leads-by { margin: 8px 0; }
 .leads-by summary { cursor: pointer; font-weight: 600; font-size: 14px; padding: 8px 0; }
 .leads-scroll { overflow-x: auto; }
+/* "+1 booked" (2026-12-22): today's count, pressed by the practice. */
+.booked { margin: 16px 0; padding: 16px; border: 1px solid var(--pp-border); border-radius: var(--pp-radius); }
+.booked h3 { margin: 0 0 4px; font-size: 16px; }
+.booked p { margin: 0 0 8px; }
+.booked p:last-child { margin-bottom: 0; }
+.booked-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 12px 0; }
+.booked-today { font-size: 15px; }
+.booked-today b { font: 700 22px/28px var(--sans); }
+.booked .btn:disabled { cursor: default; }
+.booked .booked-say:empty { display: none; }
+.booked-pick { display: block; font-size: 14px; font-weight: 600; }
+.booked-pick select { display: block; width: 100%; max-width: 28em; min-height: 44px; margin-top: 4px; padding: 0 10px; border: 1px solid var(--pp-border-strong); border-radius: var(--pp-radius); background: #fff; font: 500 16px var(--sans); }

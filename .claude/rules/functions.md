@@ -156,12 +156,14 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   instance (the address is used in memory only, never written or logged); a
   failed write is 503. **Nothing about the caller is stored**: same rule as
   `demand_log`.
-  **Leads per listing** (2026-12-22, migration 064): `sheet_open`, `call_tap`
-  and `directions_open` may carry `npi` (`Track.forListing`; an NPI anywhere
+  **Leads per listing** (2026-12-22, migrations 064, 065): `sheet_open`,
+  `call_tap`, `directions_open` and `booking_link_open` may carry `npi` (`Track.forListing`; an NPI anywhere
   else, or a malformed one, is 400). Those are also added to `listing_events`,
   only for NPIs with `review_status` clear in `provider_profiles` or
   `provider_npis`. The site and listing counts are written separately: either
   can fail (503) without losing the other, and a missing 064 table is skipped.
+  **`booking_link_open` goes in its own call**: before 065 the table refuses it
+  (400, `23514`, treated as fine) and a shared batch would lose the rest.
 - **listing-leads.js** (2026-12-22): the read side, for the portal's "Leads from
   ProviderPulse" card. `GET [?npi=]`: a provider account (`accountRole`) gets
   its own cleared listings, `isAdmin` every cleared one, everyone else 403,
@@ -170,7 +172,15 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   never 0 (`since` is the table's first day, or the listing's `created_at` if
   later, so a new owner never sees an earlier one's counts). Reads page past
   1,000 rows or fail whole (503). A missing table is `available: false`.
-  Callback requests are left out.
+  Callback requests are left out. Booking clicks and booked counts (065) have
+  their own first day (`booking.since`, `booked.since`) and are null, never 0,
+  before it; `booked.ready` false hides the portal's button; `booked.today` is
+  today's count, outside the periods; `booked.can_edit` is false for the admin.
+- **booked-count.js** (2026-12-22, migration 065): the portal's "+1 booked" and
+  "Undo last". `POST {npi, action: 'add'|'undo'}` and nothing else: any other
+  field is 400, so no patient detail can be sent. Only the account's own cleared
+  listing; the admin and viewers are always 403. Today (UTC) only, 0 to 50
+  (409 at either end). Never log the body.
 - **job-status.js** (2026-12-15, UX plan 3.3, the user's choices: admin and
   `STAFF_EMAILS`, not viewers; job dates from committed files, no GitHub
   token): staff only (`isAdmin`, or `isStaff` and not `isViewer`). `jobs`:

@@ -128,7 +128,14 @@ Tables:
   no policies, anon/authenticated revoked; `listing_events_add(date, jsonb)`
   adds a batch like 063's. Written only by `track.js`, read only by
   `listing-leads.js`. Do not add a policy: whose listings a caller may see is
-  decided in that function.
+  decided in that function. `booking_link_open` is taken only once 065 is
+  applied; one refused row drops its whole batch, so `track.js` sends it apart.
+- `listing_booked` (065, written 2026-12-22, **not yet applied**): patients a
+  practice says booked, `(npi, day)` primary key and `n` from 0 to 50. Never add
+  a column that could hold a patient, a time or who pressed it.
+  `listing_booked_step(npi, day, 1|-1)` returns the new count, or null at 0 or
+  50. RLS on, no policies, anon/authenticated revoked: written only by
+  `booked-count.js`, read only by `listing-leads.js`.
 - `listing_reports` (041, 2026-10-25): one row per patient "report a wrong
   listing" tap (`npi`, `issue` from a fixed list, `source`, `created_at`).
   RLS on, no policies, anon/authenticated revoked: service role only, like
