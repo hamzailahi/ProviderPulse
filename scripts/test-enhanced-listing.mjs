@@ -220,6 +220,19 @@ vm.runInContext(`var h = function (tag, attrs) { return { tag: tag, attrs: attrs
   const near = count(reg([loc('100 Example Parkway, Suite 4', 35.0601), loc('200 Sample Street', 35.046)]), [main])[0];
   ok(near.address === '200 Sample Street' && near.miles < 0.5, 'the nearest site is still the one shown'); }
 
+// ---- the standard card in Spanish, and its buttons -----------------------------------------------
+{ vm.runInContext(`${['resultCard', 'addrLine'].map(lift).join('\n')}
+  function plainType() { return 'Family Medicine'; } function canAsk() { return false; } function practicePhone(p) { return p.phone; } function fmtMiles(m) { return m + ' mi'; } function driveFor() { return null; }`, ctx);
+  const draw = (o) => { ctx.registeredNpis = {}; vm.runInContext(`state.search = { suggested: {}, expanded: {}, active: null, zip: '38017' };`, ctx);
+    return vm.runInContext(`resultCard(${JSON.stringify({ npi: A, name: 'Sample', address: '100 Example Pkwy', city: 'Collierville', miles: 1, phone: '(901) 555-0104', registered: true, src: 'clinic', ...o })}, 1)`, ctx); };
+  const walk = (n, out = []) => { if (Array.isArray(n)) n.forEach(x => walk(x, out)); else if (n && n.tag) { out.push(n); walk(n.kids, out); } else if (typeof n === 'string') out.push(n); return out; };
+  const es = o => walk(draw(o)).filter(x => typeof x === 'string').map(I.translate);
+  ok(es({ sites: 2 }).includes('1 ubicación más') && es({ sites: 3 }).includes('2 ubicaciones más'), 'a standard card says "1 ubicación más" and "2 ubicaciones más"');
+  ok(!es({ sites: 3 }).some(x => /more location/.test(x)) && !es({ sites: 1 }).some(x => /ubicaci/.test(x)), 'no English left, and nothing for one location');
+  ok(walk(draw({ sites: 2 })).filter(x => typeof x === 'string').join('').includes('Collierville · 1 more location · (901)'), 'the English line reads as before');
+  const acts = o => walk(draw(o)).find(x => x.tag && /^actions/.test(x.attrs.class)).attrs.class;
+  ok(acts({}) === 'actions under' && acts({ registered: false }) === 'actions' && /\.res \.actions\.under \{ grid-column: 1 \/ -1; grid-row: auto;/.test(read('v2/assets/find.css')), 'a claimed card\'s buttons take their own row; an unclaimed card keeps its layout'); }
+
 // ---- Spanish, the portal and the wording -------------------------------------------
 const mod = read('v2/assets/enhanced-listing.js');
 for (const s of ['Enhanced listing', 'Hours today', 'Closed all day', 'Insurance taken', 'Book online', 'Office hours', 'Today', 'Location', 'Locations', 'Address added by the practice', 'The practice gave us this list. Call to confirm your plan.', 'Monday', 'Sunday', 'Not taking new patients'])

@@ -1569,14 +1569,14 @@ function resultCard(p, n) {
       cardTop(),
       h('div', { class: 'res-spec' }, plainType(p)),
       h('div', { class: 'res-addr' }, addrLine(p),
-        p.sites > 1 ? h('span', { class: 'muted' }, ' · ' + (p.sites - 1) + ' more location' + (p.sites > 2 ? 's' : '')) : null,
+        p.sites > 1 ? h('span', { class: 'muted' }, ' · ', h('span', {}, (p.sites - 1) + ' more location' + (p.sites > 2 ? 's' : ''))) : null,   // a node of its own, so it translates
         p.phone ? h('span', { class: 'res-phone' }, ' · ', h('a', { href: telHref(p.phone), 'data-lead-npi': leadNpi(p), onclick: function (e) { e.stopPropagation(); } }, p.phone)) : null),
       p.volume ? h('div', { class: 'res-vol' }, 'Billed Medicare ' + p.volume.services.toLocaleString() + ' time' + (p.volume.services === 1 ? '' : 's') +
         ' in 2024' + (p.volume.patients ? ' · at least ' + p.volume.patients.toLocaleString() + ' patients' : '')) : null,
       info.patientNote || info.safetyNet ? h('div', { class: 'res-note' }, info.safetyNet || info.patientNote) : null,
       badges.length ? h('div', { class: 'badges' }, badges) : null,
       p.office_hours ? h('div', { class: 'res-hours' }, 'Hours: ', EnhancedListing.weekLine(p.office_hours)) : null,
-      h('div', { class: 'actions' }, acts),
+      h('div', { class: 'actions' + (p.registered ? ' under' : '') }, acts),   // a claimed card's buttons are too wide to sit beside the text
       p.here && p.here.length ? hereGroup(p) : null]));
   return card;
 

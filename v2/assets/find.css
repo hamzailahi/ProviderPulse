@@ -131,6 +131,10 @@ main { min-height: 0; }
   .res-main > * { grid-column: 1; }
   .res-main > .res-top { grid-column: 1 / -1; }
   .res .actions { grid-column: 2; grid-row: 2 / span 2; align-self: end; margin-top: 0; flex-wrap: nowrap; }
+  /* A claimed card's main button carries the phone number or a request label.
+     Beside the text it squeezed the address and covered the number (Spanish,
+     1280px), so those buttons get their own row under it, as on phones. */
+  .res .actions.under { grid-column: 1 / -1; grid-row: auto; align-self: start; margin-top: 12px; flex-wrap: wrap; }
 }
 .badge.sug { background: #eef2ff; color: #3730a3; }
 
