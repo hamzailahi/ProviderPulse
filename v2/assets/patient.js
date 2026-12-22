@@ -607,7 +607,8 @@ function zipState(zip) {
     .catch(function () { return null; });
 }
 // Anonymous product counters (UX plan 3.1, assets/track.js): names only.
-function track(kind, name) { try { if (window.Track) { if (kind === 'view') window.Track.view('app'); else window.Track[kind]('app', name); } } catch (e) { /* never breaks the app */ } }
+// `npi`: the claimed listing the step was for (leadNpi), or nothing.
+function track(kind, name, npi) { try { if (window.Track) { if (kind === 'view') window.Track.view('app'); else window.Track[kind]('app', name, npi); } } catch (e) { /* never breaks the app */ } }
 
 function runNameSearch() {
   var s = state.search;
@@ -1405,6 +1406,9 @@ function fmtPhone(v) {
   if (d.length === 11 && d[0] === '1') d = d.slice(1);
   return d.length === 10 ? '(' + d.slice(0, 3) + ') ' + d.slice(3, 6) + '-' + d.slice(6) : (v ? String(v) : '');
 }
+// Leads per listing (2026-12-22): a phone link carries its claimed listing's
+// NPI, which the page's one call counter reads. Null for any other listing.
+function leadNpi(p) { return p && p.registered ? p.npi : null; }
 function telHref(v) { return 'tel:' + String(v || '').replace(/[^\d+]/g, ''); }
 function fmtMiles(m) { return m < 0.1 ? '< 0.1 mi' : (m < 10 ? m.toFixed(1) : Math.round(m)) + ' mi'; }
 
@@ -1500,8 +1504,8 @@ function resultCard(p, n) {
   var acts = [];
   var online = p.registered && canAsk();
   if (online) acts.push(h('button', { class: 'act primary', type: 'button', onclick: function (e) { e.stopPropagation(); location.hash = bookHash(p); } }, bookLabel()));
-  if (p.registered && !online) { if (practicePhone(p)) acts.push(callLink(practicePhone(p), 'act primary', function (e) { e.stopPropagation(); })); }
-  else if (p.phone) acts.push(h('a', { class: 'act call', href: telHref(p.phone), onclick: function (e) { e.stopPropagation(); } }, 'Call'));
+  if (p.registered && !online) { if (practicePhone(p)) acts.push(callLink(practicePhone(p), 'act primary', p, function (e) { e.stopPropagation(); })); }
+  else if (p.phone) acts.push(h('a', { class: 'act call', href: telHref(p.phone), 'data-lead-npi': leadNpi(p), onclick: function (e) { e.stopPropagation(); } }, 'Call'));
   acts.push(h('button', { class: 'act', type: 'button', onclick: function (e) { e.stopPropagation(); location.hash = '#/p/' + p.npi; } }, 'Details'));
 
   // Compact (2026-10-24): about twice as many results per screen. No
@@ -1523,7 +1527,7 @@ function resultCard(p, n) {
       h('div', { class: 'res-spec' }, plainType(p)),
       h('div', { class: 'res-addr' }, addrLine(p),
         p.sites > 1 ? h('span', { class: 'muted' }, ' · ' + (p.sites - 1) + ' more location' + (p.sites > 2 ? 's' : '')) : null,
-        p.phone ? h('span', { class: 'res-phone' }, ' · ', h('a', { href: telHref(p.phone), onclick: function (e) { e.stopPropagation(); } }, p.phone)) : null),
+        p.phone ? h('span', { class: 'res-phone' }, ' · ', h('a', { href: telHref(p.phone), 'data-lead-npi': leadNpi(p), onclick: function (e) { e.stopPropagation(); } }, p.phone)) : null),
       p.volume ? h('div', { class: 'res-vol' }, 'Billed Medicare ' + p.volume.services.toLocaleString() + ' time' + (p.volume.services === 1 ? '' : 's') +
         ' in 2024' + (p.volume.patients ? ' · at least ' + p.volume.patients.toLocaleString() + ' patients' : '')) : null,
       info.patientNote || info.safetyNet ? h('div', { class: 'res-note' }, info.safetyNet || info.patientNote) : null,
@@ -1544,7 +1548,7 @@ function hereGroup(p) {
     return h('li', { class: kindOf(x) },
       h('button', { class: 'here-name linkbtn', type: 'button', onclick: function (e) { e.stopPropagation(); location.hash = '#/p/' + x.npi; } }, x.name || 'Provider'),
       h('span', { class: 'here-type' }, plainType(x)),
-      x.phone ? h('a', { href: telHref(x.phone), onclick: function (e) { e.stopPropagation(); } }, x.phone) : null);
+      x.phone ? h('a', { href: telHref(x.phone), 'data-lead-npi': leadNpi(x), onclick: function (e) { e.stopPropagation(); } }, x.phone) : null);
   })) : null);
 }
 
@@ -1867,7 +1871,7 @@ function bookLabel() { return state.session ? 'Request appointment' : 'Ask them 
 // number takes that place.
 function canAsk() { return !!(state.session || state.callbacksOpen); }
 function practicePhone(p) { return fmtPhone(p.phone || (registeredNpis[p.npi] || {}).phone); }
-function callLink(phone, cls, onclick) { return h('a', { class: cls, href: telHref(phone), onclick: onclick }, 'Call ' + phone); }
+function callLink(phone, cls, p, onclick) { return h('a', { class: cls, href: telHref(phone), 'data-lead-npi': leadNpi(p), onclick: onclick }, 'Call ' + phone); }
 // Off until the server says otherwise; a failed check leaves the phone number.
 function loadCallbacksOpen() {
   api('/callback-request?open=1', { auth: false, timeout: 10000 }).then(function (d) {
@@ -1890,7 +1894,7 @@ function callbackSheet(npi) {
     var phone = practicePhone(p);
     return sheet('Call the practice', [h('p', { style: 'margin-bottom:6px' }, h('b', {}, p.name || 'Practice')),
       h('p', { class: 'muted', style: 'margin-bottom:14px' }, 'Online callback requests are not available right now. Please call the practice.'),
-      phone ? callLink(phone, 'act primary') : h('a', { class: 'act', href: '#/p/' + p.npi }, 'Details')]);
+      phone ? callLink(phone, 'act primary', p) : h('a', { class: 'act', href: '#/p/' + p.npi }, 'Details')]);
   }
   var fName = h('input', { type: 'text', maxlength: '80', autocomplete: 'name', 'aria-label': 'Your name' });
   var fPhone = h('input', { type: 'tel', maxlength: '20', autocomplete: 'tel', inputmode: 'tel', placeholder: '(901) 555-0100', 'aria-label': 'Your phone number' });
@@ -2042,9 +2046,11 @@ function specialtiesSheet() {
   ]);
 }
 
+// The open sheet, so a repaint of the page is not counted as a second view.
+var sheetSeen = null;
 function detailSheet(npi) {
   var p = findResult(npi);
-  if (p) track('step', 'sheet_open');
+  if (p && sheetSeen !== npi) { sheetSeen = npi; track('step', 'sheet_open', leadNpi(p)); }
   if (!p) return sheet('Provider', [h('p', { style: 'color:var(--muted)' }, 'That provider is no longer in your results.')]);
 
   var cms = h('div', { style: 'color:var(--muted);font-size:13.5px' });
@@ -2145,7 +2151,7 @@ function detailSheet(npi) {
   // A claimed listing that takes no online request shows the number itself.
   var online = p.registered && canAsk();
   var callCls = online ? 'act' : 'act primary';
-  function callBtn(phone) { return p.registered && !online ? callLink(phone, callCls) : h('a', { class: callCls, href: telHref(phone) }, 'Call'); }
+  function callBtn(phone) { return p.registered && !online ? callLink(phone, callCls, p) : h('a', { class: callCls, href: telHref(phone), 'data-lead-npi': leadNpi(p) }, 'Call'); }
   var callSlot = h('span', { class: 'call-slot' }, p.phone ? callBtn(p.phone) : null);
   if (!p.phone) {
     nppes.then(function (rec) {
@@ -2172,7 +2178,8 @@ function detailSheet(npi) {
         if (!r.npi || String(r.npi) === p.npi || seen[r.npi]) return;
         if (milesBetween(p.lat, p.lng, +r.latitude, +r.longitude) > 0.02) return;   // within about 30 m
         seen[r.npi] = true;
-        list.push({ name: displayName(r.name), code: r.taxonomy_code, specialty: r.primary_taxonomy, phone: fmtPhone(r.phone), src: r._src });
+        list.push({ name: displayName(r.name), code: r.taxonomy_code, specialty: r.primary_taxonomy, phone: fmtPhone(r.phone), src: r._src,
+          npi: String(r.npi), registered: !!registeredNpis[r.npi] && r._src !== 'secondary' });
       });
       if (!list.length) {
         here.appendChild(h('p', { class: 'muted' }, rows.failed ? 'Other listings at this address could not be loaded.' : 'No other listings at this address.'));
@@ -2185,7 +2192,7 @@ function detailSheet(npi) {
       here.appendChild(h('ul', { class: 'here-list' }, list.slice(0, 12).map(function (x) {
         return h('li', { class: kindOf(x) },
           h('span', { class: 'here-name' }, x.name || 'Provider'), h('span', { class: 'here-type' }, plainType(x)),
-          x.phone ? h('a', { href: telHref(x.phone) }, x.phone) : null);
+          x.phone ? h('a', { href: telHref(x.phone), 'data-lead-npi': leadNpi(x) }, x.phone) : null);
       })));
       if (list.length > 12) here.appendChild(h('p', { class: 'muted' }, 'and ' + (list.length - 12) + ' more.'));
     });
@@ -2214,7 +2221,7 @@ function detailSheet(npi) {
       online ? h('button', { class: 'act primary', type: 'button',
         onclick: function () { location.hash = bookHash(p); } }, bookLabel()) : null,
       callSlot,
-      directionsHref(p) ? h('a', { class: 'act', href: directionsHref(p), target: '_blank', rel: 'noopener', onclick: function () { track('step', 'directions_open'); } }, 'Directions') : null,
+      directionsHref(p) ? h('a', { class: 'act', href: directionsHref(p), target: '_blank', rel: 'noopener', onclick: function () { track('step', 'directions_open', leadNpi(p)); } }, 'Directions') : null,
       (p.lat && p.lng) ? h('button', { class: 'act', type: 'button', onclick: function () {
         location.hash = ''; setTimeout(function () { focusResult(p.npi, false); }, 0);
       } }, 'Show on map') : null),
@@ -2495,6 +2502,7 @@ function render() {
   document.querySelectorAll('.scrim, .sheet').forEach(function (n) { n.remove(); });
 
   var r = route();
+  if (r.name !== 'p') sheetSeen = null;
   var authed = !!state.session;
   $('#hdr').hidden = false;
   // The old sign-in links (#/join, #/login) go to the one sign-in page.
@@ -2529,7 +2537,7 @@ document.addEventListener('keydown', function (e) {
 track('view');
 document.addEventListener('click', function (e) {
   var a = e.target && e.target.closest ? e.target.closest('a[href^="tel:"]') : null;
-  if (a) track('step', 'call_tap');
+  if (a) track('step', 'call_tap', a.getAttribute('data-lead-npi'));
 }, true);
 $('#acctBtn').addEventListener('click', function () { location.hash = '#/account'; });
 $('#apptBtn').addEventListener('click', function () { location.hash = '#/appointments'; });

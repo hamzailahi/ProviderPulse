@@ -446,7 +446,7 @@ v2/assets/                   shared browser modules, several also loaded by func
                                taxonomy-map.js    NUCC code to official grouping (generated)
                                specialties.js     the 44 patient-facing specialties (40 scored by the market model)
                                market-model.js    the market opportunity model
-                               track.js           anonymous product counters (the fixed event list)
+                               track.js           anonymous product counters (the fixed event list), three of them also per claimed listing
                                review-codes.js    review reasons shared by the queue and the portal
                                dashboard-*.js     the market dashboard's script, in eight parts loaded in order
 v2/netlify/functions/        backend: auth, matching, scoring, screening, audits, appointments
@@ -487,7 +487,7 @@ live schema) are the only record. To build a fresh project, run
 `supabase/schema/public.sql` once it exists; otherwise the migrations, after
 the core tables. `supabase/migrations/README.md` lists every file's status. There's no migration runner: run each file in order, by
 hand, in the Supabase SQL editor. The latest is
-`063_product_events.sql` (applied 2026-12-15 by the "Apply migration" job); `062_zip_drive_minutes.sql` (applied 2026-12-15 by `access-dry-run.yml`; filled for every state, DC and Puerto Rico the same day); `061_zip_market_scores.sql` (applied 2026-12-14 by `zip-scores.yml`; `060_callback_requests.sql` was applied 2026-12-14 by the "Apply migration" job); concurrent-index files go through `concurrent-indexes.yml`; 031 and 032 are marked do-not-run, and `030_taxonomy_code_indexes.sql` runs after the taxonomy backfill.
+`064_listing_events.sql` (**not applied yet**: leads per claimed listing; the site works without it); `063_product_events.sql` (applied 2026-12-15 by the "Apply migration" job); `062_zip_drive_minutes.sql` (applied 2026-12-15 by `access-dry-run.yml`; filled for every state, DC and Puerto Rico the same day); `061_zip_market_scores.sql` (applied 2026-12-14 by `zip-scores.yml`; `060_callback_requests.sql` was applied 2026-12-14 by the "Apply migration" job); concurrent-index files go through `concurrent-indexes.yml`; 031 and 032 are marked do-not-run, and `030_taxonomy_code_indexes.sql` runs after the taxonomy backfill.
 
 ## Environment variables
 
@@ -602,6 +602,7 @@ node scripts/test-area-zips.mjs           # stray ZIPs a city search leaves out
 node scripts/test-code-list.mjs           # Procedures tab code lists: what counts as a list, the by-code, by-clinician and by-ZIP summaries
 node scripts/test-area-profile.mjs        # the assistant's area profile: the map's ZIPs, topped up to 8, counts add up, health weighted by adults, failures never zero
 node scripts/test-procedure-search.mjs    # the procedures search: words like "colonoscopy" find CMS's own wording, checked against real descriptions
+node scripts/test-listing-leads.mjs       # leads per claimed listing: counting, repeats, claimed and cleared only, day and period edges, a missing table, each physician only their own
 node scripts/test-phase3.mjs              # the dashboard split's load order, demo profiles, the review queue's reasons and bulk approval, the product counters (listed names only, nothing about the caller) and the staff status page
 ```
 
@@ -663,6 +664,7 @@ browser harness, but don't yet have dedicated scripts in `scripts/`.
 
 ### 2026-12-22
 
+- Physicians can now see the leads ProviderPulse sent them. A "Leads from ProviderPulse" card on the portal Overview shows profile views, call clicks and directions clicks for the practice's own claimed listings: the last 7 and 30 days, the change from the period before, and a CSV download. The admin sees every live claimed listing. The site's anonymous counters now also count these three per listing and day, storing only the NPI, event, day and count, and still nothing for browsers that send Do Not Track or Global Privacy Control. Counting starts once migration `064_listing_events.sql` is applied; until then the card says it is not switched on.
 - Patients can no longer leave a name and phone number for a practice to call them, until an attorney approves collecting them. The new `CALLBACK_REQUESTS_ENABLED` setting is off unless it is exactly `true`. While it is off, the server refuses new requests before reading or storing anything, and claimed listings show the practice's phone number where "Ask them to call you" was, in English and Spanish. Practices can still view and close the requests they already have, the portal says why no new ones arrive, and no existing request was deleted. Automatic 90-day deletion must be in place before the setting is ever turned on.
 
 ### 2026-12-21

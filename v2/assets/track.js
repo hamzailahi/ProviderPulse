@@ -6,8 +6,12 @@
 // day, page, kind and name, and never stores or logs the caller's address.
 // Browsers that send Do Not Track or Global Privacy Control send nothing.
 //
+// Three app steps (LISTING_EVENTS) may also name the claimed listing they were
+// for, by NPI (2026-12-22): the server adds those to listing_events as well,
+// once it has checked the listing is claimed and cleared.
+//
 // Browser: Track.view('app'), Track.step('app', 'search_run'),
-// Track.error('app', 'search_failed'). Node: require() gives the list and
+// Track.step('app', 'call_tap', npi), Track.error('app', 'search_failed'). Node: require() gives the list and
 // allowed() for the function and the tests.
 (function (root) {
   var EVENTS = {
@@ -23,6 +27,7 @@
     status:    { step: [], error: [] },
     notfound:  { step: [], error: [] }
   };
+  var LISTING_EVENTS = ['sheet_open', 'call_tap', 'directions_open'];
   var MAX_N = 50;      // one name's count in one send
   var MAX_ITEMS = 30;  // names in one send
 
@@ -34,7 +39,12 @@
     return p[kind].indexOf(name) >= 0;
   }
 
-  var api = { EVENTS: EVENTS, MAX_N: MAX_N, MAX_ITEMS: MAX_ITEMS, allowed: allowed };
+  // Whether an event may carry this NPI.
+  function forListing(page, kind, name, npi) {
+    return page === 'app' && kind === 'step' && LISTING_EVENTS.indexOf(name) >= 0 && /^\d{10}$/.test(String(npi));
+  }
+
+  var api = { EVENTS: EVENTS, LISTING_EVENTS: LISTING_EVENTS, forListing: forListing, MAX_N: MAX_N, MAX_ITEMS: MAX_ITEMS, allowed: allowed };
 
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
 
@@ -44,9 +54,9 @@
   var queue = {}, timer = null, viewed = {};
   var URL_ = '/.netlify/functions/track';
 
-  function add(page, kind, name) {
+  function add(page, kind, name, npi) {
     if (off || !allowed(page, kind, name)) return;
-    var k = page + '|' + kind + '|' + name;
+    var k = page + '|' + kind + '|' + name + (npi && forListing(page, kind, name, npi) ? '|' + npi : '');
     queue[k] = Math.min(MAX_N, (queue[k] || 0) + 1);
     if (!timer) timer = setTimeout(flush, 15000);
   }
@@ -55,7 +65,9 @@
     var keys = Object.keys(queue);
     if (!keys.length) return;
     var events = keys.slice(0, MAX_ITEMS).map(function (k) {
-      var p = k.split('|'); return { page: p[0], kind: p[1], name: p[2], n: queue[k] };
+      var p = k.split('|'), e = { page: p[0], kind: p[1], name: p[2], n: queue[k] };
+      if (p[3]) e.npi = p[3];
+      return e;
     });
     keys.slice(0, MAX_ITEMS).forEach(function (k) { delete queue[k]; });
     var body = JSON.stringify({ events: events });
@@ -73,7 +85,7 @@
   }
 
   api.view = function (page) { if (viewed[page]) return; viewed[page] = true; add(page, 'view', 'page'); };
-  api.step = function (page, name) { add(page, 'step', name); };
+  api.step = function (page, name, npi) { add(page, 'step', name, npi); };
   api.error = function (page, name) { add(page, 'error', name); };
   api.flush = flush;
   root.Track = api;

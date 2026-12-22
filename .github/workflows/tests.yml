@@ -222,3 +222,6 @@ jobs:
 
       - name: Claude instruction files
         run: node scripts/test-claude-docs.mjs
+
+      - name: Leads per claimed listing
+        run: node scripts/test-listing-leads.mjs

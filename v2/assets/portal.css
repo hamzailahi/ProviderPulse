@@ -483,3 +483,14 @@ a:hover { color: var(--pp-text); }
 .demo-banner .demo-pick .btn { margin-top: 0; }
 .demo-banner .demo-pick .btn.ghost { background: #fff; border: 1px solid var(--pp-border, #D3DCDF); color: var(--pp-muted, #475569); }
 .demo-banner .demo-pick .btn.ghost:hover { border-color: var(--pp-muted, #475569); color: var(--pp-text, #0f172a); }
+
+/* Leads from ProviderPulse (Overview) */
+.leads { margin-bottom: 24px; }
+.leads-table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+.leads-table th, .leads-table td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--pp-border); vertical-align: top; font-size: 14px; }
+.leads-table th:first-child { padding-left: 0; }
+.leads-table th .small, .leads-table td .small { display: block; font-weight: 400; }
+.leads-table td b { font: 700 22px/28px var(--sans); }
+.leads-by { margin: 8px 0; }
+.leads-by summary { cursor: pointer; font-weight: 600; font-size: 14px; padding: 8px 0; }
+.leads-scroll { overflow-x: auto; }
