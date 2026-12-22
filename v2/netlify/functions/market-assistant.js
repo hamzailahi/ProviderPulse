@@ -431,9 +431,14 @@ async function getMarketInsights({ zip, specialty }, ctx) {
     whole_area: { score: d.score, label: d.label },
     population: m.population, insured_rate: m.insured_rate, state_insured_rate: m.state_insured_rate,
     listings_per_1k_residents: m.providers_per_1k, state_average_listings_per_1k: m.benchmark_per_1k, state: d.state,
-    medicare: d.medicare && d.medicare.available ? {
-      beneficiaries: d.medicare.total_beneficiaries, medicare_advantage_pct: d.medicare.medicare_advantage_pct,
-      level: d.medicare.level, as_of: d.medicare.as_of
+    // The count is this ZIP's (Census estimate); the share is its county's or
+    // state's (CMS), so each carries its own place and source.
+    medicare: d.medicare && (d.medicare.available || d.medicare.zip_beneficiaries_status) ? {
+      residents_with_medicare_in_zip: d.medicare.zip_beneficiaries_status === 'failed' ? 'did not load' : d.medicare.zip_beneficiaries ?? null,
+      residents_source: d.medicare.zip_beneficiaries != null ? `Census ACS survey estimate, ${d.medicare.zip_beneficiaries_period || '5-year'}` : null,
+      medicare_advantage_pct: d.medicare.available ? d.medicare.medicare_advantage_pct : null,
+      medicare_advantage_area: d.medicare.available ? `${d.medicare.area} (${d.medicare.level}-wide, not this ZIP alone)` : null,
+      as_of: d.medicare.as_of || null
     } : null,
     catchment: d.catchment ? {
       // Every ZIP within 10 miles (at least the 10 nearest, out to 25), so

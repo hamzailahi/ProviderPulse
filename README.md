@@ -566,6 +566,7 @@ node scripts/test-query-plan.mjs          # the query-plan allowlist behind the 
 node scripts/test-claimed-relevance.mjs   # specialty gating on claimed listings and NPPES results
 node scripts/test-market-model.mjs        # the market opportunity model
 node scripts/test-sahie.mjs               # Census county uninsured estimates and how Insights reports them
+node scripts/test-medicare-mix.mjs         # a ZIP's Medicare count never exceeds its population; the Medicare Advantage share names its county or state
 node scripts/test-acs.mjs                 # the Census detail import, and the richer income ranking
 node scripts/test-scenario.mjs            # the what-if re-score changes supply only
 node scripts/test-answer-check.mjs        # assistant figures must trace to tool results
@@ -631,12 +632,15 @@ from shared coordinates rather than read from a stored link. The pipeline
 stage meant to produce that link produced no rows in production, so the
 map falls back to a same-coordinate guess.
 
-The Medicare Advantage mix is ZIP-level via `zip_county_crosswalk`, which
-uses HUD's residential-address ratio rather than land area. The free
-Census ZCTA relationship file was tried first and rejected: ZIP 38017 is
-91% Shelby County / 9% Fayette County by address count, but a misleading
-43%/57% by land area. When the crosswalk has no rows for a ZIP, the figure
-falls back to the state-wide number, and both levels are labeled.
+The Medicare Advantage share is a county figure, not a ZIP one: CMS
+publishes it by county. For a ZIP in several counties it is their shares
+averaged by how much of the ZIP's homes sit in each, using HUD's
+residential-address ratio rather than land area (ZIP 38017 is 91% Shelby
+County / 9% Fayette County by address count, but a misleading 43%/57% by land
+area). When the crosswalk has no rows for a ZIP, the state-wide share is
+used, and the place is always named. The number of ZIP residents with Medicare is
+separate: a Census five-year survey estimate that runs about 12% below CMS's
+own totals.
 
 The HRSA shortage score in the market model now uses the ZIP's own county
 when its name can be matched to `hpsa_designations` (which strips the
@@ -664,6 +668,7 @@ browser harness, but don't yet have dedicated scripts in `scripts/`.
 
 ### 2026-12-22
 
+- Corrected the Medicare count in Insights. It was labelled "in this ZIP" but was close to a whole county's total: ZIP 38017 showed 153,684 beneficiaries among 56,456 residents, and the figure was above the population in 28,463 of 31,794 ZIPs. It is now the Census estimate of the ZIP's own residents with Medicare (9,331 in 38017), and a figure above the population is never shown. The Medicare Advantage share is now labelled with the county or state it describes, in Insights, the market verdict, provider registration and Ask AI, and a ZIP that crosses county lines now weighs each county by where the ZIP's homes are (38017 goes from 48.2% to 47.4%; 1,414 ZIPs move by more than a point). Opportunity scores do not change.
 - Physicians can now see the leads ProviderPulse sent them. A "Leads from ProviderPulse" card on the portal Overview shows profile views, call clicks and directions clicks for the practice's own claimed listings: the last 7 and 30 days, the change from the period before, and a CSV download. The admin sees every live claimed listing. The site's anonymous counters now also count these three per listing and day, storing only the NPI, event, day and count, and still nothing for browsers that send Do Not Track or Global Privacy Control. Migration `064_listing_events.sql`, which holds the counts, was applied on 2026-12-22; earlier days cannot be filled in.
 - Patients can no longer leave a name and phone number for a practice to call them, until an attorney approves collecting them. The new `CALLBACK_REQUESTS_ENABLED` setting is off unless it is exactly `true`. While it is off, the server refuses new requests before reading or storing anything, and claimed listings show the practice's phone number where "Ask them to call you" was, in English and Spanish. Practices can still view and close the requests they already have, the portal says why no new ones arrive, and no existing request was deleted. Automatic 90-day deletion must be in place before the setting is ever turned on.
 

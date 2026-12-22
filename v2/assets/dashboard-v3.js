@@ -566,10 +566,16 @@ function paintInsights() {
     F.push(['neutral', 'Federal shortage designation (not scored)',
       'State median HPSA score ' + Math.round(m.hpsa_score) + ' of ~25 (higher means a more severe designated shortage, which can bring bonus Medicare payments and loan repayment).']);
   }
-  if (d.medicare && d.medicare.available) {
-    F.push(['neutral', 'Medicare',
-      fmtN(d.medicare.total_beneficiaries) + ' beneficiaries ' + (d.medicare.level === 'zip' ? 'in this ZIP' : 'statewide') + ', ' +
-      d.medicare.medicare_advantage_pct + '% on Medicare Advantage (' + d.medicare.as_of + '). A high MA share means network contracts matter.']);
+  // Two sources, two places: the count is this ZIP's (Census survey), the
+  // Medicare Advantage share is its county's or state's (CMS).
+  if (d.medicare) {
+    var med = d.medicare, medText = [];
+    if (med.zip_beneficiaries != null) medText.push('About ' + fmtN(med.zip_beneficiaries) + ' residents of this ZIP have Medicare (Census estimate' +
+      (med.zip_beneficiaries_period ? ', ' + med.zip_beneficiaries_period : '') + ').');
+    else if (med.zip_beneficiaries_status === 'failed') medText.push('The number of residents with Medicare could not be loaded.');
+    if (med.available) medText.push((med.level === 'county' ? 'County-wide, ' : 'Statewide, ') + med.medicare_advantage_pct +
+      '% of Medicare beneficiaries are on Medicare Advantage (' + med.area + ', ' + med.as_of + '). A high share means network contracts matter.');
+    if (medText.length) F.push(['neutral', 'Medicare', medText.join(' ')]);
   }
   if (d.sahie && d.sahie.available) {
     var s = d.sahie;
