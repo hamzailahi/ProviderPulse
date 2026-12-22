@@ -348,6 +348,47 @@ check('strict schemas list every property as required', I.TOOLS.filter(t => t.st
   check('find_providers and update_map offer all 44 labels plus null', enumOf('find_providers').length === 45 && enumOf('update_map').length === 45);
 }
 
+console.log('\n8b. Openings: the server works them out, the assistant only repeats them');
+{
+  const MM = require('../v2/assets/market-model.js'), stub = marketScore.handler;
+  const mk = (specialty, archetype, score, clinicians = 5) => ({ specialty, archetype, archetype_name: MM.ARCHETYPES[archetype].name, score, clinicians, confidence: 'high', factors: {}, evidence: {}, reasons: [], caveats: [] });
+  const crowd = [mk('Cancer care / oncology', 'crowded_premium', 95), mk('Hospice & palliative care', 'safety_net', 94), mk('Dental', 'latent', 93), mk('Pharmacy', 'unserved', 90, 0)];
+  let specs = [], model = true;
+  marketScore.handler = async e => ({ statusCode: 200, body: JSON.stringify({ available: true, zip: e.queryStringParameters.zip, state: 'TN', score: 60, metrics: {}, model: model ? { specialties: specs } : { available: false, reason: 'x' } }) });
+  const ask = async (zip, s, m = true) => { specs = s; model = m; return I.getMarketInsights({ zip, specialty: 'Cancer care / oncology' }, { npi: '' }); };
+  let o = await ask('10001', crowd.concat([mk('Chiropractic', 'safety_net', 69), mk('Pediatrics (children)', 'prime', 88)]));
+  check('only real openings, strongest first, each marked tested or not', JSON.stringify(o.openings) === JSON.stringify([
+    { specialty: 'Pediatrics (children)', score: 88, archetype: 'Prime expansion', tested_against_hospital_data: false },
+    { specialty: 'Chiropractic', score: 69, archetype: 'Safety-net opportunity', tested_against_hospital_data: true }]), JSON.stringify(o.openings));
+  check('the list matches MarketModel.openings exactly', o.openings.map(x => x.specialty).join() === MM.openings(specs).map(x => x.specialty).join());
+  check('any specialty can still be discussed: real score, label, back-test against it', o.specialty_detail.score === 95 && o.specialty_detail.archetype === 'Crowded premium market' && o.specialty_detail.back_test === 'against' && o.specialty_detail.back_test_detail === MM.evidenceText('Cancer care / oncology'));
+  check('the full ranking is unchanged, says it is by score, and carries the back-test', o.all_specialties_ranked.length === 6 && o.all_specialties_ranked[0].join('|') === 'Cancer care / oncology|95|Crowded premium market|high|5|against' && /not an opening/.test(o.ranked_note) && o.ranked_columns.length === 6);
+  o = await ask('10002', crowd);
+  check('none qualify: an empty list and a note to say so', Array.isArray(o.openings) && !o.openings.length && /No specialty qualifies/.test(o.openings_note));
+  o = await ask('10003', crowd, false);
+  check('no model: null, never an empty list', o.openings === null && /could not be worked out/.test(o.openings_note));
+  o = await ask('10004', [mk('Dental', 'insufficient', 60)]);
+  check('not enough data: null, never an empty list', o.openings === null && /Not enough data/.test(o.openings_note));
+  specs = crowd; model = true;
+  let cm = await I.compareMarkets({ zips: ['10005', '10006'], specialty: 'Cancer care / oncology' }, { npi: '' });
+  check('a comparison says whether the specialty is an opening', cm.markets.every(m => m.is_opening === false && m.back_test === 'against' && m.specialty_score === 95));
+  check('back-test words cover every verdict', ['Dental', 'Heart / cardiology', 'Imaging & lab', 'Pediatrics (children)'].map(I.backTest).join() === 'supported,mixed,against,untested');
+
+  // Through the whole loop, as a report asks for it.
+  specs = crowd.concat([mk('Pediatrics (children)', 'prime', 88)]);
+  const f = fakeClient([
+    turn('tool_use', [toolUse('o1', 'get_market_insights', { zip: '10007', specialty: 'Cancer care / oncology' })]),
+    turn('tool_use', [toolUse('o2', 'create_deliverable', { kind: 'market_memo', title: 'Oncology', body_markdown: '# Summary\nOncology scores 95 and is not an opening. Pediatrics, 88, is; its score is not yet tested.', continues: null, more_parts: false })]),
+    turn('end_turn', [{ type: 'text', text: 'Ready.' }])]);
+  fn._setClient(f);
+  const rr = await call({ question: 'Write a market memo about oncology.', context: CTX });
+  const sent = JSON.parse(f.calls[1].messages.at(-1).content[0].content);
+  check('a report is given the same list', rr.body.deliverables.length === 1 && sent.openings.length === 1 && sent.openings[0].specialty === 'Pediatrics (children)' && sent.openings[0].tested_against_hospital_data === false);
+  const S = f.calls[0].system;
+  check('the instructions: only that list, say when empty, say when untested, reports too', /use only the openings list from get_market_insights/.test(S) && /If openings is empty, say no specialty qualifies/.test(S) && /if it is null/.test(S) && /not yet tested against hospital data/.test(S) && /which every document follows/.test(S));
+  marketScore.handler = stub;
+}
+
 console.log('\n9. A rejected request shape degrades instead of breaking (keep last: it flips module state)');
 const bad = Object.create(A.BadRequestError.prototype);
 bad.message = 'tools.0.strict: not supported';

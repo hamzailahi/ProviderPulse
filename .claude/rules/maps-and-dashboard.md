@@ -86,7 +86,9 @@ market** button (`#home-switch`, shown once the profile names a ZIP) goes
 back home. An account with no provider profile (staff demos, or a failed
 profile call) gets the search welcome and no personal parts; "Loading your
 market" shows only while `homePending`. The Insights headline is the map's
-specialty filter first, then the provider's own. A wrapper around
+specialty filter first, then the provider's own, then the first of
+`MarketModel.openings`; with none it says "No strong openings" and offers the
+picker (`paintNoOpening`), never the top score. A wrapper around
 `processData` re-applies the specialty filter after every new search, so the
 picker never names one specialty over a map showing all of them (neighbor
 rings bypass `processData` and keep their selection). The assistant's
@@ -97,7 +99,8 @@ drives `applyNavigatorTaxonomyFilter`. **Insights** is the first tab. Its
 2026-10-20; the portal's Market tab opens here) reads the Procedures tab's
 per-area loads through `procLoad` (no extra request once that tab has
 loaded; skipped above 100 ZIPs unless already loaded) and shows what the
-headline specialty billed traditional Medicare: clinicians are the map's
+headline specialty (`pickHeadline`: the pick, else the practice's own, else the
+first opening, else none) billed traditional Medicare: clinicians are the map's
 listings whose own NUCC code is in the specialty, matched to Medicare rows
 by **NPI** (the Medicare loader keeps `flat` rows with NPI for this), then
 services, codes, Medicare paid (average paid x services) and the top five
