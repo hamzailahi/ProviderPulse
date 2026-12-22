@@ -488,6 +488,7 @@ function newSearch() {
   return {
     mode: 'care',   // 'care' (a kind of care) or 'name' (a doctor or clinic by name, 2026-11-19)
     text: '', label: '', terms: [], door: null, procedure: null, related: null,
+    guided: null,   // the guided search's answers, shown above its results (this page only)
     origin: null,   // {lat, lng, label, zip}: a typed address or the browser's location (this visit only)
     zip: /^\d{5}$/.test(String(p.zip || '')) ? p.zip : '',
     miles: DEFAULT_RADIUS,
@@ -952,7 +953,7 @@ function findView() {
   function setMode(m) {
     if (s.mode === m) return;
     pillFrom = pillBox(modeTabs);
-    s.mode = m; s.text = ''; s.label = ''; s.terms = []; s.door = null; s.procedure = null; s.related = null;
+    s.mode = m; s.guided = null; s.text = ''; s.label = ''; s.terms = []; s.door = null; s.procedure = null; s.related = null;
     s.all = []; s.ran = false; s.error = ''; s.center = null;
     unmountFind(); render();
     if (findEls) findEls.what.focus();
@@ -1009,11 +1010,13 @@ function findView() {
     return h('option', { value: String(m), selected: m === s.miles }, 'Within ' + m + ' mi');
   }));
   var fPayer = h('select', { 'aria-label': 'Insurance' }, h('option', { value: '' }, 'Any insurance'));
+  var payerList = [];
   function paintPayers(list) {
     clear(fPayer);
     fPayer.appendChild(h('option', { value: '' }, 'Any insurance'));
     var names = list.map(function (x) { return x.name; });
     if (s.payer && names.indexOf(s.payer) === -1) names.unshift(s.payer);
+    if (list !== payerList) payerList = list;
     names.forEach(function (n) { fPayer.appendChild(h('option', { value: n, selected: n === s.payer }, n)); });
   }
   loadPayers(s.zip).then(paintPayers);
@@ -1047,12 +1050,13 @@ function findView() {
   function submit(e) {
     if (e) e.preventDefault();
     closeNear();
-    resolveNear().then(function (ok) { if (ok) go(); });
+    return resolveNear().then(function (ok) { if (ok) go(); });
   }
   function go() {
     s.miles = parseInt(fMiles.value, 10) || DEFAULT_RADIUS;
     s.payer = fPayer.value;
     var text = fWhat.value.trim();
+    s.guided = fromGuide; fromGuide = null;
     if (s.mode === 'name') { s.text = text; runNameSearch(); return; }
     if (!text && s.terms.length) { runProviderSearch(); return; }
     var hit = resolveQuery(text);
@@ -1063,6 +1067,18 @@ function findView() {
     s.related = relatedFor(text, hit.label);
     s.filters.lowcost = !!hit.lowcost;
     runProviderSearch();
+  }
+  // Guided search (guided-search.js): put its answers in this form and press
+  // Search, so the results are exactly what the form gives.
+  var fromGuide = null;
+  function fill(a) {
+    fWhat.value = a.care;
+    if (a.origin) useOrigin(a.origin);
+    else { s.origin = null; fZip.value = a.zip; loadPayers(a.zip).then(paintPayers); }
+    s.payer = a.payer; paintPayers(payerList);
+    fMiles.value = String(a.miles);
+    fromGuide = a;
+    return submit();
   }
   // Changing distance or insurance re-runs a search that already has a subject.
   fMiles.addEventListener('change', function () { if (s.terms.length) submit(); });
@@ -1080,6 +1096,10 @@ function findView() {
 
   var helper = h('button', { class: 'ask-link', type: 'button', onclick: function () { state.askDraft = fWhat.value.trim(); location.hash = '#/ask'; } },
     'Not sure who to see? Describe it and we\'ll pick the specialty');
+
+  var guideBtn = h('button', { class: 'gd-open', type: 'button', onclick: function () { showGuide(guide.start); } }, 'Help me search');
+  var help = byName ? null : h('div', { class: 'find-help' }, guideBtn, helper);
+  var answers = h('div', { class: 'gd-answers', hidden: true });
 
   var filters = h('div', { class: 'fbar' });
   var results = h('div', { class: 'results', id: 'results' });
@@ -1107,9 +1127,10 @@ function findView() {
   var summary = h('button', { class: 'sbar-sum', type: 'button', 'aria-label': 'Edit search', onclick: function () {
     top.classList.remove('folded'); fWhat.focus();
   } }, h('span', { class: 'sum-icon', 'aria-hidden': 'true' }), sumText, h('span', { class: 'sum-edit' }, 'Edit'));
-  var top = h('div', { class: 'find-top' }, summary, modeTabs, form, byName ? null : helper, filters);
-  findEls = { filters: filters, results: results, map: mapEl, what: fWhat, zip: fZip, resolveNear: resolveNear, toggle: toggle, body: body, top: top, sumText: sumText };
+  var top = h('div', { class: 'find-top' }, summary, modeTabs, form, help, answers, filters);
+  findEls = { fill: fill, setMode: setMode, answers: answers, filters: filters, results: results, map: mapEl, what: fWhat, zip: fZip, resolveNear: resolveNear, toggle: toggle, body: body, top: top, sumText: sumText };
   var view = h('section', { class: 'find' }, top, body);
+  findEls.view = view;
   setTimeout(function () { mountMap(); paintFind(true); }, 0);
   return view;
 }
@@ -1120,6 +1141,29 @@ function foldSearch() {
   findEls.sumText.textContent = s.mode === 'name' ? ['Name: ' + s.text, hasPlace(s) ? 'near ' + placeWords(s) : 'anywhere'].join(' · ')
     : [s.label || 'Providers', placeWords(s), s.miles + ' mi', s.payer || null].filter(Boolean).join(' · ');
   findEls.top.classList.add('folded');
+}
+
+// The guided answers above the results, each with its own Edit button. Painted
+// only when an answer changes, so a drive-time repaint never takes the focus.
+function paintAnswers() {
+  var box = findEls.answers, s = state.search, a = s.guided;
+  if (a) {
+    // Distance and insurance can also change from the page itself.
+    a.miles = s.miles;
+    if (a.payer !== s.payer) { a.payer = s.payer; a.plan = ''; }
+  }
+  var key = a ? JSON.stringify(GuidedSearch.rows(a)) : '';
+  if (box._key === key) return;
+  box._key = key; clear(box); box.hidden = !a;
+  findEls.top.classList.toggle('guided', !!a);
+  if (!a) return;
+  box.appendChild(h('h2', { class: 'gd-atitle', tabindex: '-1' }, 'Your answers'));
+  box.appendChild(h('ul', { class: 'gd-alist' }, GuidedSearch.rows(a).map(function (r) {
+    return h('li', {}, h('span', { class: 'gd-q' }, r[1]), h('span', { class: 'gd-a' }, r[2]),
+      h('button', { class: 'gd-edit', type: 'button', 'aria-label': r[3], onclick: function () { showGuide(function () { guide.edit(r[0], s.guided); }); } }, 'Edit'));
+  })));
+  if (a.plan === 'none') box.appendChild(h('p', { class: 'gd-note' }, 'We do not know what these practices charge. Ask about the cost when you call.'));
+  box.appendChild(h('button', { class: 'gd-form', type: 'button', onclick: function () { findEls.top.classList.remove('folded', 'guided'); findEls.what.focus(); } }, 'Use the search form instead'));
 }
 
 function rescorePayer() {
@@ -1140,6 +1184,7 @@ function paintFind(refit) {
   if (!findEls) return;
   var s = state.search, f = s.filters;
   var list = visibleResults();
+  paintAnswers();
 
   // filters
   clear(findEls.filters);
@@ -1372,6 +1417,7 @@ function pickSpecialty(i, keepRelated, lowcost) {
   var sp = SPECIALTIES[i];
   if (!sp) return;
   var s = state.search;
+  s.guided = null;
   s.filters.lowcost = !!lowcost;
   s.text = sp[0]; s.label = sp[0]; s.terms = sp[1].split(','); s.door = null; s.procedure = null; s.suggested = {};
   if (!keepRelated) s.related = null;
@@ -1400,6 +1446,7 @@ function pickLowCost() {
 function pickDoor(door, keepRelated) {
   if (door === DOOR_DOCTORS) { location.hash = '#/specialties'; return; }
   var s = state.search;
+  s.guided = null;
   s.filters.lowcost = false;
   s.text = door; s.label = door; s.terms = [door]; s.door = door; s.procedure = null; s.suggested = {};
   if (!keepRelated) s.related = null;
@@ -1761,6 +1808,7 @@ function askSheet() {
         out.appendChild(h('div', { class: 'ask-reply' }, stripMarkdown(d.reply)));
         if (terms.length) {
           out.appendChild(h('button', { class: 'btn-full', type: 'button', onclick: function () {
+            s.guided = null;
             s.text = label; s.label = label; s.terms = terms; s.suggested = {};
             (d.providers || []).forEach(function (p) { if (p.npi) s.suggested[String(p.npi)] = true; });
             if (d.zip && /^\d{5}$/.test(d.zip)) s.zip = d.zip;
@@ -2554,6 +2602,48 @@ function loadDocuments() {
   }).catch(function () {});
 }
 
+/* ---------- guided search (guided-search.js, 2026-12-22) ------------------ */
+var guideEl = null;
+var guide = GuidedSearch.create({
+  h: h, clear: clear, labels: SPECIALTIES.map(function (x) { return x[0]; }), groups: DOOR_NAMES, blurb: DOOR_BLURB, radii: RADIUS_CHOICES,
+  signedIn: function () { return !!state.session; },
+  defaults: function () {
+    var s = state.search, p = state.profile || {};
+    return GuidedSearch.blank(s.origin ? '' : s.zip, DEFAULT_RADIUS, p.insurance_payer);
+  },
+  locateMe: locateMe, loadPayers: loadPayers,
+  onStart: function () { track('step', 'guided_start'); },
+  onAsk: function () { state.askDraft = ''; location.hash = '#/ask'; },
+  onClose: function () { location.hash = ''; },
+  onFinish: function (a, first) {
+    if (first) track('step', 'guided_done');
+    location.hash = '';
+    hideGuide();
+    if (state.search.mode === 'name') findEls.setMode('care');
+    findEls.fill(a).then(function () {
+      foldSearch();
+      window.scrollTo(0, 0);
+      var t = findEls.answers.querySelector('.gd-atitle');
+      if (t) t.focus({ preventScroll: true });
+    });
+  }
+});
+// Shown first, then painted: a hidden heading cannot take the focus.
+function showGuide(open) {
+  if (!guideEl) { guideEl = h('section', { class: 'guide', 'aria-labelledby': 'gdTitle' }); guide.attach(guideEl); }
+  if (!guideEl.isConnected) $('#main').appendChild(guideEl);
+  guideEl.hidden = false; findEls.view.hidden = true;
+  (open || guide.show)();
+}
+function hideGuide() {
+  if (!guideEl || guideEl.hidden) return;
+  guideEl.hidden = true; findEls.view.hidden = false;
+  guide.left();
+  repinPill();
+  // A map laid out while hidden has no size.
+  if (findMap.map) { findMap.map.invalidateSize(); paintMarkers(visibleResults(), true); }
+}
+
 /* ---------- router / render ----------------------------------------------- */
 function route() {
   var hash = location.hash || '';
@@ -2593,6 +2683,9 @@ function render() {
     findMounted = true;
   }
 
+  if (r.name === 'guide') { showGuide(); return; }
+  hideGuide();
+
   if (!authed && SIGNED_IN_ROUTES[r.name]) document.body.appendChild(signInSheet(SIGNED_IN_ROUTES[r.name]));
   else if (r.name === 'p' && r.arg) document.body.appendChild(detailSheet(r.arg));
   else if (r.name === 'account') document.body.appendChild(accountSheet());
@@ -2607,14 +2700,16 @@ function render() {
 
 /* ---------- wire up ------------------------------------------------------- */
 window.addEventListener('hashchange', render);
+// Two guided screens can share a step number, so Back between them changes no hash.
+window.addEventListener('popstate', function () { if (route().name === 'guide' && findEls) showGuide(); });
 document.addEventListener('keydown', function (e) {
-  if (e.key === 'Escape' && location.hash) closeSheet();
+  if (e.key === 'Escape' && location.hash && route().name !== 'guide') closeSheet();
 });
 // Counters (UX plan 3.1): one page view, and every tap on a phone number.
 track('view');
 document.addEventListener('click', function (e) {
   var a = e.target && e.target.closest ? e.target.closest('a[href^="tel:"]') : null;
-  if (a) track('step', 'call_tap', a.getAttribute('data-lead-npi'));
+  if (a && !a.hasAttribute('data-no-count')) track('step', 'call_tap', a.getAttribute('data-lead-npi'));
 }, true);
 $('#acctBtn').addEventListener('click', function () { location.hash = '#/account'; });
 $('#apptBtn').addEventListener('click', function () { location.hash = '#/appointments'; });

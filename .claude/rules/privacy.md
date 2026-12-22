@@ -45,6 +45,9 @@ hidden group, or hidden groups summing to under 5: until 2026-11-25 a total of
 **before** sorting so the ranking can't leak. Every extra dimension slices the
 same rows thinner; re-derive the threshold before adding one.
 
+The guided search's answers (kind of care, place, insurance, distance) are never
+stored, logged, counted or put in the address bar; see `maps-and-dashboard.md`.
+
 ## OIG exclusion screening
 
 NPPES proves an NPI exists; it says nothing about exclusion from federal
