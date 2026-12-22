@@ -122,7 +122,7 @@ Tables:
   (security invoker, execute for `service_role` only) adds a batch with
   `on conflict ... n + excluded.n`. Written only by `track.js`, read only by
   `job-status.js`. Do not add a policy.
-- `listing_events` (064, written 2026-12-22, **not applied yet**): leads per
+- `listing_events` (064, applied 2026-12-22 by `apply-migration.yml`): leads per
   claimed listing, `(npi, day, event)` primary key and a count `n`; `event` is
   one of `Track.LISTING_EVENTS`. No user, session, IP or time of day. RLS on,
   no policies, anon/authenticated revoked; `listing_events_add(date, jsonb)`
