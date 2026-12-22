@@ -12,7 +12,7 @@
 
 Live at **https://providerpulse-v2.netlify.app**
 
-*Last updated 2026-12-21. See the [Changelog](#changelog) for what changed and when.*
+*Last updated 2026-12-22. See the [Changelog](#changelog) for what changed and when.*
 
 ## Contents
 
@@ -503,6 +503,7 @@ hand, in the Supabase SQL editor. The latest is
 | `AUDIT_ADMIN_KEY` | the Directory Accuracy audit engine (`audit-run`, `audit-narrate`, and `report-generate`, which now only renders audits) |
 | `PATIENT_SIGNUP_ENABLED` | opens patient registration. **Closed unless set to exactly `true`**, since patient PHI storage isn't live until a Supabase BAA is in place. Existing patients can still sign in |
 | `PATIENT_SIGNUP_EMAILS` | comma-separated emails allowed to register as patients while sign-up is otherwise closed, for internal testing with the tester's own information. Everyone else still gets "not open yet" |
+| `CALLBACK_REQUESTS_ENABLED` | lets patients leave a name and phone number for a claimed practice to call. **Off unless set to exactly `true`**, until an attorney approves collecting them. **Do not set it to `true` until automatic 90-day deletion is in place**: the form promises deletion after 90 days, but today a request is deleted only when its practice opens the portal. While off, new requests are refused before anything is read or stored and patients see the practice's phone number; practices can still view and close the requests they have |
 | `DOCUMENT_UPLOAD_ENABLED` | patient document upload endpoints |
 | `CENSUS_API_KEY` | `import-census-acs.yml` and `import-sahie.yml`; a free Census API key (https://api.census.gov/data/key_signup.html, activate it from the email) stored as a GitHub secret. Required: the Census answers data requests without one with "Missing Key" |
 | `SUPABASE_DB_URL` | `schema-snapshot.yml`, `taxonomy-inventory.yml`, `db-size-report.yml` and the other database jobs; the Session pooler connection string from Supabase's Connect button (port 5432, with the database password), stored as a GitHub secret. The direct connection string won't work from GitHub's runners |
@@ -659,6 +660,10 @@ The appointment and briefing flows are verified by hand and in the
 browser harness, but don't yet have dedicated scripts in `scripts/`.
 
 ## Changelog
+
+### 2026-12-22
+
+- Patients can no longer leave a name and phone number for a practice to call them, until an attorney approves collecting them. The new `CALLBACK_REQUESTS_ENABLED` setting is off unless it is exactly `true`. While it is off, the server refuses new requests before reading or storing anything, and claimed listings show the practice's phone number where "Ask them to call you" was, in English and Spanish. Practices can still view and close the requests they already have, the portal says why no new ones arrive, and no existing request was deleted. Automatic 90-day deletion must be in place before the setting is ever turned on.
 
 ### 2026-12-21
 

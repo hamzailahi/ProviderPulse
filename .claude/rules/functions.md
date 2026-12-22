@@ -308,7 +308,15 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   15s of work. The portal Overview's "Listing accuracy check" runs it on
   request.
 - **callback-request.js** (2026-12-14, UX plan 0.1, migration 060): guests
-  cannot book (patient sign-up is closed until the BAAs), so on a claimed
+  cannot book (patient sign-up is closed until the BAAs), so this lets them
+  leave a number. **New requests are off unless `CALLBACK_REQUESTS_ENABLED` is
+  exactly `true`** (2026-12-22, until an attorney approves collecting names and
+  numbers): a POST is then 503 `closed: true` before the body is parsed or the
+  database called, while `GET` and `PATCH` work as before. Public `GET ?open=1`
+  answers `{open}` and reads nothing; the practice's `GET` carries `open` too.
+  The pages treat it as off until told otherwise (`loadCallbacksOpen` and
+  `canAsk` in `patient.js`, `S.callbacksOpen` in `portal.js`) and show the
+  practice's number as the main button instead. While on, on a claimed
   listing the patient app offers "Ask them to call you" to anyone not signed
   in (`bookLabel` / `bookHash` / `callbackSheet` in `patient.js`; signed-in
   patients keep the full request). Public `POST {npi, name, phone,
@@ -319,7 +327,9 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   once per 10 minutes, 5 an hour per warm instance; a failed insert is 503.
   `GET` and `PATCH {id, status: called|closed}` need a provider account
   (`accountRole`), see and touch only that account's rows, and a read deletes
-  that account's requests older than 90 days (`RETAIN_DAYS`). The portal's
+  that account's requests older than 90 days (`RETAIN_DAYS`); nothing else
+  deletes them, so a practice that never opens its portal keeps them longer
+  than the form promises. The portal's
   Appointments page shows them first (`callbacksCard` in `portal.js`; new ones
   count in the sidebar badge and the Overview's New requests; a failed load
   says so). No email or SMS notice yet (no mail vendor). The same pass

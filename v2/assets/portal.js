@@ -346,8 +346,8 @@ function loadAppointments() {
 // sign-up is closed) leave a name, phone and time of day. A failed load keeps
 // what we had and marks it, never shows "none" for a failure.
 function loadCallbacks() {
-  if (S.demo) { S.callbacks = []; return Promise.resolve(); }
-  return api('/callback-request').then(function (d) { S.callbacks = d.requests || []; S.callbacksFailed = false; })
+  if (S.demo) { S.callbacks = []; return api('/callback-request?open=1').then(function (d) { S.callbacksOpen = d.open === true; }).catch(function () {}); }
+  return api('/callback-request').then(function (d) { S.callbacks = d.requests || []; S.callbacksFailed = false; S.callbacksOpen = d.open === true; })
     .catch(function () { S.callbacks = S.callbacks || []; S.callbacksFailed = true; });
 }
 function fmtPhone10(d) { d = String(d || ''); return d.length === 10 ? '(' + d.slice(0, 3) + ') ' + d.slice(3, 6) + '-' + d.slice(6) : d; }
@@ -358,6 +358,8 @@ function callbacksCard() {
   var card = h('div', { class: 'card', style: 'margin-bottom:16px' },
     h('div', { class: 'card-h' }, h('h2', {}, 'Callback requests' + (open.length ? ' (' + open.length + ')' : ''))),
     h('p', { class: 'muted small pad', style: 'padding-top:0' }, 'People who found you on ProviderPulse and asked you to call them. Only a name, number and time of day; requests are deleted after 90 days.'));
+  // Off on the server (CALLBACK_REQUESTS_ENABLED): say why no new ones come.
+  if (S.callbacksOpen === false) card.appendChild(h('p', { class: 'muted small pad', style: 'padding-top:0' }, 'New callback requests are turned off for now, so patients see your phone number instead. You can still work through the ones you have.'));
   if (S.callbacksFailed) card.appendChild(h('p', { class: 'muted pad' }, 'Could not load callback requests. Use Refresh to try again.'));
   else if (!open.length) card.appendChild(h('p', { class: 'muted pad' }, 'No callback requests waiting.'));
   var many = (S.npis || []).length > 0;
@@ -540,8 +542,8 @@ function patientViewCard() {
         addr ? h('div', { class: 'muted small' }, addr) : null,
         h('div', { class: 'badges' }, badges),
         h('div', { class: 'row-acts', style: 'margin-top:10px' },
-          h('span', { class: 'btn primary sm', 'aria-hidden': 'true' }, 'Ask them to call you'),
-          p.phone ? h('span', { class: 'btn sm', 'aria-hidden': 'true' }, 'Call') : null)),
+          S.callbacksOpen === true ? h('span', { class: 'btn primary sm', 'aria-hidden': 'true' }, 'Ask them to call you') : null,
+          p.phone ? h('span', { class: S.callbacksOpen === true ? 'btn sm' : 'btn primary sm', 'aria-hidden': 'true' }, S.callbacksOpen === true ? 'Call' : 'Call ' + fmtPhone10(p.phone)) : null)),
       missing.length ? h('div', { style: 'margin-top:10px' }, h('p', { class: 'small', style: 'margin:0 0 4px' }, h('b', {}, 'Would make your card stronger:')),
         h('ul', { class: 'small', style: 'margin:0;padding-left:18px' }, missing.map(function (i) { return h('li', {}, h('a', { href: i[3] }, i[0])); })))
         : h('p', { class: 'small', style: 'margin:10px 0 0' }, 'Your card shows everything patients filter on.')));
