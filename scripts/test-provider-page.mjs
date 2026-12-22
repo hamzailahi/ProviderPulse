@@ -45,5 +45,9 @@ ok(counted && +counted[1].replace(/,/g, '') > 9e6, 'the last full count is more 
 ok(!/m\.hpsa_score/.test(page), 'the state median shortage score is not shown as an area figure');
 ok(/listings here not claimed yet/.test(page) && !/no hours or insurance on file/.test(page), 'unclaimed is not reported as missing hours');
 ok(!/individual physicians/.test(page), 'clinicians of every kind are not called physicians');
+const areaText = new Function(page.slice(page.indexOf('function areaText'), page.indexOf('const SPECIALTY_ROWS')) + ';return areaText')();
+ok(areaText({ radius_miles: 25, furthest_miles: 9.8, zip_count: 18 }, '38017') === ' in 38017 and 17 nearby ZIPs (up to 9.8 miles away)' &&
+  areaText({ radius_miles: 25, furthest_miles: 0, zip_count: 1 }, '38017') === ' in 38017 alone' && areaText(null, '38017') === '', 'the openings give the real reach');
+ok(!/\.radius_miles/.test(page), 'the 25-mile cap is never printed as the area');
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -164,6 +164,8 @@ patient form.
   `supabase/reference/listing-counts.md`, 2026-12-17);
   `test-provider-page.mjs` fails on any other number.
 - `metrics.hpsa_score` is a state median. Never show it as an area's score.
+- The openings' area is worded by `areaText` from `furthest_miles` and
+  `zip_count`; `radius_miles` is only the 25-mile cap, never printed.
 - **Never claim patient demand.** `demand_log` started empty on 2026-08-04, so a
   trend ("searches up 34%") is unsupportable. Show a demand figure only when the
   log supports the exact sentence, read through `demand-stats`. When

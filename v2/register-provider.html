@@ -178,15 +178,21 @@ function verdictClass(label) {
 // EVERY score here describes the CATCHMENT named in `catchment`, not the ZIP
 // alone -- market-score pools nearby ZIPs because most ZIPs have too few
 // listings in any one specialty to score in isolation (see market-score.js).
-// The radius is stated explicitly so this is never mistaken for a ZIP-only
-// figure.
+// The area's real reach (furthest_miles) is stated so this is never mistaken
+// for a ZIP-only figure. radius_miles is only the outer cap: never print it.
+function areaText(c, zip) {
+  if (!c) return '';
+  const others = (c.zip_count || 1) - 1;
+  if (others < 1) return ' in ' + zip + ' alone';
+  return ' in ' + zip + ' and ' + others + ' nearby ZIP' + (others === 1 ? '' : 's') +
+    (c.furthest_miles > 0 ? ' (up to ' + c.furthest_miles + ' miles away)' : '');
+}
 const SPECIALTY_ROWS = 6;
 function specialtyHtml(model, catchment, zip) {
   if (!model) return '';
   if (model.available === false || !Array.isArray(model.specialties)) {
     return '<div class="specialty-note">' + esc(model.reason || 'Per-specialty breakdown unavailable for this ZIP.') + '</div>';
   }
-  const radius = catchment ? catchment.radius_miles : null;
   // Specialties with listings here, strongest first; unserved ones are counted below.
   const ranked = model.specialties
     .filter(x => x.clinicians > 0 && x.archetype !== 'insufficient' && typeof x.score === 'number')
@@ -198,7 +204,7 @@ function specialtyHtml(model, catchment, zip) {
   const none = model.specialties.filter(x => x.clinicians === 0).length;
   if (!rows && !none) return '';
   return '<div class="specialty-note">Strongest openings' +
-    (radius ? ', within ' + radius + ' miles of ' + esc(zip) : '') +
+    esc(areaText(catchment, zip)) +
     '. Each specialty is scored from health need, supply against the national rate and payers, not from patient searches.</div>' +
     '<div class="specialty-rows">' + rows + '</div>' +
     (none ? '<div class="specialty-note">' + none + ' of ' + model.specialties.length + ' specialties have no listing in this area at all.</div>' : '');
