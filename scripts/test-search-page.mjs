@@ -72,23 +72,19 @@ const note = p => (p.$('.ins-note') || { textContent: null }).textContent;
 
 // ---- Medicare records --------------------------------------------------------------------
 { const ROW = { cms_specialty: 'NEPHROLOGY', telehealth: true, release_date: '2026-10-30' };
-  const sheet = async (npi, { rows = [], type = 'NPI-1', live, nppes = true, release = [{ release_date: '2026-10-30' }] } = {}) => {
+  const sheet = async (npi, { rows = [], type = 'NPI-1', nppes = true, release = [{ release_date: '2026-10-30' }] } = {}) => {
     const p = await go('Kidney / nephrology', { answer: (u, o) => /clinician_status.*npi=eq/.test(u) ? (rows === 'down' ? { status: 500 } : rows) : /clinician_status/.test(u) ? release
-      : /nppes-lookup/.test(u) ? (nppes ? { results: [{ enumeration_type: type, addresses: [] }] } : { status: 500 }) : /cms-provider/.test(u) ? live : null });
+      : /nppes-lookup/.test(u) ? (nppes ? { results: [{ enumeration_type: type, addresses: [] }] } : { status: 500 }) : null });
     p.location.hash = '#/p/' + npi; await settle(); await settle(); const label = p.$('.sheet').all('.sec-label').find(x => x.textContent === 'From Medicare records'), box = label.parentNode;
     return { p, shown: !box.hidden, text: () => box.childNodes.slice(1).map(n => n.textContent).join(' ').trim(), asked: () => p.requests.filter(r => /cms-provider/.test(r)).length }; };
   const doc = '1500000004', center = '1500000001';
   { const s = await sheet(doc, { rows: [ROW] }); ok(s.shown && /Nephrology.*Enrolled in Medicare.*Offers telehealth.*File released2026-10-30/.test(s.text()), 'our monthly copy, with its release date'); ok(s.asked() === 0, 'without asking the live service'); }
-  for (const [d, say] of [[{ unavailable: true, failure: 'blocked' }, 'Medicare\'s live service is not accepting our requests right now.'], [{ unavailable: true, failure: 'timeout' }, 'Medicare\'s live service didn\'t answer in time.'],
-    [{ unavailable: true, failure: 'error' }, 'Medicare\'s live service is not working right now.'], [{ unavailable: true }, 'Medicare\'s live service is not working right now.'], [{ status: 504 }, 'Medicare\'s live service didn\'t answer in time.'], [{ status: 500 }, 'Medicare\'s live service is not working right now.']]) {
-    const s = await sheet(doc, { rows: [ROW], live: d }); await s.p.tap('Look up school and practice'); await settle(); ok(s.text().includes(say) && /Enrolled in Medicare/.test(s.text()), JSON.stringify(d) + ' reads "' + say + '", monthly details kept'); ok(/in time/.test(s.text()) === /timeout|504/.test(JSON.stringify(d)), JSON.stringify(d) + ': "in time" only for a timeout'); spanish(say); }
-  { const s = await sheet(doc, { rows: [ROW], live: { found: true, medical_school: 'SAMPLE SCHOOL', facility: 'SAMPLE GROUP', medicare_participant: true } }); await s.p.tap('Look up school and practice'); await settle(); ok(/Sample School/.test(s.text()) && /Sample Group/.test(s.text()), 'an answer adds the school and practice'); }
+  { const s = await sheet(doc, { rows: [ROW] }); ok(!/in time|live service/.test(s.text()) && !s.p.has('Try again') && !/20[01]\d$|Graduated/.test(s.text().replace(ROW.release_date, '')), 'nothing about a live service, a timeout or a graduation year'); }
   { const s = await sheet(center, { type: 'NPI-2' }); ok(!s.shown && s.asked() === 0, 'an organization has no Medicare section and no lookup'); }
   { const s = await sheet(doc, { type: 'NPI-2' }); ok(!s.shown, 'nor a practice registered under a doctor\'s code'); }
   { const s = await sheet(center, { nppes: false }); ok(!s.shown, 'nor a place when the registry cannot be reached'); }
   { const s = await sheet(doc); ok(s.shown && /^Not in Medicare's monthly file of clinicians\..*File released2026-10-30$/.test(s.text()) && s.asked() === 0, 'a clinician not in the file: said, with the release date'); spanish('Not in Medicare\'s monthly file of clinicians. That\'s common for newer practices and providers who don\'t bill Medicare.'); }
-  { const s = await sheet(doc, { rows: 'down' }); ok(s.shown && /We could not load Medicare's file just now/.test(s.text()) && s.p.has('Try again'), 'our own read failing is not "not in the file"'); spanish('We could not load Medicare\'s file just now.'); }
-  ['Look up school and practice', 'Asking Medicare\'s live service. This can take up to 25 seconds…', 'Medicare\'s live service has no more about this clinician.'].forEach(spanish); }
+  { const s = await sheet(doc, { rows: 'down' }); ok(s.shown && /We could not load Medicare's file just now/.test(s.text()) && s.p.has('Try again'), 'our own read failing is not "not in the file"'); spanish('We could not load Medicare\'s file just now.'); } }
 
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

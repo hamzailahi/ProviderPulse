@@ -56,7 +56,7 @@ cms = [{ status: 200, body: '{"results":[]}' }];
 
 // The real reason is reported, never a made-up timeout (2026-12-22).
 cacheRows = [];
-{ cms = [{ status: 403, body: '<html><style>b{}</style><h1>Access Denied</h1> Reference 1</html>' }, { status: 200, body: '{"results":[]}' }]; const n = writes.length, b = await get('1234567893');
+{ cms = [{ status: 403, body: '<html><title>Access Denied</title><style>b{}</style><h1>Access Denied</h1> Reference&#32;1</html>' }, { status: 200, body: '{"results":[]}' }]; const n = writes.length, b = await get('1234567893');
   ok(b.failure === 'blocked' && b.status === 403 && b.detail === 'Access Denied Reference 1', 'a refusal says blocked, with the status and message'); ok(cms.length === 1, 'and CMS is not asked a second way'); ok(writes.length === n, 'and nothing is cached'); }
 { cms = [{ status: 429, body: '{}' }]; ok((await get('1234567893')).failure === 'blocked', 'too many requests is a refusal'); }
 { cms = [{ status: 500, body: '{}' }, { status: 404, body: '{"message":"gone"}' }]; const b = await get('1234567893'); ok(b.failure === 'error' && b.status === 404 && /gone/.test(b.detail), 'an error keeps its own status, not "timeout"'); }

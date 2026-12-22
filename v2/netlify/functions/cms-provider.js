@@ -20,6 +20,12 @@ const https = require('https');
 // result set was empty" from "we didn't get an answer" -- only the former is
 // ever written to the cache. The short TTL on genuine misses is a second,
 // independent safety margin on top of that, not a substitute for it.
+//
+// BLOCKED (checked 2026-12-22 from Netlify and from another cloud server): CMS's
+// front door (Akamai) answers every call from our servers with 403 "Access
+// Denied", in under a second, while the same query works from a home browser. Do
+// not work around it. The patient page reads clinician_status instead; only the
+// dashboard popup still calls this, and shows nothing when it fails.
 const CACHE_TTL_DAYS = 90;
 const CACHE_TTL_DAYS_NOT_FOUND = 7;
 
@@ -83,7 +89,7 @@ function rowToResult(row, npi) {
 function failed(failure, status, detail) {
     const e = new Error([failure, status, detail].filter(Boolean).join(' '));
     e.failure = failure; e.status = status || null;
-    e.detail = String(detail || '').replace(/<style[\s\S]*?<\/style>|<[^>]*>/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) || null;
+    e.detail = String(detail || '').replace(/<(style|title)[\s\S]*?<\/\1>|<[^>]*>/gi, ' ').replace(/&#(\d+);/g, (m, n) => String.fromCharCode(n)).replace(/\s+/g, ' ').trim().slice(0, 200) || null;
     return e;
 }
 function read(res, data) {

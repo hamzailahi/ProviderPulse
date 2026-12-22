@@ -26,7 +26,7 @@ returns a clean error instead of being killed mid-flight.
 **Client timeouts must exceed server timeouts.** The patient detail sheet once
 gave up on `cms-provider` after 10s while the server was still working for up
 to 18s, so users saw "Credential lookup is unavailable" for lookups that were
-succeeding. It waited 22s from then; since 2026-12-15 the server has 26s and the page waits 28s.
+succeeding. It waited 22s from then; then 28s against the server's 26s, until the page stopped calling it (2026-12-22).
 
 Anything bigger than the budget does not belong in a function. The LEIE
 import, the Medicare imports and the market benchmarks all run in GitHub
@@ -311,7 +311,7 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   `demand_log` without running the AI. Returns
   `{ reply, providers, zip, taxonomies, map_taxonomies }`.
 - **cms-provider.js**, **nppes-lookup.js**: read-only lookups for the detail
-  sheet (`patient.js` calls both) and dashboard popups. `cms-provider` is
+  sheet (`patient.js` calls `nppes-lookup`) and dashboard popups. `cms-provider` is
   backed by `cms_provider_cache` (90-day TTL). **Only a 2xx response with a
   `results` array is an answer**; CMS 4xx/5xx responses are never cached as
   "not found". The CMS API returns **lowercase snake_case** keys
@@ -325,10 +325,11 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   the GET fallback is skipped, so a refusal is not pressed twice. Since
   2026-12-22 the patient sheet shows `clinician_status` first (CMS's monthly
   Doctors and Clinicians file, public read) with its release date, never
-  graduation year, and calls `cms-provider` only when the patient presses "Look
-  up school and practice". No row for an NPI-2 hides the section; no row for a
-  clinician says "not in the monthly file", never "inactive"; a failed read
-  says "could not load". "In time" is said only for a timeout.
+  graduation year, and does not call `cms-provider`: CMS answers our servers with
+  403 "Access Denied" (Akamai; same from another cloud server, while a browser
+  works). Do not work around the block. Only the dashboard popup still calls it.
+  An NPI-2 has no section; no row for a clinician says "not in the monthly file", never "inactive"; a failed read
+  says "could not load".
 - **npi-activity.js** (2026-10-25): public. `?npis=` (at most 50) returns,
   per NPI, the last year it billed traditional Medicare, that year's
   services and PECOS enrollment, read from `npi_activity` under the service

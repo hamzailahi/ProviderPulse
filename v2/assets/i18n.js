@@ -333,12 +333,6 @@
     // From Medicare records (detail sheet)
     'Checking Medicare\'s monthly file…': 'Consultando el archivo mensual de Medicare…',
     'We could not load Medicare\'s file just now.': 'No pudimos cargar el archivo de Medicare en este momento.',
-    'Look up school and practice': 'Buscar facultad y consulta',
-    'Asking Medicare\'s live service. This can take up to 25 seconds…': 'Consultando el servicio en línea de Medicare. Puede tardar hasta 25 segundos…',
-    'Medicare\'s live service didn\'t answer in time.': 'El servicio en línea de Medicare no respondió a tiempo.',
-    'Medicare\'s live service is not accepting our requests right now.': 'El servicio en línea de Medicare no acepta nuestras consultas en este momento.',
-    'Medicare\'s live service is not working right now.': 'El servicio en línea de Medicare no funciona en este momento.',
-    'Medicare\'s live service has no more about this clinician.': 'El servicio en línea de Medicare no tiene más datos de este profesional.',
     'Low-cost clinics': 'Clínicas de bajo costo',
     'Dialysis centers': 'Centros de diálisis', 'dialysis centers first': 'primero los centros de diálisis',
     'diabetes': 'la diabetes', 'heart health': 'la salud del corazón', 'recovery': 'la recuperación', 'mental health': 'la salud mental', 'pregnancy': 'el embarazo',

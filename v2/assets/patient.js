@@ -2285,8 +2285,9 @@ function detailSheet(npi) {
 
   // From Medicare records (2026-12-22): our monthly copy of CMS's Doctors and
   // Clinicians file (clinician_status, public read, loaded by dac-load.yml),
-  // with its release date. CMS's live service is slow and can refuse us, so it
-  // is asked only when a patient presses the button, and says why it failed.
+  // with its release date. CMS's live service is not asked: it refuses our
+  // servers (403 from its front door, checked 2026-12-22), so a patient would
+  // only ever wait for a failure.
   // The file holds individual clinicians only, so an organization gets no
   // section at all. Which table a row came from is NOT a reliable signal
   // (`clinics` holds individual NPIs too): a row in the file proves a
@@ -2331,34 +2332,6 @@ function detailSheet(npi) {
       h('dt', {}, 'Medicare'), h('dd', {}, 'Enrolled in Medicare'),
       r.telehealth ? h('dt', {}, 'Telehealth') : null, r.telehealth ? h('dd', {}, 'Offers telehealth to Medicare patients') : null,
       r.release_date ? h('dt', {}, 'File released') : null, r.release_date ? h('dd', { class: 'm' }, String(r.release_date)) : null));
-    var more = h('div', { style: 'margin-top:8px' });
-    more.appendChild(liveBtn());
-    cms.appendChild(more);
-    function liveBtn() { return h('button', { class: 'act', type: 'button', onclick: live }, 'Look up school and practice'); }
-    function live() {
-      clear(more);
-      more.appendChild(h('span', {}, h('span', { class: 'spin' }), ' Asking Medicare\'s live service. This can take up to 25 seconds…'));
-      // The page waits longer than the server's 26s (netlify.toml), or it
-      // would give up while the answer is still coming.
-      api('/cms-provider?npi=' + encodeURIComponent(regNpi), { auth: false, timeout: 28000 }).then(function (d) {
-        clear(more);
-        if (d.unavailable) return none(d.failure);
-        if (!d.found) { more.appendChild(document.createTextNode('Medicare\'s live service has no more about this clinician.')); return; }
-        more.appendChild(h('dl', { class: 'f' },
-          d.credential ? h('dt', {}, 'Credential') : null, d.credential ? h('dd', {}, d.credential) : null,
-          d.medical_school ? h('dt', {}, 'Medical school') : null, d.medical_school ? h('dd', {}, titleCase(d.medical_school)) : null,
-          d.graduation_year ? h('dt', {}, 'Graduated') : null, d.graduation_year ? h('dd', { class: 'm' }, d.graduation_year) : null,
-          d.facility ? h('dt', {}, 'Practice') : null, d.facility ? h('dd', {}, titleCase(d.facility)) : null,
-          h('dt', {}, 'Medicare'), h('dd', {}, d.medicare_participant ? 'Accepts Medicare' : 'Not listed as accepting Medicare assignment')));
-      }).catch(function (e) { none(e && (e.status === 504 || (e.body && e.body.aborted)) ? 'timeout' : 'error'); });
-    }
-    // Only a real timeout is called one.
-    function none(why) {
-      clear(more);
-      more.appendChild(h('span', {}, (why === 'timeout' ? 'Medicare\'s live service didn\'t answer in time.'
-        : why === 'blocked' ? 'Medicare\'s live service is not accepting our requests right now.' : 'Medicare\'s live service is not working right now.') + ' '));
-      if (why !== 'blocked') more.appendChild(h('button', { class: 'act', type: 'button', onclick: live }, 'Try again'));
-    }
   }
 
   // Medicare activity (2026-10-25, npi-activity): whether this clinician still
