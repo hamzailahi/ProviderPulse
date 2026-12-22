@@ -208,7 +208,7 @@ maps scope these pins to what's on screen; an unscoped loop scatters pins
 nationwide.
 
 "Claim this listing" links in dashboard popups go to
-`register-provider.html#npi=<npi>`; that page rewrites its `/join` links to
+`/providers#npi=<npi>` (`register-provider.html`); that page rewrites its `/join` links to
 `/join?role=provider&npi=<npi>`, and `auth.html` opens the provider form with
 the NPI filled in (2026-10-24). Registration still verifies it against NPPES.
 

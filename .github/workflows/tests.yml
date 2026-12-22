@@ -225,3 +225,6 @@ jobs:
 
       - name: Leads per claimed listing
         run: node scripts/test-listing-leads.mjs
+
+      - name: For providers page tests
+        run: node scripts/test-provider-page.mjs

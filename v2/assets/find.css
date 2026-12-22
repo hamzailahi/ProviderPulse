@@ -552,3 +552,19 @@ dl.f dd { font-variant-numeric: tabular-nums; }
   animation-delay: calc(var(--i, 0) * 70ms);
 }
 @keyframes pp-handoff { from { background-position: 100% 0; } to { background-position: 0 0; } }
+
+/* "For providers" (2026-12-22): in the header row on wide screens, a slim bar
+   above it on phones, and in the footer everywhere. */
+.provlink, .provbar, .appfoot a { color: var(--pp-teal-strong); font: 600 15px/24px var(--sans); text-decoration: none; min-height: 44px; align-items: center; }
+.provlink:hover, .provbar:hover, .appfoot a:hover { text-decoration: underline; }
+.provlink { display: inline-flex; margin-left: auto; padding: 0 8px; white-space: nowrap; }
+.provlink + .spacer { flex: 0; }
+.provbar { display: none; justify-content: flex-end; padding: 0 16px; background: var(--pp-teal-tint); }
+.appfoot { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px;
+  background: #fff; border-top: 1px solid var(--pp-border); font: 400 15px/24px var(--sans); color: var(--pp-muted); }
+.appfoot a { display: inline-flex; }
+@media (min-width: 901px) { .find { height: calc(100vh - 109px); height: calc(100dvh - 109px); } }
+/* On phones the page scrolls: the results keep their full height, or the
+   footer would sit on top of them. */
+@media (max-width: 900px) { main, .find-body { flex: 1 0 auto; } .find { flex: none; height: auto; } }
+@media (max-width: 720px) { .provlink { display: none; } .provlink + .spacer { flex: 1; } .provbar { display: flex; } }
