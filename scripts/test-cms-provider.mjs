@@ -54,6 +54,17 @@ cacheRows = [{ npi: '1234567893', found: false, fetched_at: new Date(Date.now() 
 cms = [{ status: 200, body: '{"results":[]}' }];
 { const n = writes.length; await get('1234567893'); ok(writes.length === n + 1, 'a not-found row older than 7 days is looked up again'); }
 
+// The real reason is reported, never a made-up timeout (2026-12-22).
+cacheRows = [];
+{ cms = [{ status: 403, body: '<html><title>Access Denied</title><style>b{}</style><h1>Access Denied</h1> Reference&#32;1</html>' }, { status: 200, body: '{"results":[]}' }]; const n = writes.length, b = await get('1234567893');
+  ok(b.failure === 'blocked' && b.status === 403 && b.detail === 'Access Denied Reference 1', 'a refusal says blocked, with the status and message'); ok(cms.length === 1, 'and CMS is not asked a second way'); ok(writes.length === n, 'and nothing is cached'); }
+{ cms = [{ status: 429, body: '{}' }]; ok((await get('1234567893')).failure === 'blocked', 'too many requests is a refusal'); }
+{ cms = [{ status: 500, body: '{}' }, { status: 404, body: '{"message":"gone"}' }]; const b = await get('1234567893'); ok(b.failure === 'error' && b.status === 404 && /gone/.test(b.detail), 'an error keeps its own status, not "timeout"'); }
+{ const was = https.request; https.request = () => { const req = new EventEmitter(); req.write = () => {}; req.destroy = () => {}; req.setTimeout = (ms, f) => setImmediate(f); req.end = () => {}; return req; };
+  ok((await get('1234567893')).failure === 'timeout', 'only a real timeout is called one'); 
+  https.request = () => { const req = new EventEmitter(); req.write = () => {}; req.destroy = () => {}; req.setTimeout = () => {}; req.end = () => setImmediate(() => req.emit('error', Object.assign(new Error('x'), { code: 'ECONNRESET' }))); return req; };
+  const b = await get('1234567893'); ok(b.failure === 'network' && b.detail === 'network ECONNRESET' || b.detail === 'ECONNRESET', 'a dropped connection is a network failure'); https.request = was; }
+
 console.log = quiet;
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

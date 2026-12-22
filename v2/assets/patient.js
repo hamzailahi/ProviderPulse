@@ -223,11 +223,12 @@ function api(path, opts) {
 // NPI -> registered listing, loaded once when the map first opens
 var registeredNpis = {};
 var registeredLoading = null;
+var registeredFailed = false;
 function loadRegistered() {
   if (!registeredLoading) {
     registeredLoading = api('/providers-public?all=1', { auth: false })
-      .then(function (d) { registeredNpis = (d && d.providers) || {}; })
-      .catch(function () { registeredLoading = null; });
+      .then(function (d) { registeredNpis = (d && d.providers) || {}; registeredFailed = false; })
+      .catch(function () { registeredLoading = null; registeredFailed = true; });
   }
   return registeredLoading;
 }
@@ -353,6 +354,10 @@ function doorHit(door) { return { label: door, terms: [door], door: door }; }
 // departments, charities).
 var LOWCOST_HINT = /\b(low.?cost|free (clinic|care|health)|sliding.?scale|community health (center|clinic)|fqhc|uninsured|no insurance|cannot afford|can'?t afford)/;
 
+// Dialysis is a treatment a patient asks for by name (2026-12-22): the same
+// kidney search, with the dialysis centers first instead of the doctors.
+var DIALYSIS = /dialysis|di[aá]lisis/, DIALYSIS_TEXT = 'Dialysis centers';
+
 function specialtyByLabel(label) {
   for (var i = 0; i < SPECIALTIES.length; i++) if (SPECIALTIES[i][0] === label) return SPECIALTIES[i];
   return null;
@@ -378,6 +383,7 @@ function resolveQuery(text) {
   var raw = String(text).trim().toLowerCase();
   var proc = typeof ProcedureFinder !== 'undefined' ? ProcedureFinder.match(text) : null;
   if (proc) return { label: proc.label, terms: [proc.label], procedure: proc };
+  if (DIALYSIS.test(raw)) { s = specialtyByLabel('Kidney / nephrology'); return { label: s[0], text: DIALYSIS_TEXT, terms: s[1].split(','), first: 'dialysis' }; }
   if (LOWCOST_HINT.test(raw)) { s = specialtyByLabel('Primary care / family doctor'); return { label: s[0], terms: s[1].split(','), lowcost: true }; }
   for (i = 0; i < DOOR_NAMES.length; i++) if (qNorm(DOOR_NAMES[i]) === t) return doorHit(DOOR_NAMES[i]);
   for (i = 0; i < DOOR_HINTS.length; i++) if (DOOR_HINTS[i][0].test(raw)) return doorHit(DOOR_HINTS[i][1]);
@@ -464,15 +470,29 @@ var CONDITION_PATHS = [
   [/\b(knee|hip|shoulder) pain/, 'joint pain', [['s', 'Physical & occupational therapy'], ['p', 'Joint injection'], ['s', 'Arthritis / rheumatology'], ['p', 'Knee replacement']]],
   [/\b(asthma|copd|emphysema|short of breath|breathing)/, 'breathing', [['s', 'Allergy & immunology'], ['p', 'Sleep study'], ['d', 'Pharmacies'], ['d', 'Medical equipment & supplies']]],
   [/\b(dementia|alzheimer|memory loss|memory)/, 'memory care', [['d', 'Home & senior care'], ['s', 'Care coordination & community health'], ['s', 'Hospice & palliative care'], ['d', 'Community & support services']]],
-  [/\b(kidney|renal|dialysis)/, 'kidney care', [['s', 'Nutrition & dietitian'], ['d', 'Labs & imaging'], ['d', 'Pharmacies']]],
+  // A bare "kidney" is the specialty's own name, not a condition.
+  [/\b(dialysis|di[aá]lisis|ckd|esrd|kidneys|(kidney|renal) (disease|failure|stones?|infection|pain|problems?|trouble|transplant|cysts?|damage|function))/, 'kidney care', [['t', 'Dialysis centers'], ['d', 'Labs & imaging'], ['s', 'Nutrition & dietitian']]],
   [/\b(autism|autistic)/, 'autism', [['s', 'Speech & language therapy'], ['s', 'Physical & occupational therapy'], ['s', 'Pediatrics (children)'], ['s', 'Mental health & counseling']]],
   [/\b(stroke)/, 'stroke recovery', [['d', 'Therapy & rehab'], ['s', 'Speech & language therapy'], ['s', 'Heart / cardiology'], ['d', 'Home & senior care']]],
   [/\b(weight loss|obesity|overweight)/, 'weight', [['s', 'Primary care / family doctor'], ['s', 'Diabetes & hormones'], ['s', 'Mental health & counseling']]],
   [/\b(arthritis|lupus|gout)/, 'arthritis', [['s', 'Physical & occupational therapy'], ['p', 'Joint injection'], ['s', 'Orthopedics & sports injury']]]
 ];
+// Every specialty, care group and procedure by name, whole. Choosing one of these is
+// not telling us about a condition (2026-12-22): "Kidney / nephrology" and
+// "Mental health & addiction" matched the words above.
+var plainNames = null;
+function isPlainName(text) {
+  if (!plainNames) {
+    plainNames = {};
+    SPECIALTIES.forEach(function (x) { plainNames[qNorm(x[0])] = plainNames[qNorm(x[2])] = true; });
+    DOOR_NAMES.concat(ProcedureFinder.PROCEDURES.map(function (p) { return p.label; }), DIALYSIS_TEXT).forEach(function (x) { plainNames[qNorm(x)] = true; });
+  }
+  return plainNames[qNorm(text)] === true;
+}
 // Typed text -> {condition, items} or null. Items equal to the search itself
 // are dropped.
 function relatedFor(text, searched) {
+  if (isPlainName(text)) return null;
   var raw = String(text || '').toLowerCase();
   for (var i = 0; i < CONDITION_PATHS.length; i++) {
     var c = CONDITION_PATHS[i];
@@ -488,6 +508,7 @@ function newSearch() {
   return {
     mode: 'care',   // 'care' (a kind of care) or 'name' (a doctor or clinic by name, 2026-11-19)
     text: '', label: '', terms: [], door: null, procedure: null, related: null,
+    first: '',      // 'dialysis': the patient asked for dialysis, so its centers lead (tierOf)
     guided: null,   // the guided search's answers, shown above its results (this page only)
     origin: null,   // {lat, lng, label, zip}: a typed address or the browser's location (this visit only)
     zip: /^\d{5}$/.test(String(p.zip || '')) ? p.zip : '',
@@ -622,7 +643,7 @@ function runNameSearch() {
   track('step', 'search_run');
   var seq = ++s.seq;
   s.loading = true; s.error = ''; s.ran = true; s.shown = RESULTS_PAGE; s.active = null; s.expanded = {}; s.all = [];
-  s.partial = false; s.truncated = false; s.dense = false; s.related = null; s.procedure = null; s.door = null;
+  s.partial = false; s.truncated = false; s.dense = false; s.related = null; s.procedure = null; s.door = null; s.first = '';
   paintFind();
   var from = !hasPlace(s) ? Promise.resolve(null) : s.origin ? Promise.resolve({ lat: s.origin.lat, lng: s.origin.lng }) : locateZip(s.zip);
   Promise.all([from, loadRegistered(), q.npi || !hasPlace(s) ? null : zipState(s.zip)]).then(function (res) {
@@ -911,6 +932,15 @@ function tierOf(p, s) {
   // follow the ones open to everyone: a VA pharmacy is no use to most.
   if (t.eligibility) return 3;
   if (s.door) return 0;
+  // Kidney only, until the other specialties are decided (2026-12-22): most
+  // people looking for a kidney doctor do not need dialysis, so its centers
+  // follow the doctors and their practices, and lead when asked for by name.
+  // Dialysis nurses and technicians come last (the rule below counted three
+  // nurse codes to two doctor codes and ranked nurses with the doctors).
+  if (s.label === 'Kidney / nephrology') {
+    if (p.code === '261QE0700X') return s.first === 'dialysis' ? -1 : 0.5;
+    if (t.individual && t.grouping !== 'Allopathic & Osteopathic Physicians') return 1;
+  }
   if (!t.grouping) return 1;
   if (!t.individual || t.grouping === 'Allopathic & Osteopathic Physicians' || t.grouping === leadGrouping(s.label)) return 0;
   return t.grouping === 'Physician Assistants & Advanced Practice Nursing Providers' ? 1 : 2;
@@ -996,7 +1026,7 @@ function findView() {
   function setMode(m) {
     if (s.mode === m) return;
     pillFrom = pillBox(modeTabs);
-    s.mode = m; s.guided = null; s.text = ''; s.label = ''; s.terms = []; s.door = null; s.procedure = null; s.related = null;
+    s.mode = m; s.guided = null; s.text = ''; s.label = ''; s.terms = []; s.door = null; s.first = ''; s.procedure = null; s.related = null;
     s.all = []; s.ran = false; s.error = ''; s.center = null;
     unmountFind(); render();
     if (findEls) findEls.what.focus();
@@ -1100,14 +1130,18 @@ function findView() {
     s.payer = fPayer.value;
     var text = fWhat.value.trim();
     s.guided = fromGuide; fromGuide = null;
+    if (s.guided) s.related = null;
     if (s.mode === 'name') { s.text = text; runNameSearch(); return; }
     if (!text && s.terms.length) { runProviderSearch(); return; }
     var hit = resolveQuery(text);
     if (!hit) { state.askDraft = text; location.hash = '#/ask'; return; }
     if (hit.door === DOOR_DOCTORS) { location.hash = '#/specialties'; return; }
-    s.text = hit.label; fWhat.value = hit.label;
+    // The box already holds our own name for the last search (a new distance,
+    // or Search pressed again): still the condition the patient typed.
+    var again = text === s.text && s.ran;
+    s.text = hit.text || hit.label; fWhat.value = s.text; s.first = hit.first || '';
     s.label = hit.label; s.terms = hit.terms; s.door = hit.door || null; s.procedure = hit.procedure || null; s.suggested = {};
-    s.related = relatedFor(text, hit.label);
+    if (!again) s.related = relatedFor(text, s.text);
     s.filters.lowcost = !!hit.lowcost;
     runProviderSearch();
   }
@@ -1171,18 +1205,27 @@ function findView() {
     top.classList.remove('folded'); fWhat.focus();
   } }, h('span', { class: 'sum-icon', 'aria-hidden': 'true' }), sumText, h('span', { class: 'sum-edit' }, 'Edit'));
   var top = h('div', { class: 'find-top' }, summary, modeTabs, form, help, answers, filters);
-  findEls = { fill: fill, setMode: setMode, answers: answers, filters: filters, results: results, map: mapEl, what: fWhat, zip: fZip, resolveNear: resolveNear, toggle: toggle, body: body, top: top, sumText: sumText };
+  // Computers: the help buttons share the tabs' row, so results start higher.
+  // Moved in the page, not only on screen, so Tab follows what you see.
+  function placeHelp() { if (help) top.insertBefore(help, wideScreen() ? form : answers); }
+  placeHelp();
+  findEls = { placeHelp: placeHelp, fill: fill, setMode: setMode, answers: answers, filters: filters, results: results, map: mapEl, what: fWhat, zip: fZip, resolveNear: resolveNear, toggle: toggle, body: body, top: top, sumText: sumText };
   var view = h('section', { class: 'find' }, top, body);
   findEls.view = view;
   setTimeout(function () { mountMap(); paintFind(true); }, 0);
   return view;
 }
 
+// The width at which find.css puts the list beside the map.
+var WIDE = window.matchMedia ? window.matchMedia('(min-width: 901px)') : null;
+function wideScreen() { return !!(WIDE && WIDE.matches); }
+if (WIDE && WIDE.addEventListener) WIDE.addEventListener('change', function () { if (findEls) { findEls.placeHelp(); paintFind(); } });
+
 function foldSearch() {
   if (!findEls) return;
   var s = state.search;
   findEls.sumText.textContent = s.mode === 'name' ? ['Name: ' + s.text, hasPlace(s) ? 'near ' + placeWords(s) : 'anywhere'].join(' · ')
-    : [s.label || 'Providers', placeWords(s), s.miles + ' mi', s.payer || null].filter(Boolean).join(' · ');
+    : [(s.first && s.text) || s.label || 'Providers', placeWords(s), s.miles + ' mi', s.payer || null].filter(Boolean).join(' · ');
   findEls.top.classList.add('folded');
 }
 
@@ -1258,13 +1301,19 @@ function paintFind(refit) {
   if (chips.length) findEls.filters.appendChild(h('div', { class: 'fchips' }, chips));
   // Insurance honesty (UX plan 2.3): the plan filter only knows what
   // practices told us, so say so whenever a plan is chosen.
-  if (s.payer && (claimed.length || f.insurance)) {
-    var told = claimed.filter(function (p) { return (p.payers || []).length; }).length;
+  var told = claimed.filter(function (p) { return (p.payers || []).length; }).length;
+  if (s.payer && s.all.length && !s.loading && !told && !f.insurance) {
+    // Said only when the claimed listings did load: a failed read is not "none".
+    findEls.filters.appendChild(h('p', { class: 'ins-note' }, registeredFailed
+      ? 'We could not load which plans practices take. Call to confirm they ' + planWords(s.payer).may + '.'
+      : 'No practice in these results has told us its plans. Call to confirm they ' + planWords(s.payer).may + '.'));
+  } else if (s.payer && (claimed.length || f.insurance)) {
     findEls.filters.appendChild(h('p', { class: 'ins-note' },
       (f.insurance ? 'Showing only' : '"' + planWords(s.payer).takes + '" covers only') + ' practices that told us their plans (' + told + ' of ' +
       s.all.length.toLocaleString() + ' here). Most listings have not, so a practice without the badge may still ' + planWords(s.payer).may + '. Call to confirm.'));
   }
-  if (s.all.length && !s.loading) findEls.filters.appendChild(sort);
+  // Phones: the sort menu sits in the filter bar. Computers: beside the count.
+  if (s.all.length && !s.loading && !wideScreen()) findEls.filters.appendChild(sort);
 
   // results
   var r = findEls.results;
@@ -1290,7 +1339,12 @@ function paintFind(refit) {
       s.procedure ? h('b', {}, (floor ? 'At least ' : '') + list.listings.toLocaleString() + ' billed Medicare for ' + s.procedure.label.toLowerCase())
         : h('b', {}, (floor ? 'At least ' : '') + list.listings.toLocaleString() + ' ' + (s.label || 'providers')),
       ' within ' + s.miles + ' mi of ' + placeWords(s),
+      s.first === 'dialysis' && s.sort === 'best' ? h('span', {}, ' · ', h('span', {}, 'dialysis centers first')) : null,
       filtered ? h('span', { class: 'muted' }, ' · ' + (s.all.length - list.listings) + ' hidden by filters') : null));
+    var head = r.firstChild, words = h('span', { class: 'rtext' });
+    while (head.firstChild) words.appendChild(head.firstChild);
+    head.appendChild(words);
+    if (s.all.length && wideScreen()) head.appendChild(sort);
     // Phones: the Map/List toggle rides in the pinned count row (find.css).
     if (!findEls.body.classList.contains('show-map')) r.firstChild.appendChild(findEls.toggle);
     var hdr = $('#hdr');
@@ -1301,7 +1355,6 @@ function paintFind(refit) {
       h('button', { class: 'linkbtn', type: 'button', onclick: function () { runProviderSearch(); } }, 'Try again')));
     else if (s.truncated && s.mode === 'name') r.appendChild(h('div', { class: 'note' }, 'Many listings share this name, so these are the first we found. Add a first name, a city word or a ZIP to narrow it.'));
     else if (s.truncated) r.appendChild(h('div', { class: 'note' }, 'This area has more listings than we can show at once, so these are a sample. Try a shorter distance.'));
-    if (s.related) r.appendChild(relatedEl(s));
     if (s.procedure) r.appendChild(procedureNote(s));
     if (s.door === 'Emergency rooms & hospitals' || s.door === 'Rides & transport') r.appendChild(h('div', { class: 'note urgent' },
       h('b', {}, 'In an emergency, call 911.'), s.door === 'Emergency rooms & hospitals' ? ' The registry does not say which hospitals have an emergency room, so call ahead if you can.' : ''));
@@ -1324,11 +1377,14 @@ function paintFind(refit) {
     // the skeleton turns into the results instead of being swapped out.
     // Later repaints (drive times, filters) never replay it.
     var reveal = s._reveal; s._reveal = false;
+    var addRelated = function () { if (s.related) r.appendChild(relatedEl(s)); };
     list.slice(0, s.shown).forEach(function (p, i) {
       var card = resultCard(p, i + 1);
       if (reveal && i < REVEAL_CARDS) { card.classList.add('reveal'); card.style.setProperty('--i', i); }
       r.appendChild(card);
+      if (i === RELATED_AFTER - 1) addRelated();
     });
+    if (Math.min(list.length, s.shown) < RELATED_AFTER) addRelated();
     loadDrive(list.slice(0, s.shown), s.zip, function () { if (state.search === s) paintFind(); });
     if (list.length > s.shown) {
       r.appendChild(h('button', { class: 'more', type: 'button', onclick: function () { s.shown += RESULTS_PAGE; paintFind(); } },
@@ -1339,6 +1395,7 @@ function paintFind(refit) {
 }
 
 var REVEAL_CARDS = 6;
+var RELATED_AFTER = 3;   // the related care strip follows this many results (2026-12-22)
 
 // Tab pill glide (2026-12-17): the highlight behind Find care / Find by name
 // slides to the picked tab, front edge first and the back edge catching up.
@@ -1388,13 +1445,17 @@ var DOOR_BLURB = {
   'Community & support services': 'Meals, case management, day programs',
   'Surgery & procedure centers': 'Scheduled surgery and scopes'
 };
+// Dialysis centers, from the related care strip: what typing "dialysis" does.
+function pickDialysis() {
+  for (var k = 0; k < SPECIALTIES.length; k++) if (SPECIALTIES[k][0] === 'Kidney / nephrology') pickSpecialty(k, true, false, true);
+}
 // A procedure picked from the related-care strip.
 function pickProcedure(label) {
   var proc = null;
   ProcedureFinder.PROCEDURES.forEach(function (p) { if (p.label === label) proc = p; });
   if (!proc) return;
   var s = state.search;
-  s.text = proc.label; s.label = proc.label; s.terms = [proc.label]; s.door = null; s.procedure = proc; s.suggested = {};
+  s.text = proc.label; s.label = proc.label; s.terms = [proc.label]; s.door = null; s.first = ''; s.procedure = proc; s.suggested = {};
   if (findEls) findEls.what.value = proc.label;
   searchWhenPlaced();
 }
@@ -1403,10 +1464,11 @@ function pickProcedure(label) {
 function relatedEl(s) {
   var rel = s.related;
   return h('div', { class: 'related' }, h('span', { class: 'related-lbl' }, 'Also for ' + rel.condition + ':'),
-    rel.items.filter(function (it) { return it[1] !== s.label; }).map(function (it) {
+    rel.items.filter(function (it) { return it[1] !== s.text; }).map(function (it) {
       return h('button', { class: 'rel', type: 'button', onclick: function () {
         if (it[0] === 'd') pickDoor(it[1], true);
         else if (it[0] === 'p') pickProcedure(it[1]);
+        else if (it[0] === 't') pickDialysis();
         else { for (var k = 0; k < SPECIALTIES.length; k++) if (SPECIALTIES[k][0] === it[1]) pickSpecialty(k, true); }
       } }, it[1]);
     }));
@@ -1456,15 +1518,16 @@ function startEl() {
       h('button', { class: 'pp-dates-link', type: 'button', 'data-dates-open': '1' }, 'Data as of')));
 }
 
-function pickSpecialty(i, keepRelated, lowcost) {
+function pickSpecialty(i, keepRelated, lowcost, dialysis) {
   var sp = SPECIALTIES[i];
   if (!sp) return;
   var s = state.search;
   s.guided = null;
   s.filters.lowcost = !!lowcost;
-  s.text = sp[0]; s.label = sp[0]; s.terms = sp[1].split(','); s.door = null; s.procedure = null; s.suggested = {};
+  s.text = sp[0]; s.label = sp[0]; s.terms = sp[1].split(','); s.door = null; s.first = ''; s.procedure = null; s.suggested = {};
+  if (dialysis) { s.text = DIALYSIS_TEXT; s.first = 'dialysis'; }
   if (!keepRelated) s.related = null;
-  if (findEls) findEls.what.value = sp[0];
+  if (findEls) findEls.what.value = s.text;
   searchWhenPlaced();
 }
 
@@ -1491,7 +1554,7 @@ function pickDoor(door, keepRelated) {
   var s = state.search;
   s.guided = null;
   s.filters.lowcost = false;
-  s.text = door; s.label = door; s.terms = [door]; s.door = door; s.procedure = null; s.suggested = {};
+  s.text = door; s.label = door; s.terms = [door]; s.door = door; s.first = ''; s.procedure = null; s.suggested = {};
   if (!keepRelated) s.related = null;
   if (findEls) findEls.what.value = door;
   searchWhenPlaced();
@@ -1852,7 +1915,9 @@ function askSheet() {
         if (terms.length) {
           out.appendChild(h('button', { class: 'btn-full', type: 'button', onclick: function () {
             s.guided = null;
-            s.text = label; s.label = label; s.terms = terms; s.suggested = {};
+            // Nothing of the search before it: a procedure or care type left set
+            // here answered the new question with the old results.
+            s.text = label; s.label = label; s.terms = terms; s.suggested = {}; s.door = null; s.procedure = null; s.related = null; s.first = ''; s.filters.lowcost = false;
             (d.providers || []).forEach(function (p) { if (p.npi) s.suggested[String(p.npi)] = true; });
             if (d.zip && /^\d{5}$/.test(d.zip)) s.zip = d.zip;
             state.askDraft = '';
@@ -2200,6 +2265,17 @@ function specialtiesSheet() {
   ]);
 }
 
+// The month our copy of Medicare's clinician file is from: one row, since a load
+// replaces the whole table. '' when it cannot be read.
+var releaseAsked = null;
+function clinicianRelease() {
+  if (!releaseAsked) releaseAsked = fetch(SB_URL + '/rest/v1/clinician_status?select=release_date&limit=1', { headers: { apikey: SB_KEY, Accept: 'application/json' } })
+    .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+    .then(function (rows) { return rows[0] ? String(rows[0].release_date) : ''; })
+    .catch(function () { releaseAsked = null; return ''; });
+  return releaseAsked;
+}
+
 // The open sheet, so a repaint of the page is not counted as a second view.
 var sheetSeen = null;
 function detailSheet(npi) {
@@ -2207,74 +2283,56 @@ function detailSheet(npi) {
   if (p && sheetSeen !== npi) { sheetSeen = npi; track('step', 'sheet_open', leadNpi(p)); }
   if (!p) return sheet('Provider', [h('p', { style: 'color:var(--muted)' }, 'That provider is no longer in your results.')]);
 
-  var cms = h('div', { style: 'color:var(--muted);font-size:13.5px' });
-  // CMS's clinician file (dataset mj5m-pzi6) only covers individual
-  // clinicians, so an organisation (NPI-2) is not looked up. Which table a row
-  // came from is NOT a reliable signal -- `clinics` holds individual NPIs too --
-  // so the NPPES record decides, fetched once below and shared with the phone
-  // lookup.
+  // From Medicare records (2026-12-22): our monthly copy of CMS's Doctors and
+  // Clinicians file (clinician_status, public read, loaded by dac-load.yml),
+  // with its release date. CMS's live service is not asked: it refuses our
+  // servers (403 from its front door, checked 2026-12-22), so a patient would
+  // only ever wait for a failure.
+  // The file holds individual clinicians only, so an organization gets no
+  // section at all. Which table a row came from is NOT a reliable signal
+  // (`clinics` holds individual NPIs too): a row in the file proves a
+  // clinician, else the NPPES record decides, fetched once below and shared
+  // with the phone lookup.
   // A hospital campus has no NPI of its own; the registry and Medicare know it
   // under the hospital it bills as.
   var regNpi = p.campus ? p.campus.billing_npi : p.npi;
   var nppes = api('/nppes-lookup?npi=' + encodeURIComponent(regNpi), { auth: false, timeout: 10000 })
     .then(function (d) { return (d && d.results && d.results[0]) || null; })
     .catch(function () { return null; });
-  function lookupCms() {
-    clear(cms);
-    cms.appendChild(h('span', {}, h('span', { class: 'spin' }), ' Checking Medicare records…'));
-    // Lazy, detail-only. The function allows CMS up to ~24s (netlify.toml,
-    // cms-provider timeout 26 since 2026-12-15) because data.cms.gov is
-    // regularly slow. The page waits longer than the server (28s), or the
-    // first look at a provider reads "unavailable" while the answer is coming.
-    api('/cms-provider?npi=' + encodeURIComponent(regNpi), { auth: false, timeout: 28000 })
-      .then(function (d) {
-        clear(cms);
-        if (d.unavailable) return unavailable();
-        if (!d.found) { cms.appendChild(document.createTextNode('No Medicare record on file. That\'s common for newer practices and providers who don\'t bill Medicare.')); return; }
-        cms.appendChild(h('dl', { class: 'f' },
-          d.credential ? h('dt', {}, 'Credential') : null, d.credential ? h('dd', {}, d.credential) : null,
-          d.primary_specialty ? h('dt', {}, 'Medicare specialty') : null, d.primary_specialty ? h('dd', {}, titleCase(d.primary_specialty)) : null,
-          d.medical_school ? h('dt', {}, 'Medical school') : null, d.medical_school ? h('dd', {}, titleCase(d.medical_school)) : null,
-          d.graduation_year ? h('dt', {}, 'Graduated') : null, d.graduation_year ? h('dd', { class: 'm' }, d.graduation_year) : null,
-          d.facility ? h('dt', {}, 'Practice') : null, d.facility ? h('dd', {}, titleCase(d.facility)) : null,
-          h('dt', {}, 'Medicare'), h('dd', {}, d.medicare_participant ? 'Accepts Medicare' : 'Not listed as accepting Medicare assignment')));
-      })
-      .catch(unavailable);
-  }
-  // CMS's live service did not answer (2026-12-15, the user's ask): show what
-  // we hold from CMS's monthly Doctors and Clinicians file (clinician_status,
-  // public read, loaded by dac-load.yml) instead of only an error. Specialty,
-  // enrollment and telehealth only; graduation year stays provider-side.
-  // Not in the file, or a failed read, falls back to the plain message:
-  // absence from Medicare's file never means inactive.
-  function unavailable() {
+  var cms = h('div', { style: 'color:var(--muted);font-size:13.5px' });
+  var isPerson = kindOf(p) === 'person';
+  function monthly() {
     clear(cms);
     cms.appendChild(h('span', {}, h('span', { class: 'spin' }), ' Checking Medicare\'s monthly file…'));
-    tableQuery('clinician_status', 'cms_specialty,telehealth,release_date', 'npi=eq.' + regNpi).catch(function () { return null; }).then(function (rows) {
-      clear(cms);
-      var r = rows && !rows.failed && rows[0];
-      if (r) {
-        cms.appendChild(h('p', { class: 'muted', style: 'font-size:13px;margin:0 0 6px' },
-          'Medicare\'s live records service didn\'t answer, so these details come from CMS\'s monthly Doctors and Clinicians file.'));
-        cms.appendChild(h('dl', { class: 'f' },
-          r.cms_specialty ? h('dt', {}, 'Medicare specialty') : null, r.cms_specialty ? h('dd', {}, titleCase(r.cms_specialty)) : null,
-          h('dt', {}, 'Medicare'), h('dd', {}, 'Enrolled in Medicare'),
-          r.telehealth ? h('dt', {}, 'Telehealth') : null, r.telehealth ? h('dd', {}, 'Offers telehealth to Medicare patients') : null,
-          r.release_date ? h('dt', {}, 'File released') : null, r.release_date ? h('dd', { class: 'm' }, String(r.release_date)) : null));
-        cms.appendChild(h('button', { class: 'act', type: 'button', onclick: lookupCms }, 'Try the live lookup again'));
-        return;
-      }
-      cms.appendChild(h('span', {}, 'Medicare\'s records service didn\'t answer in time. '));
-      cms.appendChild(h('button', { class: 'act', type: 'button', onclick: lookupCms }, 'Try again'));
+    var row = tableQuery('clinician_status', 'cms_specialty,telehealth,release_date', 'npi=eq.' + regNpi).catch(function () { return { failed: true }; });
+    row.then(function (rows) {
+      var r = !rows.failed && rows[0];
+      if (r) { medicare.hidden = false; return paintMonthly(r); }
+      return Promise.all([nppes, rows.failed ? null : clinicianRelease()]).then(function (got) {
+        var rec = got[0];
+        if (rec ? rec.enumeration_type === 'NPI-2' : !isPerson) { medicare.hidden = true; return; }
+        medicare.hidden = false; clear(cms);
+        if (rows.failed) {
+          cms.appendChild(h('span', {}, 'We could not load Medicare\'s file just now. '));
+          cms.appendChild(h('button', { class: 'act', type: 'button', onclick: monthly }, 'Try again'));
+          return;
+        }
+        // Absence from the file never means inactive.
+        cms.appendChild(h('p', {}, 'Not in Medicare\'s monthly file of clinicians. That\'s common for newer practices and providers who don\'t bill Medicare.'));
+        if (got[1]) cms.appendChild(h('dl', { class: 'f' }, h('dt', {}, 'File released'), h('dd', { class: 'm' }, got[1])));
+      });
     });
   }
-  cms.appendChild(h('span', {}, h('span', { class: 'spin' }), ' Checking Medicare records…'));
-  nppes.then(function (rec) {
-    if (rec && rec.enumeration_type === 'NPI-2') {
-      clear(cms);
-      cms.appendChild(document.createTextNode('This is an organization. Medicare publishes these details for individual clinicians, so open a clinician at this practice to see theirs.'));
-    } else lookupCms();   // NPI-1, or NPPES unreachable: let CMS answer
-  });
+  // Specialty, enrollment and telehealth only; graduation year stays
+  // provider-side.
+  function paintMonthly(r) {
+    clear(cms);
+    cms.appendChild(h('dl', { class: 'f' },
+      r.cms_specialty ? h('dt', {}, 'Medicare specialty') : null, r.cms_specialty ? h('dd', {}, titleCase(r.cms_specialty)) : null,
+      h('dt', {}, 'Medicare'), h('dd', {}, 'Enrolled in Medicare'),
+      r.telehealth ? h('dt', {}, 'Telehealth') : null, r.telehealth ? h('dd', {}, 'Offers telehealth to Medicare patients') : null,
+      r.release_date ? h('dt', {}, 'File released') : null, r.release_date ? h('dd', { class: 'm' }, String(r.release_date)) : null));
+  }
 
   // Medicare activity (2026-10-25, npi-activity): whether this clinician still
   // bills Medicare, from CMS's yearly claims file and PECOS. Organizations
@@ -2295,6 +2353,9 @@ function detailSheet(npi) {
       lines.forEach(function (l) { activity.appendChild(l); });
     }).catch(function () {});
   }
+
+  var medicare = h('div', { hidden: !isPerson }, h('div', { class: 'sec-label' }, 'From Medicare records'), activity, cms);
+  monthly();
 
   // Unclaimed rows carry no phone. NPPES has the practice line, so fetch it
   // when someone actually opens the listing rather than for every result.
@@ -2410,7 +2471,7 @@ function detailSheet(npi) {
       h('dt', {}, 'Phone'), phoneDd,
       (!rich && p.registered && p.payers && p.payers.length) ? h('dt', {}, 'Accepts') : null,
       (!rich && p.registered && p.payers && p.payers.length) ? h('dd', {}, p.payers.join(', ')) : null),
-    h('div', { class: 'sec-label' }, 'From Medicare records'), activity, cms,
+    medicare,
     offices,
     p.lat && p.lng ? h('div', { class: 'sec-label' }, 'Also at this address') : null, p.lat && p.lng ? here : null,
     p.campus ? null : reportEl(p)

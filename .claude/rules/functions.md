@@ -26,7 +26,7 @@ returns a clean error instead of being killed mid-flight.
 **Client timeouts must exceed server timeouts.** The patient detail sheet once
 gave up on `cms-provider` after 10s while the server was still working for up
 to 18s, so users saw "Credential lookup is unavailable" for lookups that were
-succeeding. It waited 22s from then; since 2026-12-15 the server has 26s and the page waits 28s.
+succeeding. It waited 22s from then; then 28s against the server's 26s, until the page stopped calling it (2026-12-22).
 
 Anything bigger than the budget does not belong in a function. The LEIE
 import, the Medicare imports and the market benchmarks all run in GitHub
@@ -306,13 +306,12 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   conditions and chat keywords to NPPES taxonomy terms
   (`CONDITION_TAXONOMY` / `KEYWORD_TAXONOMY`; chat intent overrides profile
   conditions) or takes an explicit `specialty`. Searches NPPES by ZIP, ranks by
-  closeness, promotes claimed listings that accept the patient's payer **and
-  practise the searched specialty**, keeps the top 3, geocodes, then Claude
+  closeness (claiming never counts, 2026-12-22), keeps the top 3, geocodes, then Claude
   (15s abort) presents them. `mode:'log'` records a directory search in
   `demand_log` without running the AI. Returns
   `{ reply, providers, zip, taxonomies, map_taxonomies }`.
 - **cms-provider.js**, **nppes-lookup.js**: read-only lookups for the detail
-  sheet (`patient.js` calls both) and dashboard popups. `cms-provider` is
+  sheet (`patient.js` calls `nppes-lookup`) and dashboard popups. `cms-provider` is
   backed by `cms_provider_cache` (90-day TTL). **Only a 2xx response with a
   `results` array is an answer**; CMS 4xx/5xx responses are never cached as
   "not found". The CMS API returns **lowercase snake_case** keys
@@ -321,13 +320,16 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   query. Medicare publishes these details for **individual clinicians only**:
   the patient sheet decides person vs organization from the NPPES
   `enumeration_type` (NPI-1 vs NPI-2), **not** from which table the row came
-  from. When `cms-provider` answers `unavailable` or the page's 28s wait runs
-  out (2026-12-15, the user's ask), the sheet reads `clinician_status` (CMS's
-  monthly Doctors and Clinicians file, public read) through the publishable key
-  and shows Medicare specialty, "Enrolled in Medicare", telehealth and the
-  file's release date, saying it is the monthly file, with "Try the live lookup
-  again"; no graduation year (provider side only). No row or a failed read
-  keeps the plain "didn't answer in time" message, never "not in Medicare".
+  from. A failed lookup returns `failure` (`blocked` for 401/403/429,
+  `timeout`, `network`, `error`), `status` and CMS's message; after `blocked`
+  the GET fallback is skipped, so a refusal is not pressed twice. Since
+  2026-12-22 the patient sheet shows `clinician_status` first (CMS's monthly
+  Doctors and Clinicians file, public read) with its release date, never
+  graduation year, and does not call `cms-provider`: CMS answers our servers with
+  403 "Access Denied" (Akamai; same from another cloud server, while a browser
+  works). Do not work around the block. Only the dashboard popup still calls it.
+  An NPI-2 has no section; no row for a clinician says "not in the monthly file", never "inactive"; a failed read
+  says "could not load".
 - **npi-activity.js** (2026-10-25): public. `?npis=` (at most 50) returns,
   per NPI, the last year it billed traditional Medicare, that year's
   services and PECOS enrollment, read from `npi_activity` under the service
