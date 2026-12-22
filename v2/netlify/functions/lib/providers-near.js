@@ -66,13 +66,25 @@ async function findProviders(input, opts) {
   };
 
   // ---- where: the ZIP's centre, and a box around the radius or the map
-  const home = await get(`cdc_places?zip=eq.${zip}&measureid=eq.${GEO_MEASURE}&select=zip,lat,lon&limit=1`, 5000);
-  if (!home) return { zip, error: 'The location lookup did not answer. Try again.' };
-  if (!home[0] || home[0].lat == null) return { zip, error: 'No location data for this ZIP' };
+  // Distances start where the ZIP's residents live (zip_pop_centres, migration
+  // 059), as market-score's do. Until 2026-12-22 they started at the middle of
+  // the ZIP's shape, so one report put the nearest oncology listing at 1.9
+  // miles and then listed the nearest at 3.8. The shape's middle is the
+  // fallback, and the result says which was used. A failed population lookup
+  // that the fallback covers is not a failed listing lookup.
+  const [popHome, geoHome] = await Promise.all([
+    get(`zip_pop_centres?zip=eq.${zip}&select=zip,lat,lon&limit=1`, 5000),
+    get(`cdc_places?zip=eq.${zip}&measureid=eq.${GEO_MEASURE}&select=zip,lat,lon&limit=1`, 5000)
+  ]);
+  const placed = b => !!(b && b[0] && b[0].lat != null && b[0].lon != null);
+  const byPeople = placed(popHome), home = byPeople ? popHome : geoHome;
+  if (!placed(home)) return { zip, error: popHome && geoHome ? 'No location data for this ZIP' : 'The location lookup did not answer. Try again.' };
+  failed = 0;
   const lat = +home[0].lat, lon = +home[0].lon;
   let box, inArea;
   if (useMap) {
     const pts = [[lat, lon]];
+    if (placed(geoHome)) pts.push([+geoHome[0].lat, +geoHome[0].lon]);   // the box still reaches around the shape
     for (let i = 0; i < mapZips.length; i += 100) {
       const c = await get(`cdc_places?measureid=eq.${GEO_MEASURE}&zip=in.(${mapZips.slice(i, i + 100).join(',')})&select=zip,lat,lon&limit=1000`, 6000);
       (c || []).forEach(r => { if (r.lat != null) pts.push([+r.lat, +r.lon]); });
@@ -136,6 +148,8 @@ async function findProviders(input, opts) {
   return {
     zip, specialty: label,
     area: useMap ? { map_zips: mapZips.length } : { radius_miles: radius },
+    distance_from: byPeople ? 'where the ZIP\'s residents live (its population-weighted centre), the same point the market score measures from'
+      : 'the middle of the ZIP\'s shape, because its population-weighted centre was not available; the market score may measure from a different point',
     total: hits.length,
     organizations: unknownWhen(orgs, orgN),
     individuals: unknownWhen(people, indN),

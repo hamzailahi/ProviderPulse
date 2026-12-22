@@ -69,6 +69,25 @@ const dash = (zips, spec) => [{ role: 'user', content: [{ type: 'text', text: _i
   check('no specialty selected: the tool falls back to its general set', _internals.profileMeasures(dash(['76104'], 'not a label')) === null);
 }
 
+// 1b. Thresholds are values, so a correct sentence passes the unchanged figure
+// check (the 38017 oncology report, 2026-12-22, wrote "top income bracket").
+{
+  const { verifyText } = require('../v2/netlify/functions/lib/answer-check.js');
+  const row = Object.assign(acsRow('76104', 1), { households: 89872, income_bands: Array.from({ length: 16 }, (_, i) => (i === 12 ? 47562 - 16953 : i === 15 ? 16953 : 0)) });
+  const r = await getAreaProfile({ zip: '76104', area: 'nearest', specialty: null }, { fetch: fakeDb([[/census_acs_zcta/, [row]], places]), env });
+  const says = t => verifyText(t, [JSON.stringify(r)], []).unverified.map(u => u.raw).join();
+  for (const t of ['52.9% of households earn $100,000 or more', '18.9% of households earn $200,000 or more', 'Households at $100k or more: 47,562 (52.9%)',
+    '25% of adults 25 and over hold a bachelor\'s degree or higher', 'People 65 and over', 'People under 20', 'ER visits per 1,000 beneficiaries']) check('passes: ' + t, says(t) === '', says(t));
+  check('a wrong share or cutoff is still refused', says('53.9% of households earn $100,000 or more') === '53.9%' && says('52.9% of households earn $150,000 or more') === '$150,000');
+  check('the key name alone was the fault: without the values it is refused', verifyText('52.9% of households earn $100,000 or more', ['{"households_100k_plus":{"households":47562,"share_pct":52.9}}'], []).unverified.length === 1);
+  // Any number inside a key name must also stand in a value, "per N" aside.
+  const text = [], keys = new Set();
+  (function walk(o) { if (o && typeof o === 'object') Object.entries(o).forEach(([k, v]) => { if (!Array.isArray(o)) keys.add(k); walk(v); }); else text.push(String(o)); })(r);
+  const bare = [...keys].filter(k => !/per_1(k|0+)\b/.test(k)).flatMap(k => [...k.matchAll(/(\d+)(k?)/g)].map(m => [k, Number(m[1]) * (m[2] ? 1000 : 1)]))
+    .filter(([, n]) => verifyText('$' + n.toLocaleString('en-US'), text, []).unverified.length);
+  check('no threshold stands only in a key name', keys.has('households_100k_plus') && !bare.length, JSON.stringify(bare));
+}
+
 // 2. A one-ZIP map is topped up to 8 with the nearest ZIPs, and says so
 {
   const f = fakeDb([...geo, acs, places, med, mcd]);
@@ -84,7 +103,7 @@ const dash = (zips, spec) => [{ role: 'user', content: [{ type: 'text', text: _i
   check('$100k+ households sum bands 12 to 15, $200k+ band 15 only', d.households_100k_plus.households === 600 && d.households_200k_plus.households === 150);
   check('median income is the household-weighted average of ZIP medians and says so', d.median_household_income === Math.round((50000 * 400 + 7 * 100000 * 800) / 6000) && /not a true median/.test(d.median_income_note));
   check('insurance comes as counts with shares, and warns not to add Medicare and Medicaid', d.insurance.uninsured.people === 750 && d.insurance.uninsured.share_pct === 5 && /do not add/.test(d.insurance.note));
-  check('bachelor\'s or higher counts graduate degrees too', d.bachelors_or_higher.adults_25_plus === 2250 && d.bachelors_or_higher.share_pct === 25);
+  check('bachelor\'s or higher counts graduate degrees too', d.bachelors_or_higher.people === 2250 && d.bachelors_or_higher.from_age === 25 && d.bachelors_or_higher.share_pct === 25);
   check('population change since the prior release', d.population_change.people === 1500 && d.population_change.since === 2019);
   check('a signal every ZIP has is reported (disability)', d.disability.people === 1350 && d.disability.share_pct === 9);
   // PLACES: DIABETES 10% of 1,000 adults + 20% of 7 x 3,000 = 100 + 4,200 = 4,300 of 22,000.

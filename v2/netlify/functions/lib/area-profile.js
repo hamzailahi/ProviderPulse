@@ -155,6 +155,10 @@ async function getAreaProfile(input, opts) {
     ? { people: rows.reduce((a, r) => a + N(r.signals[k].n), 0), of: rows.reduce((a, r) => a + N(r.signals[k].of), 0) } : null);
   const withSig = (s) => (s ? { people: s.people, share_pct: pct(s.people, s.of) } : null);
   const grown = rows.length && rows.every(r => r.pop_prior != null && r.pop_total != null) ? { from_year: rows[0].pop_prior_year, then: sum('pop_prior'), now: pop } : null;
+  // Every threshold is a value with a plain label (2026-12-22). A cutoff that
+  // stood only in a key name ("households_100k_plus") was no source for the
+  // figure check, so "earn $100,000 or more" was refused and a report wrote
+  // "top income bracket" instead, which is wrong.
   const demographics = rows.length ? {
     source: `Census ACS 5-year (${rows[0].acs_year})`, zips_with_data: rows.length,
     population: pop, households: hh,
@@ -162,10 +166,10 @@ async function getAreaProfile(input, opts) {
     median_income_note: [rows.length > 1 ? 'household-weighted average of ZIP medians, not a true median' : null,
       cappedZips.length ? `the Census caps ZIP medians at $250,000 or more (${cappedZips.join(', ')}); they count as 250,000, so this is a floor` : null].filter(Boolean).join('; ') || undefined,
     below_poverty: { people: sum('poverty_below'), share_pct: pct(sum('poverty_below'), sum('poverty_universe')) },
-    households_100k_plus: { households: inc100, share_pct: pct(inc100, hh) },
-    households_200k_plus: { households: inc200, share_pct: pct(inc200, hh) },
-    age_65_plus: { people: age65, share_pct: pct(age65, pop) },
-    under_20: { people: under20, share_pct: pct(under20, pop) },
+    households_100k_plus: { label: 'Households with income of $100,000 or more a year', threshold_usd: 100000, households: inc100, share_pct: pct(inc100, hh) },
+    households_200k_plus: { label: 'Households with income of $200,000 or more a year', threshold_usd: 200000, households: inc200, share_pct: pct(inc200, hh) },
+    age_65_plus: { label: 'People 65 and over', from_age: 65, people: age65, share_pct: pct(age65, pop) },
+    under_20: { label: 'People under 20', below_age: 20, people: under20, share_pct: pct(under20, pop) },
     // Medicare eligibility starts at 65 (2026-10-22, asked for in a report):
     // the five-year bands from 60 (turning 65 within five years) up.
     medicare_age_bands: [[12, '60-64 (turning 65 within five years)'], [13, '65-69'], [14, '70-74'], [15, '75-79'], [16, '80-84'], [17, '85 and over']]
@@ -176,7 +180,7 @@ async function getAreaProfile(input, opts) {
       medicaid: rows.every(r => r.ins_medicaid != null) ? { people: sum('ins_medicaid'), share_pct: pct(sum('ins_medicaid'), insU) } : null,
       note: 'Civilian non-institutionalized population. Medicare and Medicaid overlap; do not add them.'
     } : null,
-    bachelors_or_higher: { adults_25_plus: bach, share_pct: pct(bach, eduU) },
+    bachelors_or_higher: { label: 'Adults 25 and over with a bachelor\'s degree or higher', from_age: 25, people: bach, share_pct: pct(bach, eduU) },
     disability: withSig(signal('disability')), employer_insurance: withSig(signal('employer')), seniors_living_alone: withSig(signal('seniors_alone')),
     population_change: grown && grown.then > 0 && Math.abs((grown.now - grown.then) / grown.then) <= 0.5
       ? { since: grown.from_year, people: grown.now - grown.then, pct: pct(grown.now - grown.then, grown.then) } : null
@@ -202,6 +206,7 @@ async function getAreaProfile(input, opts) {
     const en = {}; (enroll || []).forEach(e => { en[e.fips] = e; });
     medicare = {
       note: 'County-wide figures for the counties the area sits in, not just these ZIPs; share_of_area_pct is the county\'s share of the area\'s residents. Utilization is traditional Medicare.',
+      units: 'er_visits_per_1000 and hospital_stays_per_1000 are counts per 1,000 traditional Medicare beneficiaries a year; readmission_rate is a fraction of hospital stays, so multiply by one hundred for a percent.',
       counties: fipsList.map(f => {
         const u = newest[f], e = en[f];
         return {
@@ -284,6 +289,7 @@ async function getAreaProfile(input, opts) {
     area: { centre_zip: zip, zips: zips.length, from_map: useMap ? onMap.length : 0, zip_list: zips },
     demographics, medicare, health: { source: `CDC PLACES${measures[0] && measures[0].year ? ' ' + measures[0].year : ''}, model-based estimates for adults 18+ from the BRFSS survey`, key_measures: keyMeasures, measures, key_measures_per_zip: keyIds },
     procedures, per_zip: perZip,
+    per_zip_units: 'age_65_plus is people 65 and over and age_65_plus_pct their share of the ZIP\'s population; health_pct_of_adults is the percent of adults 18 and over; miles is from the middle of the centre ZIP\'s shape to the middle of each ZIP\'s shape.',
     incomplete, incomplete_reason: incomplete ? 'Some requests failed, timed out or were capped, so some figures are floors.' : null,
     notes, ms: Date.now() - started
   };

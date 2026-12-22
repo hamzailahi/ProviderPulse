@@ -389,6 +389,78 @@ console.log('\n8b. Openings: the server works them out, the assistant only repea
   marketScore.handler = stub;
 }
 
+console.log('\n8c. Units and thresholds in words, and a rate that is not a head count');
+{
+  const { verifyText } = require('../v2/netlify/functions/lib/answer-check.js');
+  const raw = { access: { basis: 'e2sfca', per_1k: 0.25, national_per_1k: 0.15, clinicians: 66, catchment_minutes: 90, crude_per_1k: 0.22 },
+    pay: { insured_pct: 82, income_pct: 97, income_basis: 'acs', yield_pct: 94, payer_mix: { commercial_pct: 81 }, income_detail: { median_income: 138677, median_pct: 98, share_100k: 66.5, share_100k_pct: 98, poverty_rate: 3.4, low_poverty_pct: 96 } },
+    competition: { nearest_miles: 1.9 } };
+  const stub = marketScore.handler, keep = JSON.stringify(raw);
+  marketScore.handler = async e => ({ statusCode: 200, body: JSON.stringify({ available: true, zip: e.queryStringParameters.zip, state: 'TN', metrics: {}, catchment: { zip_count: 11, counts_basis: 'zip_totals' },
+    model: { specialties: [Object.assign({}, SPEC, { specialty: 'Cancer care / oncology', evidence: raw })], scenario: e.queryStringParameters.add ? { specialty: 'Cancer care / oncology', added: 1, before: { listings_per_1k_adults: 0.25 }, after: {}, assumptions: '' } : undefined } }) });
+  const o = await I.getMarketInsights({ zip: '10011', specialty: 'Cancer care / oncology' }, { npi: '' }), e = o.specialty_detail.evidence;
+  check('the supply rate is named adjusted and its basis is spelled out', e.access.adjusted_rate_per_1k_adults === 0.25 && !('per_1k' in e.access) && /Drive-time adjusted.*about 90 minutes.*not the clinician count divided by adults/.test(e.access.rate_basis));
+  check('a rate without drive times is named weighted', /Weighted rate.*not the clinician count divided by adults/.test(I.rateBasis({ basis: 'specialty', per_1k: 0.2, clinicians: 9 })));
+  const sc = await I.runScenario({ zip: '10011', specialty: 'Cancer care / oncology', clinicians: 1 }, { npi: '' });
+  check('a what-if carries the same basis', sc.listings_rate_basis === e.access.rate_basis, JSON.stringify(sc));
+  check('the instructions forbid "66 clinicians, or 0.25 per 1,000 adults"', /never present one as the clinician count divided by adults \("N clinicians, or R per 1,000 adults"\)/.test(I.SYSTEM));
+  check('the instructions add no figure the check could match by accident', !/0\.25|\b66\b|100,000|200,000|100k/.test(I.SYSTEM));
+  const says = t => verifyText(t, [JSON.stringify(o)], []).unverified.map(u => u.raw).join();
+  check('"66.5% of households earn $100,000 or more" passes from the score too', says('66.5% of households earn $100,000 or more') === '', says('66.5% of households earn $100,000 or more'));
+  check('percentile ranks are called percentiles, not percents', e.pay.insured_rate_percentile === 82 && !('insured_pct' in e.pay) && e.pay.income_detail.high_income_households.percentile === 98 && /not percents of people/.test(e.pay.note));
+  check('the nearest distance says what it measures', /where the ZIP's residents live to the middle point/.test(e.competition.measured) && e.competition.nearest_miles === 1.9);
+  check('the score\'s own evidence is not altered', JSON.stringify(raw) === keep);
+  marketScore.handler = stub;
+}
+
+console.log('\n8d. An error in a written document is corrected in the document');
+{
+  const id = p => { for (const m of p.messages) for (const b of Array.isArray(m.content) ? m.content : []) if (b.type === 'tool_result' && /shown_to_user/.test(b.content)) return JSON.parse(b.content).id; };
+  const doc = (body, more, cont) => ({ fn: p => ({ stop_reason: 'tool_use', content: [toolUse('d' + Math.random(), 'create_deliverable', { kind: 'market_memo', title: 'Oncology', body_markdown: body, continues: cont ? id(p) : null, more_parts: more })] }) });
+  const fix = (...edits) => ({ fn: p => ({ stop_reason: 'tool_use', content: [toolUse('c' + Math.random(), 'correct_document', { id: id(p), edits: edits.map(([old_text, new_text]) => ({ old_text, new_text })) })] }) });
+  const say = text => turn('end_turn', [{ type: 'text', text }]);
+  const go = async (script, body) => { const f = fakeClient(script); fn._setClient(f); const r = await call(body || { question: 'Write a report.', context: CTX }); return { r: r.body, f }; };
+  const lastErr = f => { const b = f.calls.at(-1).messages.at(-1).content[0]; return b.is_error ? b.content : ''; };
+
+  let { r: a, f } = await go([turn('tool_use', [insightsCall]), doc('# Report\n- Score 64, a prime spot', true), doc('## Notes\n- Clinicians 4', false, true),
+    say('The report is ready. One correction: the score should read 72, not 64.'), fix(['Score 64, a prime spot', 'Score 72, prime expansion']), say('I corrected the score in the report to 72.')]);
+  const c = a.deliverables.at(-1);
+  check('an error only mentioned in chat is sent back to be corrected', a.deliverables.length === 3 && a.reply === 'I corrected the score in the report to 72.' && f.calls.length === 6 && !/One correction/.test(a.reply));
+  check('the correction carries the whole joined document, fixed', c.corrected === 1 && c.body === '# Report\n- Score 72, prime expansion\n\n## Notes\n- Clinicians 4' && c.id === a.deliverables[0].id && c.part === 2 && c.more === false, JSON.stringify(c));
+  check('the correction result gives the model no figures to cite', !/72|Score/.test(f.calls[5].messages.at(-1).content[0].content));
+
+  let b = await go([fix(['Clinicians 4', 'Clinicians in the catchment 4']), say('Corrected.')], { question: 'Clinicians where?', messages: a.messages, context: CTX });
+  check('a later question corrects on top of the first correction', b.r.deliverables[0].corrected === 2 && /Score 72, prime[\s\S]*Clinicians in the catchment 4/.test(b.r.deliverables[0].body), JSON.stringify(b.r.deliverables));
+  b = await go([fix(['Score 72', 'Score 91']), say('It still holds 72.')], { question: 'q', messages: a.messages, context: CTX });
+  check('a correction with an untraced figure is refused', !b.r.deliverables.length && /Not corrected: these figures.*91/.test(lastErr(b.f)));
+  b = await go([fix(['Clinicians 4', 'Clinicians four'], ['No such line', 'x']), say('ok')], { question: 'q', messages: a.messages, context: CTX });
+  check('one edit that does not fit changes nothing', !b.r.deliverables.length && /not in the document/.test(lastErr(b.f)));
+  b = await go([fix(['r', 'x']), say('ok')], { question: 'q', messages: a.messages, context: CTX });
+  check('an ambiguous passage is refused', /occurs \d+ times/.test(lastErr(b.f)));
+  check('an unknown document is refused, and the model is told to say so', /still holds the error/.test(I.correctDocument({ id: 'dnope', edits: [{ old_text: 'a', new_text: 'b' }] }, { messages: a.messages, deliverables: [] }).error));
+  const two = [toolUse('x1', 'correct_document', {}), toolUse('x2', 'create_deliverable', {})];
+  check('two document calls in one turn are refused, so neither undoes the other', /alone/.test(I.correctDocument({ id: c.id, edits: [{ old_text: 'a', new_text: 'b' }] }, { messages: a.messages.concat([{ role: 'assistant', content: two }]), deliverables: [] }).error));
+
+  b = await go([doc('# Memo\n- Fine', false), say('Ready. Survey errors apply.'), say('Ready. Survey errors apply.')]);
+  check('a false alarm costs one more call, once, and the answer stands', b.f.calls.length === 3 && b.r.done && b.r.reply === 'Ready. Survey errors apply.');
+  b = await go([say('That is incorrect.')]);
+  check('with no document written there is no extra call', b.f.calls.length === 1);
+  b = await go([doc('# Memo\n- Fine', false), say('Correction: 88%.'), say('Correction: 88%.'), say('No figure for that.')]);
+  check('the figure check still gets its own repair after the nudge', b.r.reply === 'No figure for that.' && b.f.calls.length === 4);
+
+  // The browser: the card, and a saved copy, take the corrected text.
+  const src = (await import('node:fs')).readFileSync(new URL('../v2/assets/dashboard-v3.js', import.meta.url), 'utf8'), at = src.indexOf('  function addDoc(');
+  const card = { id: 'd1', title: 'T', body: 'old', part: 1 }, chat = { ui: [{ docs: [card] }] };
+  let saved = [{ id: 'd1', body: 'old' }, { id: 'd2', body: 'other' }], roomy = true;
+  const addDoc = new Function('chat', 'savedReports', 'writeSaved', src.slice(at, src.indexOf('\n  }\n', at) + 4) + ';return addDoc')(chat, () => saved, l => { if (roomy) saved = l; return roomy; });
+  let slot = { docs: [] };
+  addDoc(slot, { id: 'd1', title: 'T', body: 'new', part: 1, corrected: 1 });
+  check('the card and the saved copy show the corrected text, other reports do not change', card.body === 'new' && card.corrected === 1 && !slot.docs.length && saved[0].body === 'new' && saved[1].body === 'other' && /Document corrected: T/.test(slot.corrected[0]));
+  roomy = false; slot = { docs: [] };
+  addDoc(slot, { id: 'd1', title: 'T', body: 'newer', part: 1, corrected: 2 });
+  check('a saved copy that cannot be updated is said, not hidden', /saved copy could not be updated/.test(slot.corrected[0]));
+}
+
 console.log('\n9. A rejected request shape degrades instead of breaking (keep last: it flips module state)');
 const bad = Object.create(A.BadRequestError.prototype);
 bad.message = 'tools.0.strict: not supported';
@@ -403,7 +475,7 @@ const origLog = console.log; console.log = () => {};
 r = await call({ question: 'hello', context: CTX });
 console.log = origLog;
 check('a 400 on the request shape retries once, plain', r.body.done && r.body.reply === 'Still here.' && flaky.calls.length === 2);
-check('the retry drops strict and fallbacks but keeps the tools', !flaky.calls[1].fallbacks && flaky.calls[1].tools.length === 9 && flaky.calls[1].tools.every(t => !t.strict));
+check('the retry drops strict and fallbacks but keeps the tools', !flaky.calls[1].fallbacks && flaky.calls[1].tools.length === 10 && flaky.calls[1].tools.every(t => !t.strict));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

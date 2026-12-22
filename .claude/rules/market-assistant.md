@@ -58,6 +58,30 @@ AI tab in `dashboard-v3.js`.
   detail, the ranking, comparisons and scenarios; `compare_markets` adds
   `is_opening`. The system prompt allows only that list for openings and
   opportunities, in answers and documents, and the Reports brief repeats it.
+- **No unit or cutoff may stand only in a key name (2026-12-22).** The figure
+  check reads values, not keys: `households_100k_plus` made "$100,000 or more"
+  untraceable, and a report wrote "top income bracket". `get_area_profile`
+  gives each cutoff a `label` and a value (`threshold_usd`, `from_age`,
+  `below_age`) and `test-area-profile.mjs` walks the keys. `plainEvidence`
+  rewrites market-score's evidence for the model only: percentile ranks that
+  the score calls `_pct` become `_percentile`, `per_1k` becomes
+  `adjusted_rate_per_1k_adults` with `rate_basis` (drive-time shared or
+  site-weighted, never the clinician count over adults), and `nearest_miles`
+  says it can point to the middle of a ZIP's listings. Never put an example
+  figure in the system prompt: the check accepts any number found there.
+- **Distances in `find_providers` start at `zip_pop_centres` (2026-12-22)**, the
+  market score's own point, else the PLACES centre; `distance_from` says which.
+  `get_area_profile` and `get_procedures` still use the PLACES centre.
+- **Corrections (`correct_document`, 2026-12-22).** Exact-passage edits to a
+  document written in this conversation. The server rebuilds the text from the
+  history (`documentNow`), applies all edits or none, checks the changed lines
+  (an untraced figure is always refused) and returns the whole document with
+  `corrected`; the browser's `addDoc` replaces the card and a saved copy by id.
+  It must be the only document call in its turn. A final reply that talks of an
+  error with no correction since the question gets one nudge (`SYNTHETIC_DOC`,
+  a wording test, separate from the figure repair). The result never echoes
+  document text, which would make its figures a source. A fresh report starts a
+  new conversation, so older reports cannot be corrected.
 - **Tools** (all read-only): `get_market_insights`, `compare_markets` and
   `run_scenario` (1 to 5 more clinicians; before/after; capped server-side)
   (call `market-score.js`'s handler in-process, cached 10 min per warm

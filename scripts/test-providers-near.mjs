@@ -119,5 +119,24 @@ const page = rows => u => (u.includes('offset=0') ? rows : []);
   check('with_fax counts organization faxes apart', r2.with_fax.individuals === 1 && r2.with_fax.individuals_via_organization === 1);
 }
 
+// 8. Distances start where the residents live, as the market score's do, with
+// the middle of the ZIP's shape as the fallback (38017, 2026-12-22: 1.9 miles
+// in one sentence of a report, 3.8 in the next)
+{
+  const ONC = '207RH0003X', shape = [/cdc_places\?zip=eq\./, [{ zip: '38017', lat: 35.0669534, lon: -89.6540781 }]], people = [/zip_pop_centres/, [{ zip: '38017', lat: 35.057675, lon: -89.684901 }]];
+  const rows = [L('40', 'DR ONC', ONC, '38017', 35.0503, -89.7178)], db = extra => fakeDb([...extra, [/\/provider_individuals\?/, page(rows)]]);
+  const run = f => findProviders({ zip: '38017', specialty: 'Cancer care / oncology', radius_miles: 10 }, { fetch: f, env });
+  const MM = require('../v2/assets/market-model.js');
+  const a = await run(db([people, shape])), b = await run(db([[/zip_pop_centres/, []], shape])), c = await run(db([[/zip_pop_centres/, 500], shape]));
+  check('distance starts at the population centre, the score\'s own point', a.nearest_individuals[0].miles === 1.9 && /residents live/.test(a.distance_from), JSON.stringify(a.nearest_individuals));
+  const mi = (x1, y1, x2, y2) => { const r = Math.PI / 180, h = Math.sin((x2 - x1) * r / 2) ** 2 + Math.cos(x1 * r) * Math.cos(x2 * r) * Math.sin((y2 - y1) * r / 2) ** 2; return 2 * 3958.8 * Math.asin(Math.sqrt(h)); };
+  const scored = MM.score({ specialties: [['Cancer care / oncology', 'oncology']], rows, codesFor: l => TaxonomyMap.codesFor(l), taxMatches: () => false, milesBetween: mi, center: { lat: 35.057675, lng: -89.684901 }, adults: 1000, places: {}, demo: {}, pay: {}, shortage: {}, benchmarks: null });
+  check('the market model gives the same nearest distance from that point', scored.specialties[0].evidence.competition.nearest_miles === a.nearest_individuals[0].miles, JSON.stringify(scored.specialties[0].evidence.competition));
+  check('no population centre: the shape\'s middle, and it says so', b.nearest_individuals[0].miles > 3 && /middle of the ZIP's shape/.test(b.distance_from));
+  check('a failed centre lookup falls back without calling the listings incomplete', c.nearest_individuals[0].miles === b.nearest_individuals[0].miles && c.incomplete === false);
+  check('a ZIP only the population table places is still found', (await run(db([people]))).individuals === 1);
+  check('neither place: a failure is a failure, an absence an absence', /did not answer/.test((await run(db([[/zip_pop_centres/, 500]]))).error) && /No location data/.test((await run(db([]))).error));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
