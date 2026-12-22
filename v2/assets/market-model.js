@@ -155,6 +155,25 @@
     if (e[3] < 0) return 'Back-test: the federal shortage designation tracks preventable hospital stays better here (' + hp + ' vs ' + sc + ' for this score, ' + n + ' counties). Read this score with care.';
     return 'Back-test: this score and the federal shortage designation track preventable hospital stays about equally (' + sc + ' vs ' + hp + ', ' + n + ' counties).';
   }
+  // Which specialties a physician may be shown as a "strongest opening"
+  // (2026-12-22, the user's choice, for /providers). Display only: no score or
+  // label changes. Two tests:
+  //  1. The label must mean a real opening. Only prime and safety_net need BOTH
+  //     high need and thin supply (classify). latent is thin supply with
+  //     average need, balanced and the crowded ones are not openings, and
+  //     unserved says nobody is listed without checking need.
+  //  2. The back-test must not have gone against it: EVIDENCE verdict -1 (every
+  //     UNVALIDATED specialty, plus rheumatology and hospice) is left out. A
+  //     specialty with no row was never tested; it stays and says so (tested).
+  var OPENING_LABELS = { prime: 1, safety_net: 1 };
+  function openings(specialties) {
+    return (specialties || []).filter(function (x) {
+      var e = EVIDENCE[x.specialty];
+      return OPENING_LABELS[x.archetype] && x.clinicians > 0 && typeof x.score === 'number' && !UNVALIDATED[x.specialty] && !(e && e[3] < 0);
+    }).map(function (x) {
+      return { specialty: x.specialty, score: x.score, archetype: x.archetype, archetype_name: x.archetype_name, tested: !!EVIDENCE[x.specialty] };
+    }).sort(function (a, b) { return b.score - a.score; });
+  }
   // Payer yield (2026-11-20, the user's go-ahead after the back-test: it beat
   // the insured rate against clinician entry in all 40 specialties). What an
   // average resident's coverage pays a practice relative to Medicare: Census
@@ -677,7 +696,7 @@
   }
 
   var API = {
-    VERSION: VERSION, WEIGHTS: WEIGHTS, YIELD: YIELD, payerYield: payerYield, payerYieldAge: payerYieldAge, ageTilt: ageTilt, payerMix: payerMix, ACCESS_SHARE: ACCESS_SHARE, TRAVEL_TIERS: TRAVEL_TIERS, NEED_SHARE: NEED_SHARE, PAY_SHARE: PAY_SHARE, UNVALIDATED: UNVALIDATED, EVIDENCE: EVIDENCE, evidenceText: evidenceText, weightsFor: weightsFor, PROFILES: PROFILES, ARCHETYPES: ARCHETYPES, SHORTAGE_DISCIPLINE: SHORTAGE_DISCIPLINE,
+    VERSION: VERSION, WEIGHTS: WEIGHTS, YIELD: YIELD, payerYield: payerYield, payerYieldAge: payerYieldAge, ageTilt: ageTilt, payerMix: payerMix, ACCESS_SHARE: ACCESS_SHARE, TRAVEL_TIERS: TRAVEL_TIERS, NEED_SHARE: NEED_SHARE, PAY_SHARE: PAY_SHARE, UNVALIDATED: UNVALIDATED, EVIDENCE: EVIDENCE, evidenceText: evidenceText, OPENING_LABELS: OPENING_LABELS, openings: openings, weightsFor: weightsFor, PROFILES: PROFILES, ARCHETYPES: ARCHETYPES, SHORTAGE_DISCIPLINE: SHORTAGE_DISCIPLINE,
     score: score, classify: classify, pct: pct, rankIn: rankIn, measureIds: measureIds, MEASURE_NAME: MEASURE_NAME,
     FACILITY_TYPES: FACILITY_TYPES, facilities: facilities, facilityCodes: facilityCodes
   };

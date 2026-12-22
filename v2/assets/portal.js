@@ -394,10 +394,16 @@ function loadNpis() {
     if (S.editing) S.editing = S.npis.filter(function (n) { return n.id === S.editing.id; })[0] || null;
   }).catch(function () { S.npis = S.npis || []; });
 }
+// Search counts stay hidden from practices until real patients are counted
+// (2026-12-22, the user's choice): the server answers available:false, and
+// every search tile, card and line is left out. The admin still sees them,
+// marked, because demand-stats answers an admin's token with admin_only.
+function searchesShown() { return !!(S.demand && (S.demand.available || (session && session.admin))); }
+function adminSearchNote() { return S.demand && S.demand.admin_only ? 'Admin only: practices do not see this. These may be our own test searches.' : null; }
 function loadDemand() {
   var zip = (S.profile || {}).zip;
   if (!/^\d{5}$/.test(String(zip || ''))) { S.demand = { available: false }; return Promise.resolve(); }
-  return api('/demand-stats?zip=' + encodeURIComponent(zip), { auth: false })
+  return api('/demand-stats?zip=' + encodeURIComponent(zip), { auth: !!(session && session.admin) })
     .then(function (d) { S.demand = d; }).catch(function () { S.demand = { available: false }; });
 }
 
@@ -565,11 +571,11 @@ VIEWS.overview = function () {
         p.review_status === 'pending' ? h('span', { class: 'chip warn' }, 'Listing under review') : null)),
     nextStepsCard(),
     reviewBanner(p),
-    h('div', { class: 'stats' },
+    h('div', { class: 'stats' + (searchesShown() ? '' : ' three') },
       stat(String(news.length + newCalls), 'New requests', newCalls ? newCalls + ' to call back' : news.length ? 'Waiting on you' : 'All caught up', '#/appointments', news.length + newCalls ? 'hot' : ''),
       stat(String(ups.length), 'Upcoming visits', 'Confirmed', '#/appointments/upcoming'),
       stat(st.pct + '%', 'Listing strength', st.pct === 100 ? 'Complete' : (st.items.length - st.items.filter(function (i) { return i[1]; }).length) + ' to finish', '#/listing'),
-      stat(demandTotal == null ? '—' : demandTotal.toLocaleString(), 'Patient searches', 'In ' + (p.zip || 'your ZIP') + ', last 90 days', '#/competition')));
+      searchesShown() ? stat(demandTotal == null ? '—' : demandTotal.toLocaleString(), 'Patient searches', (S.demand.admin_only ? 'Admin only. ' : '') + 'In ' + (p.zip || 'your ZIP') + ', last ' + (S.demand.window_days || 90) + ' days', '#/competition') : null));
 
   view.appendChild(leadsCard());
 
@@ -612,8 +618,7 @@ VIEWS.overview = function () {
     drawCompMap(mapEl, c, { interactive: false });
   });
 
-  // demand
-  grid.appendChild(demandCard());
+  if (searchesShown()) grid.appendChild(demandCard());
   view.appendChild(footprintCard());
   view.appendChild(selfCheckCard());
   return view;
@@ -851,7 +856,9 @@ function demandCard() {
   var d = S.demand || {};
   var card = h('div', { class: 'card' }, h('div', { class: 'card-h' }, h('h2', {}, 'What patients search for near you')));
   var groups = (d.groups || []).filter(function (g) { return !g.suppressed; }).slice(0, 6);
-  if (!d.available || !groups.length) {
+  if (adminSearchNote()) card.appendChild(h('p', { class: 'muted small pad' }, adminSearchNote()));
+  if (!d.available) { card.appendChild(h('p', { class: 'muted pad' }, 'Search counts did not load. Reload to try again.')); return card; }
+  if (!groups.length) {
     card.appendChild(h('p', { class: 'muted pad' }, 'Not enough searches in ' + ((S.profile || {}).zip || 'your ZIP') +
       ' yet to show without identifying anyone. Counts appear once a specialty has at least ' + (d.min_group || 5) + ' searches.'));
     return card;
@@ -874,7 +881,7 @@ function demandCard() {
 // overlapping areas could be subtracted to expose a hidden count.
 function specDemand(spec) {
   var d = S.demand || {};
-  if (!d.available) return { state: 'none', zip: d.zip };
+  if (!d.available) return { state: 'none', zip: d.zip, days: 90 };
   var count = null, hidden = false;
   (d.groups || []).forEach(function (g) {
     var hit = taxMatches(g.taxonomy, spec.terms) || String(g.taxonomy).toLowerCase() === spec.label.toLowerCase();
@@ -887,7 +894,7 @@ function specDemandLine(spec) {
   var s = specDemand(spec);
   if (s.state === 'count') return s.count.toLocaleString() + ' patient search' + (s.count === 1 ? '' : 'es') + ' for ' + spec.label.toLowerCase() + ' in ' + s.zip + ' in the last ' + s.days + ' days.';
   if (s.state === 'hidden') return 'Patients searched for ' + spec.label.toLowerCase() + ' in ' + s.zip + ' in the last ' + s.days + ' days, but fewer than ' + s.min + ' times, so the count is hidden to protect their privacy.';
-  return 'No recorded searches for ' + spec.label.toLowerCase() + ' in ' + ((S.profile || {}).zip || 'your ZIP') + ' in the last 90 days. Only signed-in patient searches are counted, so this is a floor.';
+  return 'No recorded searches for ' + spec.label.toLowerCase() + ' in ' + ((S.profile || {}).zip || 'your ZIP') + ' in the last ' + s.days + ' days. Only signed-in patient searches are counted, so this is a floor.';
 }
 
 /* ======================================================================== */
@@ -918,7 +925,8 @@ VIEWS.market = function () {
   var view = h('section', { class: 'view' },
     pageHead('Market', 'How ' + (zip ? zip : 'your area') + ' looks for ' + (scored ? spec.label.toLowerCase() : 'your specialty') + ', from public data.', full),
     body,
-    h('div', { class: 'card' }, h('div', { class: 'card-h' }, h('h2', {}, 'Patients searching for your specialty')),
+    !(S.demand && S.demand.available) ? null : h('div', { class: 'card' }, h('div', { class: 'card-h' }, h('h2', {}, 'Patients searching for your specialty')),
+      adminSearchNote() ? h('p', { class: 'muted small pad' }, adminSearchNote()) : null,
       h('p', { class: 'pad' }, specDemandLine(spec)),
       h('p', { class: 'muted small pad', style: 'padding-top:0' }, 'Groups under ' + ((S.demand || {}).min_group || 5) + ' searches are hidden so no patient can be identified. We record what was searched, never who searched.')));
   if (!/^\d{5}$/.test(zip)) { clear(body); body.appendChild(h('p', { class: 'muted pad' }, 'Add a practice ZIP in My listing to see your market.')); return view; }
@@ -1647,14 +1655,15 @@ VIEWS.competition = function () {
     var ver = c.list.filter(function (x) { return x.registered; });
     var acc = ver.filter(function (x) { return x.accepting === true; });
     var near = c.list[0];
-    // Demand for THIS specialty in your ZIP, when it clears the privacy threshold.
-    var sd = specDemand(c.spec);
-    body.appendChild(h('div', { class: 'stats' },
+    // Demand for THIS specialty in your ZIP, when counts are shown at all and it
+    // clears the privacy threshold.
+    var sd = S.demand && S.demand.available ? specDemand(c.spec) : null;
+    body.appendChild(h('div', { class: 'stats' + (sd ? '' : ' three') },
       stat(String(c.list.length), 'Same-specialty providers', 'Within ' + c.miles + ' mi', '#/competition'),
       stat(String(ver.length), TRUST.claimed.label, ver.length ? acc.length + ' accepting new patients' : 'You can stand out', '#/competition', ver.length ? '' : 'hot'),
       stat(near ? near.miles.toFixed(1) + ' mi' : '—', 'Nearest competitor', near ? near.name : 'None in range', '#/competition'),
-      stat(sd.state === 'count' ? sd.count.toLocaleString() : sd.state === 'hidden' ? 'Under ' + sd.min : 'None', 'Patient searches',
-        sd.state === 'count' ? 'For this specialty in ' + sd.zip : sd.state === 'hidden' ? 'Hidden to protect privacy' : 'None recorded yet', '#/market')));
+      !sd ? null : stat(sd.state === 'count' ? sd.count.toLocaleString() : sd.state === 'hidden' ? 'Under ' + sd.min : 'None', 'Patient searches',
+        S.demand.admin_only ? 'Admin only. In ' + sd.zip : sd.state === 'count' ? 'For this specialty in ' + sd.zip : sd.state === 'hidden' ? 'Hidden to protect privacy' : 'None recorded yet', '#/market')));
     body.appendChild(vsCard(c));
     if (c.failed) body.appendChild(h('div', { class: 'banner warn' }, 'Part of the directory did not answer in time, so these counts are incomplete. Reload to try again, or try a shorter distance.'));
     else if (c.truncated) body.appendChild(h('div', { class: 'banner warn' }, 'This area has more listings than we can load at once, so counts are a floor. Try a shorter distance.'));

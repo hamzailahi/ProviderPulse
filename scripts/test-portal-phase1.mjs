@@ -67,5 +67,14 @@ ok(/'See your market', seenMarket\(\)/.test(src) && /'Verify your email', true/.
 ok(/timeout: 24000/.test(src), 'market-score client wait exceeds its 20s server ceiling');
 ok(/market-model\.js/.test(readFileSync('v2/portal.html', 'utf8')), 'portal loads market-model.js for the evidence line');
 
+// Search counts are hidden from practices until real patients are counted.
+ctx.session = null; vm.runInContext(lift('searchesShown') + ';' + lift('adminSearchNote'), ctx);
+const shown = (d, sess) => { ctx.S.demand = d; ctx.session = sess; return run('searchesShown()'); };
+ok(!shown({ available: false }, { role: 'provider' }) && !shown(null, { role: 'provider' }) && !shown({ available: false }, { viewer: true, staff: true }), 'a practice or viewer sees no search counts while they are closed');
+ok(shown({ available: true, admin_only: true }, { admin: true }) && /Admin only/.test(run('adminSearchNote()')), 'the admin sees them, marked');
+ok(shown({ available: true }, { role: 'provider' }) && run('adminSearchNote()') === null, 'they return for practices once the server opens them');
+const uses = src.split('\n').filter(l => /'Patient searches'|demandCard\(\)\)|Patients searching for your specialty/.test(l));
+ok(uses.length === 4 && uses.every(l => /searchesShown\(\)|S\.demand\.available|!sd \?/.test(l)), 'every search tile and card is behind the check: ' + uses.length);
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

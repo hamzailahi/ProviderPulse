@@ -49,5 +49,26 @@ const areaText = new Function(page.slice(page.indexOf('function areaText'), page
 ok(areaText({ radius_miles: 25, furthest_miles: 9.8, zip_count: 18 }, '38017') === ' in 38017 and 17 nearby ZIPs (up to 9.8 miles away)' &&
   areaText({ radius_miles: 25, furthest_miles: 0, zip_count: 1 }, '38017') === ' in 38017 alone' && areaText(null, '38017') === '', 'the openings give the real reach');
 ok(!/\.radius_miles/.test(page), 'the 25-mile cap is never printed as the area');
+
+// Strongest openings: only labels that need high need AND thin supply, nothing
+// the back-test went against, scores untouched, and a plain line when none do.
+const M = require('../v2/assets/market-model.js');
+const from = page.indexOf('const escAttr'), script = page.slice(from, page.indexOf('async function claimedInZip'));
+const box = new Function('window', 'MarketModel', script + ';return specialtyHtml')({ MarketModel: M }, M);
+const sp = (specialty, archetype, score, clinicians = 5) => ({ specialty, archetype, archetype_name: M.ARCHETYPES[archetype].name, score, clinicians });
+const area = { zip_count: 11, furthest_miles: 10 };
+const mixed = [sp('Cancer care / oncology', 'crowded_premium', 95), sp('Urgent care & emergency', 'prime', 95), sp('Arthritis / rheumatology', 'prime', 94), sp('Hospice & palliative care', 'safety_net', 93),
+  sp('Dental', 'latent', 92), sp('Eye care', 'balanced', 91), sp('Urology', 'saturated', 90), sp('Pharmacy', 'unserved', 89, 0), sp('Pediatrics (children)', 'prime', 88), sp('Chiropractic', 'safety_net', 70)];
+const before = JSON.stringify(mixed), html = box({ specialties: mixed }, area, '38017');
+const names = [...html.matchAll(/spec-name">([^<]+?)(?: <small>|<)/g)].map(m => m[1]);
+ok(names.join('|') === 'Pediatrics (children)|Chiropractic', 'only prime and safety-net labels the back-test did not go against: ' + names.join('|'));
+ok(/Prime expansion · 88/.test(html) && JSON.stringify(mixed) === before, 'scores are shown as they were');
+ok(/Pediatrics \(children\) <small>\(score not yet tested/.test(html) && !/Chiropractic <small>/.test(html), 'an untested specialty says so');
+ok(/1 of 10 specialties have no listing/.test(html), 'unserved specialties are still counted');
+const empty = box({ specialties: mixed.slice(0, 8) }, area, '59601');
+ok(/No strong openings in 59601 and 10 nearby ZIPs/.test(empty) && !/spec-row/.test(empty) && !/Strongest/.test(empty), 'none qualify: it says so');
+ok(/Not enough data/.test(box({ specialties: [sp('Dental', 'insufficient', 60)] }, area, '1')), 'no data is not "no openings"');
+ok(Object.keys(M.UNVALIDATED).every(l => !M.openings([sp(l, 'prime', 99)]).length), 'no unsupported specialty can appear');
+ok(page.indexOf('/assets/market-model.js') > 0 && page.indexOf('/assets/market-model.js') < from, 'the rule is loaded before it is used');
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

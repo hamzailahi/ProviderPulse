@@ -1,5 +1,14 @@
 // demand-stats.js
-// Public, unauthenticated, AGGREGATE-ONLY view of what patients searched for.
+// AGGREGATE-ONLY view of what patients searched for.
+//
+// CLOSED TO EVERYONE BUT THE ADMIN UNTIL REAL PATIENTS ARE COUNTED (2026-12-22,
+// the user's choice). Only signed-in patient accounts are logged, and patient
+// sign-up is closed, so the rows are test searches, not demand. It opens only
+// when PATIENT_SIGNUP_ENABLED is exactly "true" AND SEARCH_COUNTS_SINCE is a
+// date (YYYY-MM-DD) that has come; searches before that date are never counted
+// for the public. Until then the answer is available:false with a reason and
+// no count. An admin (ADMIN_EMAILS, checked from the bearer token) still gets
+// the counts, marked admin_only. Nothing stored is changed either way.
 //
 // This is the read side of demand_log. It runs under the service role because
 // demand_log is RLS-denied to anon, which makes this function the security
@@ -19,11 +28,14 @@
 // slices the same rows thinner and makes re-identification easier.
 // ---------------------------------------------------------------------------
 //
-// Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
+// Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, PATIENT_SIGNUP_ENABLED,
+//      SEARCH_COUNTS_SINCE, ADMIN_EMAILS, SUPABASE_ANON_KEY (admin check)
+
+const { getUser, isAdmin } = require('./lib/auth');
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
   'Access-Control-Allow-Methods': 'GET, OPTIONS',
   'Content-Type': 'application/json'
 };
@@ -37,6 +49,14 @@ const MAX_ROWS = 5000;
 // prefix matching, never a plain includes -- see the taxonomy rule in CLAUDE.md.
 const norm = s => String(s || '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 const matches = (stored, term) => (' ' + norm(stored)).includes(' ' + norm(term));
+
+// When public counting starts, as a time, or null while it is closed.
+function publicSince(env, now = Date.now()) {
+  const d = String(env.SEARCH_COUNTS_SINCE || '').trim();
+  if (env.PATIENT_SIGNUP_ENABLED !== 'true' || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return null;
+  const t = Date.parse(d + 'T00:00:00Z');
+  return isFinite(t) && t <= now ? t : null;
+}
 
 exports.handler = async (event) => {
   if (event.httpMethod === 'OPTIONS') return { statusCode: 200, headers: CORS, body: '' };
@@ -58,7 +78,18 @@ exports.handler = async (event) => {
     return { statusCode: 200, headers: CORS, body: JSON.stringify({ zip, window_days: WINDOW_DAYS, available: false, groups: [] }) };
   }
 
-  const since = new Date(Date.now() - WINDOW_DAYS * 86400000).toISOString();
+  const openSince = publicSince(env);
+  let adminOnly = false;
+  if (openSince === null) {
+    adminOnly = isAdmin(env, await getUser(env, event));
+    if (!adminOnly) {
+      return { statusCode: 200, headers: { ...CORS, 'Cache-Control': 'no-store' }, body: JSON.stringify({ zip, available: false, reason: 'not_counting_patients', groups: [] }) };
+    }
+  }
+  const windowStart = Date.now() - WINDOW_DAYS * 86400000;
+  const start = openSince === null ? windowStart : Math.max(windowStart, openSince);
+  const days = Math.max(1, Math.ceil((Date.now() - start) / 86400000));
+  const since = new Date(start).toISOString();
 
   try {
     const res = await fetch(
@@ -131,11 +162,13 @@ exports.handler = async (event) => {
 
     return {
       statusCode: 200,
-      headers: { ...CORS, 'Cache-Control': 'public, max-age=600' },
+      // The admin's answer must never reach anyone else through a cache.
+      headers: { ...CORS, 'Cache-Control': adminOnly ? 'no-store' : 'public, max-age=600' },
       body: JSON.stringify({
         zip,
-        window_days: WINDOW_DAYS,
+        window_days: days,
         available: true,
+        ...(adminOnly ? { admin_only: true } : {}),
         min_group: MIN_GROUP,
         total_searches: totalSearches >= MIN_GROUP && !totalLeaks ? totalSearches : null,
         total_suppressed: totalSearches < MIN_GROUP || totalLeaks,
@@ -147,3 +180,4 @@ exports.handler = async (event) => {
     return { statusCode: 200, headers: CORS, body: JSON.stringify({ zip, window_days: WINDOW_DAYS, available: false, groups: [] }) };
   }
 };
+exports.publicSince = publicSince;

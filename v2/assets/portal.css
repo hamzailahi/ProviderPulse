@@ -325,6 +325,8 @@ a:hover { color: var(--pp-text); }
 
 /* overview */
 .stats { gap: 16px; margin: 16px 0 24px; }
+.stats.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 640px) { .stats.three { grid-template-columns: repeat(2, minmax(0, 1fr)); } .stats.three > :last-child { grid-column: 1 / -1; } }
 .stat { border-radius: var(--pp-radius); border-color: var(--pp-border); box-shadow: var(--pp-shadow-1); padding: 16px 20px; color: var(--pp-text); }
 .stat:hover { border-color: var(--pp-teal); box-shadow: var(--pp-shadow-1); }
 .stat .big { font: 700 28px/36px var(--sans); letter-spacing: 0; }

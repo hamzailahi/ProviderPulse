@@ -282,8 +282,8 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   `demographics_raw`, so a ZCTA missing there has none, e.g. 80310) takes
   the state of the ZIP's main county in `zip_county_crosswalk` (`stateFromFips`,
   `FIPS_STATE`); a failed read is unavailable.
-- **demand-stats.js**: public aggregate read of `demand_log` with suppression
-  (see demand logging).
+- **demand-stats.js**: aggregate read of `demand_log` with suppression, for the
+  admin only until real patients are counted (see demand logging).
 - **market-assistant.js**: provider-only (staff included). The dashboard's
   Ask AI. See "The market assistant" below. (It replaced `ai-query.js` on
   2026-09-29; that endpoint accepted a client-written system prompt and only
@@ -383,6 +383,8 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   for `evidenceText`; `/dashboard` is the second step). `specDemand` /
   `specDemandLine` read the provider's specialty out of the ZIP's
   `demand-stats` answer: a count, "hidden" for a suppressed group, or none.
+  Since 2026-12-22 every search tile and card shows only when `S.demand.available`
+  (`searchesShown`; the admin also sees a failed load), so practices see none.
   **ZIP only**: summing nearby ZIPs would let two overlapping areas be
   subtracted to expose a group under 5, so do not add an area mode to
   `demand-stats` without re-deriving the rule. `nextStepsCard` has five steps
