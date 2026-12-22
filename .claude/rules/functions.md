@@ -247,9 +247,18 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   `provider_individuals` row over Census population). No benchmark means the
   supply term is dropped and the score re-weights over payer and shortage;
   `metrics.benchmark_per_1k` is `null`, with `benchmark_scope: 'state'`. `hpsa_designations` stores **full** state names while
-  `clinics` stores codes; the mapping is in the file. The `medicare` field is
-  ZIP-level via `zip_county_crosswalk` (`level: 'zip'`), falling back to the
-  state aggregate (`level: 'state'`). Accepts `?specialty=` (model headline) and
+  `clinics` stores codes; the mapping is in the file. The `medicare` field
+  holds two figures for two places (2026-12-22, the user's choice).
+  `zip_beneficiaries` is the ZIP's own count of residents with Medicare, from
+  `census_acs_zcta.ins_medicare` (ACS 5-year; about 12% under CMS totals), with
+  `zip_beneficiaries_status` `ok`, `none` or `failed`; a count above the
+  population is left out. `medicare_advantage_pct` is a **county** share
+  (`level: 'county'`, places in `area`): each county's own share averaged by
+  the part of the ZIP's homes in it, else the state's (`level: 'state'`).
+  **Never multiply a county count by `res_ratio`**: it is the share of the ZIP
+  in the county, not of the county in the ZIP. Until 2026-12-22 that product
+  was shown as the ZIP's count and beat the population in 28,463 of 31,794
+  ZIPs (38017: 153,684 among 56,456). Accepts `?specialty=` (model headline) and
   `?npi=` (the viewer's own listing is not a competitor), and `?add=1..5`
   ("what if I open here": re-scores the same catchment with N extra listings of
   that specialty at the ZIP centre and returns `model.scenario` with before,

@@ -16,6 +16,7 @@ node scripts/test-query-plan.mjs          # 61: the market-memo allowlist
 node scripts/test-claimed-relevance.mjs   # 49: specialty gating (imports the real practisesAny), NPPES board-name results
 node scripts/test-market-model.mjs        # 80: no group or learned-need fallback (missing benchmarks leave a factor out); the back-test evidence lines (ahead, tied, behind, no test); learned need and pay weights (none drops the factor, shares reported, no specialty loses every weight); payer yield replaces the insured rate, falls back without it, mix shares; the learned access weight (full, half, none, renormalised, unknown keeps full, every label real); two scores, competition as a fact; ZIP totals count like listings; the market opportunity model, incl. bucketing by code; places patients go (organizations only, verdicts, no rate no verdict, floors)
 node scripts/test-sahie.mjs               # 14: SAHIE parsing, importer, and market-score's county pick
+node scripts/test-medicare-mix.mjs        # 19: a ZIP's Medicare count never exceeds its population, the Medicare Advantage share is a named county or state figure
 node scripts/test-acs.mjs                 # 51: coverage by age band; households with no vehicle (B25044); the ACS import and the richer income ranking
 node scripts/test-scenario.mjs            # 18: the what-if re-score changes supply only; no six-group breakdown, clinicians by code section, shortage per specialty
 node scripts/test-market-assistant.mjs    # 69: the assistant, figure repair, tracing, reports in parts (needs npm ci in v2/)
