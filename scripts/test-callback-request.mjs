@@ -2,8 +2,10 @@
 // day go to the owner of a cleared claimed listing and nothing else is stored;
 // the owner is resolved from the NPI, never taken from the request; bots and
 // repeats are dropped; only the owning provider account reads or updates;
-// failures are never "ok". No network. Run: node scripts/test-callback-request.mjs
+// failures are never "ok"; and with CALLBACK_REQUESTS_ENABLED off nothing is read or
+// stored while practices keep what they have. No network. Run: node scripts/test-callback-request.mjs
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 
 const require = createRequire(import.meta.url);
 let pass = 0, fail = 0;
@@ -12,6 +14,7 @@ const ok = (cond, name) => { if (cond) pass++; else { fail++; console.log('FAIL'
 process.env.SUPABASE_URL = 'https://db.example';
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'service';
 process.env.SUPABASE_ANON_KEY = 'anon';
+process.env.CALLBACK_REQUESTS_ENABLED = 'true';   // the off case is at the end
 const fn = require('../v2/netlify/functions/callback-request.js');
 
 const OWNER = '11111111-1111-4111-8111-111111111111';
@@ -115,6 +118,49 @@ reset();
 ok((await call('PATCH', { id: REQ, status: 'new' }, { token: 'tokP' })).status === 400, 'only called or closed may be set');
 ok((await call('PATCH', { id: 'x', status: 'closed' }, { token: 'tokP' })).status === 400, 'the id must be a UUID');
 ok((await call('DELETE', null, { token: 'tokP' })).status === 405, 'no other methods');
+
+// The switch: off unless exactly 'true'
+const direct = event => fn.handler({ headers: {}, ...event }).then(r => ({ status: r.statusCode, body: JSON.parse(r.body || '{}') }));
+const isOpen = () => direct({ httpMethod: 'GET', queryStringParameters: { open: '1' } });
+reset();
+{ const r = await isOpen(); ok(r.status === 200 && r.body.open === true && Object.keys(r.body).length === 1 && !sent.length, 'on: the page is told so, with nothing read'); }
+ok((await call('GET', null, { token: 'tokP' })).body.open === true, 'on: the portal is told so');
+for (const v of [undefined, '', 'false', 'TRUE', 'True', ' true', 'true ', '1', 'yes']) {
+  if (v === undefined) delete process.env.CALLBACK_REQUESTS_ENABLED; else process.env.CALLBACK_REQUESTS_ENABLED = v;
+  reset();
+  const r = await call('POST', { npi: '1111111111', name: 'Ann Lee', phone: '9015550100', best_time: 'any' }, { ip: '192.0.2.50' });
+  ok(r.status === 503 && r.body.closed === true && !r.body.ok && !sent.length, `off (${JSON.stringify(v)}): a direct request is refused with no database call`);
+  ok((await isOpen()).body.open === false, `off (${JSON.stringify(v)}): the page is told so`);
+}
+delete process.env.CALLBACK_REQUESTS_ENABLED;
+reset();
+{
+  let read = 0;
+  const ev = { httpMethod: 'POST', get headers() { read++; return {}; }, get body() { read++; return '{"name":"Ann Lee","phone":"9015550100"}'; } };
+  const r = await fn.handler(ev);
+  ok(r.statusCode === 503 && read === 0, 'off: the request body and headers are never read');
+  ok(!r.body.includes('Ann') && !r.body.includes('9015550100'), 'off: nothing sent is echoed back');
+  ok((await direct({ httpMethod: 'POST', body: '{bad json' })).status === 503, 'off: a malformed body gets the same refusal');
+}
+reset();
+{
+  const r = await call('GET', null, { token: 'tokP' });
+  ok(r.status === 200 && r.body.requests.length === 1 && r.body.requests[0].phone === '9015550100' && r.body.open === false, 'off: the practice still reads its requests');
+  ok((await call('PATCH', { id: REQ, status: 'called' }, { token: 'tokP' })).status === 200, 'off: the practice still marks one called');
+  ok((await call('PATCH', { id: REQ, status: 'closed' }, { token: 'tokP' })).status === 200, 'off: the practice still closes one');
+  ok(sent.filter(s => s.method === 'DELETE').every(s => s.url.includes('created_at=lt.')), 'off: only the 90-day rule deletes, nothing newer');
+  ok((await call('GET')).status === 401 && (await call('GET', null, { token: 'tokPat' })).status === 403, 'off: nobody else can read them');
+}
+// The patient app: the phone number in place of the form, in both languages
+{
+  const app = readFileSync('v2/assets/patient.js', 'utf8'), I = require('../v2/assets/i18n.js');
+  ok(/callbacksOpen: false/.test(app) && /if \(d\.open !== true\) return;/.test(app), 'the page hides the form until the server says it is on');
+  ok(I.translate('Call (901) 555-0100') === 'Llamar al (901) 555-0100', 'the number button has Spanish');
+  ok(I.translate('Call to confirm') === 'Call to confirm' && I.translate('Call') === 'Llamar', 'only a number matches the number pattern');
+  const refusal = (await direct({ httpMethod: 'POST', body: '{}' })).body.error;
+  for (const s of ['Call the practice', refusal, 'Pick a kind of care, or describe what you need in your own words. We show every match within your distance.'])
+    ok(app.includes(s) && I.ES[s], 'shown by the page and in Spanish: ' + s.slice(0, 40));
+}
 
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

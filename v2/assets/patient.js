@@ -56,6 +56,7 @@ var state = {
   askDraft: '',       // text handed to the "Not sure who to see?" helper
   documents: [],
   reviewing: null,    // {document_id, document_kind, facts[]}
+  callbacksOpen: false, // the server takes callback requests (loadCallbacksOpen)
   persist: false,     // "stay signed in" -> localStorage instead of sessionStorage
   ctrl: null          // in-flight AbortController
 };
@@ -1334,7 +1335,9 @@ function startEl() {
     'Heart / cardiology', 'Orthopedics & sports injury', "Women's health / OB-GYN"];
   return h('div', { class: 'start' },
     h('h2', {}, name ? 'Hi ' + name + ', what kind of care do you need?' : 'What kind of care do you need?'),
-    h('p', {}, 'Pick a kind of care, or describe what you need in your own words. We show every match within your distance; verified practices can also call you back.'),
+    h('p', {}, state.callbacksOpen
+      ? 'Pick a kind of care, or describe what you need in your own words. We show every match within your distance; verified practices can also call you back.'
+      : 'Pick a kind of care, or describe what you need in your own words. We show every match within your distance.'),
     h('div', { class: 'tiles doors' }, DOOR_NAMES.map(function (d) {
       return h('button', { class: 'tile door', type: 'button', onclick: function () { pickDoor(d); } },
         h('span', { class: 'tile-name' }, d), h('span', { class: 'tile-sub' }, DOOR_BLURB[d] || ''));
@@ -1495,8 +1498,10 @@ function resultCard(p, n) {
   if (info.eligibility) badges.push(h('span', { class: 'badge unknown' }, 'For: ' + info.eligibility));
 
   var acts = [];
-  if (p.registered) acts.push(h('button', { class: 'act primary', type: 'button', onclick: function (e) { e.stopPropagation(); location.hash = bookHash(p); } }, bookLabel()));
-  if (p.phone) acts.push(h('a', { class: 'act call', href: telHref(p.phone), onclick: function (e) { e.stopPropagation(); } }, 'Call'));
+  var online = p.registered && canAsk();
+  if (online) acts.push(h('button', { class: 'act primary', type: 'button', onclick: function (e) { e.stopPropagation(); location.hash = bookHash(p); } }, bookLabel()));
+  if (p.registered && !online) { if (practicePhone(p)) acts.push(callLink(practicePhone(p), 'act primary', function (e) { e.stopPropagation(); })); }
+  else if (p.phone) acts.push(h('a', { class: 'act call', href: telHref(p.phone), onclick: function (e) { e.stopPropagation(); } }, 'Call'));
   acts.push(h('button', { class: 'act', type: 'button', onclick: function (e) { e.stopPropagation(); location.hash = '#/p/' + p.npi; } }, 'Details'));
 
   // Compact (2026-10-24): about twice as many results per screen. No
@@ -1856,6 +1861,22 @@ function fmtWhen(iso) {
 // them back (callback-request: name, phone, time of day, nothing about health);
 // a signed-in patient still sends a full appointment request.
 function bookLabel() { return state.session ? 'Request appointment' : 'Ask them to call you'; }
+// Whether a claimed listing offers an online request at all: a signed-in
+// patient's appointment request, or a guest's callback while the server takes
+// them (CALLBACK_REQUESTS_ENABLED, 2026-12-22). Otherwise the practice's phone
+// number takes that place.
+function canAsk() { return !!(state.session || state.callbacksOpen); }
+function practicePhone(p) { return fmtPhone(p.phone || (registeredNpis[p.npi] || {}).phone); }
+function callLink(phone, cls, onclick) { return h('a', { class: cls, href: telHref(phone), onclick: onclick }, 'Call ' + phone); }
+// Off until the server says otherwise; a failed check leaves the phone number.
+function loadCallbacksOpen() {
+  api('/callback-request?open=1', { auth: false, timeout: 10000 }).then(function (d) {
+    if (d.open !== true) return;
+    state.callbacksOpen = true;
+    paintFind();
+    if (!state.session && (route().name === 'p' || route().name === 'callback')) render();
+  }).catch(function () {});
+}
 function bookHash(p) { return (state.session ? '#/book/' : '#/callback/') + p.npi; }
 
 var CALL_TIMES = [['any', 'Any time'], ['morning', 'Morning'], ['afternoon', 'Afternoon'], ['evening', 'Early evening']];
@@ -1864,6 +1885,12 @@ function callbackSheet(npi) {
   if (!p || !p.registered) {
     return sheet('Ask them to call you', [h('p', { class: 'muted' },
       'That practice is no longer in your results, or does not take callback requests here. Search again, or call them.')]);
+  }
+  if (!state.callbacksOpen) {
+    var phone = practicePhone(p);
+    return sheet('Call the practice', [h('p', { style: 'margin-bottom:6px' }, h('b', {}, p.name || 'Practice')),
+      h('p', { class: 'muted', style: 'margin-bottom:14px' }, 'Online callback requests are not available right now. Please call the practice.'),
+      phone ? callLink(phone, 'act primary') : h('a', { class: 'act', href: '#/p/' + p.npi }, 'Details')]);
   }
   var fName = h('input', { type: 'text', maxlength: '80', autocomplete: 'name', 'aria-label': 'Your name' });
   var fPhone = h('input', { type: 'tel', maxlength: '20', autocomplete: 'tel', inputmode: 'tel', placeholder: '(901) 555-0100', 'aria-label': 'Your phone number' });
@@ -1884,6 +1911,8 @@ function callbackSheet(npi) {
       toast('Sent. ' + (p.name || 'The practice') + ' has your number and will call you.');
       location.hash = '#/p/' + p.npi;
     }).catch(function (err) {
+      // Turned off since this page loaded: swap the form for the phone number.
+      if (err && err.body && err.body.closed) { state.callbacksOpen = false; paintFind(); render(); return; }
       msg.className = 'msg err'; msg.textContent = err && err.message ? err.message : 'That didn\'t go through. Please call the practice.';
       go.disabled = false;
     });
@@ -2109,11 +2138,15 @@ function detailSheet(npi) {
 
   // Unclaimed rows carry no phone. NPPES has the practice line, so fetch it
   // when someone actually opens the listing rather than for every result.
+  if (p.registered) p.phone = practicePhone(p);   // a claimed site's number is stored as typed
   var phoneDd = h('dd', {}, p.phone || 'Looking up…');
   // Call is the main action unless the listing can be booked (the design
   // system's detail panel: Request appointment first, Call beside it).
-  var callCls = p.registered ? 'act' : 'act primary';
-  var callSlot = h('span', { class: 'call-slot' }, p.phone ? h('a', { class: callCls, href: telHref(p.phone) }, 'Call') : null);
+  // A claimed listing that takes no online request shows the number itself.
+  var online = p.registered && canAsk();
+  var callCls = online ? 'act' : 'act primary';
+  function callBtn(phone) { return p.registered && !online ? callLink(phone, callCls) : h('a', { class: callCls, href: telHref(phone) }, 'Call'); }
+  var callSlot = h('span', { class: 'call-slot' }, p.phone ? callBtn(p.phone) : null);
   if (!p.phone) {
     nppes.then(function (rec) {
       var addrs = (rec && rec.addresses) || [];
@@ -2121,7 +2154,7 @@ function detailSheet(npi) {
       if (loc.telephone_number) {
         p.phone = fmtPhone(loc.telephone_number);
         phoneDd.textContent = p.phone;
-        callSlot.appendChild(h('a', { class: callCls, href: telHref(p.phone) }, 'Call'));
+        callSlot.appendChild(callBtn(p.phone));
       } else phoneDd.textContent = 'Not listed';
     }).catch(function () { phoneDd.textContent = 'Not listed'; });
   }
@@ -2178,7 +2211,7 @@ function detailSheet(npi) {
   return sheet(p.name || 'Provider', [
     h('div', { class: 'badges', style: 'margin-top:0' }, badgesFor(p)),
     h('div', { class: 'actions sheet-acts' },
-      p.registered ? h('button', { class: 'act primary', type: 'button',
+      online ? h('button', { class: 'act primary', type: 'button',
         onclick: function () { location.hash = bookHash(p); } }, bookLabel()) : null,
       callSlot,
       directionsHref(p) ? h('a', { class: 'act', href: directionsHref(p), target: '_blank', rel: 'noopener', onclick: function () { track('step', 'directions_open'); } }, 'Directions') : null,
@@ -2502,6 +2535,7 @@ $('#acctBtn').addEventListener('click', function () { location.hash = '#/account
 $('#apptBtn').addEventListener('click', function () { location.hash = '#/appointments'; });
 
 state.session = loadSession();
+loadCallbacksOpen();
 if (state.session) {
   // A restored session may already be past expiry; refresh first so the patient
   // is not bounced to the sign-in gate for a token we can silently renew.

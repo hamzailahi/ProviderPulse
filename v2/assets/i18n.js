@@ -72,6 +72,7 @@
     'Not sure who to see? Describe it and we\'ll pick the specialty': '¿No sabe a quién ver? Descríbalo y elegiremos la especialidad',
     'What kind of care do you need?': '¿Qué tipo de atención necesita?',
     'Pick a kind of care, or describe what you need in your own words. We show every match within your distance; verified practices can also call you back.': 'Elija un tipo de atención o describa lo que necesita con sus propias palabras. Mostramos todos los resultados dentro de la distancia elegida; las consultas verificadas también pueden devolverle la llamada.',
+    'Pick a kind of care, or describe what you need in your own words. We show every match within your distance.': 'Elija un tipo de atención o describa lo que necesita con sus propias palabras. Mostramos todos los resultados dentro de la distancia elegida.',
     'Choose a specialty, or describe what you need.': 'Elija una especialidad o describa lo que necesita.',
     'Enter a ZIP code or an address, or use your location.': 'Escriba un código postal o una dirección, o use su ubicación.',
     'Enter your ZIP code or address, or use your location, then press Search.': 'Escriba su código postal o dirección, o use su ubicación, y luego presione Buscar.',
@@ -216,6 +217,9 @@
     'Other': 'Otro',
 
     // Call me back
+    'Call the practice': 'Llamar a la consulta',
+    'Online callback requests are not available right now. Please call the practice.': 'Por ahora no se puede pedir en línea que le llamen. Llame a la consulta.',
+    'That practice is no longer in your results, or does not take callback requests here. Search again, or call them.': 'Esa consulta ya no está en sus resultados o no recibe aquí solicitudes de llamada. Busque de nuevo o llámela.',
     'The practice gets your name and number and calls you to set up a visit. Don\'t include health details; they\'ll ask what you need when they call.': 'La consulta recibe su nombre y número y le llama para programar una visita. No incluya detalles de salud; le preguntarán qué necesita cuando llamen.',
     'Your name': 'Su nombre',
     'Phone number': 'Número de teléfono',
@@ -281,6 +285,7 @@
   // match returning Spanish]. `tr` translates a fragment that is itself in ES.
   function tr(x) { return Object.prototype.hasOwnProperty.call(ES, x) ? ES[x] : x; }
   var PATTERNS = [
+    [/^Call (\(\d{3}\) \d{3}-\d{4}|[+\d][\d ().-]{6,})$/, function (m) { return 'Llamar al ' + m[1]; }],
     [/^Within (\d+) mi$/, function (m) { return 'Hasta ' + m[1] + ' mi'; }],
     [/^within (\d+) mi of (.+)$/, function (m) { return 'a menos de ' + m[1] + ' mi de ' + m[2]; }],
     [/^(.+) \(([\d,]+)\)$/, function (m) { return ES[m[1]] ? ES[m[1]] + ' (' + m[2] + ')' : null; }],

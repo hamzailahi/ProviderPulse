@@ -6,17 +6,26 @@
 // no free text, so nothing here is PHI. Rows live in callback_requests
 // (migration 060), service role only.
 //
+// New requests are off unless CALLBACK_REQUESTS_ENABLED is exactly 'true'
+// (2026-12-22, the user's rule: no names or phone numbers until an attorney
+// approves). Off, a POST is refused before its body is parsed and before any
+// database call. Practices still read, update and close what they have.
+//
+// GET ?open=1 (public) -> {open: bool}, the setting alone, so the patient app
+//   knows whether to offer the form; nothing is read
 // POST (public) {npi, name, phone, best_time, website}
-//   -> {ok: true} | 400 | 404 (not a cleared claimed listing) | 429 | 503
+//   -> {ok: true} | 400 | 404 (not a cleared claimed listing) | 429 |
+//      503 (with closed: true while new requests are off)
 //   `website` is a honeypot: a filled one is answered ok and dropped.
-// GET  (provider JWT) -> {requests: [...]} for the caller's own listings
+// GET  (provider JWT) -> {requests: [...], open} for the caller's own listings
 // PATCH (provider JWT) {id, status: 'called' | 'closed'} -> {ok: true} | 404
 //
 // The listing's owner is resolved here from the NPI (provider_profiles, then
 // provider_npis, review_status = 'clear' only); the browser never names it.
 // Requests older than RETAIN_DAYS are deleted when the owner next reads them.
 //
-// Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_ANON_KEY
+// Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_ANON_KEY,
+//      CALLBACK_REQUESTS_ENABLED
 
 const { getUser, accountRole } = require('./lib/auth');
 
@@ -34,6 +43,8 @@ const PER_HOUR = 5;                  // requests from one caller per warm instan
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const reply = (status, body) => ({ statusCode: status, headers: CORS, body: JSON.stringify(body) });
+
+const isOpen = env => env.CALLBACK_REQUESTS_ENABLED === 'true';
 
 const recent = new Map();
 function throttled(caller, npi, now) {
@@ -136,9 +147,9 @@ async function get(event, env) {
   }).catch(() => null);
   try {
     const rows = await getJson(`${base}?account_id=eq.${user.id}&select=id,npi,name,phone,best_time,status,created_at&order=created_at.desc&limit=200`, env);
-    return reply(200, { requests: Array.isArray(rows) ? rows : [], retain_days: RETAIN_DAYS });
+    return reply(200, { requests: Array.isArray(rows) ? rows : [], retain_days: RETAIN_DAYS, open: isOpen(env) });
   } catch (e) {
-    if (/HTTP 404/.test(e.message)) return reply(200, { requests: [], unavailable: true });
+    if (/HTTP 404/.test(e.message)) return reply(200, { requests: [], unavailable: true, open: isOpen(env) });
     return reply(503, { error: 'Could not load callback requests.' });
   }
 }
@@ -169,6 +180,11 @@ async function patch(event, env) {
 exports.handler = async (event) => {
   if (event.httpMethod === 'OPTIONS') return { statusCode: 200, headers: CORS, body: '' };
   const env = process.env;
+  // Before anything else: while off, the name and number are never looked at.
+  if (event.httpMethod === 'POST' && !isOpen(env)) {
+    return reply(503, { error: 'Online callback requests are not available right now. Please call the practice.', closed: true });
+  }
+  if (event.httpMethod === 'GET' && (event.queryStringParameters || {}).open === '1') return reply(200, { open: isOpen(env) });
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return reply(503, { error: 'Requests are not available right now.' });
   if (event.httpMethod === 'POST') return post(event, env);
   if (event.httpMethod === 'GET') return get(event, env);
