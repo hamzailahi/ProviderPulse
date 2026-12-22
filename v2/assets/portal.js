@@ -571,6 +571,8 @@ VIEWS.overview = function () {
       stat(st.pct + '%', 'Listing strength', st.pct === 100 ? 'Complete' : (st.items.length - st.items.filter(function (i) { return i[1]; }).length) + ' to finish', '#/listing'),
       stat(demandTotal == null ? '—' : demandTotal.toLocaleString(), 'Patient searches', 'In ' + (p.zip || 'your ZIP') + ', last 90 days', '#/competition')));
 
+  view.appendChild(leadsCard());
+
   var grid = h('div', { class: 'grid2' });
   view.appendChild(grid);
   grid.appendChild(patientViewCard());
@@ -778,6 +780,71 @@ function paintFootprint(body, d, npi) {
 function stat(big, label, sub, href, cls) {
   return h('a', { class: 'stat ' + (cls || ''), href: href },
     h('div', { class: 'big' }, big), h('div', { class: 'lbl' }, label), h('div', { class: 'sub' }, sub));
+}
+
+// Leads from ProviderPulse (2026-12-22, listing-leads): what patients did on
+// this account's claimed listings, or on every claimed listing for the admin.
+// The server decides whose. Loaded by the card itself so a slow or failed read
+// never holds up the page.
+var LEAD_LABELS = [['sheet_open', 'Profile views'], ['call_tap', 'Call clicks'], ['directions_open', 'Directions clicks']];
+function dayWords(d, year) {
+  return new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: year ? 'numeric' : undefined, timeZone: 'UTC' });
+}
+function leadChange(now, prev) {
+  if (prev == null) return 'No earlier period yet';
+  if (now === prev) return 'Same as before (' + prev.toLocaleString() + ')';
+  return (now > prev ? 'Up ' : 'Down ') + Math.abs(now - prev).toLocaleString() + ' from ' + prev.toLocaleString();
+}
+// One line per listing and day, zeros included, from the day counting began.
+function leadsCsv(d) {
+  var rows = [['Date (UTC)', 'NPI', 'Listing'].concat(LEAD_LABELS.map(function (l) { return l[1]; }))], by = {};
+  d.daily.forEach(function (r) { by[r.npi + r.day] = r; });
+  for (var t = Date.parse(d.periods.d30.from); t <= Date.parse(d.periods.d30.to); t += 86400000) {
+    var day = new Date(t).toISOString().slice(0, 10);
+    d.listings.forEach(function (l) {
+      if (!l.since || day < l.since) return;
+      var r = by[l.npi + day] || {};
+      rows.push([day, l.npi, l.name].concat(LEAD_LABELS.map(function (x) { return r[x[0]] || 0; })));
+    });
+  }
+  return rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n') + '\r\n';
+}
+function leadsCard() {
+  var body = h('div', { class: 'pad' }, h('p', { class: 'muted small' }, 'Loading your leads…'));
+  var head = h('div', { class: 'card-h' }, h('h2', {}, 'Leads from ProviderPulse'));
+  var card = h('div', { class: 'card leads' }, head, body);
+  // A viewer's demo listing is fictional and has no leads to read.
+  if (S.demo && !session.admin) { clear(body); body.appendChild(h('p', { class: 'muted small' }, 'A practice sees its own profile views, call clicks and directions clicks here.')); return card; }
+  function show(d) { clear(body); paintLeads(head, body, d); }
+  if (S.leads) show(S.leads);
+  else api('/listing-leads', { timeout: 20000 }).then(function (d) { S.leads = d; show(d); })
+    .catch(function () { clear(body); body.appendChild(h('p', { class: 'muted small' }, 'Your leads did not load. Reload to try again.')); });
+  return card;
+}
+function paintLeads(head, body, d) {
+  function say(t) { body.appendChild(h('p', { class: 'muted small' }, t)); }
+  if (!d.available) return say('Lead counting is not switched on yet.');
+  if (!d.listings.length) return say(d.scope === 'all' ? 'No claimed listing is live yet.' : 'Counting starts once your listing is live.');
+  if (!d.since || d.since > d.periods.d30.to) return say('Counting has started. The first totals appear the day after your first lead.');
+  head.appendChild(h('button', { class: 'btn sm', type: 'button', onclick: function () {
+    downloadCsv(leadsCsv(d), 'providerpulse-leads-' + d.periods.d30.from + '-to-' + d.periods.d30.to + '.csv');
+  } }, 'Download CSV'));
+  if (d.scope === 'all') say('Every live claimed listing (' + d.listings.length.toLocaleString() + ').');
+  function cell(k, ev) {
+    return h('td', {}, h('b', {}, d.totals[k][ev].toLocaleString()), h('span', { class: 'muted small' }, leadChange(d.totals[k][ev], (d.totals[k + '_prev'] || {})[ev])));
+  }
+  function th(label, p) { return h('th', { scope: 'col' }, label, h('span', { class: 'muted small' }, dayWords(p.from) + ' to ' + dayWords(p.to))); }
+  body.appendChild(h('table', { class: 'leads-table' },
+    h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, h('span', { class: 'sr-only' }, 'Lead type')), th('Last 7 days', d.periods.d7), th('Last 30 days', d.periods.d30))),
+    h('tbody', {}, LEAD_LABELS.map(function (l) { return h('tr', {}, h('th', { scope: 'row' }, l[1]), cell('d7', l[0]), cell('d30', l[0])); }))));
+  if (d.listings.length > 1) body.appendChild(h('details', { class: 'leads-by' }, h('summary', {}, 'By listing, last 30 days'),
+    h('div', { class: 'leads-scroll', tabindex: '0', role: 'region', 'aria-label': 'Leads by listing' }, h('table', { class: 'leads-table' },
+      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Listing'), LEAD_LABELS.map(function (l) { return h('th', { scope: 'col' }, l[1]); }))),
+      h('tbody', {}, d.listings.map(function (l) {
+        return h('tr', {}, h('th', { scope: 'row' }, l.name, h('span', { class: 'muted small' }, 'NPI ' + l.npi)), LEAD_LABELS.map(function (x) { return h('td', {}, l.d30[x[0]].toLocaleString()); }));
+      }))))));
+  if (!d.periods.d30.complete) say('Counting began ' + dayWords(d.since, true) + ', so ' + (d.periods.d7.complete ? 'the 30-day totals cover' : 'these totals cover') + ' only the days since.');
+  say('A click does not prove that a call connected or that anyone visited. Repeat clicks, and your own, count each time. Some visitors are not counted, such as those whose browser asks not to be tracked. Days follow UTC time and end yesterday.');
 }
 
 function demandCard() {
@@ -1541,8 +1608,11 @@ function competitionCsv(c) {
   return rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n') + '\r\n';
 }
 function downloadCompetition(c) {
-  var blob = new Blob([competitionCsv(c)], { type: 'text/csv;charset=utf-8' });
-  var a = h('a', { href: URL.createObjectURL(blob), download: 'competition-' + c.spec.label.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + c.miles + 'mi.csv' });
+  downloadCsv(competitionCsv(c), 'competition-' + c.spec.label.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + c.miles + 'mi.csv');
+}
+function downloadCsv(text, name) {
+  var blob = new Blob([text], { type: 'text/csv;charset=utf-8' });
+  var a = h('a', { href: URL.createObjectURL(blob), download: name });
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
 }

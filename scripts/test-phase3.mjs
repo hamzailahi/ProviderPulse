@@ -124,7 +124,7 @@ for (const [page, kinds] of Object.entries(Track.EVENTS)) for (const k of ['step
 ok(names.every(n => /^[a-z0-9_]{1,40}$/.test(n)) && Object.keys(Track.EVENTS).every(p => /^[a-z]{2,20}$/.test(p)), 'every name fits the table checks');
 // Every counter a page sends is on the list.
 const uses = [
-  ['app', 'v2/assets/patient.js', /track\('(step|error)', '([a-z_]+)'\)/g],
+  ['app', 'v2/assets/patient.js', /track\('(step|error)', '([a-z_]+)'[,)]/g],
   ['portal', 'v2/assets/portal.js', /track\('(step|error)', '([a-z_]+)'\)/g],
   ['dashboard', 'v2/assets/dashboard-v3.js', /track\('(step|error)', '([a-z_]+)'\)/g],
   ['auth', 'v2/auth.html', /track\('(step|error)', '([a-z_]+)'\)/g]

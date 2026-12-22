@@ -7,7 +7,14 @@
 // session, no IP. The address is used only in memory to cap how much one
 // caller can add per warm instance, and is never written or logged.
 //
-// POST {events: [{page, kind, name, n}]} -> 204 | 400 | 429 | 503
+// Per listing (2026-12-22, migration 064): sheet_open, call_tap and
+// directions_open may carry the listing's NPI. Those are also added to
+// listing_events, one row per NPI, event and day, but only for a listing that
+// is claimed and cleared, checked here. The two counts are separate: a problem
+// with the listing one never loses the site one, and before 064 is applied it
+// is simply skipped.
+//
+// POST {events: [{page, kind, name, n, npi?}]} -> 204 | 400 | 429 | 503
 //   sendBeacon posts text/plain, so the body is parsed whatever its type.
 //
 // Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
@@ -52,6 +59,52 @@ function clean(body) {
   return Object.keys(merged).map(k => { const [page, kind, name] = k.split('|'); return { page, kind, name, n: merged[k] }; });
 }
 
+// The events that name a listing, merged by listing and event. null if any NPI
+// is malformed or on an event that may not carry one (the send is then a 400).
+function cleanListings(body) {
+  const merged = {};
+  for (const e of body.events) {
+    if (e.npi === undefined) continue;
+    if (typeof e.npi !== 'string' || !Track.forListing(e.page, e.kind, e.name, e.npi)) return null;
+    const k = e.npi + '|' + e.name;
+    merged[k] = Math.min(Track.MAX_N, (merged[k] || 0) + Math.floor(Number(e.n)));
+  }
+  return Object.keys(merged).map(k => { const [npi, name] = k.split('|'); return { npi, event: name, n: merged[k] }; });
+}
+
+const svc = env => ({
+  apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`, 'Content-Type': 'application/json'
+});
+const addRows = (env, rpc, day, rows) => fetch(`${env.SUPABASE_URL}/rest/v1/rpc/${rpc}`, {
+  method: 'POST', headers: svc(env), body: JSON.stringify({ p_day: day, p_rows: rows }), signal: AbortSignal.timeout(4000)
+});
+
+// Which of these NPIs are claimed, cleared listings: an account's own NPI or
+// one it added. A failed lookup throws; it never counts as claimed.
+async function clearedNpis(env, npis) {
+  const found = await Promise.all(['provider_profiles', 'provider_npis'].map(async table => {
+    const res = await fetch(`${env.SUPABASE_URL}/rest/v1/${table}?npi=in.(${npis.join(',')})&review_status=eq.clear&select=npi`,
+      { headers: svc(env), signal: AbortSignal.timeout(4000) });
+    if (res.status === 404 && table === 'provider_npis') return [];   // before 044
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return res.json();
+  }));
+  return new Set([].concat(...found).map(r => String(r.npi).trim()));
+}
+// true, or false when the counts were lost. Never throws.
+async function addListings(env, day, rows) {
+  if (!rows.length) return true;
+  try {
+    const clear = await clearedNpis(env, [...new Set(rows.map(r => r.npi))]);
+    const keep = rows.filter(r => clear.has(r.npi));
+    if (!keep.length) return true;
+    const res = await addRows(env, 'listing_events_add', day, keep);
+    if (res.ok || res.status === 404) return true;   // 404: 064 not applied yet
+    console.error('[track] listing add failed: HTTP ' + res.status);
+  } catch (e) { console.error('[track] listing add failed: ' + (e.name || 'error')); }
+  return false;
+}
+
 const reply = (status, body) => ({ statusCode: status, headers: CORS, body: body ? JSON.stringify(body) : '' });
 
 exports.handler = async (event) => {
@@ -63,7 +116,8 @@ exports.handler = async (event) => {
   try { body = JSON.parse(event.isBase64Encoded ? Buffer.from(event.body || '', 'base64').toString('utf8') : (event.body || '{}')); }
   catch { return reply(400, { error: 'Invalid JSON' }); }
   const rows = clean(body);
-  if (!rows) return reply(400, { error: 'Unknown or malformed events' });
+  const listingRows = rows && cleanListings(body);
+  if (!listingRows) return reply(400, { error: 'Unknown or malformed events' });
 
   const env = process.env;
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return reply(503, { error: 'Not available' });
@@ -74,25 +128,16 @@ exports.handler = async (event) => {
   if (throttled(caller, total, Date.now())) return reply(429, { error: 'Too many' });
 
   const day = new Date().toISOString().slice(0, 10);
-  try {
-    const res = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/product_events_add`, {
-      method: 'POST',
-      headers: {
-        apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({ p_day: day, p_rows: rows }),
-      signal: AbortSignal.timeout(4000)
-    });
-    if (!res.ok) {
+  const addSite = async () => {
+    try {
+      const res = await addRows(env, 'product_events_add', day, rows);
+      if (res.ok) return true;
       console.error('[track] add failed: HTTP ' + res.status);
-      return reply(503, { error: 'Not available' });
-    }
-    return reply(204);
-  } catch (e) {
-    console.error('[track] add failed: ' + (e.name || 'error'));
-    return reply(503, { error: 'Not available' });
-  }
+    } catch (e) { console.error('[track] add failed: ' + (e.name || 'error')); }
+    return false;
+  };
+  const done = await Promise.all([addSite(), addListings(env, day, listingRows)]);
+  return done.every(Boolean) ? reply(204) : reply(503, { error: 'Not available' });
 };
 
 exports._clean = clean;

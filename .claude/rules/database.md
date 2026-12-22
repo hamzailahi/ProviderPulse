@@ -122,6 +122,13 @@ Tables:
   (security invoker, execute for `service_role` only) adds a batch with
   `on conflict ... n + excluded.n`. Written only by `track.js`, read only by
   `job-status.js`. Do not add a policy.
+- `listing_events` (064, written 2026-12-22, **not applied yet**): leads per
+  claimed listing, `(npi, day, event)` primary key and a count `n`; `event` is
+  one of `Track.LISTING_EVENTS`. No user, session, IP or time of day. RLS on,
+  no policies, anon/authenticated revoked; `listing_events_add(date, jsonb)`
+  adds a batch like 063's. Written only by `track.js`, read only by
+  `listing-leads.js`. Do not add a policy: whose listings a caller may see is
+  decided in that function.
 - `listing_reports` (041, 2026-10-25): one row per patient "report a wrong
   listing" tap (`npi`, `issue` from a fixed list, `source`, `created_at`).
   RLS on, no policies, anon/authenticated revoked: service role only, like

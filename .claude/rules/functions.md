@@ -156,6 +156,21 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   instance (the address is used in memory only, never written or logged); a
   failed write is 503. **Nothing about the caller is stored**: same rule as
   `demand_log`.
+  **Leads per listing** (2026-12-22, migration 064): `sheet_open`, `call_tap`
+  and `directions_open` may carry `npi` (`Track.forListing`; an NPI anywhere
+  else, or a malformed one, is 400). Those are also added to `listing_events`,
+  only for NPIs with `review_status` clear in `provider_profiles` or
+  `provider_npis`. The site and listing counts are written separately: either
+  can fail (503) without losing the other, and a missing 064 table is skipped.
+- **listing-leads.js** (2026-12-22): the read side, for the portal's "Leads from
+  ProviderPulse" card. `GET [?npi=]`: a provider account (`accountRole`) gets
+  its own cleared listings, `isAdmin` every cleared one, everyone else 403,
+  another account's NPI 403. Periods are 7 and 30 whole UTC days ending
+  yesterday; a previous period that counting does not fully cover is null,
+  never 0 (`since` is the table's first day, or the listing's `created_at` if
+  later, so a new owner never sees an earlier one's counts). Reads page past
+  1,000 rows or fail whole (503). A missing table is `available: false`.
+  Callback requests are left out.
 - **job-status.js** (2026-12-15, UX plan 3.3, the user's choices: admin and
   `STAFF_EMAILS`, not viewers; job dates from committed files, no GitHub
   token): staff only (`isAdmin`, or `isStaff` and not `isViewer`). `jobs`:
