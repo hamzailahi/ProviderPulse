@@ -229,6 +229,9 @@ jobs:
       - name: Leads per claimed listing
         run: node scripts/test-listing-leads.mjs
 
+      - name: Enhanced listings
+        run: node scripts/test-enhanced-listing.mjs
+
       - name: For providers page tests
         run: node scripts/test-provider-page.mjs
 

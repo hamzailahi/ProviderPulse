@@ -233,7 +233,9 @@ function loadRegistered() {
 }
 
 /* ---------- provider card ------------------------------------------------- */
-function badgesFor(p) {
+// `plansShown`: the plans are listed on the same page, so "not confirmed" would
+// contradict them.
+function badgesFor(p, plansShown) {
   var out = [];
   var payer = (state.search && state.search.payer) || (state.profile && state.profile.insurance_payer) || 'your insurance';
   out.push(p.registered ? trustBadge('claimed', 'verified') : trustBadge('registry', 'unknown'));
@@ -243,7 +245,7 @@ function badgesFor(p) {
   // never read as positive.
   if (p.takes_your_insurance === true) out.push(h('span', { class: 'badge good' }, 'Takes your ' + payer));
   else if (p.takes_your_insurance === false) out.push(h('span', { class: 'badge caution' }, payer + ' not listed, call to confirm'));
-  else out.push(h('span', { class: 'badge unknown' }, 'Insurance not confirmed'));
+  else if (!plansShown) out.push(h('span', { class: 'badge unknown' }, 'Insurance not confirmed'));
 
   if (p.accepting_new_patients === true) out.push(h('span', { class: 'badge good' }, 'Accepting new patients'));
   else if (p.accepting_new_patients === false) out.push(h('span', { class: 'badge unknown' }, 'Not taking new patients'));
@@ -1487,6 +1489,36 @@ function addrLine(p) {
   return c && a.toLowerCase().indexOf(c.toLowerCase()) !== -1 ? a : [a, c].filter(Boolean).join(', ');
 }
 
+// Enhanced listings (2026-12-22, a trial): the server marks them in
+// providers-public (ENHANCED_LISTINGS). Read here, at the moment a card or
+// sheet is drawn, and never copied onto a result, so nothing that sorts,
+// filters, pins or suggests can see it.
+function enhancedOf(p) {
+  var r = p && p.registered && p.src !== 'secondary' && window.EnhancedListing ? registeredNpis[p.npi] : null;
+  return r && r.enhanced === true ? r : null;
+}
+// The practice's own booking page. Counted for the site, not per listing: the
+// per-listing table (migration 064) holds views, calls and directions only.
+function bookLink(r, cls) {
+  var url = EnhancedListing.httpsUrl(r.booking_url);
+  return url ? h('a', { class: cls, href: url, target: '_blank', rel: 'noopener noreferrer', title: 'Opens the practice\'s own booking page',
+    onclick: function (e) { e.stopPropagation(); track('step', 'booking_link_open'); } }, 'Book online') : null;
+}
+function directionsLink(p, cls, npi) {
+  var href = directionsHref(p);
+  return href ? h('a', { class: cls, href: href, target: '_blank', rel: 'noopener', onclick: function (e) { e.stopPropagation(); track('step', 'directions_open', npi); } }, 'Directions') : null;
+}
+// Book, ask, call and directions, the first of them filled in.
+function enhancedActions(p, r) {
+  var stop = function (e) { e.stopPropagation(); }, out = [], cls = function () { return out.length ? 'act' : 'act primary'; };
+  var add = function (n) { if (n) out.push(n); };
+  add(bookLink(r, cls()));
+  if (canAsk()) add(h('button', { class: cls(), type: 'button', onclick: function (e) { e.stopPropagation(); location.hash = bookHash(p); } }, bookLabel()));
+  if (practicePhone(p)) add(callLink(practicePhone(p), cls(), p, stop));
+  add(directionsLink(p, cls(), leadNpi(p)));
+  return out;
+}
+
 function resultCard(p, n) {
   var s = state.search;
   var badges = [];
@@ -1514,16 +1546,14 @@ function resultCard(p, n) {
   // Call button on phones only (find.css); a left edge that says place or
   // clinician, matching the map pins.
   var place = kindOf(p) === 'place';
-  var card = h('article', { class: 'res' + (place ? ' place' : ' person') + (s.active === p.npi ? ' active' : ''), 'data-npi': p.npi, tabindex: '0',
+  var rich = enhancedOf(p);
+  var card = h('article', { class: 'res' + (rich ? ' enhanced' : '') + (place ? ' place' : ' person') + (s.active === p.npi ? ' active' : ''), 'data-npi': p.npi, tabindex: '0',
     onmouseenter: function () { highlight(p.npi, false); },
     onmouseleave: function () { highlight(null, false); },
     onclick: function () { focusResult(p.npi, true); },
     onkeydown: function (e) { if (e.target === card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); focusResult(p.npi, true); } } },
-    h('div', { class: 'res-main' },
-      h('div', { class: 'res-top' },
-        n ? h('span', { class: 'res-num', 'aria-hidden': 'true' }, String(n)) : null,
-        h('h3', {}, p.name || 'Provider'),
-        p.miles != null ? h('span', { class: 'dist' }, fmtMiles(p.miles) + (driveFor(p, s.zip) ? ' · ' + driveFor(p, s.zip) + ' min' : '')) : h('span', { class: 'dist' }, [p.city, p.state].filter(Boolean).join(', '))),
+    h('div', { class: 'res-main' }, rich ? enhancedCard() : [
+      cardTop(),
       h('div', { class: 'res-spec' }, plainType(p)),
       h('div', { class: 'res-addr' }, addrLine(p),
         p.sites > 1 ? h('span', { class: 'muted' }, ' · ' + (p.sites - 1) + ' more location' + (p.sites > 2 ? 's' : '')) : null,
@@ -1534,8 +1564,28 @@ function resultCard(p, n) {
       badges.length ? h('div', { class: 'badges' }, badges) : null,
       p.office_hours ? h('div', { class: 'res-hours' }, 'Hours: ', summariseHours(p.office_hours)) : null,
       h('div', { class: 'actions' }, acts),
-      p.here && p.here.length ? hereGroup(p) : null));
+      p.here && p.here.length ? hereGroup(p) : null]));
   return card;
+
+  function cardTop() {
+    return h('div', { class: 'res-top' },
+      n ? h('span', { class: 'res-num', 'aria-hidden': 'true' }, String(n)) : null,
+      h('h3', {}, p.name || 'Provider'),
+      p.miles != null ? h('span', { class: 'dist' }, fmtMiles(p.miles) + (driveFor(p, s.zip) ? ' · ' + driveFor(p, s.zip) + ' min' : '')) : h('span', { class: 'dist' }, [p.city, p.state].filter(Boolean).join(', ')));
+  }
+  function enhancedCard() {
+    if (p.accepting_new_patients === false) badges.push(h('span', { class: 'badge unknown' }, 'Not taking new patients'));
+    return EnhancedListing.cardParts(h, {
+      top: cardTop(), type: plainType(p),
+      address: [addrLine(p), p.sites > 1 ? h('span', { class: 'muted' }, ' · ', h('span', {}, (p.sites - 1) + ' more location' + (p.sites > 2 ? 's' : ''))) : null],
+      bio: rich.bio, badges: badges, payers: rich.payers, hours: EnhancedListing.hoursAt(rich, p.address, p.zip).hours,
+      actions: enhancedActions(p, rich).concat(h('button', { class: 'act', type: 'button', onclick: function (e) { e.stopPropagation(); location.hash = '#/p/' + p.npi; } }, 'Details')),
+      extra: [
+        p.volume ? h('div', { class: 'res-vol' }, 'Billed Medicare ' + p.volume.services.toLocaleString() + ' time' + (p.volume.services === 1 ? '' : 's') +
+          ' in 2024' + (p.volume.patients ? ' · at least ' + p.volume.patients.toLocaleString() + ' patients' : '')) : null,
+        info.patientNote || info.safetyNet ? h('div', { class: 'res-note' }, info.safetyNet || info.patientNote) : null]
+    }).concat(p.here && p.here.length ? hereGroup(p) : null);
+  }
 }
 
 // The other matching listings at this card's address (addrKey), folded.
@@ -2215,21 +2265,35 @@ function detailSheet(npi) {
   }
 
   var info = codeInfo(p);
+  // An enhanced listing opens with the practice's own details, contact actions
+  // last; the registry facts and records below are the same for everyone.
+  var rich = enhancedOf(p), at = rich ? EnhancedListing.hoursAt(rich, p.address, p.zip) : null;
+  var showOnMap = (p.lat && p.lng) ? h('button', { class: 'act', type: 'button', onclick: function () {
+    location.hash = ''; setTimeout(function () { focusResult(p.npi, false); }, 0);
+  } }, 'Show on map') : null;
   return sheet(p.name || 'Provider', [
+    rich ? [EnhancedListing.detailParts(h, {
+      bio: rich.bio, badges: badgesFor(p, (rich.payers || []).length > 0), hours: at.hours, hoursNote: at.note, payers: rich.payers,
+      locations: (rich.locations || []).length ? rich.locations : [rich],
+      locActions: function (l) {
+        var phone = fmtPhone(l.phone);
+        return [phone ? callLink(phone, null, p) : null,
+          directionsLink({ address: l.address_line, city: l.city, state: l.state, zip: l.zip }, null, leadNpi(p))].filter(Boolean);
+      },
+      actions: enhancedActions(p, rich).concat(p.phone ? [] : callSlot)   // callSlot: the registry's number, once it loads
+    }), showOnMap ? h('div', { class: 'actions' }, showOnMap) : null] : [
     h('div', { class: 'badges', style: 'margin-top:0' }, badgesFor(p)),
     h('div', { class: 'actions sheet-acts' },
       online ? h('button', { class: 'act primary', type: 'button',
         onclick: function () { location.hash = bookHash(p); } }, bookLabel()) : null,
       callSlot,
       directionsHref(p) ? h('a', { class: 'act', href: directionsHref(p), target: '_blank', rel: 'noopener', onclick: function () { track('step', 'directions_open', leadNpi(p)); } }, 'Directions') : null,
-      (p.lat && p.lng) ? h('button', { class: 'act', type: 'button', onclick: function () {
-        location.hash = ''; setTimeout(function () { focusResult(p.npi, false); }, 0);
-      } }, 'Show on map') : null),
+      showOnMap)],
     info.safetyNet || info.eligibility || info.patientNote ? h('div', { class: 'note', style: 'margin-top:12px' },
       [info.safetyNet, info.eligibility ? 'For: ' + info.eligibility : null, info.patientNote].filter(Boolean).join('. ') + '.') : null,
     p.campus ? h('div', { class: 'note info', style: 'margin-top:12px' }, p.campus.note ? p.campus.note + ' Call ahead to confirm services.' : 'A campus of ' + p.campus.billing_name +
       (p.campus.emergency ? ', with an emergency room' : '') + '. The federal registry lists only its parent hospital, so we added this site by hand. Call ahead to confirm services.') : null,
-    p.bio ? h('p', { style: 'margin-top:14px;color:var(--muted);font-size:14px' }, p.bio) : null,
+    p.bio && !rich ? h('p', { style: 'margin-top:14px;color:var(--muted);font-size:14px' }, p.bio) : null,
     p.volume ? h('div', { class: 'note info', style: 'margin-top:12px' }, (state.search.procedure ? state.search.procedure.label : 'This procedure') + ': billed Medicare ' + p.volume.services.toLocaleString() +
       ' times in 2024, at least ' + p.volume.patients.toLocaleString() + ' patients (' + Object.keys(p.volume.codes).map(function (k) { return k + ' ×' + p.volume.codes[k].toLocaleString(); }).join(', ') + ').') : null,
     h('dl', { class: 'f', style: 'margin-top:18px' },
@@ -2240,8 +2304,8 @@ function detailSheet(npi) {
       p.miles != null ? h('dt', {}, 'Distance') : null, p.miles != null ? h('dd', {}, fmtMiles(p.miles) + ' from ' + placeWords(state.search) + (state.search.origin ? ' (straight line)' : '') +
         (driveFor(p, state.search.zip) ? ', ' + driveWords(driveFor(p, state.search.zip)) + ' (ZIP to ZIP estimate)' : '')) : null,
       h('dt', {}, 'Phone'), phoneDd,
-      (p.registered && p.payers && p.payers.length) ? h('dt', {}, 'Accepts') : null,
-      (p.registered && p.payers && p.payers.length) ? h('dd', {}, p.payers.join(', ')) : null),
+      (!rich && p.registered && p.payers && p.payers.length) ? h('dt', {}, 'Accepts') : null,
+      (!rich && p.registered && p.payers && p.payers.length) ? h('dd', {}, p.payers.join(', ')) : null),
     h('div', { class: 'sec-label' }, 'From Medicare records'), activity, cms,
     offices,
     p.lat && p.lng ? h('div', { class: 'sec-label' }, 'Also at this address') : null, p.lat && p.lng ? here : null,

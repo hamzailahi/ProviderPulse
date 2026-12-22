@@ -45,6 +45,7 @@ function $(id) { return document.getElementById(id); }
 var ICONS = {
   overview: ['M3 3h7v7H3z', 'M14 3h7v7h-7z', 'M3 14h7v7H3z', 'M14 14h7v7h-7z'],
   appointments: ['M3 5h18v16H3z', 'M3 10h18', 'M8 3v4', 'M16 3v4'],
+  preview: ['M3 4h7v16H3z', 'M14 4h7v16h-7z', 'M17 8h1', 'M17 12h1'],
   listing: ['M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6'],
   locations: ['M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z', 'M12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z'],
   npis: ['M3 5h18v14H3z', 'M7 10h4', 'M7 14h7'],
@@ -98,8 +99,18 @@ function refresh() {
 // them anyway (profile.js never creates a provider row).
 var DEMO_PROFILE = { org_name: 'Demo Family Practice', first_name: '', last_name: '', npi: null, npi_verified: false,
   taxonomy_desc: 'Family Medicine', address_line: '1 Demo Way', city: 'Collierville', state: 'TN', zip: '38017',
-  phone: null, accepting_new_patients: true, telehealth: false, bio: 'A fictional practice for looking around the portal.',
-  booking_mode: 'phone', review_status: 'clear' };
+  phone: '9015550100', accepting_new_patients: true, telehealth: true,
+  bio: 'A fictional practice for looking around the portal. We see adults and children for checkups, sick visits and long-term conditions. A first visit takes about 40 minutes, and staff speak English and Spanish.',
+  office_hours: { mon: { open: '08:00', close: '17:00' }, tue: { open: '08:00', close: '17:00' }, wed: { open: '08:00', close: '17:00' },
+    thu: { open: '08:00', close: '19:00' }, fri: { open: '08:00', close: '12:00' } },
+  hours_note: 'Closed 12 to 1 for lunch.',
+  booking_mode: 'phone', booking_url: 'https://booking.example.com/demo-family-practice', review_status: 'clear' };
+// Invented sites for the demo's listing preview only: they have no
+// coordinates and are kept out of S.locations, so no map or search uses them.
+function demoLocations() {
+  var p = S.profile || {}, at = { city: p.city, state: p.state, zip: p.zip, verified: true };
+  return [Object.assign({ label: 'Main office', address_line: '1 Demo Way' }, at), Object.assign({ label: 'East office', address_line: '200 Sample Street' }, at)];
+}
 var DEMO_BLOCKED = /^\/(listing-self-check)/;
 // Demo profiles (2026-12-15, UX plan 3.4): the admin or a viewer can point the
 // demo at any ZIP and specialty for a sales demo. The choice lives in this
@@ -269,6 +280,7 @@ var NAV = [
   ['overview', 'Overview'],
   ['appointments', 'Appointments'],
   ['listing', 'My listing'],
+  ['preview', 'Listing preview'],
   ['locations', 'Locations'],
   ['npis', 'My NPIs'],
   ['competition', 'Competition'],
@@ -540,7 +552,7 @@ function patientViewCard() {
   var addr = [p.address_line, [p.city, p.state].filter(Boolean).join(', '), p.zip].filter(Boolean).join(' · ');
   var missing = strength().items.filter(function (i) { return !i[1]; }).slice(0, 3);
   return h('div', { class: 'card' },
-    h('div', { class: 'card-h' }, h('h2', {}, 'How patients see you'), h('a', { href: '#/listing' }, 'Edit listing →')),
+    h('div', { class: 'card-h' }, h('h2', {}, 'How patients see you'), h('a', { href: '#/preview' }, 'Standard and enhanced →')),
     h('div', { class: 'pad' },
       live ? null : h('p', { class: 'muted small', style: 'margin-top:0' }, 'Not visible yet: patients see this once the review clears.'),
       h('div', { style: 'border:1px solid var(--pp-border, #e5e7eb);border-radius:8px;padding:12px' },
@@ -1122,7 +1134,13 @@ VIEWS.listing = function () {
   var bioCount = h('span', { class: 'muted small' }, (fBio.value.length) + ' / 600');
   fBio.addEventListener('input', function () { bioCount.textContent = fBio.value.length + ' / 600'; });
   var aboutSave = h('button', { class: 'btn primary', type: 'button' }, 'Save');
-  aboutSave.onclick = saver(aboutSave, function () { return { phone: fPhone.value.trim(), bio: fBio.value.trim() }; });
+  var fBook = h('input', { type: 'url', value: p.booking_url || '', maxlength: '500', placeholder: 'https://', 'aria-label': 'Online booking link (optional)', autocapitalize: 'off', spellcheck: 'false' });
+  aboutSave.onclick = saver(aboutSave, function () {
+    var link = fBook.value.trim(), out = { phone: fPhone.value.trim(), bio: fBio.value.trim() };
+    if (link && !EnhancedListing.httpsUrl(link)) { toast('A booking link must be a full web address that starts with https://', true); return null; }
+    if (link !== (p.booking_url || '')) out.booking_url = link;   // only when it changed, so saving a phone number never depends on it
+    return out;
+  });
 
   /* address */
   var fAddr = h('input', { value: p.address_line || '', 'aria-label': 'Street address', autocomplete: 'address-line1' }), fCity = h('input', { value: p.city || '', 'aria-label': 'City', autocomplete: 'address-level2' });
@@ -1237,7 +1255,9 @@ VIEWS.listing = function () {
           h('div', { class: 'form' }, rows.map(function (r) { return r.el; }), h('div', { class: 'inline' }, copyBtn),
             h('label', {}, 'Hours note (optional)'), fNote), hoursSave),
         section('about', 'Contact & about', null,
-          h('div', { class: 'form' }, h('label', {}, 'Phone'), fPhone, h('label', {}, 'About your practice ', bioCount), fBio), aboutSave),
+          h('div', { class: 'form' }, h('label', {}, 'Phone'), fPhone, h('label', {}, 'About your practice ', bioCount), fBio,
+            h('label', {}, 'Online booking link (optional)'), fBook,
+            h('p', { class: 'muted small', style: 'margin:0' }, 'Your own booking page. Patients see it only on an enhanced listing. It must start with https.')), aboutSave),
         section('address', added ? 'Practice address' : 'Registered practice address', added ? 'This NPI\'s address, from the registry when it was added.' : 'Your address of record. Map pins come from Locations.',
           h('div', { class: 'form' }, h('label', {}, 'Street address'), fAddr,
             h('div', { class: 'row3' }, h('div', {}, h('label', {}, 'City'), fCity), h('div', {}, h('label', {}, 'State'), fState), h('div', {}, h('label', {}, 'ZIP'), fZip))), addrSave),
@@ -1271,7 +1291,6 @@ function previewCard(p, ins) {
   if (ins.length) badges.push(h('span', { class: 'badge good' }, 'Takes ' + ins[0]));
   if (p.telehealth === true) badges.push(h('span', { class: 'badge tele' }, 'Telehealth'));
   return h('article', { class: 'res' },
-    h('div', { class: 'res-av', style: '--h:' + hueFor(p.npi) }, initials(name)),
     h('div', { class: 'res-main' },
       h('div', { class: 'res-top' }, h('h3', {}, name), h('span', { class: 'dist' }, '1.2 mi')),
       h('div', { class: 'res-spec' }, p.taxonomy_desc || 'Your specialty'),
@@ -1279,10 +1298,106 @@ function previewCard(p, ins) {
       h('div', { class: 'badges' }, badges),
       p.office_hours && Object.keys(p.office_hours).length ? h('div', { class: 'res-hours' }, 'Hours: ', summariseHours(p.office_hours)) : null,
       h('div', { class: 'actions' },
-        h('span', { class: 'act primary' }, 'Request appointment'),
-        p.phone ? h('span', { class: 'act' }, 'Call ' + p.phone) : null,
-        h('span', { class: 'act' }, 'Details'))));
+        S.callbacksOpen === true ? inert('act primary', 'Ask them to call you') : null,
+        p.phone ? inert(S.callbacksOpen === true ? 'act' : 'act primary', 'Call ' + EnhancedListing.phone(p.phone)) : null,
+        inert('act', 'Details'))));
 }
+
+/* ======================================================================== */
+/*  LISTING PREVIEW (2026-12-22): standard and enhanced, side by side       */
+/* ======================================================================== */
+// A button drawn as patients see it that does nothing here.
+function inert(cls, text) { return h('span', { class: cls }, text); }
+// Whether patients see this NPI enhanced now: true or false from the same
+// public answer the patient app reads, or null when it could not be checked.
+var enhancedAsked = {};
+function loadEnhanced(npi) {
+  if (S.demo || !/^\d{10}$/.test(String(npi || ''))) return Promise.resolve(false);
+  if (!enhancedAsked[npi]) {
+    enhancedAsked[npi] = api('/providers-public?npis=' + npi, { auth: false, timeout: 10000 }).then(function (d) {
+      if (!d.providers || d.degraded) throw new Error('not checked');
+      return !!(d.providers[npi] && d.providers[npi].enhanced === true);
+    }).catch(function () { delete enhancedAsked[npi]; return null; });
+  }
+  return enhancedAsked[npi];
+}
+function enhancedActs(p) {
+  var out = [], add = function (on, text) { if (on) out.push(inert(out.length ? 'act' : 'act primary', text)); };
+  add(EnhancedListing.httpsUrl(p.booking_url), 'Book online');
+  add(S.callbacksOpen === true, 'Ask them to call you');
+  add(p.phone, 'Call ' + EnhancedListing.phone(p.phone));
+  add(p.address_line, 'Directions');
+  return out;
+}
+function yourBadges(p) {
+  var out = [trustBadge('claimed', 'verified', true)];
+  if (p.accepting_new_patients === true) out.push(h('span', { class: 'badge good' }, 'Accepting new patients'));
+  if (p.accepting_new_patients === false) out.push(h('span', { class: 'badge unknown' }, 'Not taking new patients'));
+  if (p.telehealth === true) out.push(h('span', { class: 'badge tele' }, 'Telehealth'));
+  return out;
+}
+function enhancedPreviewCard(p, ins, locs) {
+  var a = p.address_line, at = EnhancedListing.hoursAt(Object.assign({}, p, { locations: locs || [] }), a, p.zip);
+  return h('article', { class: 'res enhanced' }, h('div', { class: 'res-main' }, EnhancedListing.cardParts(h, {
+    top: h('div', { class: 'res-top' }, h('h3', {}, listingName(p)), h('span', { class: 'dist' }, '1.2 mi')),
+    type: p.taxonomy_desc, address: [titleCase(a || ''), titleCase(p.city || '')].filter(Boolean).join(', '),
+    bio: p.bio, badges: yourBadges(p), payers: ins, hours: at.hours,
+    actions: enhancedActs(p).concat(inert('act', 'Details')) })));
+}
+function previewPage(p, enhanced, ins, locs) {
+  var body, own = Object.assign({}, p, { locations: locs || [] });
+  if (enhanced) {
+    var at = EnhancedListing.hoursAt(own, p.address_line, p.zip);
+    body = EnhancedListing.detailParts(h, { bio: p.bio, badges: yourBadges(p), hours: at.hours, hoursNote: at.note, payers: ins,
+      locations: (locs || []).length ? locs : [p],
+      locActions: function (l) { return [l.phone ? inert(null, 'Call ' + EnhancedListing.phone(l.phone)) : null, inert(null, 'Directions')].filter(Boolean); },
+      actions: enhancedActs(p) });
+  } else {
+    var ask = S.callbacksOpen === true, row = function (k, v) { return v ? [h('dt', {}, k), h('dd', {}, v)] : null; };
+    body = [h('div', { class: 'badges', style: 'margin-top:0' }, yourBadges(p)),
+      h('div', { class: 'actions' }, ask ? inert('act primary', 'Ask them to call you') : null,
+        p.phone ? inert(ask ? 'act' : 'act primary', ask ? 'Call' : 'Call ' + EnhancedListing.phone(p.phone)) : null, p.address_line ? inert('act', 'Directions') : null),
+      p.bio ? h('p', { class: 'muted small' }, p.bio) : null,
+      h('dl', { class: 'kv' }, row('Specialty', p.taxonomy_desc), row('Address', EnhancedListing.addressOf(p)), row('Phone', p.phone && EnhancedListing.phone(p.phone)), row('Accepts', ins.join(', ')))];
+  }
+  return h('div', { class: 'pv-page' }, h('div', { class: 'pv-name' }, listingName(p)), body);
+}
+VIEWS.preview = function () {
+  // S.editing is My listing's choice; the same listing is previewed here.
+  var added = S.editing, p = added || S.profile || {}, ins = added ? (added.insurance || []) : (S.insurance || []);
+  if (S.demo) p = Object.assign({}, p, { address_line: p.address_line || demoLocations()[0].address_line });   // a demo ZIP has no street of its own
+  var status = h('div', { class: 'banner pv-status', role: 'status' }, 'Checking what patients see now…');
+  var cols = h('div'), todo = h('div', { class: 'card' });
+  function side(title, node) { return h('div', { class: 'pv-side' }, h('h3', {}, title), node); }
+  function paint() {
+    var locs = added ? null : S.demo ? demoLocations() : (S.locations || []);
+    var list = EnhancedListing.checklist(p, ins, locs), left = list.filter(function (i) { return !i[1]; });
+    clear(cols);
+    cols.appendChild(h('div', { class: 'card pv' }, h('div', { class: 'card-h' }, h('h2', {}, 'In search results')),
+      h('div', { class: 'pv-cols' }, side('Standard', previewCard(p, ins)), side('Enhanced', enhancedPreviewCard(p, ins, locs)))));
+    cols.appendChild(h('div', { class: 'card pv' }, h('div', { class: 'card-h' }, h('h2', {}, 'When a patient opens your listing')),
+      h('div', { class: 'pv-cols' }, side('Standard', previewPage(p, false, ins, locs)), side('Enhanced', previewPage(p, true, ins, locs)))));
+    clear(todo);
+    todo.appendChild(h('div', { class: 'card-h' }, h('h2', {}, left.length ? 'Still missing (' + left.length + ')' : 'Nothing is missing')));
+    todo.appendChild(left.length ? h('ul', { class: 'checklist' }, left.map(function (i) {
+      return h('li', {}, h('span', { class: 'tick', 'aria-hidden': 'true' }), h('div', {}, h('b', {}, i[0]), h('div', { class: 'muted small' }, i[2])), h('a', { class: 'fix', href: i[3], 'aria-label': 'Add: ' + i[0] }, 'Add'));
+    })) : h('p', { class: 'pad muted' }, 'Every detail an enhanced listing can show is filled in.'));
+  }
+  loadEnhanced(p.npi).then(function (on) {
+    var live = !p.review_status || p.review_status === 'clear';
+    clear(status);
+    status.className = 'banner pv-status' + (on ? ' on' : '');
+    (on ? [h('b', {}, 'Your listing is enhanced. '), 'Patients see the enhanced version now.']
+      : on === null ? [h('b', {}, 'Could not check which version patients see. '), 'Reload to try again.']
+      : [h('b', {}, 'This is a preview. '), S.demo ? 'The practice and its details are invented.' : live ? 'Patients see your standard listing.' : 'Patients see your standard listing once its review clears.'])
+      .forEach(function (n) { status.appendChild(n instanceof Node ? n : document.createTextNode(n)); });
+  });
+  if (!added && !S.demo && !S.locations) loadLocations().then(paint);
+  paint();
+  return h('section', { class: 'view' },
+    pageHead('Listing preview', 'Your own details in both versions. An enhanced listing shows more. It never changes where you appear in search.'),
+    status, todo, cols);
+};
 
 /* ======================================================================== */
 /*  MY NPIS (2026-10-25, provider-npis)                                     */
