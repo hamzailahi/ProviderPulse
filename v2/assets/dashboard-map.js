@@ -197,11 +197,8 @@
                 }${p.payers.length > 8 ? ` +${p.payers.length - 8} more` : ''}</span></div>`;
             }
             if (p.office_hours) {
-                var DAY = [['mon','Mon'],['tue','Tue'],['wed','Wed'],['thu','Thu'],['fri','Fri'],['sat','Sat'],['sun','Sun']];
-                var open = DAY.filter(function (d) { return p.office_hours[d[0]]; })
-                    .map(function (d) { return d[1] + ' ' + p.office_hours[d[0]].open + '–' + p.office_hours[d[0]].close; });
-                if (open.length) html += '<div style="margin-top:5px;font-size:10px;color:var(--text-secondary);">Hours: <span style="color:var(--text-primary)">' +
-                    open.slice(0, 3).join(' · ').replace(/</g, '&lt;') + (open.length > 3 ? ' …' : '') + '</span></div>';
+                const open = EnhancedListing.weekLine(p.office_hours);   // built from parsed times and day names: safe to place in HTML
+                if (open !== 'Not listed') html += `<div style="margin-top:5px;font-size:10px;color:var(--text-secondary);">Hours: <span style="color:var(--text-primary)">${open}</span></div>`;
             }
             if (p.hours_note) html += `<div style="margin-top:3px;font-size:10px;color:var(--text-muted);">${String(p.hours_note).slice(0,90).replace(/</g,'&lt;')}</div>`;
             if (p.bio) html += `<div style="margin-top:4px;font-size:10px;color:var(--text-secondary);">${String(p.bio).slice(0, 220).replace(/</g, '&lt;')}</div>`;

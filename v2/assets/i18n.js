@@ -191,6 +191,7 @@
     // Enhanced listings (enhanced-listing.js)
     'Enhanced listing': 'Ficha ampliada',
     'Hours today': 'Horario de hoy',
+    'Hours:': 'Horario:',
     'Closed all day': 'Cerrado todo el día',
     'Insurance taken': 'Seguros que acepta',
     'Book online': 'Reservar en línea',
@@ -302,7 +303,10 @@
   // Text with numbers or names in it. Each entry: [pattern, function of the
   // match returning Spanish]. `tr` translates a fragment that is itself in ES.
   function tr(x) { return Object.prototype.hasOwnProperty.call(ES, x) ? ES[x] : x; }
+  var DIAS = { Mon: 'lun', Tue: 'mar', Wed: 'mié', Thu: 'jue', Fri: 'vie', Sat: 'sáb', Sun: 'dom' };
   var PATTERNS = [
+    [/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?:–(Mon|Tue|Wed|Thu|Fri|Sat|Sun))? (\d{1,2}:\d{2} [AP]M) to (\d{1,2}:\d{2} [AP]M)$/,
+      function (m) { return DIAS[m[1]] + (m[2] ? '–' + DIAS[m[2]] : '') + ' ' + m[3] + ' a ' + m[4]; }],
     [/^(\d{1,2}:\d{2} [AP]M) to (\d{1,2}:\d{2} [AP]M)$/, function (m) { return m[1] + ' a ' + m[2]; }],
     [/^(\d+) more locations?$/, function (m) { return m[1] + (m[1] === '1' ? ' ubicación más' : ' ubicaciones más'); }],
     [/^and (\d+) more$/, function (m) { return 'y ' + m[1] + ' más'; }],

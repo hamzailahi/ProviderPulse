@@ -233,11 +233,13 @@ function loadRegistered() {
 }
 
 /* ---------- provider card ------------------------------------------------- */
+// The plan this patient chose, in the search or in their account, or ''.
+function chosenPlan() { return (state.search && state.search.payer) || (state.profile && state.profile.insurance_payer) || ''; }
 // `plansShown`: the plans are listed on the same page, so "not confirmed" would
 // contradict them.
 function badgesFor(p, plansShown) {
   var out = [];
-  var payer = (state.search && state.search.payer) || (state.profile && state.profile.insurance_payer) || 'your insurance';
+  var payer = chosenPlan() || 'your insurance';
   out.push(p.registered ? trustBadge('claimed', 'verified') : trustBadge('registry', 'unknown'));
 
   // undefined is NOT false. patient-match only sets takes_your_insurance when the
@@ -777,15 +779,17 @@ function runProcedureSearch(s, seq) {
 
 // Rows -> one result per NPI (its nearest site), with claimed-listing detail.
 function buildResults(rows, s) {
-  var c = s.center, byNpi = {};
+  var c = s.center, byNpi = {}, places = {};
   function consider(r) {
     if (!r.lat || !r.lng) return;
     r.miles = milesBetween(c.lat, c.lng, r.lat, r.lng);
     if (r.miles > s.miles) return;
+    // Distinct buildings, not rows: the registry's row and the practice's own
+    // entry for one address are one location, and so are two suites in it.
+    var at = EnhancedListing.siteKey(r.address, r.zip), seen = places[r.npi] || (places[r.npi] = {});
+    if (at) seen[at] = true;
     var cur = byNpi[r.npi];
-    if (!cur) { r.sites = 1; byNpi[r.npi] = r; return; }
-    cur.sites++;
-    if (r.miles < cur.miles) { r.sites = cur.sites; byNpi[r.npi] = r; }
+    if (!cur || r.miles < cur.miles) byNpi[r.npi] = r;
   }
   (rows || []).forEach(function (row) {
     if (!row.npi || !(s.codeSet ? s.codeSet[row.taxonomy_code] : taxMatches(row.primary_taxonomy, s.terms))) return;
@@ -810,6 +814,7 @@ function buildResults(rows, s) {
   var want = String(s.payer || '').trim().toLowerCase();
   return Object.keys(byNpi).map(function (npi) {
     var p = byNpi[npi], reg = registeredNpis[npi];
+    p.sites = Math.max(1, Object.keys(places[npi]).length);
     // A bulk secondary-location row is aliased to its parent's NPI (migration
     // 014): it must not wear the parent's verified badge.
     if (reg && p.src !== 'secondary') {
@@ -1508,13 +1513,21 @@ function directionsLink(p, cls, npi) {
   var href = directionsHref(p);
   return href ? h('a', { class: cls, href: href, target: '_blank', rel: 'noopener', onclick: function (e) { e.stopPropagation(); track('step', 'directions_open', npi); } }, 'Directions') : null;
 }
-// Book, ask, call and directions, the first of them filled in.
-function enhancedActions(p, r) {
+// The call button in the bar that stays at the foot of an enhanced page. On a
+// phone it says "Call" so the bar keeps to one row (enhanced.css); a screen
+// reader still gets the number, and the page prints it beside "Phone".
+function barCallLink(phone, cls, p, onclick) {
+  return h('a', { class: cls, href: telHref(phone), 'data-lead-npi': leadNpi(p), 'aria-label': 'Call ' + phone, onclick: onclick },
+    h('span', { class: 'en-long' }, 'Call ' + phone), h('span', { class: 'en-short' }, 'Call'));
+}
+// Book, ask, call and directions, the first of them filled in. `bar`: for the
+// page's bar rather than the card.
+function enhancedActions(p, r, bar) {
   var stop = function (e) { e.stopPropagation(); }, out = [], cls = function () { return out.length ? 'act' : 'act primary'; };
   var add = function (n) { if (n) out.push(n); };
   add(bookLink(r, cls()));
   if (canAsk()) add(h('button', { class: cls(), type: 'button', onclick: function (e) { e.stopPropagation(); location.hash = bookHash(p); } }, bookLabel()));
-  if (practicePhone(p)) add(callLink(practicePhone(p), cls(), p, stop));
+  if (practicePhone(p)) add((bar ? barCallLink : callLink)(practicePhone(p), cls(), p, stop));
   add(directionsLink(p, cls(), leadNpi(p)));
   return out;
 }
@@ -1556,14 +1569,14 @@ function resultCard(p, n) {
       cardTop(),
       h('div', { class: 'res-spec' }, plainType(p)),
       h('div', { class: 'res-addr' }, addrLine(p),
-        p.sites > 1 ? h('span', { class: 'muted' }, ' · ' + (p.sites - 1) + ' more location' + (p.sites > 2 ? 's' : '')) : null,
+        p.sites > 1 ? h('span', { class: 'muted' }, ' · ', h('span', {}, (p.sites - 1) + ' more location' + (p.sites > 2 ? 's' : ''))) : null,   // a node of its own, so it translates
         p.phone ? h('span', { class: 'res-phone' }, ' · ', h('a', { href: telHref(p.phone), 'data-lead-npi': leadNpi(p), onclick: function (e) { e.stopPropagation(); } }, p.phone)) : null),
       p.volume ? h('div', { class: 'res-vol' }, 'Billed Medicare ' + p.volume.services.toLocaleString() + ' time' + (p.volume.services === 1 ? '' : 's') +
         ' in 2024' + (p.volume.patients ? ' · at least ' + p.volume.patients.toLocaleString() + ' patients' : '')) : null,
       info.patientNote || info.safetyNet ? h('div', { class: 'res-note' }, info.safetyNet || info.patientNote) : null,
       badges.length ? h('div', { class: 'badges' }, badges) : null,
-      p.office_hours ? h('div', { class: 'res-hours' }, 'Hours: ', summariseHours(p.office_hours)) : null,
-      h('div', { class: 'actions' }, acts),
+      p.office_hours ? h('div', { class: 'res-hours' }, 'Hours: ', EnhancedListing.weekLine(p.office_hours)) : null,
+      h('div', { class: 'actions' + (p.registered ? ' under' : '') }, acts),   // a claimed card's buttons are too wide to sit beside the text
       p.here && p.here.length ? hereGroup(p) : null]));
   return card;
 
@@ -2201,7 +2214,7 @@ function detailSheet(npi) {
   // A claimed listing that takes no online request shows the number itself.
   var online = p.registered && canAsk();
   var callCls = online ? 'act' : 'act primary';
-  function callBtn(phone) { return p.registered && !online ? callLink(phone, callCls, p) : h('a', { class: callCls, href: telHref(phone), 'data-lead-npi': leadNpi(p) }, 'Call'); }
+  function callBtn(phone) { return enhancedOf(p) ? barCallLink(phone, callCls, p) : p.registered && !online ? callLink(phone, callCls, p) : h('a', { class: callCls, href: telHref(phone), 'data-lead-npi': leadNpi(p) }, 'Call'); }
   var callSlot = h('span', { class: 'call-slot' }, p.phone ? callBtn(p.phone) : null);
   if (!p.phone) {
     nppes.then(function (rec) {
@@ -2280,9 +2293,9 @@ function detailSheet(npi) {
         return [phone ? callLink(phone, null, p) : null,
           directionsLink({ address: l.address_line, city: l.city, state: l.state, zip: l.zip }, null, leadNpi(p))].filter(Boolean);
       },
-      actions: enhancedActions(p, rich).concat(p.phone ? [] : callSlot)   // callSlot: the registry's number, once it loads
+      actions: enhancedActions(p, rich, true).concat(p.phone ? [] : callSlot)   // callSlot: the registry's number, once it loads
     }), showOnMap ? h('div', { class: 'actions' }, showOnMap) : null] : [
-    h('div', { class: 'badges', style: 'margin-top:0' }, badgesFor(p)),
+    h('div', { class: 'badges', style: 'margin-top:0' }, badgesFor(p, !chosenPlan() && p.registered && (p.payers || []).length > 0)),
     h('div', { class: 'actions sheet-acts' },
       online ? h('button', { class: 'act primary', type: 'button',
         onclick: function () { location.hash = bookHash(p); } }, bookLabel()) : null,

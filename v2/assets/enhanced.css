@@ -31,6 +31,19 @@
    foot of the sheet until the reader gets to them. */
 .sheet .en-contact { position: sticky; bottom: -24px; z-index: 2; background: #fff; margin: 20px -2px 0; padding: 12px 2px 24px; border-top: 1px solid #E8EDEF; }
 @media (max-width: 900px) { .sheet .en-contact { bottom: -18px; padding-bottom: 18px; } }
+/* One row on a phone: "Call" without the number, and a long label wraps inside
+   its own button instead of pushing a button to a second row. */
+.en-short { display: none; }
+@media (max-width: 640px) {
+  .en-contact .en-long { display: none; }
+  .en-contact .en-short { display: inline; }
+  .sheet .en-contact { flex-wrap: nowrap; }
+  .sheet .en-contact .act { flex: 1 1 auto; min-width: min-content; padding: 4px 8px; white-space: normal; text-align: center; line-height: 18px; }
+}
+@media (max-width: 350px) {
+  .sheet .en-contact { gap: 4px; }
+  .sheet .en-contact .act { padding: 4px; font-size: 14px; }
+}
 
 /* The portal's Listing preview: standard beside enhanced, stacked on phones.
    Nothing in it is a control. */

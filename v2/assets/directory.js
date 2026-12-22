@@ -7,8 +7,6 @@
    ============================================================================ */
 'use strict';
 
-// Collapse the week into something readable: consecutive days that share the
-// same times are grouped ("Mon–Thu 9:00–17:00").
 // Same publishable key already shipped in index.html. It is anon-level and
 // read-only; RLS governs what it can see.
 var SB_URL = 'https://khkmdultmrggpfvkbfzj.supabase.co';
@@ -259,23 +257,6 @@ function inBatches(items, size, parallel, fn) {
   for (var w = 0; w < Math.min(parallel, groups.length); w++) ws.push(worker());
   return Promise.all(ws).then(function () { out.failed = failed; return out; });
 }
-
-function summariseHours(h) {
-  var order = [['mon','Mon'],['tue','Tue'],['wed','Wed'],['thu','Thu'],['fri','Fri'],['sat','Sat'],['sun','Sun']];
-  var out = [], run = null;
-  order.forEach(function (d) {
-    var v = h && h[d[0]];
-    var key = v ? v.open + '-' + v.close : null;
-    if (run && run.key === key && key) { run.end = d[1]; return; }
-    if (run && run.key) out.push(run);
-    run = key ? { key: key, start: d[1], end: d[1], open: v.open, close: v.close } : null;
-  });
-  if (run && run.key) out.push(run);
-  return out.map(function (r) {
-    return (r.start === r.end ? r.start : r.start + '–' + r.end) + ' ' + r.open + '–' + r.close;
-  }).join(' · ') || 'Not listed';
-}
-
 
 var MAPTILER_KEY = '5LQ8tmZJYC4eWN4l4hdi';   // client-side map key, restricted by domain in MapTiler
 

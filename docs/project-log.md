@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 529 changes over 82 working days, 2026-05-13 to 2026-12-22.
-- 2026-08-19 onward: from the README changelog (355 entries, written for a reader).
+- 531 changes over 82 working days, 2026-05-13 to 2026-12-22.
+- 2026-08-19 onward: from the README changelog (357 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 62 |
+| December 2026 | 64 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -19,6 +19,8 @@ Every change to the product, newest first, with the date it shipped. Generated f
 
 ## 2026-12-22
 
+- **Four small listing fixes.** A listing's page no longer says "Insurance not confirmed" above the practice's own list of plans when the patient hasn't chosen a plan. Office hours read as 12-hour times ("8:00 AM to 5:00 PM") on search cards, in the portal preview and in the market map's popups, in English and Spanish. On phones, the button bar on an enhanced listing's page fits one row: the call button says "Call", screen readers still hear the number, and the number stays printed further down the page. "More locations" now counts separate addresses, so a practice with two offices says "1 more location"; different suites in one building are one location. Search order, distances and pins did not change.
+- **On a computer, a claimed listing's buttons now sit under its details instead of beside them.** In Spanish the call button covered the last digit of the phone number, and in English it squeezed the address into a narrow column. "1 more location" on standard cards is now translated into Spanish.
 - **A trial of enhanced listings: a claimed practice you choose gets a larger card and a fuller page in the patient app.** The new `ENHANCED_LISTINGS` setting in Netlify holds the NPIs, separated by commas. Empty or missing means nobody, and only claimed, verified, cleared listings qualify. The card, labelled "Enhanced listing", adds the practice's description, today's hours, the plans it takes and booking, call and directions buttons, and leaves out anything not filled in. Search order, filters, map pins and the AI navigator's picks are the same with the setting on or off, which a test checks. English and Spanish.
 - **The portal has a "Listing preview" page** showing a practice its own standard and enhanced listing side by side, with what is still missing. The demo practice now has invented hours, phone, locations and a booking link. My listing gains an optional booking link, which must start with https, and its small preview card now shows the buttons patients really see. Booking link clicks are counted for the whole site only, not yet per practice.
 - **Written reports state incomes, supply rates and distances correctly, and a report found to be wrong is corrected.** Income cutoffs now reach the assistant as figures with a plain label, so "52.9% of households earn $100,000 or more" passes the figure check, which is unchanged. Supply rates say they are adjusted, not the clinician count divided by adults, and percentile ranks are named as such. Ask AI's provider lists now measure distance from where a ZIP's residents live, as the market score does, so counts within a radius change a little and Puerto Rico ZIPs can be searched. When the assistant finds an error in a report it wrote in the same chat, it changes the report itself, a copy saved in the browser included; copies already sent or downloaded are not updated. No score, label or opening changed.
