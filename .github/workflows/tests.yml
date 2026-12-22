@@ -238,6 +238,9 @@ jobs:
       - name: Claiming does not change a listing's place
         run: node scripts/test-claimed-place.mjs
 
+      - name: Patient search page
+        run: node scripts/test-search-page.mjs
+
       - name: Enhanced listings
         run: node scripts/test-enhanced-listing.mjs
 

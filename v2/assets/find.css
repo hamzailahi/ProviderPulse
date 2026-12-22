@@ -92,6 +92,7 @@ main { min-height: 0; }
 
 .rhead { font-weight: 400; font-size: 14px; color: #334155; padding: 2px 4px 12px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .rhead b { color: #0f172a; }
+.rtext { display: contents; }   /* phones: its parts wrap in the row as before */
 .muted { color: #64748b; }
 .note {
   font-size: 13px; color: #92400e; background: #fffbeb; border: 1px solid #fde68a;
@@ -577,6 +578,21 @@ dl.f dd { font-variant-numeric: tabular-nums; }
    button that opens it and the answers above its results. */
 .find-help { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding-top: 10px; }
 .find-help .ask-link { padding: 0; text-align: left; }
+/* Computers (2026-12-22): tabs and help on one row, chips on one line with the
+   insurance note under them, sort beside the count. The search area took 269px. */
+@media (min-width: 901px) {
+  .find-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 24px; }
+  .find-top > * { flex: 1 1 100%; min-width: 0; }
+  .find-top > .mode-tabs { flex: 0 1 auto; margin: 0; }
+  .find-top > .find-help { flex: 1 1 auto; justify-content: flex-end; gap: 4px 16px; padding: 0; }
+  .find-top .gd-open { min-height: 44px; }
+  .find-top > .gd-answers { padding: 0; }
+  .find-top > .fbar { margin: 0; gap: 6px; }
+  .fbar .fchips, .fbar .ins-note { flex: 1 1 100%; margin: 0; }
+  .rhead { flex-wrap: nowrap; padding: 0 0 8px; min-height: 44px; }
+  .rtext { display: inline; min-width: 0; }
+  .rhead .fsort { margin-left: auto; flex: none; padding: 0 8px; }
+}
 .gd-open { min-height: 48px; padding: 0 20px; border: 2px solid var(--pp-teal); border-radius: var(--pp-radius); background: #fff;
   color: var(--pp-teal-strong); font: 600 16px/24px var(--sans); cursor: pointer; }
 @media (hover: hover) {

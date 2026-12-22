@@ -83,9 +83,21 @@ ok(JSON.stringify(doorNames) === JSON.stringify(TaxonomyMap.careTypes), 'patient
 for (const [, cond, items] of lifted.CONDITION_PATHS) {
   for (const [kind, name] of items) {
     const real = kind === 's' ? SPECIALTIES.some(x => x[0] === name) : kind === 'd' ? lifted.DOOR_NAMES.includes(name)
-      : kind === 'p' ? ProcedureFinder.PROCEDURES.some(x => x.label === name) : false;
+      : kind === 'p' ? ProcedureFinder.PROCEDURES.some(x => x.label === name) : kind === 't' && lifted.resolveQuery(name).first === 'dialysis';
     ok(real, `${cond}: ${kind} "${name}" exists`);
   }
+}
+// A name is not a condition (2026-12-22): choosing any specialty, care group or
+// procedure never shows the strip; the conditions behind the same words do.
+{
+  const names = [...SPECIALTIES.flatMap(x => [x[0], x[2]]), ...lifted.DOOR_NAMES, ...ProcedureFinder.PROCEDURES.map(p => p.label), 'Dialysis centers'];
+  const hit = names.flatMap(n => [n, n.toLowerCase(), ' ' + n + ' ']).filter(n => lifted.relatedFor(n, '') !== null);
+  ok(names.length > 100 && !hit.length, 'no strip for any of ' + names.length + ' names: ' + hit.join(', '));
+  ok(['kidney', 'kidney doctor', 'nephrology'].every(t => lifted.relatedFor(t, '') === null), 'nor for a bare "kidney" or "kidney doctor"');
+  for (const t of ['kidney disease', 'kidney failure', 'kidney stones', 'my kidneys hurt', 'dialysis']) ok(lifted.relatedFor(t, 'Kidney / nephrology')?.items.map(i => i[1]).join() === 'Dialysis centers,Labs & imaging,Nutrition & dietitian', t + ' offers dialysis centers, labs and a dietitian');
+  for (const [t, c] of [['cancer', 'cancer care'], ['arthritis', 'arthritis'], ['trouble breathing', 'breathing'], ['addiction', 'recovery'], ['diabetes', 'diabetes']]) ok(lifted.relatedFor(t, '')?.condition === c, 'the condition "' + t + '" still shows it');
+  for (const t of ['dialysis', 'Dialysis centers', 'hemodialysis', 'kidney dialysis', 'diálisis']) { const q = lifted.resolveQuery(t); ok(q.first === 'dialysis' && q.label === 'Kidney / nephrology', t + ': the kidney search, dialysis first'); }
+  ok(!lifted.resolveQuery('kidney disease').first && !lifted.resolveQuery('Kidney / nephrology').first, 'anything else about kidneys leads with doctors');
 }
 {
   const r = lifted.relatedFor('diabetes', 'Diabetes & hormones');

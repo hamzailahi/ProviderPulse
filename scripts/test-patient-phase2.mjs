@@ -44,13 +44,7 @@ ok(/PAIR_MAX_MINUTES = 60/.test(acc) && /unreliable\.has\(z\.zip\)/.test(acc) &&
 const sh = readFileSync('scripts/access-dry-run.sh', 'utf8'), wf = readFileSync('.github/workflows/access-dry-run.yml', 'utf8');
 ok(/REPORT_DIR="\$WORK"/.test(sh) && /inputs\.mode != 'pairs'/.test(wf), 'pairs mode writes its report off the repo and commits nothing (the CMS figure sheet hashes the state reports)');
 { const b = sh.slice(sh.indexOf('= pairs ]; then')); ok(!/access_e2sfca/.test(b.slice(0, b.indexOf('\nfi'))), 'pairs mode never touches access_e2sfca'); }
-// From Medicare records: when CMS's live service does not answer (2026-12-15).
-{ const f = src.slice(src.indexOf('function unavailable()'), src.indexOf('function unavailable()') + 2600);
-  ok(/tableQuery\('clinician_status', 'cms_specialty,telehealth,release_date'/.test(f), 'a CMS timeout falls back to the monthly Doctors and Clinicians file');
-  ok(!/grad/.test(f), 'the fallback never shows graduation year (provider side only)');
-  ok(/r = rows && !rows\.failed && rows\[0\]/.test(f) && /didn\\'t answer in time/.test(f), 'a failed read or no row keeps the plain message, never "not in Medicare"');
-  ok(/\.catch\(function \(\) \{ return null; \}\)/.test(f) && /onclick: lookupCms/.test(f), 'a network error is caught and the live lookup can be retried');
-  ok(/timeout: 28000/.test(src), 'the page waits 28s, longer than the 26s function'); }
+// From Medicare records runs in the page test (test-search-page.mjs).
 { const toml = readFileSync('v2/netlify.toml', 'utf8'); const i = toml.indexOf('[functions."cms-provider"]');
   ok(/timeout = 26/.test(toml.slice(i, toml.indexOf('[', i + 5))), 'cms-provider has Netlify\'s full 26s'); }
 console.log(`${pass} passed, ${fail} failed`);

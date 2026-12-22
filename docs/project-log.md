@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 537 changes over 82 working days, 2026-05-13 to 2026-12-22.
-- 2026-08-19 onward: from the README changelog (363 entries, written for a reader).
+- 543 changes over 82 working days, 2026-05-13 to 2026-12-22.
+- 2026-08-19 onward: from the README changelog (369 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 70 |
+| December 2026 | 76 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -19,6 +19,12 @@ Every change to the product, newest first, with the date it shipped. Generated f
 
 ## 2026-12-22
 
+- **The AI navigator no longer favors claimed practices.** It used to add claimed practices from the patient's ZIP and list them first, and those went to the top of the search it opened. Its three suggestions are now the same, in the same order, whether or not a practice has claimed its listing. It still says when a suggested practice told us it takes the patient's plan. A search opened from "Describe it" also starts clean: after a care type or procedure search it could show the old results under the new name.
+- **"From Medicare records" now opens with our monthly copy and its release date.** Patients no longer wait for CMS's live service. It is asked only when they press "Look up school and practice", and the page says it ran out of time only when it did. Organizations no longer show this section, because Medicare's file lists individual clinicians only. The lookup now records why CMS did not answer.
+- **Results start higher on computers.** "Help me search" sits beside the tabs and the sort menu beside the number of results. Phones are unchanged.
+- **A chosen insurance plan that no practice in the results has told us about** now shows one line saying so, and to call to confirm.
+- **Kidney searches list kidney doctors and their practices first, then dialysis centers, then dialysis nurses and technicians.** Typing "dialysis" lists the centers first. Other specialties keep their order.
+- **Related care buttons appear only for a condition the patient typed, and after the third result.** Choosing a specialty or care group by name no longer shows them (six names did). For kidney care they are now dialysis centers, labs and imaging, and a dietitian.
 - **Claiming a listing no longer changes where a practice ranks.** When a practice's own address was the nearer one, the site lost its specialty code and ranked it with the nurse practitioners, without its "Low cost" badge if it had one. It now keeps the code from the federal registry, and the registry's spot on the map when both are the same address. Practices missing from our copy of the registry use the code given when they signed up. If there is no code at all, the practice's own address is left out of specialty searches; one is never guessed from the specialty's name. The public claimed-listing data now includes that code, which is already public in the registry.
 - **A new "Best match" order was tried on paper; the live order has not changed.** The write-up is in `docs/ranking-trial.md`. On real listings near four ZIPs the trial score changed no top 10 within 10 miles, because only one practice has claimed so far. The write-up covers how much claiming would help, a suggested half mile limit, and two other ways to sort the procedure search. It also reports a flaw in today's order: a claimed practice whose own address entry is used loses its specialty code and drops a group. That is not fixed yet.
 - **"Takes Uninsured / self-pay" now reads "Sees patients without insurance"** on result cards, the filter, the note under it, the listing page and the portal preview, in English and Spanish. A practice that gave us its plans without that one reads "Doesn't say if it sees patients without insurance, call to confirm". The filter and the stored choice work as before.

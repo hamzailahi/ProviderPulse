@@ -247,68 +247,6 @@ async function registeredByNpi(env, npis) {
   }
 }
 
-// Registered providers whose practice is in this ZIP. Uses the service role
-// because provider_profiles is RLS self-only; only published fields are read.
-// Normalise a taxonomy string the same way every other surface does:
-// lowercase, & -> and, punctuation to spaces, collapse whitespace.
-const taxNorm = s => String(s || '')
-  .toLowerCase()
-  .replace(/&/g, ' and ')
-  .replace(/[^a-z0-9]+/g, ' ')
-  .replace(/\s+/g, ' ')
-  .trim();
-
-/**
- * Does this provider's recorded specialty match any of the searched terms?
- *
- * Same normalise-then-word-boundary rule as everywhere else: both halves are
- * load-bearing, and it is checked in BOTH directions because the two sides come
- * from different vocabularies. A listing registered as "Family Medicine
- * Physician" must match a search for "Family Medicine", and one registered as
- * "Cardiology" must match a search for "Cardiovascular Disease" only if the
- * words genuinely overlap -- never by coincidence of substring.
- *
- * Empty specialty returns FALSE. Unknown is not a match; that is the same
- * fail-closed rule the rest of the codebase follows.
- */
-function practisesAny(specialty, terms) {
-  const s = taxNorm(specialty);
-  if (!s) return false;
-  for (const t of (terms || [])) {
-    const term = taxNorm(t);
-    if (!term) continue;
-    if ((' ' + s).includes(' ' + term) || (' ' + term).includes(' ' + s)) return true;
-  }
-  return false;
-}
-
-async function claimedInZip(env, zip) {
-  if (!/^\d{5}$/.test(String(zip || '')) || !env.SUPABASE_SERVICE_ROLE_KEY) return [];
-  try {
-    const res = await fetch(
-      `${env.SUPABASE_URL}/rest/v1/provider_profiles?zip=eq.${zip}&review_status=eq.clear` +
-      `&select=npi,org_name,first_name,last_name,address_line,city,state,zip,phone,taxonomy_desc&limit=20`,
-      {
-        headers: {
-          apikey: env.SUPABASE_SERVICE_ROLE_KEY,
-          Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}`
-        },
-        signal: AbortSignal.timeout(5000)
-      }
-    );
-    if (!res.ok) return [];
-    const rows = await res.json();
-    return (Array.isArray(rows) ? rows : []).filter(r => /^\d{10}$/.test(String(r.npi || ''))).map(r => ({
-      npi: String(r.npi),
-      name: r.org_name || [r.first_name, r.last_name].filter(Boolean).join(' ') || 'Provider',
-      specialty: r.taxonomy_desc || '',
-      address: r.address_line || '',
-      city: r.city || '', state: r.state || '', zip: r.zip || '',
-      phone: r.phone || ''
-    }));
-  } catch { return []; }
-}
-
 // Builds the query string, then hands off to the shared geocoder
 // (lib/geocode.js) — see that file for the Google/Nominatim chain.
 async function geocode(provider) {
@@ -450,28 +388,15 @@ exports.handler = async (event) => {
       const bx = b.zip === effectiveZip ? 0 : (b.zip.startsWith(zip3) ? 1 : 2);
       return ax - bx;
     });
-    // Claimed listings for this ZIP are pulled in DIRECTLY, not just looked up
-    // among whatever NPPES happened to return. A verified provider is our best
-    // data about a market; making them depend on a federal registry's ranking
-    // meant a claimed listing could silently never appear.
-    //
-    // BUT ONLY IF THEY PRACTISE WHAT WAS SEARCHED FOR. This injection first
-    // shipped unconditional, so the one claimed Family Medicine practice was
-    // recommended for cardiology, dermatology and everything else in its ZIP --
-    // being registered is not a reason to be the answer to an unrelated
-    // question, and doing that to patients is worse than an empty result.
-    //
-    // A listing with no recorded specialty is NOT injected. It can still appear
-    // through the normal NPPES path if the registry ranks it in; what it cannot
-    // do is bypass relevance entirely.
-    const localClaimed = await claimedInZip(env, effectiveZip);
-    for (const c of localClaimed) {
-      if (!practisesAny(c.specialty, terms)) continue;
-      if (!seen.has(c.npi)) { seen.add(c.npi); providers.push(c); }
-    }
+    // Claiming changes neither who is suggested nor their order (2026-12-22, the
+    // user's rule for the whole site). Claimed listings used to be added here
+    // from their ZIP and sorted first, and the app puts these suggestions at the
+    // top of the search it opens. The three are now chosen before anything
+    // about claiming is read.
+    providers = providers.slice(0, 3);
 
-    // Claimed listings first: a registered provider has actually told us whether they
-    // take this patient's insurance, which NPPES can never say.
+    // What a claimed listing told us (plans, new patients) is added to the ones
+    // already chosen, for the reply to mention.
     const claimed = await registeredByNpi(env, providers.map(p => p.npi));
     const wantPayer = String(p.insurance_payer || '').trim().toLowerCase();
     for (const pr of providers) {
@@ -485,12 +410,6 @@ exports.handler = async (event) => {
         pr.takes_your_insurance = reg.payers.some(x => String(x).trim().toLowerCase() === wantPayer);
       }
     }
-    providers.sort((a, b) => {
-      const score = x => (x.takes_your_insurance ? 0 : 1) + (x.registered ? 0 : 1);
-      return score(a) - score(b);
-    });
-
-    providers = providers.slice(0, 3);
     // Geocode the 3 in parallel so exact map coordinates are ready before Claude answers
     const coords = await Promise.all(providers.map(geocode));
     for (let i = 0; i < providers.length; i++) {
@@ -536,6 +455,7 @@ ${specialty
 - After your reply the app shows every matching provider near them on a map and in a list, with these ones marked as suggested. Do not list URLs yourself.
 - If the list is empty AND no ZIP is on file, ask them to share their 5-digit ZIP so you can search.
 - If the list is empty AND a ZIP was provided, tell them there are no matches in that area for that specialty and offer to try a different specialty or nearby area.
+- Do not call any provider better, or a better choice, because it is registered or verified.
 - Insurance: a provider with "takes_your_insurance": true has confirmed with us that they accept ${patientContext.insurance} — say so plainly and mention they are a verified listing. For anyone with "registered": true, their "payers" list is what they told us they accept. For everyone else insurance is simply unknown, so tell the patient to call ahead and confirm; never guess.
 - If a provider has "accepting_new_patients": false, say they are not currently taking new patients. If true, mention that they are. Say nothing when the field is absent.
 - You are not a doctor. Never diagnose, never recommend treatments or medications. If asked for medical advice, gently redirect to seeing a provider.
@@ -595,5 +515,4 @@ ${specialty
 };
 
 // Exported for scripts/test-claimed-relevance.mjs only.
-exports.practisesAny = practisesAny;
 exports.practisesSearched = practisesSearched;

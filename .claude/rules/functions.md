@@ -306,8 +306,7 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   conditions and chat keywords to NPPES taxonomy terms
   (`CONDITION_TAXONOMY` / `KEYWORD_TAXONOMY`; chat intent overrides profile
   conditions) or takes an explicit `specialty`. Searches NPPES by ZIP, ranks by
-  closeness, promotes claimed listings that accept the patient's payer **and
-  practise the searched specialty**, keeps the top 3, geocodes, then Claude
+  closeness (claiming never counts, 2026-12-22), keeps the top 3, geocodes, then Claude
   (15s abort) presents them. `mode:'log'` records a directory search in
   `demand_log` without running the AI. Returns
   `{ reply, providers, zip, taxonomies, map_taxonomies }`.
@@ -321,13 +320,15 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   query. Medicare publishes these details for **individual clinicians only**:
   the patient sheet decides person vs organization from the NPPES
   `enumeration_type` (NPI-1 vs NPI-2), **not** from which table the row came
-  from. When `cms-provider` answers `unavailable` or the page's 28s wait runs
-  out (2026-12-15, the user's ask), the sheet reads `clinician_status` (CMS's
-  monthly Doctors and Clinicians file, public read) through the publishable key
-  and shows Medicare specialty, "Enrolled in Medicare", telehealth and the
-  file's release date, saying it is the monthly file, with "Try the live lookup
-  again"; no graduation year (provider side only). No row or a failed read
-  keeps the plain "didn't answer in time" message, never "not in Medicare".
+  from. A failed lookup returns `failure` (`blocked` for 401/403/429,
+  `timeout`, `network`, `error`), `status` and CMS's message; after `blocked`
+  the GET fallback is skipped, so a refusal is not pressed twice. Since
+  2026-12-22 the patient sheet shows `clinician_status` first (CMS's monthly
+  Doctors and Clinicians file, public read) with its release date, never
+  graduation year, and calls `cms-provider` only when the patient presses "Look
+  up school and practice". No row for an NPI-2 hides the section; no row for a
+  clinician says "not in the monthly file", never "inactive"; a failed read
+  says "could not load". "In time" is said only for a timeout.
 - **npi-activity.js** (2026-10-25): public. `?npis=` (at most 50) returns,
   per NPI, the last year it billed traditional Medicare, that year's
   services and PECOS enrollment, read from `npi_activity` under the service

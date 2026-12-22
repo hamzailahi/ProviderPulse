@@ -74,6 +74,30 @@ function rowToResult(row, npi) {
     return { ...rest, npi };
 }
 
+// Why there was no answer (2026-12-22). Every failure used to read the same, so a
+// refusal in half a second was shown to patients as "didn't answer in time".
+// `failure` is one of timeout, blocked (CMS refused: 401, 403 or 429),
+// error (any other status, or an answer we cannot read) or network. The
+// status and CMS's own message go in the log and the reply; the request
+// carries no key, so there is nothing secret in either.
+function failed(failure, status, detail) {
+    const e = new Error([failure, status, detail].filter(Boolean).join(' '));
+    e.failure = failure; e.status = status || null;
+    e.detail = String(detail || '').replace(/<style[\s\S]*?<\/style>|<[^>]*>/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) || null;
+    return e;
+}
+function read(res, data) {
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+        return { error: failed([401, 403, 429].includes(res.statusCode) ? 'blocked' : 'error', res.statusCode, data) };
+    }
+    let parsed;
+    try { parsed = JSON.parse(data); } catch (e) { return { error: failed('error', res.statusCode, 'not JSON: ' + data) }; }
+    // Only a 2xx with a results array is an answer. Reading a CMS error as
+    // "no results" once cached it as a confirmed miss for 7 days.
+    if (!Array.isArray(parsed && parsed.results)) return { error: failed('error', res.statusCode, 'no results list') };
+    return { confirmed: true, row: parsed.results[0] || null };
+}
+
 // Resolves { confirmed: true, row } when CMS actually answered (row is null
 // for a genuine empty result set), or rejects when we don't have an answer at
 // all (network error, timeout, bad JSON). The caller must never treat a
@@ -100,25 +124,10 @@ function fetchFromCMS(npi) {
         }, res => {
             let data = '';
             res.on('data', chunk => data += chunk);
-            res.on('end', () => {
-                try {
-                    const parsed = JSON.parse(data);
-                    console.log(`[CMS] NPI ${npi} status:${res.statusCode} results:${parsed?.results?.length || 0}`);
-                    // Only a 2xx with a results array is an answer. A 4xx/5xx
-                    // body is also valid JSON, and reading it as "no results"
-                    // cached a CMS error as a confirmed miss for 7 days.
-                    if (res.statusCode < 200 || res.statusCode >= 300 || !Array.isArray(parsed?.results)) {
-                        return reject(new Error('CMS HTTP ' + res.statusCode));
-                    }
-                    resolve({ confirmed: true, row: parsed.results[0] || null });
-                } catch(e) {
-                    console.log(`[CMS] JSON parse error: ${e.message} raw: ${data.substring(0,200)}`);
-                    reject(e);
-                }
-            });
+            res.on('end', () => { const out = read(res, data); if (out.error) reject(out.error); else resolve(out); });
         });
 
-        req.on('error', e => { console.log(`[CMS] Request error: ${e.message}`); reject(e); });
+        req.on('error', e => reject(failed('network', null, e.code || e.message)));
         // Budgeted against the function's 26s cap in netlify.toml (raised from 20s
         // on 2026-12-15, the user's ask after patients kept seeing "didn't answer in
         // time"): cache read (~1s) + this (14s) + the GET fallback (8s) + cache
@@ -127,7 +136,7 @@ function fetchFromCMS(npi) {
         // than the previous 10s cap allowed at all -- a slow-but-real answer and an
         // outright failure looked identical to the caller. This is the primary path;
         // most of the budget belongs here, not the fallback.
-        req.setTimeout(14000, () => { req.destroy(); reject(new Error('CMS API timeout')); });
+        req.setTimeout(14000, () => { reject(failed('timeout', null, 'no answer in 14s')); req.destroy(); });
         req.write(body);
         req.end();
     });
@@ -140,22 +149,10 @@ function fetchFromCMSGet(npi) {
         const req = https.request({ hostname: 'data.cms.gov', path, method: 'GET' }, res => {
             let data = '';
             res.on('data', c => data += c);
-            res.on('end', () => {
-                try {
-                    const parsed = JSON.parse(data);
-                    console.log(`[CMS-GET] NPI ${npi} status:${res.statusCode} results:${parsed?.results?.length || 0}`);
-                    if (res.statusCode < 200 || res.statusCode >= 300 || !Array.isArray(parsed?.results)) {
-                        return reject(new Error('CMS-GET HTTP ' + res.statusCode));
-                    }
-                    resolve({ confirmed: true, row: parsed.results[0] || null });
-                } catch (e) {
-                    console.log(`[CMS-GET] parse error: ${e.message} raw: ${data.substring(0,200)}`);
-                    reject(e);
-                }
-            });
+            res.on('end', () => { const out = read(res, data); if (out.error) reject(out.error); else resolve(out); });
         });
-        req.on('error', e => { console.log(`[CMS-GET] error: ${e.message}`); reject(e); });
-        req.setTimeout(8000, () => { req.destroy(); reject(new Error('CMS-GET timeout')); });
+        req.on('error', e => reject(failed('network', null, e.code || e.message)));
+        req.setTimeout(8000, () => { reject(failed('timeout', null, 'no answer in 8s')); req.destroy(); });
         req.end();
     });
 }
@@ -179,17 +176,21 @@ exports.handler = async function(event) {
         };
     }
 
-    let confirmed = false, r = null;
+    let confirmed = false, r = null, why = null;
     try {
         const out = await fetchFromCMS(npi);
         confirmed = out.confirmed; r = out.row;
     } catch (postErr) {
-        console.log(`[CMS] POST failed, trying GET: ${postErr.message}`);
-        try {
+        console.log(`[CMS] POST failed: ${postErr.message}`);
+        why = postErr;
+        // A refusal is an answer: asking again a second way would be pressing on
+        // a door CMS has closed.
+        if (postErr.failure !== 'blocked') try {
             const out = await fetchFromCMSGet(npi);
             confirmed = out.confirmed; r = out.row;
         } catch (getErr) {
             console.log(`[CMS-GET] also failed: ${getErr.message}`);
+            why = getErr;
         }
     }
 
@@ -200,7 +201,7 @@ exports.handler = async function(event) {
         return {
             statusCode: 200,
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ found: false, npi, unavailable: true })
+            body: JSON.stringify({ found: false, npi, unavailable: true, failure: why.failure || 'error', status: why.status || null, detail: why.detail || null })
         };
     }
 

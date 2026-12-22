@@ -77,6 +77,15 @@ confirm".
 
 ### Best match order, and the trial score (2026-12-22)
 
+**Kidney only** (`tierOf`, 2026-12-22): doctors and their practices, then
+dialysis centers (`261QE0700X`), then nurses and technicians. `s.first =
+'dialysis'` (typed, or the Dialysis centers button) puts the centers first; every
+place that starts a search must reset `s.first`, `s.door` and `s.procedure`.
+Related care (`relatedFor`) shows after the third result, and never for a
+specialty, care group or procedure name (`isPlainName`). On computers
+(`wideScreen`, 901px) help sits beside the tabs and sort beside the count; phones
+keep both where they were.
+
 Live order: `visibleResults` sorts by `tierOf`, then miles; claiming counts for
 nothing. A trial score sits in `scripts/ranking-trial/` (`docs/ranking-trial.md`)
 and **nothing under `v2/` may load it** (tested). `live-order.mjs` lifts the live
@@ -257,14 +266,14 @@ the NPI filled in (2026-10-24). Registration still verifies it against NPPES.
 The navigator may say a provider takes the patient's insurance only when the
 provider confirmed it. **Never let the model imply unknown means accepted.**
 
-### A claimed listing must practise what was searched
+### Claiming never changes the navigator's suggestions
 
-Claimed listings used to be injected into the navigator's candidates with no
-specialty check, so the one registered Family Medicine practice was
-recommended for everything. The model reasoned correctly over a list we had
-corrupted. **When an AI answer looks wrong, check what was put in front of it
-before touching the prompt.** `practisesAny` now gates the injection, and an
-unknown specialty is never a match. Covered by
+`patient-match.js` picks its three from the NPPES search by ZIP closeness, then
+reads claimed listings for those three only, to say what they told us
+(2026-12-22). Claimed listings used to be added from their ZIP and sorted
+first; before that, added with no specialty check, so one family practice was
+recommended for everything. **When an AI answer looks wrong, check what was put
+in front of it before touching the prompt.** Covered by
 `scripts/test-claimed-relevance.mjs`.
 
 ## Individual physicians and secondary locations on the map

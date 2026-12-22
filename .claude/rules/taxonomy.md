@@ -70,8 +70,7 @@ space is load-bearing: without it `Urology Physician` matches
 
 Copies of that rule: `assets/directory.js` (shared by `patient.js` and
 `portal.js`), `index.html` and `dashboard-v3.js`, `demand-stats.js`,
-`market-score.js`, `scripts/build-market-benchmarks.mjs`, and
-`patient-match.js`'s `practisesAny` (which also checks reverse containment).
+`market-score.js` and `scripts/build-market-benchmarks.mjs`.
 Copy it verbatim; do not re-derive it.
 
 Normalizing `clinics.primary_taxonomy` in the database would remove this bug
