@@ -163,18 +163,17 @@
                         body.appendChild(supply);
                     }
 
-                    // Medicare Advantage vs. Original Medicare split, ZIP-level via
-                    // the HUD county crosswalk when available (d.medicare.level ===
-                    // 'zip'), else the state-wide aggregate -- see market-score.js.
+                    // Medicare Advantage share of the ZIP's county or counties
+                    // (d.medicare.level === 'county'), else of the state. Never a
+                    // ZIP figure, so the place is named -- see market-score.js.
                     // Absent (not zero, not guessed) until an import has run.
                     if (d.medicare && d.medicare.available) {
                         var medicare = document.createElement('div');
                         medicare.className = 'vmedicare';
                         var b3 = document.createElement('b'); b3.textContent = d.medicare.medicare_advantage_pct + '%';
                         medicare.appendChild(b3);
-                        var scopeWord = d.medicare.level === 'zip' ? 'in this ZIP' : 'statewide';
                         medicare.appendChild(document.createTextNode(
-                            ' of Medicare beneficiaries ' + scopeWord + ' are on Medicare Advantage (' + d.medicare.as_of + ')'));
+                            ' of Medicare beneficiaries in ' + d.medicare.area + ' are on Medicare Advantage (' + d.medicare.as_of + ')'));
                         body.appendChild(medicare);
                     }
 

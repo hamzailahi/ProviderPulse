@@ -273,7 +273,9 @@ Tables:
   including `county` name. No history by design.
 - `zip_county_crosswalk`: HUD ZIP-to-county with residential-address ratio
   (020). ZIP 38017 is 91% Shelby / 9% Fayette by address count vs a misleading
-  43%/57% by the Census land-area file; that is why HUD was chosen.
+  43%/57% by the Census land-area file; that is why HUD was chosen. `res_ratio`
+  is the share of the ZIP's homes in the county, so it weights county rates; it
+  cannot turn a county count into a ZIP count.
 - `census_acs_zcta`: ACS 5-year detail by ZCTA (023), built by
   `scripts/import-census-acs.mjs`: `income_bands` (16 household income bands,
   Under $10k to $200k+; the Census top-codes ZIP income at $200,000 or more, so

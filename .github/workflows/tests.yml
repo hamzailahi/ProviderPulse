@@ -55,6 +55,9 @@ jobs:
       - name: Census SAHIE county uninsured estimates
         run: node scripts/test-sahie.mjs
 
+      - name: Medicare count per ZIP and county Medicare Advantage share
+        run: node scripts/test-medicare-mix.mjs
+
       - name: Census ACS detail import and income ranking
         run: node scripts/test-acs.mjs
 

@@ -25,18 +25,20 @@
 // an NPI already counted once via its primary listing, and adding them would
 // double the same providers rather than finding new ones.
 //
-// `medicare` is a separate field: the Original Medicare vs. Medicare
-// Advantage split from medicare_county_enrollment (migration 019,
-// scripts/import-medicare-enrollment.mjs). ZIP-level as of 2026-08-19, via
-// zip_county_crosswalk (migration 020, scripts/import-zip-county-crosswalk.mjs)
-// -- HUD's residential-address-weighted ZIP-to-county crosswalk, used to
-// allocate each matched county's beneficiary counts proportionally to this
-// ZIP (`medicare.level: 'zip'`). Falls back to the old state-wide aggregate
-// (`level: 'state'`) when the crosswalk has no rows for this ZIP -- not yet
-// imported, or a territory outside the 50 states + DC it covers -- same
-// limitation the HPSA shortage score still has (hpsa_designations has no
-// verified name-mapping to the crosswalk yet, see migration 020's header).
-// `available: false` until at least one of the two importers has run.
+// `medicare` is a separate field holding two different things (2026-12-22):
+//   - `zip_beneficiaries`: residents of THIS ZIP with Medicare, the Census
+//     ACS 5-year estimate (census_acs_zcta.ins_medicare). `zip_beneficiaries_status`
+//     is 'ok', 'none' (no usable figure) or 'failed' (the read failed).
+//   - `medicare_advantage_pct` / `original_medicare_pct`: a COUNTY figure
+//     (`level: 'county'`, named in `area`), from CMS monthly enrollment
+//     (migration 019) averaged over the ZIP's counties by HUD's share of the
+//     ZIP's homes in each (migration 020). With no crosswalk row it is the
+//     state's (`level: 'state'`).
+// Never multiply a county COUNT by res_ratio: that ratio is the share of the
+// ZIP in the county, not of the county in the ZIP, so the result is nearly the
+// whole county (until 2026-12-22 ZIP 38017, population 56,456, read 153,684).
+// `available: false` means no Medicare Advantage share; the ZIP count can
+// still be there.
 //
 // Env: SUPABASE_URL, SUPABASE_ANON_KEY
 
@@ -81,6 +83,53 @@ function demoShares(r) {
     under18: (n('Total: Under 6 years') + n('Total: 6 to 18 years')) / pop,
     age19to44: (n('Total: 19 to 25 years') + n('Total: 26 to 34 years') + n('Total: 35 to 44 years')) / pop,
     income75: hh ? (n('Total: $75,000 to $99,999') + n('Total: $100,000 and over')) / hh : null
+  };
+}
+
+// Residents of the ZIP with Medicare: the Census ACS 5-year estimate, read
+// straight from the ZIP's own row. A count above the ZIP's population is wrong
+// whatever its cause, so it is left out, never trimmed to fit.
+function zipMedicareCount(acs, status, pop) {
+  const none = s => ({ zip_beneficiaries: null, zip_beneficiaries_status: s });
+  if (status !== 200) return none('failed');
+  if (!acs || acs.ins_medicare == null) return none('none');
+  const n = Number(acs.ins_medicare);
+  if (!isFinite(n) || n < 0 || !(pop > 0) || n > pop) return none('none');
+  const y = Number(acs.acs_year) || null;
+  return { zip_beneficiaries: n, zip_beneficiaries_status: 'ok', zip_beneficiaries_period: y ? `${y - 4} to ${y}` : null };
+}
+
+// Medicare Advantage share across the ZIP's counties: each county's own share,
+// averaged by the part of the ZIP's homes in it (res_ratio). A county with a
+// suppressed count is left out and the rest re-weighted. Shares only, no
+// count: res_ratio cannot turn a county total into a ZIP total. Null when no
+// county has usable figures.
+function countyMedicareMix(crosswalk, byFips) {
+  const used = [];
+  for (const cw of crosswalk) {
+    const r = byFips[cw.fips], w = Number(cw.res_ratio);
+    if (!r || !(w > 0) || !(r.total_benes > 0)) continue;
+    if (typeof r.original_medicare_benes !== 'number' || typeof r.ma_and_other_benes !== 'number') continue;
+    used.push({ r, w });
+  }
+  if (!used.length) return null;
+  used.sort((a, b) => b.w - a.w);
+  const wsum = used.reduce((s, x) => s + x.w, 0);
+  const pct = k => Math.round(used.reduce((s, x) => s + x.w * x.r[k] / x.r.total_benes, 0) / wsum * 1000) / 10;
+  // Name the counties that hold at least 1% of the ZIP's homes, largest first.
+  const named = used.filter((x, i) => i === 0 || x.w >= 0.01).map(x => x.r);
+  const oneState = named.every(r => r.state === named[0].state);
+  const names = named.map(r => (r.county || 'an unnamed county') + (oneState || !r.state ? '' : `, ${r.state}`));
+  const area = (names.length > 1 ? names.slice(0, -1).join(oneState ? ', ' : '; ') + ' and ' + names[names.length - 1] : names[0])
+    + (oneState && named[0].state ? `, ${named[0].state}` : '');
+  return {
+    available: true,
+    level: 'county',
+    area,
+    original_medicare_pct: pct('original_medicare_benes'),
+    medicare_advantage_pct: pct('ma_and_other_benes'),
+    counties: used.length,
+    as_of: `${used[0].r.data_month} ${used[0].r.data_year}`
   };
 }
 
@@ -341,7 +390,7 @@ exports.handler = async (event) => {
     let acsStatus = 0, acsMe = null;
     for (let attempt = 0; attempt < 2 && acsStatus !== 200; attempt++) {
       try {
-        const r = await fetch(`${env.SUPABASE_URL}/rest/v1/census_acs_zcta?zip=eq.${zip}&select=state,pop_total,ins_universe,ins_uninsured&limit=1`, { headers: anon, signal: AbortSignal.timeout(5000) });
+        const r = await fetch(`${env.SUPABASE_URL}/rest/v1/census_acs_zcta?zip=eq.${zip}&select=state,acs_year,pop_total,ins_universe,ins_uninsured,ins_medicare&limit=1`, { headers: anon, signal: AbortSignal.timeout(5000) });
         acsStatus = r.status;
         if (r.ok) { const j = await r.json(); acsMe = Array.isArray(j) ? j[0] || null : null; }
       } catch (_) { acsStatus = -1; }
@@ -479,44 +528,21 @@ exports.handler = async (event) => {
       pagedGet(`zip_county_crosswalk?or=(zip.eq.${zip},zip.eq.${stripped})&select=fips,res_ratio`, 'id', { cap: 50 })
     ]);
 
-    // ZIP-level Medicare mix via the crosswalk, when available. A ZIP can
-    // span multiple counties -- confirmed live, 38017 is 91% Shelby / 9%
-    // Fayette by HUD's residential-address ratio -- so summing
-    // county_total * res_ratio across every matched county estimates this
-    // ZIP's own beneficiary count and mix, not just its state's. Falls back
-    // to the state-level aggregate below when the crosswalk has no rows for
-    // this ZIP (not yet imported, or a territory outside the 50 states + DC
-    // it covers) or when none of the matched counties have usable data.
+    // Medicare Advantage share of the ZIP's county or counties (see the header
+    // comment and countyMedicareMix). Falls back to the state-level aggregate
+    // below when the crosswalk has no rows for this ZIP (not yet imported, or a
+    // territory outside the 50 states + DC it covers) or when none of the
+    // matched counties have usable data.
     let medicareMix = { available: false, reason: 'No Medicare enrollment data imported yet for this state' };
     const countyNames = [];   // this ZIP's county(ies), for the local HPSA match
     if (crosswalkPage.rows.length) {
       const fipsList = [...new Set(crosswalkPage.rows.map(r => r.fips))];
       const zipCountyPage = await pagedGet(
-        `medicare_county_enrollment?fips=in.(${fipsList.join(',')})&select=fips,county,total_benes,original_medicare_benes,ma_and_other_benes,data_month,data_year`,
+        `medicare_county_enrollment?fips=in.(${fipsList.join(',')})&select=fips,state,county,total_benes,original_medicare_benes,ma_and_other_benes,data_month,data_year`,
         'fips', { cap: 50 });
       const byFips = {};
       zipCountyPage.rows.forEach(r => { byFips[r.fips] = r; if (r.county) countyNames.push(r.county); });
-      let total = 0, original = 0, ma = 0, matchedCounties = 0, first = null;
-      for (const cw of crosswalkPage.rows) {
-        const r = byFips[cw.fips];
-        if (!r || typeof r.total_benes !== 'number') continue;
-        total += r.total_benes * cw.res_ratio;
-        if (typeof r.original_medicare_benes === 'number') original += r.original_medicare_benes * cw.res_ratio;
-        if (typeof r.ma_and_other_benes === 'number') ma += r.ma_and_other_benes * cw.res_ratio;
-        matchedCounties++;
-        if (!first) first = r;
-      }
-      if (total > 0) {
-        medicareMix = {
-          available: true,
-          level: 'zip',
-          total_beneficiaries: Math.round(total),
-          original_medicare_pct: Math.round((original / total) * 1000) / 10,
-          medicare_advantage_pct: Math.round((ma / total) * 1000) / 10,
-          counties: matchedCounties,
-          as_of: `${first.data_month} ${first.data_year}`
-        };
-      }
+      medicareMix = countyMedicareMix(crosswalkPage.rows, byFips) || medicareMix;
     }
 
     // State-level fallback. Summed counts, not an average of per-county
@@ -534,6 +560,7 @@ exports.handler = async (event) => {
       medicareMix = total > 0 ? {
         available: true,
         level: 'state',
+        area: stateName,
         total_beneficiaries: total,
         original_medicare_pct: Math.round((original / total) * 1000) / 10,
         medicare_advantage_pct: Math.round((ma / total) * 1000) / 10,
@@ -541,6 +568,8 @@ exports.handler = async (event) => {
         as_of: `${first.data_month} ${first.data_year}`
       } : { available: false, reason: 'Medicare enrollment data for this state has no usable counts' };
     }
+    Object.assign(medicareMix, zipMedicareCount(acsMe, acsStatus, pop));
+
     // Census SAHIE (migration 027): the county holding most of this ZIP's
     // residents, under-65 uninsured rate. Optional: missing table or row means
     // no figure, never a guessed one.
@@ -1028,10 +1057,9 @@ exports.handler = async (event) => {
           benchmark_state: state || null,
           hpsa_score: hpsaScore
         },
-        // Medicare Advantage vs. Original Medicare split, allocated to this
-        // ZIP via zip_county_crosswalk when available (medicare.level ===
-        // 'zip'), else the old state-wide aggregate (medicare.level ===
-        // 'state') -- see the header comment. hpsa_score above is still a
+        // Residents with Medicare in this ZIP (Census) and the Medicare
+        // Advantage share of its county or counties (medicare.level ===
+        // 'county'), else of the state ('state') -- see the header comment. hpsa_score above is still a
         // state median; the crosswalk does not have a verified join to
         // hpsa_designations yet. Refuses (rather than guessing) when neither
         // table has usable rows for this ZIP/state, which is expected until
@@ -1047,8 +1075,8 @@ exports.handler = async (event) => {
         sources: [
           'NPPES via clinics and provider_individuals', 'US Census / demographics_raw', 'HRSA HPSA',
           'CDC PLACES (modelled small-area prevalence, not survey responses)',
-          medicareMix.level === 'zip'
-            ? 'CMS Medicare Monthly Enrollment via HUD ZIP-county crosswalk'
+          medicareMix.level === 'county'
+            ? 'CMS Medicare Monthly Enrollment (county-level, via HUD ZIP-county crosswalk)'
             : 'CMS Medicare Monthly Enrollment (state-level)'
         ],
         omitted: ['patient demand trend — not tracked; no search history exists']
@@ -1059,5 +1087,7 @@ exports.handler = async (event) => {
   }
 };
 exports.pickDemRow = pickDemRow;
+exports.countyMedicareMix = countyMedicareMix;
+exports.zipMedicareCount = zipMedicareCount;
 exports.acsAgeShares = acsAgeShares;
 exports.stateFromFips = stateFromFips;
