@@ -323,6 +323,11 @@ function filterMap(label) {
   applyNavigatorTaxonomyFilter(terms, window.TaxonomyMap ? TaxonomyMap.codesFor(label) : [], s ? label.toLowerCase() : 'matching');
 }
 
+function extraPinWords(n) {
+  return (n === 1 ? '1 extra pin is' : n.toLocaleString() + ' extra pins are') + ' on the map now: an extra office of a claimed practice, or a provider the care navigator suggested. ' +
+    (n === 1 ? 'It is' : 'They are') + ' not counted in the note on the map or in the numbered circles.';
+}
+
 /* ---------- 3. legend ----------------------------------------------------- */
 // Map options, More options: the official groupings (window.MAP_GROUPINGS, built
 // in dashboard-map.js from assets/taxonomy-map.js), individuals first, each with a
@@ -342,9 +347,18 @@ function filterMap(label) {
       // drawn for every specialty. The hollow ring had no entry until 2026-12-23.
       el('div', { class: 'lg-row' }, el('i', { class: 'lg-pin' }), 'Claimed practice, extra address checked by ProviderPulse (shown for every specialty)'),
       el('div', { class: 'lg-row' }, el('i', { class: 'lg-pin open' }), 'Claimed practice, at an address it gave us that the federal registry has not confirmed (shown for every specialty)'),
+      el('div', { class: 'lg-row', id: 'lg-extra', hidden: '' }),
       el('div', { class: 'lg-row' }, el('i', { class: 'lg-line ring' }), 'A ZIP you added'),
       el('div', { class: 'lg-row' }, el('i', { class: 'lg-line circle' }), 'Your circle, and the ZIPs it touches'),
       el('div', { class: 'lg-row' }, el('i', { class: 'lg-line county' }), 'County line')));
+
+  // Claimed practices' extra offices and the navigator's picks are on the map but not
+  // among the listings counted (addExtraPin in dashboard-ui.js), so say so.
+  window.onExtraPins = function (n) {
+    var row = $('lg-extra'); if (!row) return;
+    row.hidden = !n;
+    row.textContent = n ? extraPinWords(n) : '';
+  };
 
   // Each section lists its largest groupings first and shows the top LG_TOP;
   // the rest sit behind "Show N more" (remembered per section while the page
