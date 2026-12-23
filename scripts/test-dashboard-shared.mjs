@@ -60,6 +60,18 @@ const mapJs = readFileSync(new URL('../v2/assets/dashboard-map.js', import.meta.
 const say = (n, a, label, part) => { new Function('currentlyVisiblePractices', 'markers', 'mapPlaceWords', 'document', 'let countNote;' + fnSrc(mapJs, 'sayCount', '\n        }\n') + ';return sayCount')(Array(n).fill(0), Array(a).fill(0), () => 'ZIP 38017', { getElementById: () => note })(label, part); return note.textContent; };
 ok(say(64, 28, 'dental') === '64 dental listings at 28 addresses, in ZIP 38017', 'the map note gives listings, addresses and the ZIP: ' + note.textContent);
 ok(say(1, 1, 'dental') === '1 dental listing at 1 address, in ZIP 38017' && say(1200, 300, 'every', true) === 'At least 1,200 listings of every kind at 300 addresses, in ZIP 38017' && say(0, 2, 'dental') === '0 dental listings on the map, in ZIP 38017', 'one, every kind, at least, and none');
+// One listing and one extra office: the note and the numbered circles count the listing only.
+{
+  const markers = [{}], onMap = [], cluster = [];
+  const add = new Function('markers', 'map', 'window', 'clusterLayer', fnSrc(ui, 'addExtraPin', '\n        }\n') + ';return addExtraPin')(markers, 'map', { clusterLayer: 1 }, { addLayer: m => cluster.push(m) });
+  add({ addTo(m) { onMap.push(m); return this; } });
+  new Function('currentlyVisiblePractices', 'markers', 'mapPlaceWords', 'document', 'let countNote;' + fnSrc(mapJs, 'sayCount', '\n        }\n') + ';return sayCount')([1], markers, () => 'ZIP 38017', { getElementById: () => note })('heart / cardiology');
+  ok(note.textContent === '1 heart / cardiology listing at 1 address, in ZIP 38017', 'an extra office is not an address of the listing: ' + note.textContent);
+  ok(onMap.join() === 'map' && markers.length === 2 && !cluster.length, 'the extra pin is on the map and in no numbered circle');
+  ok((ui.match(/addExtraPin\(marker\);/g) || []).length === 2 && !/clusterLayer\.addLayer/.test(ui), 'both kinds of extra pin are added that way');
+  const words = new Function(fnSrc(v3, 'extraPinWords') + ';return extraPinWords')();
+  ok(/^1 extra pin is on the map now: .*It is not counted/.test(words(1)) && /^3 extra pins are .*They are not counted/.test(words(3)) && /row\.hidden = !n/.test(v3) && /onExtraPins\(markers\.filter\(m => m\.extraPin\)\.length\)/.test(mapJs), 'the symbols say so when there are any');
+}
 ok(/countNote && said\.textContent === countNote\.text\) sayCount\(countNote\.label/.test(fnSrc(mapJs, 'renderMap', '\n        }\n')) && /How many addresses are close together, not how many listings/.test(v3), 'it follows a switch or a circle, and the symbols say what a bubble counts');
 const cl = new Function('search', 'mapListings', '$', 'fmtN', 'mapPlaceWords', 'catchWords', fnSrc(v3, 'countsLine') + ';return countsLine')({ state: '' }, () => 1, () => null, String, () => 'ZIP 38017', () => 'this ZIP and its 10 nearest (within 10 mi)');
 t = cl({ catchment: {} }, { specialty: 'Heart / cardiology', clinicians: 104, evidence: { access: { basis: 'e2sfca', catchment_minutes: 60 } } });

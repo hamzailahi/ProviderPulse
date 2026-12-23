@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 590 changes over 83 working days, 2026-05-13 to 2026-12-23.
-- 2026-08-19 onward: from the README changelog (416 entries, written for a reader).
+- 591 changes over 83 working days, 2026-05-13 to 2026-12-23.
+- 2026-08-19 onward: from the README changelog (417 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 123 |
+| December 2026 | 124 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -19,6 +19,7 @@ Every change to the product, newest first, with the date it shipped. Generated f
 
 ## 2026-12-23
 
+- **The map note no longer counts pins that are not listings.** Heart in 38017 read "1 listing at 2 addresses", because a claimed practice's extra office was counted. Extra offices and the care navigator's picks stay on the map, but outside the note and the numbered circles, and "What the symbols mean" says so when there are any. Hovering a numbered circle now says addresses, which is what it counts.
 - **The dashboard map shows the answer.** ZIPs are colored by result for the chosen specialty: opening, possible opening not tested, few clinicians with less need, not an opening, and not enough data. The searched ZIP has a dark outline. A line under the map says what the colors mean and when the results were run. On wide screens the map also stands beside Answer and Area facts, where it follows the section being read.
 - **Nearby ZIPs are short rows, openings first.** Each has a distance, a result and one reason, with the figures under Details. A ZIP marked as an opening in the monthly run is scored again before the page calls it one. If none is an opening, the page says so. Two ZIPs can be compared side by side.
 - **One "Map options" button replaces the map key and the options panel.** It is closed to start and never covers the map. Every earlier tool is still there. County lines now start off, and a circle is drawn around the searched ZIP unless another center is chosen.

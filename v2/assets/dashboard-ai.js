@@ -57,7 +57,7 @@
             return L.divIcon({
                 className: 'pp-cl',
                 iconSize: [size, size],
-                html: '<div class="pp-cluster" title="' + n.toLocaleString() + ' listings here. Click to zoom in." style="width:' + size + 'px;height:' + size + 'px">' + n.toLocaleString() + '</div>'
+                html: '<div class="pp-cluster" title="' + n.toLocaleString() + ' addresses here. Click to zoom in." style="width:' + size + 'px;height:' + size + 'px">' + n.toLocaleString() + '</div>'
             });
         }
 
