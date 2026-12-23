@@ -471,6 +471,7 @@
             if (countyGeoJSONLayer && showCounties && map.hasLayer(countyGeoJSONLayer)) countyGeoJSONLayer.bringToFront();
             markers.forEach(m => { if (m && typeof m.bringToFront === 'function') m.bringToFront(); });
             // A switch or a circle changes the counts, so the note that states them follows.
+            if (typeof window.onExtraPins === 'function') window.onExtraPins(markers.filter(m => m.extraPin).length);
             const said = document.getElementById('dbStatus');
             if (said && countNote && said.textContent === countNote.text) sayCount(countNote.label, countNote.atLeast);
             updateDemographics();
@@ -517,10 +518,10 @@
         // map count always names its own.
         // "64 dental listings at 28 addresses, in ZIP 38017" (2026-12-23). The bubbles on
         // the map count addresses, so the note gives both numbers. An address is one
-        // pin: "Ln N" and "LANE NORTH" at the same place are one address, not two.
+        // listing pin (extra pins are left out): "Ln N" and "LANE NORTH" at the same place are one address, not two.
         let countNote = null;
         function sayCount(label, atLeast) {
-            const n = currentlyVisiblePractices.length, a = markers.length, what = label === 'every' ? '' : (label || 'matching') + ' ';
+            const n = currentlyVisiblePractices.length, a = markers.filter(m => !m.extraPin).length, what = label === 'every' ? '' : (label || 'matching') + ' ';
             const text = `${atLeast ? 'At least ' : ''}${n.toLocaleString()} ${what}listing${n === 1 ? '' : 's'}${label === 'every' ? ' of every kind' : ''} ` +
                 `${n && a ? `at ${a.toLocaleString()} address${a === 1 ? '' : 'es'}` : 'on the map'}, in ${mapPlaceWords()}`;
             countNote = { label, atLeast, text };

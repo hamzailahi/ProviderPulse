@@ -426,6 +426,15 @@
             if (pts.length) fitMap(withNeighbors(pts), { maxZoom: 13 });
         }
 
+        // A pin that is not one of the listings being counted (2026-12-23). It goes
+        // straight on the map, never into a numbered circle, and sayCount leaves it out,
+        // so the note and the circles count the same addresses.
+        function addExtraPin(marker) {
+            marker.extraPin = true;
+            marker.addTo(map);
+            markers.push(marker);
+        }
+
         // The navigator's picks come from the national registry, so some have no row
         // in the clinics table and would otherwise never appear. Pin them directly,
         // skipping any that renderMap already drew so they are not doubled up.
@@ -450,10 +459,8 @@
                         <div style="display:inline-block;margin-bottom:3px;padding:1px 6px;border-radius:8px;background:#f0883e;color:#0d1117;font-size:9px;font-weight:700;">★ RECOMMENDED FOR YOU</div><br/>
                         <strong style="font-size:12px;">${label}</strong><br/>
                         <span style="color:var(--text-muted);font-size:10px;">NPI: ${p.npi || '—'}</span>
-                    </div>`, { maxWidth: 260 })
-                    .addTo(map);
-                if (window.clusterLayer) clusterLayer.addLayer(marker); else marker.addTo(map);
-                markers.push(marker);
+                    </div>`, { maxWidth: 260 });
+                addExtraPin(marker);
             });
         }
 
@@ -509,8 +516,7 @@
                         (addr ? '<span style="color:var(--text-muted);font-size:10px;">' + addr + '</span><br/>' : '') +
                         '<span style="color:var(--text-muted);font-size:10px;">NPI: ' + esc(npi) + '</span></div>', { maxWidth: 260 });
 
-                    if (window.clusterLayer) clusterLayer.addLayer(marker); else marker.addTo(map);
-                    markers.push(marker);
+                    addExtraPin(marker);
                 });
             });
         }

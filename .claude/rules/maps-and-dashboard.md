@@ -221,7 +221,8 @@ that moment goes to the group, so the browser sends no click. The highlight is a
 in the `hot` pane (`drawHot`), and a finger highlights only after its tap opens the card.
 
 **The map note** (`sayCount`) gives listings and addresses, because bubbles count addresses. An
-address is one pin (same coordinates). `renderMap` rewrites the note only while it still shows a count.
+address is one listing pin (same coordinates). Claimed practices' extra offices and the navigator's
+picks go through `addExtraPin`: on the map, never in `clusterLayer` or the note. `renderMap` rewrites the note only while it still shows a count.
 
 **Claimed-practice pins.** `drawLocationPins` draws addresses a claimed practice gave us, for
 every specialty: solid when we checked it, hollow when the registry has not confirmed it.
