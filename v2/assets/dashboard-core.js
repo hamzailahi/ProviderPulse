@@ -65,6 +65,9 @@
         // --- COUNTY BOUNDARY STATE ---
         let countyGeoJSONLayer = null;
         let lockedCounty = null, lockedCountyLayer = null;
+        // What the Health and Procedures tabs hold: the loaded area's ZIPs, and
+        // the ZIP or county they were narrowed to by a click ('' = the area).
+        let areaPanelZips = [], panelNarrowed = '';
         let showCounties = true;
         const loadedCountyStates = new Set();
         let activeFetchesCounty = 0;
@@ -807,6 +810,8 @@
 
         async function processData(data) {
             groupedData = {}; taxonomies.clear(); zipDemographics = {}; zipsWithClinics.clear();
+            // A new area starts on the area, not on a ZIP or county clicked in the last one.
+            lockedZip = null; lockedLayer = null; lockedCounty = null; lockedCountyLayer = null; panelNarrowed = ''; areaPanelZips = [];
             activeStatesInCSV = new Set(); // Reset global
             
             if (!data || data.length === 0) return alert("Empty CSV file.");
@@ -942,6 +947,8 @@
                     g.practices.map(p => String(p['ZIP Code'] || '').padStart(5, '0'))
                 ).filter(z => z && z !== '00000' && !strayAreaZips.has(z))
             )];
+            areaPanelZips = allLoadedZips;
+            if (!allLoadedZips.length) { procZips = []; fetchProceduresData([]); }
             if (allLoadedZips.length > 0) {
                 fetchPLACESData(allLoadedZips);
                 fetchProceduresData(allLoadedZips);

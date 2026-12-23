@@ -612,6 +612,7 @@ node scripts/test-code-list.mjs           # Procedures tab code lists: what coun
 node scripts/test-area-profile.mjs        # the assistant's area profile: the map's ZIPs, topped up to 8, counts add up, health weighted by adults, failures never zero
 node scripts/test-procedure-search.mjs    # the procedures search: words like "colonoscopy" find CMS's own wording, checked against real descriptions
 node scripts/test-provider-page.mjs       # the For providers page: links and short address, sign-up opens the provider form, pictures, no unsourced number or promise
+node scripts/test-dashboard-shared.mjs    # one specialty for every picker, need reasons and counts that name what they cover, procedures that survive a redraw, Medicaid first for pediatrics, the phone width on every page
 node scripts/test-dashboard-openings.mjs  # the dashboard\'s "Biggest opening" line, verdict card and report request: real openings only, the untested note, a plain line when none qualify
 node scripts/test-listing-leads.mjs       # leads per claimed listing: counting, repeats, claimed and cleared only, day and period edges, a missing table, each physician only their own; booking link clicks, and booked counts a practice keeps
 node scripts/test-name-review.mjs         # a new public name waits for an admin: own and added NPIs, direct writes refused, registration, before 068
@@ -686,8 +687,15 @@ browser harness, but don't yet have dedicated scripts in `scripts/`.
 
 ### 2026-12-23
 
+- **The market dashboard now fits a phone.** It lacked the setting that tells a phone to use its own width. Search, Filters, the map key and all six tabs now work at phone size; before, the phone layout would have hidden the search box. On tablets and narrow windows search takes its own row, and the Ask bar gives way to the Ask AI tab. On a computer, that bar no longer covers the side panel.
+- **One specialty across the dashboard.** Changing it in Filters, the verdict, the ranked list, Reports or Ask AI changes it everywhere, with the map and the link. A specialty the site lists but does not score now says so.
+- **Procedures appear right after a search.** The data had loaded, but redrawing the map put the "click a ZIP" message back over it. Clearing a clicked ZIP now brings the searched area's figures back.
+- **Need reasons name the right comparison.** Health measures are ranked against ZIPs across the US, and age shares against ZIPs in the same state. The dashboard, the portal, Ask AI and reports now say which. No score changed: 20 ZIPs and all 40 specialties match before and after.
+- **Each count says what area it covers.** Heart in 38017 has 1 listing on the map, in that ZIP, and 104 behind its score, in that ZIP and its 10 nearest. The map note now counts listings, not kinds of provider.
+- **Pediatrics leads with Medicaid**, with the reason, and Medicare follows as a short note. This applies to the Insights card, Procedures, Ask AI and reports.
+- **The dashboard plan records the decisions** (Mockup A, no whole-area score, new labels, population first) and the changes to Mockup A. The new layout has not started.
 - **A plan for a simpler market dashboard, with two clickable mockups** (`docs/dashboard-rework.md`, `docs/mockups/`). It lists everything on today's page with a decision for each, moves it into four places (Answer, Where, Area facts, Ask and reports), plans the population switch, and orders the work in 11 small pull requests. The live dashboard has not changed.
-- **Found while planning, not fixed yet:** phones show the dashboard as a shrunken computer page, because it alone lacks the setting the other pages have. Stored "Where should I open?" rankings can also lag behind newer drive times.
+- **Found while planning, not fixed yet:** stored "Where should I open?" rankings can lag behind newer drive times.
 - **Migrations 068 and 069 are applied**, so a new public name now waits for review and "My specialists" can appear. Both ran twice on a scratch database and passed, including a direct rename attempt and running 043 again.
 - **A new public name waits for review.** When a practice changes the name patients see, the current name stays live and the new one waits on the admin review page, for the account's own NPI and for added NPIs. The practice sees "Waiting for review" with both names, can withdraw the new one, and is told if it is not approved. Everything else still saves at once. This starts when migration 068 is applied, which also stops an owner changing the name straight in the database. Apply it after this version of the site is live.
 - **"Find a referral" in the provider portal.** Pick a specialty, ZIP, distance and, if wanted, a plan. Results come from the patient search's own data and order. With a plan chosen, listings that confirmed it lead and the rest say "Insurance not confirmed, call to check". Searches are not saved, and there is nowhere to type about a patient.

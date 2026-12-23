@@ -176,6 +176,8 @@ AI tab in `dashboard-v3.js`.
   as missing, and the Reports brief asks for a "Procedures and
   reimbursement" section. `scripts/live/procedures-tool-check.mjs` (a step
   of `procedures-panel-check.yml`) runs the tool against the live database.
+  Need evidence carries `compared_with` per figure (`plainEvidence`, 2026-12-23): US ZIPs
+  for health measures, the state's for age shares. Pediatrics leads with Medicaid.
 - **Stop reasons:** `refusal` drops the declined question from history;
   `max_tokens` with a cut-off tool call answers it with an error result and
   never runs it; `pause_turn` continues.

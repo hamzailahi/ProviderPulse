@@ -2,6 +2,7 @@
 <html lang="en" data-theme="light">
 <head>
     <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Healthcare Provider Map - Demographics & Insurance Analysis</title>
 
     <!-- ====================================================================
@@ -156,14 +157,14 @@
                 <div id="controls" style="flex:1;">
                     <div style="flex:1;max-width:700px;">
                         <div style="display:flex;gap:8px;align-items:center;">
-                            <input type="text" id="addressInput" placeholder="Search a ZIP, city or state to load the market — or an address to jump there" style="flex:1;background:var(--bg-elevated);border:1px solid var(--border);border-radius:8px;padding:9px 14px;color:var(--text-primary);font-size:13px;outline:none;font-family:'DM Sans',sans-serif;" onkeydown="if(event.key==='Enter')omniSearch(this.value)" />
+                            <input type="text" id="addressInput" aria-label="Search a ZIP, city, state or address" placeholder="ZIP, city, state or address" style="flex:1;background:var(--bg-elevated);border:1px solid var(--border);border-radius:8px;padding:9px 14px;color:var(--text-primary);font-size:13px;outline:none;font-family:'DM Sans',sans-serif;" onkeydown="if(event.key==='Enter')omniSearch(this.value)" />
                             <button class="control-btn" id="addressGoBtn" style="padding:9px 16px;font-size:13px;background:var(--accent);color:#fff;border-color:var(--accent);">Go</button>
                         </div>
                         <div id="addressStatus" style="font-size:10px;color:var(--text-muted);margin-top:3px;display:none;"></div>
                     </div>
                     <!-- hidden search input kept for JS compatibility -->
                     <input type="text" id="searchInput" style="display:none;" />
-                    <span id="zip-loading">Loading ZIP Boundaries…</span>
+                    <span id="zip-loading" style="display:none;">Loading ZIP Boundaries…</span>
                     <span id="county-loading" style="display:none;color:var(--orange);font-size:11px;font-family:'DM Mono',monospace;background:rgba(240,136,62,0.08);border:1px solid rgba(240,136,62,0.2);padding:4px 10px;border-radius:4px;">Loading County Boundaries…</span>
                 </div>
             </div>
@@ -197,7 +198,8 @@
                 <div class="resize-handle" id="handle-right"></div>
 
                 <div id="sidebar">
-                    <div id="sheet-drag-pill"></div>
+                    <!-- Phone only: opens and closes the panel over the map -->
+                    <button type="button" id="sheet-drag-pill" aria-expanded="false" aria-controls="sidebar" onclick="toggleBottomSheet()"><i aria-hidden="true"></i><span id="sheet-drag-label">Show results</span></button>
                     <span class="width-badge" id="sidebar-width-badge">440px</span>
                     <div id="sidebar-select-row" style="display:none;">
                         <select id="dashboard-select" onchange="switchTab(this.value)">

@@ -186,7 +186,7 @@ var homeBtn = null;
   // The load status ("Loaded 216 clinics") becomes a small notice at the top of
   // the map: visible where the result appears, without crowding the top bar.
   var status = $('dbStatus');
-  if (status) { status.classList.add('omni-status'); mapBox.appendChild(status); }
+  if (status) { status.setAttribute('role', 'status'); status.classList.add('omni-status'); mapBox.appendChild(status); }
 })();
 
 // Every new search rebuilds the map with every taxonomy selected, which left
@@ -246,14 +246,59 @@ function rememberArea(afterSearch) {
   try { history[sameArea ? 'replaceState' : 'pushState'](null, '', location.pathname + location.search + next); } catch (e) {}
 }
 
+// One specialty for the whole page (2026-12-23). Filters, the verdict, the
+// ranked list, Reports, Ask AI and a link's #spec= all set it through here, and
+// all read it back, so none can name a different one. Until then a pick in the
+// right panel set focusSpec alone and left Filters, the map and the link behind.
+var specListeners = [];
+function onSpecialty(fn) { specListeners.push(fn); }
+onSpecialty(function () { if (typeof procForSpecialty === 'function') procForSpecialty(sharedSpec()); });
+function tellSpecialty() { specListeners.forEach(function (f) { try { f(); } catch (e) { console.error('specialty listener', e); } }); }
+// What somebody picked, or null.
+function chosenSpec() { var sel = $('specialty-select'); return focusSpec || (sel && sel.value) || null; }
+// What the page is showing: the pick, else the verdict's own choice (the
+// practice's specialty, or the first opening), else the practice's specialty.
+function sharedSpec() {
+  var c = chosenSpec();
+  if (c) return c;
+  var M = lastScore && lastScore.model && lastScore.model.specialties && lastScore.model.specialties.length ? lastScore.model : null;
+  var h = M && pickHeadline(M);
+  return (h && h.specialty) || (mySpec && mySpec.label) || null;
+}
+function hasOption(sel, v) { return !!sel && Array.prototype.some.call(sel.options, function (o) { return o.value === v; }); }
+// For the deep links in dashboard-ui.js, which run outside this file's scope.
+window.ppSpecialty = {
+  chosen: chosenSpec,
+  // Set before a search, which then applies it; an unknown name means All.
+  preset: function (label) {
+    var sel = $('specialty-select');
+    label = hasOption(sel, label) ? label : '';
+    if (sel) sel.value = label;
+    focusSpec = label || null;
+    var c = $('filters-count'); if (c) { c.hidden = !label; c.textContent = label ? '1' : ''; }
+  },
+  apply: function (label) { applySpecialty(label, true); },     // quiet: an old link keeps its own address
+  forTerms: function (terms) {
+    var key = function (a) { return a.map(function (t) { return t.trim().toLowerCase(); }).sort().join('|'); }, want = key(terms);
+    var s = SPECIALTIES.filter(function (x) { return key(x[1].split(',')) === want; })[0];
+    return s ? s[0] : '';
+  },
+  medicaidNames: function (label) { return medicaidNamesFor(label); }
+};
+
 function applySpecialty(label, quiet) {
+  label = label || '';
   focusSpec = label || null;       // the Insights headline follows the filter
   var sel = $('specialty-select');
   if (sel && sel.value !== label) sel.value = label;
   if (!quiet && typeof taxonomies !== 'undefined' && taxonomies.size) rememberArea(false);
   var count = $('filters-count');
   if (count) { count.hidden = !label; count.textContent = label ? '1' : ''; }
-  if (typeof taxonomies === 'undefined' || !taxonomies.size) return;     // nothing loaded yet
+  if (typeof taxonomies !== 'undefined' && taxonomies.size) filterMap(label);
+  paintInsights();
+  tellSpecialty();
+}
+function filterMap(label) {
   if (!label) {
     specialtyCodeSet = null;
     selectedTaxonomies = new Set(taxonomies);
@@ -263,15 +308,14 @@ function applySpecialty(label, quiet) {
     if (typeof updateLegend === 'function') updateLegend();
     renderMap();
     var st = $('dbStatus');
-    if (st) st.textContent = 'Showing all ' + visibleCount().toLocaleString() + ' providers in this area';
+    if (st) st.textContent = visibleCount().toLocaleString() + ' listing' + (visibleCount() === 1 ? '' : 's') + ' of every kind on the map, in ' + mapPlaceWords();
     return;
   }
   var s = null;
   for (var i = 0; i < SPECIALTIES.length; i++) if (SPECIALTIES[i][0] === label) s = SPECIALTIES[i];
   var terms = s ? s[1].split(',') : [label];
   // By NUCC code (the reviewed table); a label that is not a specialty matches by name.
-  applyNavigatorTaxonomyFilter(terms, window.TaxonomyMap ? TaxonomyMap.codesFor(label) : []);
-  paintInsights();
+  applyNavigatorTaxonomyFilter(terms, window.TaxonomyMap ? TaxonomyMap.codesFor(label) : [], s ? label.toLowerCase() : 'matching');
 }
 
 /* ---------- 3. legend ----------------------------------------------------- */
@@ -295,8 +339,9 @@ function applySpecialty(label, quiet) {
       el('div', { class: 'lg-row' }, el('i', { class: 'lg-dot', style: 'background:#cbd5e1' }), 'No ring: from the federal registry, not claimed'),
       el('div', { class: 'lg-row' }, el('i', { class: 'lg-line zip' }), 'ZIP boundary'),
       el('div', { class: 'lg-row' }, el('i', { class: 'lg-line county' }), 'County line')));
-  var box = el('div', { id: 'map-legend', class: 'open' },
-    el('button', { type: 'button', class: 'lg-head', 'aria-expanded': 'true', onclick: function () {
+  var small = window.innerWidth <= 768;            // on a phone the open key covers the map
+  var box = el('div', { id: 'map-legend', class: small ? '' : 'open' },
+    el('button', { type: 'button', class: 'lg-head', 'aria-expanded': small ? 'false' : 'true', onclick: function () {
       var open = box.classList.toggle('open');
       this.setAttribute('aria-expanded', open ? 'true' : 'false');
     } }, 'Map key', el('span', { class: 'lg-caret', 'aria-hidden': 'true' }, '▾')),
@@ -449,11 +494,35 @@ window.renderVerdict = function (zip) {
   focusSpec = null; showAllSpecs = false; scen = null;
   fetch('/.netlify/functions/market-score' + q)
     .then(function (r) { return r.json(); })
-    .then(function (d) { if (lastZip === zip) { lastScore = d; paintInsights(); } })
-    .catch(function () { if (lastZip === zip) { lastScore = { available: false, reason: 'Scoring is unavailable right now' }; paintInsights(); } });
+    .then(function (d) { if (lastZip === zip) { lastScore = d; paintInsights(); tellSpecialty(); } })
+    .catch(function () { if (lastZip === zip) { lastScore = { available: false, reason: 'Scoring is unavailable right now' }; paintInsights(); tellSpecialty(); } });
 };
 
 function visibleCount() { return (typeof currentlyVisiblePractices !== 'undefined' && currentlyVisiblePractices) ? currentlyVisiblePractices.length : 0; }
+
+// Listings of a specialty on the map, whatever the map's own switches hide.
+function mapListings(label) {
+  if (typeof groupedData === 'undefined' || !window.TaxonomyMap || !label) return null;
+  var codes = {}, n = 0;
+  TaxonomyMap.codesFor(label).forEach(function (c) { codes[c] = true; });
+  Object.keys(groupedData).forEach(function (k) {
+    if (groupedData[k].lat === null || groupedData[k].lng === null) return;
+    (groupedData[k].practices || []).forEach(function (p) {
+      var e = codes[p['Taxonomy Code']] && TaxonomyMap.get(p['Taxonomy Code']);
+      if (e && e.showOnMap) n++;
+    });
+  });
+  return n;
+}
+// The map and the score count different areas, so each number names its own.
+function countsLine(d, h) {
+  var n = mapListings(h.specialty), e = (h.evidence && h.evidence.access) || {};
+  if (n == null || h.clinicians == null) return null;
+  var part = (($('load-warning') || {}).textContent || '') ? 'at least ' : '';
+  return 'On the map: ' + part + fmtN(n) + (n === 1 ? ' listing' : ' listings') + ' at addresses in ' + mapPlaceWords() +
+    '. Behind the score: ' + (d.catchment && d.catchment.truncated ? 'at least ' : '') + fmtN(h.clinicians) + (h.clinicians === 1 ? ' listing' : ' listings') + ' in ' + catchWords(d) +
+    (e.basis === 'e2sfca' ? '. Its rate per 1,000 adults covers a wider area, about ' + e.catchment_minutes + ' minutes by car.' : '.');
+}
 
 // Providers loaded on the map whose NUCC code is in the specialty, for "where you stand".
 function competitors(label) {
@@ -677,7 +746,7 @@ function procSummary(label, med, mcd) {
       });
     });
     var ml = Object.keys(mby).map(function (k) { return mby[k]; }).sort(function (a, b) { return b.claims - a.claims; });
-    out.medicaid = { names: names, claims: claims, paid: mpaid, top: ml.slice(0, 3) };
+    out.medicaid = { names: names, claims: claims, paid: mpaid, top: ml.slice(0, 3), top5: ml.slice(0, 5) };
   }
   return out;
 }
@@ -706,14 +775,52 @@ function procCard(M) {
     var big = procZips.length > PROC_CARD_MAX_ZIPS;
     Promise.all([procLoad('medicare'), big ? Promise.resolve(null) : procLoad('medicaid')]).then(function (res) {
       if (procCardCache.pending !== key) return;              // a newer area or specialty won
-      procCardCache = { key: key, data: procSummary(label, res[0], res[1]), pending: '', error: res[0] && res[0].error };
+      procCardCache = { key: key, data: Object.assign(procSummary(label, res[0], res[1]), { medicaidSkipped: big }), pending: '', error: res[0] && res[0].error };
       if ($('ins-proc')) paintInsights();
     });
   }
   return card;
 }
+// Children's care: Medicaid leads, with the reason, and Medicare is one line.
+function drawProcMedicaidFirst(card, s) {
+  var d = s.medicaid, m = s.medicare, lower = s.label.toLowerCase();
+  card.appendChild(el('p', { class: 'ins-help' }, MEDICAID_FIRST_WHY));
+  if (!d) {
+    card.appendChild(el('p', {}, s.medicaidSkipped ? 'This area is large. Open Procedures to load its Medicaid billing.' : 'Medicaid billing did not load for this area.'));
+    if (!s.medicaidSkipped) card.appendChild(el('div', { class: 'ins-actions' }, el('button', { type: 'button', class: 'ins-btn', onclick: function () {
+      procCardCache = { key: '', data: null, pending: '' }; paintInsights();
+    } }, 'Try again')));
+  } else if (!(d.claims > 0)) {
+    card.appendChild(el('p', {}, 'No Medicaid billing by ' + lower + ' providers is published for these ZIPs. HHS withholds any provider, code and month with fewer than 12 patients, so small practices may not appear.'));
+  } else {
+    card.appendChild(el('p', {}, el('b', {}, 'Medicaid: '), el('b', {}, fmtN(Math.round(d.claims))), ' claim lines and ', el('b', {}, money(d.paid)), ' paid here.'));
+    card.appendChild(el('div', { class: 'fac-wrap' }, el('table', { class: 'ins-ptable ins-ptable--fit' },
+      el('caption', { class: 'sr-only' }, 'Top Medicaid codes: claim lines and total paid'),
+      el('thead', {}, el('tr', {}, el('th', { scope: 'col' }, 'Code'), el('th', { scope: 'col' }, 'Procedure'), el('th', { scope: 'col', class: 'n' }, 'Claims'), el('th', { scope: 'col', class: 'n' }, 'Paid'))),
+      el('tbody', {}, d.top5.map(function (c) {
+        return el('tr', {}, el('td', { class: 'ins-code' }, c.code), el('td', {}, c.desc ? clip(c.desc, 72) : 'No public description'),
+          el('td', { class: 'n' }, fmtN(Math.round(c.claims))), el('td', { class: 'n' }, money(c.paid)));
+      })))));
+  }
+  card.appendChild(el('p', {}, el('b', {}, 'Medicare: '), !m ? 'did not load for this area.'
+    : m.summaryOnly ? 'too large an area to match to these listings.'
+    : !m.clinicians ? 'none of the ' + fmtN(m.onMap) + ' ' + lower + ' listings on the map billed it for 11 or more patients in 2024.'
+    : fmtN(m.clinicians) + ' of the ' + fmtN(m.onMap) + ' ' + lower + ' listings on the map billed it in 2024, ' + fmtN(Math.round(m.services)) + ' services in all' + (m.partial ? ' at least' : '') + '.'));
+  card.appendChild(el('p', { class: 'ins-src' }, 'HHS Medicaid Provider Spending 2024 (provider-months under 12 patients withheld, so counts are floors) and CMS Medicare Physician & Other Practitioners 2024 (traditional Medicare only).'));
+  card.appendChild(el('div', { class: 'ins-actions' },
+    el('button', { type: 'button', class: 'ins-btn', onclick: function () {
+      if (procSource !== 'medicaid') setProcSource('medicaid', '', true);
+      switchTab('procedures');
+    } }, 'See every procedure'),
+    el('button', { type: 'button', class: 'ins-btn', onclick: function () {
+      switchTab('ai');
+      if (window.PPAssistant) window.PPAssistant.ask('What do ' + lower + ' clinicians here bill Medicaid, and what does it pay? Add Medicare only as a short note.');
+    } }, 'Ask AI about these')));
+}
 function drawProc(card, s) {
   var m = s.medicare, lower = s.label.toLowerCase();
+  var kids = typeof MEDICAID_FIRST !== 'undefined' && MEDICAID_FIRST.indexOf(s.label) !== -1;
+  if (kids) { drawProcMedicaidFirst(card, s); return; }
   if (m && m.summaryOnly) {
     card.appendChild(el('p', {}, 'This area is large, so Medicare billing is read as totals per ZIP, which do not say which clinician billed. ' +
       'The Procedures tab lists every code by Medicare specialty; search a city or ZIP to see what the ' + lower + ' listings on the map billed.'));
@@ -816,7 +923,7 @@ var GLOSSARY = [
   ['Opportunity score', 'A 0 to 100 summary of how promising this area is for the specialty: higher means more unmet need, harder-to-reach care and patients who can pay. It is a ranking aid, not a forecast of revenue.'],
   ['Patients need care here', 'How much care people here are likely to need (from CDC health measures and age) combined with how hard that care is to reach.'],
   ['A practice can make it here', 'How well the local insurance mix and incomes support a practice: commercial insurance pays more than Medicare, Medicare more than Medicaid.'],
-  ['Need', 'Local rates of the conditions this specialty treats (CDC PLACES), compared with every other ZIP in the country.'],
+  ['Need', 'Local rates of the conditions this specialty treats (CDC PLACES), compared with ZIPs across the US, and for some specialties the share of residents in an age group, compared with other ZIPs in the same state. Pediatrics, women\'s health, dermatology and behavior therapy rest on age alone.'],
   ['Access', 'Clinicians of this specialty per 1,000 adults who can reach them, counting real drive times (and walking for households without a car) where we have them, against the national rate. Higher access score means scarcer care.'],
   ['Pay', 'The insurance mix and household income here, ranked against other ZIPs in the same state.'],
   ['Catchment', 'The ZIPs whose residents are counted for this area: every ZIP within about 10 miles, widened in rural areas.'],
@@ -865,7 +972,7 @@ var focusSpec = null, showAllSpecs = false;
 var ARCH_TONE = { prime: 'good', unserved: 'good', safety_net: 'warm', latent: 'warm', balanced: 'neutral',
   crowded_premium: 'cool', saturated: 'bad', insufficient: 'muted' };
 var FACTORS = [
-  ['need', 'Health need', 'How common the conditions this specialty treats are here, vs US ZIPs'],
+  ['need', 'Health need', 'How common the conditions this specialty treats are here (compared with US ZIPs) and how many residents are in the ages it serves (compared with ZIPs in the state)'],
   ['access', 'Access gap', 'Higher when there are fewer clinicians per adult than nationally'],
   ['pay', 'Ability to pay', 'What local coverage typically pays (commercial, Medicare, Medicaid, uninsured) and household income, ranked within the state']
 ];
@@ -880,15 +987,23 @@ function concLine(c) {
   return lvl + ' (HHI ' + c.hhi.toLocaleString() + ', ' + c.clinicians.toLocaleString() + ' Medicare clinicians in ' + c.groups.toLocaleString() + ' groups, ' + c.area + ')' +
     (c.top_group && c.top_share != null ? '. Largest group: ' + c.top_group + ', ' + c.top_share + '%' : '');
 }
-function evidenceLine(k, e) {
+// where: what the listing count covers, in words (catchWords).
+function evidenceLine(k, e, where) {
+  where = where || 'the area scored';
   if (!e) return 'No data for this area';
   if (k === 'need') {
-    return (e.parts || []).slice().sort(function (a, b) { return b.percentile - a.percentile; }).slice(0, 3)
-      .map(function (x) { return (x.label || x.measure) + ' ' + ordinal(x.percentile); }).join(' · ');   // inverted labels already say "missed"
+    // Each figure names what it is ranked against: US ZIPs for a health
+    // measure, the state's ZIPs for an age share.
+    var vs = function (x) { return MarketModel.needVs(x); };
+    var top = (e.parts || []).slice().sort(function (a, b) { return b.percentile - a.percentile; }).slice(0, 3);
+    if (!top.length) return '';
+    var same = top.every(function (x) { return vs(x) === vs(top[0]); });
+    return top.map(function (x) { return (x.label || x.measure) + ' ' + ordinal(x.percentile) + (same ? '' : ' of ' + vs(x)); }).join(' · ') +
+      (same ? ' (percentile' + (top.length > 1 ? 's' : '') + ' among ' + vs(top[0]) + ')' : ' (percentiles)');   // inverted labels already say "missed"
   }
-  if (k === 'access' && e.basis === 'e2sfca') return 'Drive-time access: ' + e.per_1k + ' per 1,000 adults within about ' + e.catchment_minutes + ' minutes (distance-weighted, shared with every community that drives there) vs ' + e.national_per_1k + ' nationally · ' + fmtN(e.clinicians) + ' within the catchment' + (e.cutoff_basis === 'observed_travel' ? ' · cut-off longer in rural counties, from how far patients there are observed to travel (not outcome-tested)' : '');
-  if (k === 'access' && !e.clinicians) return 'None within the catchment' + (e.national_per_1k ? ' (' + e.national_per_1k + ' per 1,000 nationally)' : '');
-  if (k === 'access') return fmtN(e.clinicians) + ' within the catchment' + (e.per_1k != null ? ', ' + e.per_1k + ' per 1,000 adults' : '') +
+  if (k === 'access' && e.basis === 'e2sfca') return 'Drive-time access: ' + e.per_1k + ' per 1,000 adults within about ' + e.catchment_minutes + ' minutes (distance-weighted, shared with every community that drives there) vs ' + e.national_per_1k + ' nationally · ' + fmtN(e.clinicians) + ' listed in ' + where + (e.cutoff_basis === 'observed_travel' ? ' · cut-off longer in rural counties, from how far patients there are observed to travel (not outcome-tested)' : '');
+  if (k === 'access' && !e.clinicians) return 'None listed in ' + where + (e.national_per_1k ? ' (' + e.national_per_1k + ' per 1,000 nationally)' : '');
+  if (k === 'access') return fmtN(e.clinicians) + ' listed in ' + where + (e.per_1k != null ? ', ' + e.per_1k + ' per 1,000 adults' : '') +
     (e.national_per_1k ? ' vs ' + e.national_per_1k + ' nationally' : ' (no national rate to compare with)');
   if (k === 'pay') {
     var det = e.income_detail, mx = e.payer_mix;
@@ -904,7 +1019,7 @@ function evidenceLine(k, e) {
     return 'Insured ' + ordinal(e.insured_pct) + (e.income_pct != null ? ' · $75k+ households ' + ordinal(e.income_pct) : '') + ' percentile in state';
   }
   if (k === 'shortage') return 'HPSA ' + e.hpsa + ' of ~25, ' + e.discipline + ' care, ' + (e.basis === 'county' ? 'this county' : 'state median');
-  if (k === 'competition') return e.nearest_miles == null ? 'None within the catchment' : 'Nearest ' + e.nearest_miles + ' mi away';
+  if (k === 'competition') return e.nearest_miles == null ? 'None listed in ' + where : 'Nearest ' + e.nearest_miles + ' mi away';
   return '';
 }
 // The specialty the verdict and procedures cards open on. The map's filter (or
@@ -930,6 +1045,19 @@ function autoPickNote(M, h) {
   if (!open || open.specialty !== h.specialty || focusSpec === h.specialty || (sel && sel.value === h.specialty) || (mySpec && mySpec.label === h.specialty)) return null;
   return 'Shown first as the strongest opening here' + (open.tested ? '' : ' (score not yet tested against hospital data)') + '. Pick any specialty above to see its score.';
 }
+// A pick we list but do not score (the map can show it; the verdict cannot).
+function unscoredNote(M, h) {
+  var c = chosenSpec();
+  if (!c || M.specialties.some(function (x) { return x.specialty === c; })) return null;
+  return c + ' is on the map but has no score' + (h ? ', so this card shows ' + h.specialty + ' instead.' : '.');
+}
+// A pick made inside the panel: share it, then put the cursor back on the
+// picker, which the repaint replaced.
+function pickInPanel(label) {
+  applySpecialty(label);
+  var s = insightsPanel && insightsPanel.querySelector('.ins-spec[aria-label="Specialty to score"]');
+  if (s) s.focus({ preventScroll: true });
+}
 function rankSpecs(M) {
   return M.specialties.slice().sort(function (a, b) {
     var ia = a.archetype === 'insufficient' || a.score == null, ib = b.archetype === 'insufficient' || b.score == null;
@@ -944,7 +1072,7 @@ function paintModel(p, d, M) {
   var sw = el('select', { class: 'ins-spec', 'aria-label': 'Specialty to score' },
     rankSpecs(M).map(function (x) { return el('option', { value: x.specialty }, x.specialty); }));
   sw.value = h.specialty;
-  sw.addEventListener('change', function () { focusSpec = sw.value; paintInsights(); });
+  sw.addEventListener('change', function () { pickInPanel(sw.value); });
 
   // The user's canvas (2026-11-03): verdict, score and confidence side by
   // side, then the model's own reasons, numbered.
@@ -970,10 +1098,12 @@ function paintModel(p, d, M) {
         el('p', { class: 'ins-confl', title: 'How much of the model is backed by local data' }, bars, h.confidence.charAt(0).toUpperCase() + h.confidence.slice(1) + ' confidence'),
         el('p', { class: 'ins-help' }, h.caveats.length ? h.caveats.length + ' data note' + (h.caveats.length === 1 ? '' : 's') + ' under How the score is built.' : 'Every factor is backed by local data.'))),
     autoPickNote(M, h) ? el('p', { class: 'ins-help ins-auto' }, autoPickNote(M, h)) : null,
+    unscoredNote(M, h) ? el('p', { class: 'ins-help ins-auto' }, unscoredNote(M, h)) : null,
     h.reasons.length ? el('ol', { class: 'ins-reasons2' }, h.reasons.map(function (r, i) {
       return el('li', { class: r.direction === 'up' ? 'up' : 'down' }, el('span', { class: 'ins-num', 'aria-hidden': 'true' }, String(i + 1)),
         el('p', {}, el('span', { class: 'sr-only' }, r.direction === 'up' ? 'Raises the score: ' : 'Lowers the score: '), r.text));
-    })) : null));
+    })) : null,
+    countsLine(d, h) ? el('p', { class: 'ins-help ins-counts' }, countsLine(d, h)) : null));
   if (anchorNote) p.appendChild(el('p', { class: 'ins-note' }, anchorNote));
   p.appendChild(glossaryBox());
 
@@ -990,7 +1120,7 @@ function paintModel(p, d, M) {
           el('span', { class: 'ins-fw' }, W[f[0]] ? Math.round(W[f[0]] * 100) + '% weight' : 'shown, not counted'),
           el('span', { class: 'ins-fv' }, missing ? 'n/a' : String(v))),
         el('div', { class: 'ins-bar' }, el('i', { style: 'width:' + (missing ? 0 : v) + '%' })),
-        el('div', { class: 'ins-fev' }, evidenceLine(f[0], h.evidence[f[0]])));
+        el('div', { class: 'ins-fev' }, evidenceLine(f[0], h.evidence[f[0]], catchWords(d))));
     })),
     // HRSA's shortage designation is shown for comparison only (retired from
     // the score 2026-11-19: it is a population-to-provider ratio itself).
@@ -1015,12 +1145,13 @@ function paintNoOpening(p, d, M) {
   var sw = el('select', { class: 'ins-spec', 'aria-label': 'Specialty to score' },
     [el('option', { value: '' }, 'Choose a specialty')].concat(rankSpecs(M).map(function (x) { return el('option', { value: x.specialty }, x.specialty); })));
   sw.value = '';
-  sw.addEventListener('change', function () { focusSpec = sw.value || null; paintInsights(); });
+  sw.addEventListener('change', function () { pickInPanel(sw.value); });
   p.appendChild(el('article', { class: 'ins-model ins-v t-neutral', 'aria-labelledby': 'ins-verdict-h' },
     el('div', { class: 'ins-vhead' }, el('h3', { class: 'ins-eyebrow', id: 'ins-verdict-h' }, 'Opportunity verdict'),
       el('span', { class: 'ins-vmeta' }, 'ZIP ' + d.zip + (d.state ? ', ' + d.state : ''))),
     el('div', { class: 'ins-vcol' }, el('span', { class: 'ins-arch t-neutral' }, f[1] === 'No strong openings' ? f[1] : 'No specialty chosen'),
-      el('p', { class: 'ins-help' }, f[2] + ' Pick a specialty to see its score and what drives it.')),
+      el('p', { class: 'ins-help' }, f[2] + ' Pick a specialty to see its score and what drives it.'),
+      unscoredNote(M, null) ? el('p', { class: 'ins-help ins-auto' }, unscoredNote(M, null)) : null),
     sw));
   if (anchorNote) p.appendChild(el('p', { class: 'ins-note' }, anchorNote));
   p.appendChild(glossaryBox());
@@ -1035,7 +1166,7 @@ function rankCard(d, M, h) {
     el('div', { class: 'ins-eyebrow' }, 'Opportunities by specialty · ' + catchWords(d)),
     el('ol', { class: 'ins-rank' }, shown.map(function (x) {
       return el('li', {}, el('button', { type: 'button', class: h && x.specialty === h.specialty ? 'on' : '',
-        onclick: function () { focusSpec = x.specialty; paintInsights(); insightsPanel.scrollTop = 0; } },
+        onclick: function () { pickInPanel(x.specialty); insightsPanel.scrollTop = 0; } },
         el('span', { class: 'ins-rname' }, x.specialty),
         el('span', { class: 'ins-achip t-' + (ARCH_TONE[x.archetype] || 'neutral'), title: (window.MarketModel && MarketModel.ARCHETYPES && MarketModel.ARCHETYPES[x.archetype] || {}).strategy || '' }, x.archetype_name),
         el('b', {}, x.score == null ? '--' : String(x.score))));
@@ -1262,11 +1393,7 @@ if (isProviderAcct) {
       paintInsights();
       // Only when opening home: a reopened link (#q=...&spec=...) keeps its own specialty.
       if (!profile || !openingHome) return;
-      var sel = $('specialty-select');
-      if (sel && mySpec && Array.prototype.some.call(sel.options, function (o) { return o.value === mySpec.label; })) {
-        sel.value = mySpec.label;
-        var c = $('filters-count'); if (c) { c.hidden = false; c.textContent = '1'; }
-      }
+      if (mySpec) window.ppSpecialty.preset(mySpec.label);
     })
     .catch(function () { homePending = false; paintWelcome(); paintInsights(); });
 }
@@ -1308,11 +1435,8 @@ if (isProviderAcct) {
     listeners.forEach(function (f) { try { f(); } catch (e) {} });
   }
 
-  function currentSpec() {
-    if (focusSpec) return focusSpec;
-    var s = $('specialty-select');
-    return (s && s.value) || (mySpec && mySpec.label) || null;
-  }
+  function currentSpec() { return sharedSpec(); }
+  onSpecialty(function () { if (chat.ui.length) updateSub(); else draw(); });
   function context() {
     var a = $('addressInput');
     // 'mine' tells the assistant this is the provider's own area, which is
@@ -1731,6 +1855,7 @@ if (isProviderAcct) {
   // Reports are written by the market assistant, which scores these.
   var spec = el('select', { class: 'rp-input', id: 'rp-spec' },
     (window.SCORED_SPECIALTIES || SPECIALTIES).map(function (s) { return el('option', { value: s[0] }, s[0]); }));
+  var specNote = el('p', { class: 'pp-help', id: 'rp-spec-note', role: 'status' });
   var compare = el('input', { class: 'rp-input', id: 'rp-compare', placeholder: 'e.g. 38138, 38139', inputmode: 'numeric' });
   var who = el('input', { class: 'rp-input', id: 'rp-who', placeholder: 'e.g. Dr. Rivera, Midsouth Dermatology' });
   var forWho = el('div', { class: 'rp-field', hidden: true }, el('label', { class: 'rp-label', for: 'rp-who' }, 'Prepared for'), who);
@@ -1767,7 +1892,7 @@ if (isProviderAcct) {
       el('div', {}, el('h3', { class: 'dm-h', id: 'rp-build' }, 'Write a report'),
         el('p', { class: 'pp-help' }, 'Written by the market assistant from the data on these tabs. Every figure is checked against it before you see it.')),
       typeRow,
-      el('div', { class: 'rp-field' }, el('label', { class: 'rp-label', for: 'rp-spec' }, 'Specialty'), spec),
+      el('div', { class: 'rp-field' }, el('label', { class: 'rp-label', for: 'rp-spec' }, 'Specialty'), spec, specNote),
       el('div', { class: 'rp-field' }, el('label', { class: 'rp-label', for: 'rp-focus' }, 'What should it focus on?'), focus,
         el('div', { class: 'rp-under' }, el('p', { class: 'pp-help', id: 'rp-focus-hint' }, 'Name the decision it should help with.'), focusCount)),
       el('div', { class: 'rp-field' }, el('label', { class: 'rp-label', for: 'rp-codes' }, 'Codes to include ', el('span', { class: 'rp-opt' }, '(optional)')), codes, codesNote),
@@ -1797,7 +1922,10 @@ if (isProviderAcct) {
     if (z) market.appendChild(el('b', {}, 'Area: '));
     market.appendChild(document.createTextNode(!z ? 'Search a ZIP, city or state first; the report is written about the market on the map.'
       : '' + (n > 1 ? n + ' ZIPs on the map' : 'ZIP ' + z + (n === 1 ? ' (the nearest ZIPs are added so the area has at least 8)' : '')) + (n > 1 ? ' · opportunity score anchored on ZIP ' + z : '')));
-    if (!spec.dataset.touched) spec.value = A.currentSpec() || 'Primary care / family doctor';
+    var now = sharedSpec(), M = lastScore && lastScore.model && lastScore.model.specialties ? lastScore.model : null, head = M && pickHeadline(M);
+    var use = hasOption(spec, now) ? now : (head && head.specialty) || 'Primary care / family doctor';
+    spec.value = use;
+    specNote.textContent = now && use !== now ? now + ' is on the map but has no score, so the report would cover ' + use + '. Pick another here to change it.' : '';
     go.disabled = !z || A.isBusy();
     while (library.firstChild) library.removeChild(library.firstChild);
     var docs = A.documents();
@@ -1808,7 +1936,8 @@ if (isProviderAcct) {
     if (!saved.length) savedLib.appendChild(el('p', { class: 'rp-empty' }, 'Press Save on a report to keep it here.'));
     saved.forEach(function (d) { savedLib.appendChild(A.docCard(d, { saved: true })); });
   }
-  spec.addEventListener('change', function () { spec.dataset.touched = '1'; });
+  spec.addEventListener('change', function () { applySpecialty(spec.value); });
+  onSpecialty(refresh);
 
   function generate() {
     var z = lastZip;
@@ -1832,6 +1961,9 @@ if (isProviderAcct) {
     brief += ' Include a "Procedures and reimbursement" section: get_procedures with use_map_area true across the ZIPs on the map, the specialty\'s top codes from Medicare clinicians' +
       ' (patients, services, average Medicare payment, quoting the clinician fee apart from the organization fee, labelled by who billed it: surgery centers for scopes, labs for pathology), plus Medicaid where the specialty does much Medicaid work.' +
       ' If the Focus lists procedure codes, read them in one get_procedures call per source with the whole list, and check which codes are missing against the result\'s code_list before saying so.';
+    if (typeof MEDICAID_FIRST !== 'undefined' && MEDICAID_FIRST.indexOf(spec.value) !== -1) {
+      brief += ' For this specialty lead that section with Medicaid, say why (traditional Medicare mostly covers people 65 and older, Medicaid and CHIP cover many children), and keep Medicare to a short note after it.';
+    }
     // Competitors across the map, organizations and clinicians (2026-10-22).
     brief += ' Include a "Competition" section from find_providers with use_map_area true: the main practices and surgery centers and the individual clinicians, with counts per ZIP.';
     // Medicare-eligible ages and the Health tab's Medicare data (2026-10-22).
@@ -1947,10 +2079,7 @@ if (isProviderAcct) {
     return { meas: meas, adults: adults, zips: Object.keys(adultsByZip).length };
   }
 
-  function spec() {
-    var sel = $('specialty-select');
-    return focusSpec || (sel && sel.value) || (mySpec && mySpec.label) || null;
-  }
+  function spec() { return sharedSpec(); }
   function round100(n) { return n >= 1000 ? Math.round(n / 100) * 100 : Math.round(n); }
 
   function rowEl(m) {
@@ -2151,8 +2280,7 @@ if (isProviderAcct) {
   window.ppHealth = { load: load, pickCounty: pickCounty, repaint: function () { if (!state.loading) paint(); } };
   paint();
   // The lead group follows the specialty filter, like the Insights headline.
-  var specSel = $('specialty-select');
-  if (specSel) specSel.addEventListener('change', function () { setTimeout(window.ppHealth.repaint, 0); });
+  onSpecialty(window.ppHealth.repaint);
   var baseSwitch = window.switchTab;
   window.switchTab = function (tab) { baseSwitch(tab); if (tab === 'health') window.ppHealth.repaint(); };
 })();
@@ -2313,8 +2441,7 @@ if (isProviderAcct) {
   // Repaint after each search and when the specialty filter changes the map.
   var prevProcess = window.processData;
   if (typeof prevProcess === 'function') window.processData = function () { var r = prevProcess.apply(this, arguments); if (mode) setTimeout(paint, 1500); return r; };
-  var specSel = $('specialty-select');
-  if (specSel) specSel.addEventListener('change', function () { if (mode === 'density') setTimeout(paint, 300); });
+  onSpecialty(function () { if (mode === 'density') setTimeout(paint, 300); });
   // Neighbor rings bypass processData; repaint once a ring has loaded.
   var prevRing = window.loadNeighboringZips;
   if (typeof prevRing === 'function') window.loadNeighboringZips = function () { var r = prevRing.apply(this, arguments); Promise.resolve(r).then(function () { if (mode) setTimeout(paint, 500); }); return r; };
@@ -2355,7 +2482,10 @@ function authHeadersSync() {
     if (!go || !status || !window.NameLookup || document.getElementById('nl-toggle')) return;
     var btn = document.createElement('button');
     btn.id = 'nl-toggle'; btn.type = 'button'; btn.className = 'control-btn';
-    btn.textContent = 'Find a provider';
+    btn.setAttribute('aria-label', 'Find a provider by name');
+    [['nl-long', 'Find a provider'], ['nl-short', 'By name']].forEach(function (t) {   // the short one shows where space is tight
+      var s = document.createElement('span'); s.className = t[0]; s.textContent = t[1]; btn.appendChild(s);
+    });
     btn.setAttribute('aria-expanded', 'false');
     btn.style.cssText = 'padding:9px 14px;font-size:13px;white-space:nowrap;';
     go.parentNode.insertBefore(btn, go.nextSibling);

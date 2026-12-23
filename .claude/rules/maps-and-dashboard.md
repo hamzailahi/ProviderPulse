@@ -171,8 +171,33 @@ picker never names one specialty over a map showing all of them (neighbor
 rings bypass `processData` and keep their selection). The assistant's
 context says `mode: 'mine'` only while the scored ZIP is the provider's own.
 Filters collapse off the map; a specialty select
-drives `applyNavigatorTaxonomyFilter`. **Insights** is the first tab. Its
-**Procedures and reimbursement** card (`procCard` in `dashboard-v3.js`,
+drives `applyNavigatorTaxonomyFilter`.
+
+**One specialty (2026-12-23).** `applySpecialty(label)` is the only setter: Filters,
+the verdict and no-opening pickers and the ranked list (`pickInPanel`), Reports and Ask
+AI's `update_map` all call it, and it moves the map, `#spec=` and every `onSpecialty`
+listener. Read it with `chosenSpec()` (a pick) or `sharedSpec()` (a pick, else what the
+verdict shows, else the practice's own). Never set `focusSpec` alone: that left Filters,
+the map and the link on the old one. Deep links use `window.ppSpecialty` (`preset` before
+a search, `apply` after, `forTerms` for a `tax=` that is one of our specialties); a link
+keeps its own address. An unscored pick gets `unscoredNote`.
+
+**Counts name their area.** The map counts listings with an address in the ZIPs loaded
+(`mapPlaceWords`); the score's `clinicians` counts clinicians and organizations in the
+catchment (the ZIP and its 10 nearest, `catchWords`), which is not the drive-time area of
+the rate per 1,000. `countsLine` shows them together. Never write "within the catchment"
+or "within the drive time" for that count.
+
+**Procedures and Health hold an area** (`areaPanelZips`, `panelNarrowed`).
+`updateDemographics` runs on every `renderMap`, so it must not write to
+`#proceduresContent` or `#placesMetrics` once something is loaded. Loads drop a reply
+whose `procKey()` has changed.
+
+**Phone width.** The page had no viewport line until 2026-12-23. The phone rules are at the
+end of `dashboard-v3.css`: search on its own row, Filters over the sheet, the key closed,
+and `#sheet-drag-pill` as the one labelled button that opens the panel. From 769 to
+1279px search also takes its own row and the Ask bar is hidden (the Ask AI tab stays). **Insights** is the first tab. Its
+**Procedures and reimbursement** card (Medicaid first for `MEDICAID_FIRST`, pediatrics, with the reason; `procForSpecialty` moves the Procedures tab's source without remembering it; `procCard` in `dashboard-v3.js`,
 2026-10-20; the portal's Market tab opens here) reads the Procedures tab's
 per-area loads through `procLoad` (no extra request once that tab has
 loaded; skipped above 100 ZIPs unless already loaded) and shows what the
