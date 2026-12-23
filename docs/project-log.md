@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 545 changes over 82 working days, 2026-05-13 to 2026-12-22.
-- 2026-08-19 onward: from the README changelog (371 entries, written for a reader).
+- 549 changes over 83 working days, 2026-05-13 to 2026-12-23.
+- 2026-08-19 onward: from the README changelog (375 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 78 |
+| December 2026 | 82 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -16,6 +16,13 @@ Every change to the product, newest first, with the date it shipped. Generated f
 | July 2026 | 37 |
 | June 2026 | 22 |
 | May 2026 | 31 |
+
+## 2026-12-23
+
+- **A clinician's listing can say whether they accept Medicare's rates:** "Accepts Medicare's approved amount" or "May charge more than Medicare's approved amount", in English and Spanish, beside the date of the Medicare file. Nothing shows when the file does not say, and it never affects search order. It appears once migration 066 is applied and the "Clinician status load" job has run; until then the page is as before.
+- **The "Clinician status load" dry run now says what it would do to market scores:** how many of 2,000 random ZIPs' scores would change and by how much, after the weekly counts and after the quarterly national rates. It also says what share rests on stored drive-time figures, which the load does not change. An `apply` stops before changing anything if migration 066 is missing.
+- **Lung searches list respiratory therapists after lung doctors, their practices, nurse practitioners, physician assistants and sleep labs.** In 97301 two therapists had come before the first doctor.
+- **A search for a kind of place by name is headed with that place.** "Iron infusion" now reads "Infusion centers · 7 within 10 mi", where it said "Cancer care / oncology". The same goes for all 11 kinds of place, while searching and when nothing is found.
 
 ## 2026-12-22
 

@@ -1,8 +1,9 @@
 name: Clinician status load
 
 # Step 1 of the scoring upgrade (2026-11-19): CMS Doctors and Clinicians file
-# into clinician_status (migration 051). dry_run reads only and writes
-# supabase/reference/clinician-status-dry-run.md; apply replaces the table.
+# into clinician_status (migrations 051 and 066). dry_run reads only and writes
+# supabase/reference/clinician-status-dry-run.md, with how many market scores
+# would change; apply replaces the table and stops if 066 is not applied.
 
 on:
   workflow_dispatch:
@@ -11,6 +12,9 @@ on:
         type: choice
         options: [dry_run, apply]
         default: dry_run
+      score_zips:
+        description: ZIPs the dry run scores before and after (random; all 21,545 takes hours)
+        default: "2000"
 
 permissions:
   contents: write
@@ -18,7 +22,7 @@ permissions:
 jobs:
   load:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v5
         with:
@@ -33,10 +37,12 @@ jobs:
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y -q -o Acquire::Retries=8 postgresql-client-17
           echo "/usr/lib/postgresql/17/bin" >> "$GITHUB_PATH"
+      - run: npm ci --prefix v2
       - name: Load
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           MODE: ${{ inputs.mode }}
+          SCORE_ZIPS: ${{ inputs.score_zips }}
           WORK: ${{ runner.temp }}/dac
           NODE_OPTIONS: --max-old-space-size=6144
         run: bash scripts/dac-load.sh

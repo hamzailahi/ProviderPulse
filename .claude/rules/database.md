@@ -130,6 +130,10 @@ Tables:
   `listing-leads.js`. Do not add a policy: whose listings a caller may see is
   decided in that function. `booking_link_open` is taken only once 065 is
   applied; one refused row drops its whole batch, so `track.js` sends it apart.
+- `clinician_status.medicare_assignment` (066, written 2026-12-23, **not yet
+  applied**): CMS `ind_assgn`, `Y`, `M` or null (blank or contradictory rows).
+  Never "does not take Medicare", never read by search order or scores. Until it
+  exists `clinicianRow` (patient.js) asks once, then reads without it.
 - `listing_booked` (065, written 2026-12-22, **not yet applied**): patients a
   practice says booked, `(npi, day)` primary key and `n` from 0 to 50. Never add
   a column that could hold a patient, a time or who pressed it.

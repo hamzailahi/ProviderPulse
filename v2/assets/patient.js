@@ -922,11 +922,11 @@ function leadGrouping(label) {
     var t = TaxonomyMap.get(code);
     if (t && t.individual) n[t.grouping] = (n[t.grouping] || 0) + 1;
   });
-  // Nurses never lead a specialty that has physicians, and physicians win a tie:
-  // three dialysis nurse codes outnumbered the two for kidney doctors.
-  var doctors = 'Allopathic & Osteopathic Physicians';
-  if (n[doctors]) { delete n['Nursing Service Providers']; best = doctors; }
-  Object.keys(n).forEach(function (g) { if (best === null || n[g] > n[best]) best = g; });
+  // Doctors lead these whatever the count: respiratory therapists have 30 codes
+  // to the lung doctors' 7, dialysis nurses 3 to the kidney doctors' 2.
+  var DOCTORS_LEAD = ['Kidney / nephrology', 'Lung, breathing & sleep'];
+  if (DOCTORS_LEAD.indexOf(label) !== -1) best = 'Allopathic & Osteopathic Physicians';
+  else Object.keys(n).forEach(function (g) { if (best === null || n[g] > n[best]) best = g; });
   return (leadGroupings[label] = best);
 }
 function tierOf(p, s) {
@@ -1219,6 +1219,18 @@ var WIDE = window.matchMedia ? window.matchMedia('(min-width: 901px)') : null;
 function wideScreen() { return !!(WIDE && WIDE.matches); }
 if (WIDE && WIDE.addEventListener) WIDE.addEventListener('change', function () { if (findEls) { findEls.placeHelp(); paintFind(); } });
 
+// A search for a kind of place by name is headed with that place, never with the
+// specialty it is filed under: "iron infusion" once opened a page headed "Cancer
+// care / oncology". The specialty's other listings follow, counted as related.
+function siteHeading(s, list, floor) {
+  var sites = 0;
+  list.forEach(function (g) { [g].concat(g.here || []).forEach(function (p) { var t = treatmentSite(p.code, s.label); if (t && t.name === s.first) sites++; }); });
+  var rest = list.listings - sites, near = ' within ' + s.miles + ' mi of ' + placeWords(s);
+  // With part of the directory unread, "none" would be a guess: leave it out.
+  return [h('b', {}, s.first), ' · ', h('span', {}, (sites ? (floor ? 'at least ' : '') + sites.toLocaleString() : floor ? '' : 'none listed') + near),
+    rest > 0 ? h('span', {}, ' · ', h('span', {}, (floor ? 'at least ' : '') + rest.toLocaleString() + ' related listing' + (rest === 1 ? '' : 's'))) : null];
+}
+
 function foldSearch() {
   if (!findEls) return;
   var s = state.search;
@@ -1318,7 +1330,7 @@ function paintFind(refit) {
   clear(r);
   if (s.loading) {
     r.appendChild(h('h2', { class: 'rhead' }, h('span', { class: 'spin' }), s.mode === 'name' ? 'Looking up "' + s.text + '"…'
-      : 'Searching ' + (s.label || 'providers') + ' within ' + s.miles + ' mi of ' + placeWords(s) + '…'));
+      : 'Searching ' + (s.first || s.label || 'providers') + ' within ' + s.miles + ' mi of ' + placeWords(s) + '…'));
     s._reveal = true;   // the first paint of these results hands off from the skeleton
     for (var i = 0; i < 5; i++) r.appendChild(h('div', { class: 'res skel' }, h('div', { class: 'sk', style: 'width:52%' }), h('div', { class: 'sk', style: 'width:34%' }), h('div', { class: 'sk', style: 'width:70%' })));
   } else if (s.error) {
@@ -1334,10 +1346,9 @@ function paintFind(refit) {
       h('b', {}, (floor ? 'At least ' : '') + list.listings.toLocaleString() + ' match' + (list.listings === 1 ? '' : 'es') + ' for "' + s.text + '"'),
       hasPlace(s) ? ', nearest to ' + placeWords(s) + ' first' : ' nationwide',
       filtered ? h('span', { class: 'muted' }, ' · ' + (s.all.length - list.listings) + ' hidden by filters') : null) : h('h2', { class: 'rhead' },
-      s.procedure ? h('b', {}, (floor ? 'At least ' : '') + list.listings.toLocaleString() + ' billed Medicare for ' + s.procedure.label.toLowerCase())
+      s.first ? siteHeading(s, list, floor) : [s.procedure ? h('b', {}, (floor ? 'At least ' : '') + list.listings.toLocaleString() + ' billed Medicare for ' + s.procedure.label.toLowerCase())
         : h('b', {}, (floor ? 'At least ' : '') + list.listings.toLocaleString() + ' ' + (s.label || 'providers')),
-      ' within ' + s.miles + ' mi of ' + placeWords(s),
-      s.first && s.sort === 'best' ? h('span', {}, ' · ', h('span', {}, s.first.toLowerCase() + ' first')) : null,
+      ' within ' + s.miles + ' mi of ' + placeWords(s)],
       filtered ? h('span', { class: 'muted' }, ' · ' + (s.all.length - list.listings) + ' hidden by filters') : null));
     var head = r.firstChild, words = h('span', { class: 'rtext' });
     while (head.firstChild) words.appendChild(head.firstChild);
@@ -1362,7 +1373,7 @@ function paintFind(refit) {
     } else if (!list.length) {
       r.appendChild(h('div', { class: 'empty' },
         h('h3', {}, s.all.length ? 'No matches with these filters' : s.procedure ? 'No one within ' + s.miles + ' miles billed Medicare for this in 2024'
-          : 'No ' + (s.label || 'providers') + ' within ' + s.miles + ' miles'),
+          : 'No ' + (s.first || s.label || 'providers') + ' within ' + s.miles + ' miles'),
         h('p', {}, s.all.length && f.lowcost ? 'None of these is a low-cost clinic (an FQHC, community or rural health clinic, or health department). Try a wider distance, or turn off Low-cost clinics.'
           : s.all.length ? 'Filters like "Accepting new patients" only apply to practices verified on ProviderPulse. Try turning some off.'
           : 'Try a wider distance or a nearby ZIP.'),
@@ -2275,6 +2286,18 @@ function clinicianRelease() {
   return releaseAsked;
 }
 
+// One clinician from that file. medicare_assignment exists once migration 066 is
+// applied; until then the read with it fails, so ask again without it.
+var hasRates = true;
+function clinicianRow(npi) {
+  var cols = 'cms_specialty,telehealth,release_date', ask = function (c) { return tableQuery('clinician_status', c, 'npi=eq.' + npi).catch(function () { return { failed: true }; }); };
+  if (!hasRates) return ask(cols);
+  return ask(cols + ',medicare_assignment').then(function (rows) {
+    if (!rows.failed) return rows;
+    return ask(cols).then(function (again) { if (!again.failed) hasRates = false; return again; });
+  });
+}
+
 // The open sheet, so a repaint of the page is not counted as a second view.
 var sheetSeen = null;
 function detailSheet(npi) {
@@ -2303,7 +2326,7 @@ function detailSheet(npi) {
   function monthly() {
     clear(cms);
     cms.appendChild(h('span', {}, h('span', { class: 'spin' }), ' Checking Medicare\'s monthly file…'));
-    var row = tableQuery('clinician_status', 'cms_specialty,telehealth,release_date', 'npi=eq.' + regNpi).catch(function () { return { failed: true }; });
+    var row = clinicianRow(regNpi);
     row.then(function (rows) {
       var r = !rows.failed && rows[0];
       if (r) { medicare.hidden = false; return paintMonthly(r); }
@@ -2322,13 +2345,16 @@ function detailSheet(npi) {
       });
     });
   }
-  // Specialty, enrollment and telehealth only; graduation year stays
+  // Specialty, enrollment, rates and telehealth only; graduation year stays
   // provider-side.
   function paintMonthly(r) {
     clear(cms);
+    // Y or M (migration 066); anything else is unknown and says nothing.
+    var rates = r.medicare_assignment === 'Y' ? 'Accepts Medicare\'s approved amount' : r.medicare_assignment === 'M' ? 'May charge more than Medicare\'s approved amount' : '';
     cms.appendChild(h('dl', { class: 'f' },
       r.cms_specialty ? h('dt', {}, 'Medicare specialty') : null, r.cms_specialty ? h('dd', {}, titleCase(r.cms_specialty)) : null,
       h('dt', {}, 'Medicare'), h('dd', {}, 'Enrolled in Medicare'),
+      rates ? h('dt', {}, 'Medicare\'s rates') : null, rates ? h('dd', {}, rates) : null,
       r.telehealth ? h('dt', {}, 'Telehealth') : null, r.telehealth ? h('dd', {}, 'Offers telehealth to Medicare patients') : null,
       r.release_date ? h('dt', {}, 'File released') : null, r.release_date ? h('dd', { class: 'm' }, String(r.release_date)) : null));
   }
