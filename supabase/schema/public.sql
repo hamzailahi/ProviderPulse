@@ -90,6 +90,22 @@ end $$;
 
 
 --
+-- Name: listing_events_add(date, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.listing_events_add(p_day date, p_rows jsonb) RETURNS void
+    LANGUAGE sql
+    SET search_path TO 'public'
+    AS $$
+  insert into public.listing_events (npi, event, day, n)
+  select r->>'npi', r->>'event', p_day, greatest(1, least(1000, (r->>'n')::int))
+  from jsonb_array_elements(p_rows) r
+  order by 1, 2   -- one lock order, so two sends at once cannot deadlock
+  on conflict (npi, day, event) do update set n = public.listing_events.n + excluded.n;
+$$;
+
+
+--
 -- Name: npi_belongs_to(text, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -119,6 +135,36 @@ begin
     if exists (select 1 from public.provider_profiles where npi = new.npi) then
       raise exception 'NPI % is already registered as an account', new.npi using errcode = '23505';
     end if;
+  end if;
+  return new;
+end $$;
+
+
+--
+-- Name: product_events_add(date, jsonb); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.product_events_add(p_day date, p_rows jsonb) RETURNS void
+    LANGUAGE sql
+    SET search_path TO 'public'
+    AS $$
+  insert into public.product_events (day, page, kind, name, n)
+  select p_day, r->>'page', r->>'kind', r->>'name', greatest(1, least(1000, (r->>'n')::int))
+  from jsonb_array_elements(p_rows) r
+  on conflict (day, page, kind, name) do update set n = public.product_events.n + excluded.n;
+$$;
+
+
+--
+-- Name: provider_name_guard(); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.provider_name_guard() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+begin
+  if current_user in ('anon', 'authenticated') and new.org_name is distinct from old.org_name then
+    raise exception 'A new public name is reviewed first' using errcode = '42501';
   end if;
   return new;
 end $$;
@@ -440,8 +486,17 @@ CREATE TABLE public.clinician_status (
     sites smallint NOT NULL,
     org_pac_ids text[] DEFAULT '{}'::text[] NOT NULL,
     cms_specialty text,
-    release_date date NOT NULL
+    release_date date NOT NULL,
+    medicare_assignment text,
+    CONSTRAINT clinician_status_assignment_check CHECK ((medicare_assignment = ANY (ARRAY['Y'::text, 'M'::text])))
 );
+
+
+--
+-- Name: COLUMN clinician_status.medicare_assignment; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.clinician_status.medicare_assignment IS 'CMS ind_assgn: Y accepts Medicare''s approved amount as full payment, M may charge more, null unknown';
 
 
 --
@@ -956,6 +1011,19 @@ ALTER TABLE public.leie_exclusions ALTER COLUMN id ADD GENERATED ALWAYS AS IDENT
 
 
 --
+-- Name: listing_confirmations; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.listing_confirmations (
+    listing_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    npi text NOT NULL,
+    confirmed_on date NOT NULL,
+    CONSTRAINT listing_confirmations_npi_check CHECK ((npi ~ '^[0-9]{10}$'::text))
+);
+
+
+--
 -- Name: listing_counts_zip; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -972,6 +1040,40 @@ CREATE TABLE public.listing_counts_zip (
     lng double precision,
     built_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT listing_counts_zip_src_check CHECK ((src = ANY (ARRAY['c'::bpchar, 'i'::bpchar])))
+);
+
+
+--
+-- Name: listing_events; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.listing_events (
+    npi text NOT NULL,
+    event text NOT NULL,
+    day date NOT NULL,
+    n bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT listing_events_event_check CHECK ((event = ANY (ARRAY['sheet_open'::text, 'call_tap'::text, 'directions_open'::text]))),
+    CONSTRAINT listing_events_n_check CHECK ((n >= 0)),
+    CONSTRAINT listing_events_npi_check CHECK ((npi ~ '^[0-9]{10}$'::text))
+);
+
+
+--
+-- Name: listing_name_changes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.listing_name_changes (
+    listing_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    npi text NOT NULL,
+    proposed_name text,
+    status text DEFAULT 'pending'::text NOT NULL,
+    request_id uuid NOT NULL,
+    requested_at timestamp with time zone DEFAULT now() NOT NULL,
+    decided_at timestamp with time zone,
+    CONSTRAINT listing_name_changes_npi_check CHECK ((npi ~ '^[0-9]{10}$'::text)),
+    CONSTRAINT listing_name_changes_proposed_name_check CHECK (((char_length(proposed_name) >= 1) AND (char_length(proposed_name) <= 120))),
+    CONSTRAINT listing_name_changes_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text])))
 );
 
 
@@ -1184,6 +1286,23 @@ CREATE TABLE public.procedure_codes (
     code character varying(5) NOT NULL,
     description text NOT NULL,
     source text NOT NULL
+);
+
+
+--
+-- Name: product_events; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.product_events (
+    day date NOT NULL,
+    page text NOT NULL,
+    kind text NOT NULL,
+    name text NOT NULL,
+    n bigint DEFAULT 0 NOT NULL,
+    CONSTRAINT product_events_kind_check CHECK ((kind = ANY (ARRAY['view'::text, 'step'::text, 'error'::text]))),
+    CONSTRAINT product_events_n_check CHECK ((n >= 0)),
+    CONSTRAINT product_events_name_check CHECK ((name ~ '^[a-z0-9_]{1,40}$'::text)),
+    CONSTRAINT product_events_page_check CHECK ((page ~ '^[a-z]{2,20}$'::text))
 );
 
 
@@ -1437,6 +1556,17 @@ CREATE TABLE public.sahie_county (
 
 
 --
+-- Name: saved_specialists; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.saved_specialists (
+    account_id uuid NOT NULL,
+    npi text NOT NULL,
+    CONSTRAINT saved_specialists_npi_check CHECK ((npi ~ '^[0-9]{10}$'::text))
+);
+
+
+--
 -- Name: taxonomy_map; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -1501,6 +1631,27 @@ ALTER TABLE public.zip_county_crosswalk ALTER COLUMN id ADD GENERATED ALWAYS AS 
     NO MAXVALUE
     CACHE 1
 );
+
+
+--
+-- Name: zip_drive_minutes; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.zip_drive_minutes (
+    from_zip text NOT NULL,
+    to_zip text NOT NULL,
+    minutes smallint NOT NULL,
+    state text NOT NULL,
+    computed_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT zip_drive_minutes_minutes_check CHECK (((minutes >= 1) AND (minutes <= 60)))
+);
+
+
+--
+-- Name: TABLE zip_drive_minutes; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.zip_drive_minutes IS 'Car drive minutes between ZIP centres, pairs within 60 minutes; written only by access-dry-run.yml apply';
 
 
 --
@@ -1881,11 +2032,35 @@ ALTER TABLE ONLY public.leie_exclusions
 
 
 --
+-- Name: listing_confirmations listing_confirmations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.listing_confirmations
+    ADD CONSTRAINT listing_confirmations_pkey PRIMARY KEY (listing_id);
+
+
+--
 -- Name: listing_counts_zip listing_counts_zip_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.listing_counts_zip
     ADD CONSTRAINT listing_counts_zip_pkey PRIMARY KEY (k);
+
+
+--
+-- Name: listing_events listing_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.listing_events
+    ADD CONSTRAINT listing_events_pkey PRIMARY KEY (npi, day, event);
+
+
+--
+-- Name: listing_name_changes listing_name_changes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.listing_name_changes
+    ADD CONSTRAINT listing_name_changes_pkey PRIMARY KEY (listing_id);
 
 
 --
@@ -1977,6 +2152,14 @@ ALTER TABLE ONLY public.procedure_codes
 
 
 --
+-- Name: product_events product_events_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.product_events
+    ADD CONSTRAINT product_events_pkey PRIMARY KEY (day, page, kind, name);
+
+
+--
 -- Name: provider_individuals provider_individuals_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2065,6 +2248,14 @@ ALTER TABLE ONLY public.sahie_county
 
 
 --
+-- Name: saved_specialists saved_specialists_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.saved_specialists
+    ADD CONSTRAINT saved_specialists_pkey PRIMARY KEY (account_id, npi);
+
+
+--
 -- Name: taxonomy_map taxonomy_map_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2094,6 +2285,14 @@ ALTER TABLE ONLY public.zip_county_crosswalk
 
 ALTER TABLE ONLY public.zip_county_crosswalk
     ADD CONSTRAINT zip_county_crosswalk_zip_fips_key UNIQUE (zip, fips);
+
+
+--
+-- Name: zip_drive_minutes zip_drive_minutes_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.zip_drive_minutes
+    ADD CONSTRAINT zip_drive_minutes_pkey PRIMARY KEY (from_zip, to_zip);
 
 
 --
@@ -2373,10 +2572,45 @@ CREATE INDEX leie_npi_idx ON public.leie_exclusions USING btree (npi) WHERE (npi
 
 
 --
+-- Name: listing_confirmations_account_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX listing_confirmations_account_idx ON public.listing_confirmations USING btree (account_id);
+
+
+--
+-- Name: listing_confirmations_npi_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX listing_confirmations_npi_idx ON public.listing_confirmations USING btree (npi);
+
+
+--
 -- Name: listing_counts_zip_zip_idx; Type: INDEX; Schema: public; Owner: -
 --
 
 CREATE INDEX listing_counts_zip_zip_idx ON public.listing_counts_zip USING btree (zip, k);
+
+
+--
+-- Name: listing_events_day_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX listing_events_day_idx ON public.listing_events USING btree (day);
+
+
+--
+-- Name: listing_name_changes_account_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX listing_name_changes_account_idx ON public.listing_name_changes USING btree (account_id);
+
+
+--
+-- Name: listing_name_changes_waiting_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX listing_name_changes_waiting_idx ON public.listing_name_changes USING btree (requested_at) WHERE (status = 'pending'::text);
 
 
 --
@@ -2513,6 +2747,13 @@ CREATE INDEX zip_county_crosswalk_zip_idx ON public.zip_county_crosswalk USING b
 
 
 --
+-- Name: zip_drive_minutes_state_idx; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX zip_drive_minutes_state_idx ON public.zip_drive_minutes USING btree (state);
+
+
+--
 -- Name: zip_enrichment_queue_status_idx; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -2559,6 +2800,13 @@ CREATE TRIGGER trg_npi_claimed_once BEFORE INSERT OR UPDATE OF npi ON public.pro
 --
 
 CREATE TRIGGER trg_patient_touch BEFORE UPDATE ON public.patient_profiles FOR EACH ROW EXECUTE FUNCTION public.touch_updated_at();
+
+
+--
+-- Name: provider_profiles trg_provider_name_guard; Type: TRIGGER; Schema: public; Owner: -
+--
+
+CREATE TRIGGER trg_provider_name_guard BEFORE UPDATE ON public.provider_profiles FOR EACH ROW EXECUTE FUNCTION public.provider_name_guard();
 
 
 --
@@ -2616,6 +2864,22 @@ ALTER TABLE ONLY public.audit_findings
 
 
 --
+-- Name: listing_confirmations listing_confirmations_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.listing_confirmations
+    ADD CONSTRAINT listing_confirmations_account_id_fkey FOREIGN KEY (account_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: listing_name_changes listing_name_changes_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.listing_name_changes
+    ADD CONSTRAINT listing_name_changes_account_id_fkey FOREIGN KEY (account_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+
+--
 -- Name: patient_profiles patient_profiles_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -2661,6 +2925,14 @@ ALTER TABLE ONLY public.provider_npis
 
 ALTER TABLE ONLY public.provider_profiles
     ADD CONSTRAINT provider_profiles_id_fkey FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: saved_specialists saved_specialists_account_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.saved_specialists
+    ADD CONSTRAINT saved_specialists_account_id_fkey FOREIGN KEY (account_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 
 --
@@ -2983,6 +3255,12 @@ CREATE POLICY insurance_self_insert ON public.provider_insurance FOR INSERT WITH
 ALTER TABLE public.leie_exclusions ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: listing_confirmations; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.listing_confirmations ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: listing_counts_zip; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -2994,6 +3272,18 @@ ALTER TABLE public.listing_counts_zip ENABLE ROW LEVEL SECURITY;
 
 CREATE POLICY listing_counts_zip_read ON public.listing_counts_zip FOR SELECT USING (true);
 
+
+--
+-- Name: listing_events; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.listing_events ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: listing_name_changes; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.listing_name_changes ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: listing_reports; Type: ROW SECURITY; Schema: public; Owner: -
@@ -3197,6 +3487,12 @@ CREATE POLICY "procedure_codes public read" ON public.procedure_codes FOR SELECT
 
 
 --
+-- Name: product_events; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.product_events ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: provider_individuals; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -3260,6 +3556,12 @@ CREATE POLICY "sahie_county public read" ON public.sahie_county FOR SELECT USING
 
 
 --
+-- Name: saved_specialists; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.saved_specialists ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: taxonomy_map; Type: ROW SECURITY; Schema: public; Owner: -
 --
 
@@ -3297,6 +3599,19 @@ CREATE POLICY zip_centres_read ON public.zip_centres FOR SELECT USING (true);
 --
 
 ALTER TABLE public.zip_county_crosswalk ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: zip_drive_minutes; Type: ROW SECURITY; Schema: public; Owner: -
+--
+
+ALTER TABLE public.zip_drive_minutes ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: zip_drive_minutes zip_drive_minutes_read; Type: POLICY; Schema: public; Owner: -
+--
+
+CREATE POLICY zip_drive_minutes_read ON public.zip_drive_minutes FOR SELECT USING (true);
+
 
 --
 -- Name: zip_enrichment_queue; Type: ROW SECURITY; Schema: public; Owner: -
@@ -3359,6 +3674,14 @@ GRANT ALL ON FUNCTION public.appointment_npi_guard() TO service_role;
 
 
 --
+-- Name: FUNCTION listing_events_add(p_day date, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.listing_events_add(p_day date, p_rows jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.listing_events_add(p_day date, p_rows jsonb) TO service_role;
+
+
+--
 -- Name: FUNCTION npi_belongs_to(p_npi text, p_account uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -3375,6 +3698,23 @@ GRANT ALL ON FUNCTION public.npi_belongs_to(p_npi text, p_account uuid) TO servi
 GRANT ALL ON FUNCTION public.npi_claimed_once() TO anon;
 GRANT ALL ON FUNCTION public.npi_claimed_once() TO authenticated;
 GRANT ALL ON FUNCTION public.npi_claimed_once() TO service_role;
+
+
+--
+-- Name: FUNCTION product_events_add(p_day date, p_rows jsonb); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.product_events_add(p_day date, p_rows jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.product_events_add(p_day date, p_rows jsonb) TO service_role;
+
+
+--
+-- Name: FUNCTION provider_name_guard(); Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON FUNCTION public.provider_name_guard() TO anon;
+GRANT ALL ON FUNCTION public.provider_name_guard() TO authenticated;
+GRANT ALL ON FUNCTION public.provider_name_guard() TO service_role;
 
 
 --
@@ -3763,12 +4103,33 @@ GRANT ALL ON SEQUENCE public.leie_exclusions_id_seq TO service_role;
 
 
 --
+-- Name: TABLE listing_confirmations; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.listing_confirmations TO service_role;
+
+
+--
 -- Name: TABLE listing_counts_zip; Type: ACL; Schema: public; Owner: -
 --
 
 GRANT SELECT,REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE public.listing_counts_zip TO anon;
 GRANT SELECT,REFERENCES,TRIGGER,TRUNCATE,MAINTAIN ON TABLE public.listing_counts_zip TO authenticated;
 GRANT ALL ON TABLE public.listing_counts_zip TO service_role;
+
+
+--
+-- Name: TABLE listing_events; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.listing_events TO service_role;
+
+
+--
+-- Name: TABLE listing_name_changes; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.listing_name_changes TO service_role;
 
 
 --
@@ -3875,6 +4236,13 @@ GRANT ALL ON TABLE public.patient_profiles TO service_role;
 GRANT ALL ON TABLE public.procedure_codes TO anon;
 GRANT ALL ON TABLE public.procedure_codes TO authenticated;
 GRANT ALL ON TABLE public.procedure_codes TO service_role;
+
+
+--
+-- Name: TABLE product_events; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.product_events TO service_role;
 
 
 --
@@ -4076,13 +4444,6 @@ GRANT ALL ON TABLE public.provider_profiles TO service_role;
 
 
 --
--- Name: COLUMN provider_profiles.org_name; Type: ACL; Schema: public; Owner: -
---
-
-GRANT UPDATE(org_name) ON TABLE public.provider_profiles TO authenticated;
-
-
---
 -- Name: COLUMN provider_profiles.phone; Type: ACL; Schema: public; Owner: -
 --
 
@@ -4183,6 +4544,13 @@ GRANT ALL ON TABLE public.sahie_county TO service_role;
 
 
 --
+-- Name: TABLE saved_specialists; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.saved_specialists TO service_role;
+
+
+--
 -- Name: TABLE taxonomy_map; Type: ACL; Schema: public; Owner: -
 --
 
@@ -4216,6 +4584,15 @@ GRANT ALL ON TABLE public.zip_county_crosswalk TO service_role;
 GRANT ALL ON SEQUENCE public.zip_county_crosswalk_id_seq TO anon;
 GRANT ALL ON SEQUENCE public.zip_county_crosswalk_id_seq TO authenticated;
 GRANT ALL ON SEQUENCE public.zip_county_crosswalk_id_seq TO service_role;
+
+
+--
+-- Name: TABLE zip_drive_minutes; Type: ACL; Schema: public; Owner: -
+--
+
+GRANT ALL ON TABLE public.zip_drive_minutes TO service_role;
+GRANT SELECT ON TABLE public.zip_drive_minutes TO anon;
+GRANT SELECT ON TABLE public.zip_drive_minutes TO authenticated;
 
 
 --
