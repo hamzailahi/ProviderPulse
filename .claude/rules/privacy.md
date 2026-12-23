@@ -23,6 +23,13 @@ paths:
   builders), never `innerHTML`. Where the dashboard still builds HTML strings,
   values must be escaped.
 
+## A language change keeps the search in the tab, once
+
+`pp.lang.search` (sessionStorage, 2026-12-23) holds a search across the reload a
+language change needs, is removed as soon as it is read, and expires after a
+minute. It never holds guided answers or anything typed about symptoms, and
+nothing from it goes in the address bar, a log or a count.
+
 ## Demand logging records the search, never the searcher
 
 One `demand_log` row per search: ZIP, taxonomy terms, payer, source, match

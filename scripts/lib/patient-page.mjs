@@ -73,8 +73,9 @@ export const scripts = [...read('v2/app.html').matchAll(/<script src="assets\/([
 const code = Object.fromEntries(scripts.map(f => [f, new vm.Script(read(`v2/assets/${f}.js`), { filename: f })]));
 
 // `listings` and `claimed` replace the invented ones; `answer(url, options)` may
-// answer a request itself (a body, or { status }); `wide` is a computer's width.
-export function open({ session, hash = '', place, listings = LISTINGS, claimed = CLAIMED, answer, wide } = {}) {
+// answer a request itself (a body, or { status }); `wide` is a computer's width;
+// `kept` is what the browser's storage already holds.
+export function open({ session, hash = '', place, listings = LISTINGS, claimed = CLAIMED, answer, wide, kept } = {}) {
   const doc = { on: {}, activeElement: null, createElement: t => new El(t, doc), createTextNode: t => new Node_('#text', t),
     createDocumentFragment: () => new El('#fragment', doc), addEventListener(t, f) { (this.on[t] = this.on[t] || []).push(f); },
     querySelector: s => doc.documentElement.querySelector(s), querySelectorAll: s => doc.documentElement.querySelectorAll(s), getElementById: i => doc.documentElement.querySelector('#' + i) };
@@ -83,7 +84,7 @@ export function open({ session, hash = '', place, listings = LISTINGS, claimed =
   const hdr = make('header', 'hdr', doc.body);
   for (const i of ['apptBtn', 'acctBtn', 'signinBtn']) make('button', i, hdr);
   make('main', 'main', doc.body);
-  const requests = [], stored = {}, urls = [], beacons = [];
+  const requests = [], stored = { ...kept }, urls = [], beacons = [];
   const store = () => ({ getItem: k => k in stored ? stored[k] : null, setItem: (k, v) => { stored[k] = String(v); }, removeItem: k => { delete stored[k]; } });
   if (session) stored['pp.session.v1'] = JSON.stringify({ access_token: 't', refresh_token: 'r', role: 'patient', expiresAt: Date.now() + 3.6e6 });
   const win = { on: {}, addEventListener(t, f) { (win.on[t] = win.on[t] || []).push(f); }, scrollTo() {}, matchMedia: wide === undefined ? undefined : q => ({ matches: /min-width: 901px/.test(q) && wide, addEventListener() {} }), requestAnimationFrame: f => setTimeout(f, 0) };

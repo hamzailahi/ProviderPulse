@@ -36,15 +36,24 @@ body { background: #F5F8F8; }
 
 #addressInput { border-radius: 8px !important; border: 1px solid #A9B6BB !important; background: #fff !important; font: 15px var(--sans) !important; }
 #addressGoBtn { border-radius: 8px !important; background: #0F766E !important; border: 0 !important; font-weight: 650 !important; }
-.omni-status {
-  position: absolute; top: 16px; left: 50%; transform: translateX(-50%); z-index: 790; margin: 0 !important;
-  font: 600 12.5px var(--sans) !important; color: #2C3D44 !important; background: #fff; border: 1px solid #D3DCDF;
-  border-radius: 999px; padding: 6px 14px; box-shadow: 0 6px 20px -12px rgba(15,23,42,.35); white-space: nowrap; max-width: 60%;
-  overflow: hidden; text-overflow: ellipsis;
-}
+.omni-status { margin: 0 !important; font: 600 12.5px/17px var(--sans) !important; color: #2C3D44 !important; background: #fff !important; border: 1px solid #D3DCDF !important;
+  border-radius: 14px !important; padding: 6px 14px !important; box-shadow: 0 6px 20px -12px rgba(15,23,42,.35); white-space: normal !important; max-width: 100% !important; overflow-wrap: anywhere; }
 .omni-status:empty { display: none; }
 #omnibar-row { flex: 1; min-width: 0; }
 #addressInput { min-width: 180px; }
+
+/* Every note over the map sits in one column between Filters and the panel
+   (2026-12-23), so none can cover the panel's tabs or each other. The right
+   side is the panel's width plus its 16px margin and a gap. */
+#map-notes { position: absolute; z-index: 790; top: 16px; left: 142px; right: 448px; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+body.filters-open #map-notes { left: 304px; }
+#map-notes > * { pointer-events: auto; }
+#load-progress { max-width: 100%; background: #fff; border: 1px solid #d0d7de; border-radius: 8px; box-shadow: 0 2px 10px rgba(15,23,42,.12); padding: 8px 14px; font: 500 13px/1.4 var(--sans); color: #14232A; text-align: center; }
+#load-progress[hidden], #load-warning[hidden], #load-progress:not([hidden]) ~ #dbStatus { display: none; }
+#load-warning { max-width: min(580px, 100%); background: #fff7ed; border: 1px solid #fdba74; color: #9a3412; font: 500 12px/1.4 var(--sans); padding: 7px 11px; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+@media (max-width: 1200px) { #map-notes { right: 412px; } }
+/* With Filters open there is no room for the key beside the panel. */
+@media (min-width: 769px) and (max-width: 1100px) { body.filters-open #map-legend { display: none; } }
 
 /* filters: off the map until asked for ------------------------------------- */
 #filter-rail:not(.open) { display: none !important; }
@@ -633,8 +642,7 @@ body.filters-open #map-legend { left: 306px; }
   #nl-panel { top: 112px; max-height: calc(100dvh - 124px); overflow-y: auto; }
   .nl-act, .nl-go { min-height: 44px; }
 
-  #dbStatus.omni-status { left: auto; right: 12px; transform: none; max-width: calc(100% - 154px); border-radius: 8px !important; }
-  #load-warning { top: 70px !important; }
+  #map-notes, body.filters-open #map-notes { left: 142px; right: 12px; top: 16px; align-items: flex-end; }
   #filters-toggle { left: 12px; min-height: 44px; }
   #filter-rail.open { display: flex !important; left: 12px; right: 12px; top: 66px; width: auto !important; max-height: calc(100% - 78px); z-index: 1150; border-radius: 8px; border: 1px solid #D3DCDF !important; }
   #filter-rail .filter-rail-btn, #tax-dropdown-btn { min-height: 44px; }
@@ -666,7 +674,6 @@ body.filters-open #map-legend { left: 306px; }
   .ins-card, .ins-model { padding: 14px; }
   .ins-fhead { flex-wrap: wrap; }
 }
-#dbStatus.omni-status { white-space: normal !important; text-overflow: clip; line-height: 17px; }
 /* The Ask bar keeps to the free map between the key and the panel. */
 @media (min-width: 1280px) { #ai-command { left: 344px; right: auto; transform: none; width: min(520px, calc(100% - 838px)); } }
 .ins-ptable--fit { min-width: 0; table-layout: auto; }

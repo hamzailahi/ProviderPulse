@@ -1,0 +1,41 @@
+name: Population dry run
+
+# Manual, read only (2026-12-23; docs/dashboard-rework.md section 5, steps 1 and
+# 2). Compares today's population count with all residents for every ZIP and
+# marks each stop condition passed, failed or not checked. It reads through the
+# site's public key, which cannot write, and is given no other database key.
+# The report is on the run's page; the full tables are its download.
+#
+# A red run means a stop condition failed or could not be checked: read the
+# report before anything else.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: population-dry-run
+
+jobs:
+  compare:
+    if: github.repository_owner == 'hamzailahi'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - run: npm ci --prefix v2
+      - name: Compare
+        env:
+          CENSUS_API_KEY: ${{ secrets.CENSUS_API_KEY }}
+        run: node --max-old-space-size=12000 scripts/population-dry-run.mjs --out "$RUNNER_TEMP/population-dry-run"
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: population-dry-run
+          path: ${{ runner.temp }}/population-dry-run
+          retention-days: 30

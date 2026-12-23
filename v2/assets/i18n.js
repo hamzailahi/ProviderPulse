@@ -486,6 +486,8 @@
     'Rural health clinic: serves underserved rural areas (sliding fees not required)': 'Clínica de salud rural: atiende zonas rurales con pocos servicios (no está obligada a ofrecer tarifas según ingresos)',
     'Low cost': 'Bajo costo',
     'Suggested for you': 'Sugerido para usted',
+    'This listing did not load. Close this and press Search to try again.': 'Este perfil no se cargó. Ciérrelo y pulse Buscar para intentarlo de nuevo.',
+    'Loading this listing…': 'Cargando este perfil…',
     'That provider is no longer in your results.': 'Ese proveedor ya no está en sus resultados.',
     'Not listed': 'No aparece',
     'Enrolled in Medicare, so they can order tests and make referrals for Medicare patients.': 'Está inscrito en Medicare, así que puede pedir pruebas y remitir a pacientes de Medicare.',
@@ -634,6 +636,8 @@
   function setLang(l) {
     try { localStorage.setItem('pp.lang', l === 'es' ? 'es' : 'en'); } catch (e) { /* private mode: this visit only */ }
     if (l === 'es') { try { if (window.Track) window.Track.step('app', 'lang_spanish'); } catch (e) { /* counting never breaks the page */ } }
+    // patient.js keeps the search for the reload, in this tab, used once.
+    try { if (window.PPKeepSearch) window.PPKeepSearch(); } catch (e) { /* the page still changes language */ }
     location.reload();
   }
 

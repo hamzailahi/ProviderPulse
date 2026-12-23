@@ -524,7 +524,8 @@ function newSearch() {
    turned into coordinates by MapTiler's geocoder, called from the browser
    with the map's public key, so it never reaches ProviderPulse's servers or
    database; it lives in this tab's memory only (the user's choice: this visit
-   only) and is never logged, cached or put in the URL. Distances are
+   only) and is never logged, cached or put in the URL. The one exception is a
+   language change, which reloads the page (keepSearch). Distances are
    straight-line miles from that point. Only the ZIP (when the geocoder names
    one) goes on to insurance plans and the anonymous search counts. */
 var GEO_BASE = 'https://api.maptiler.com/geocoding/';
@@ -636,9 +637,9 @@ function track(kind, name, npi) { try { if (window.Track) { if (kind === 'view')
 
 function runNameSearch() {
   var s = state.search;
-  var q = NameSearch.parse(s.text);
+  var q = NameSearch.parse(s.text), again = takeRestored(s);
   if (q.error) { s.ran = true; s.error = q.error; paintFind(); return; }
-  track('step', 'search_run');
+  if (!again) track('step', 'search_run');
   var seq = ++s.seq;
   s.loading = true; s.error = ''; s.ran = true; s.shown = RESULTS_PAGE; s.active = null; s.expanded = {}; s.all = [];
   s.partial = false; s.truncated = false; s.dense = false; s.related = null; s.procedure = null; s.door = null; s.first = '';
@@ -694,7 +695,10 @@ function runProviderSearch() {
   if (s.mode === 'name') return runNameSearch();
   if (!s.terms.length) { s.error = 'Choose a specialty, or describe what you need.'; paintFind(); return; }
   if (!hasPlace(s)) { s.error = 'Enter a ZIP code or an address, or use your location.'; paintFind(); return; }
-  track('step', 'search_run');
+  // A search brought back after a language change is the same search: the first
+  // run was counted and logged, so this one is not.
+  s.again = takeRestored(s);
+  if (!s.again) track('step', 'search_run');
   var seq = ++s.seq;
   // The previous answer goes now: a procedure list and a specialty list rank
   // by different fields, and the old rows were painted under the new kind.
@@ -813,6 +817,7 @@ function visibleResults() {
 // Aggregate demand (migration 008) plus the ZIP backfill queue. Fire and forget:
 // neither may slow or break a search.
 function logSearch(s) {
+  if (s.again) return;
   // demand_log is written by patient-match, which needs an account; a guest's
   // search is not counted (the ZIP backfill below is public and still runs).
   // Only the ZIP ever leaves the browser: never the address or coordinates.
@@ -1018,7 +1023,7 @@ function findView() {
   // Moved in the page, not only on screen, so Tab follows what you see.
   function placeHelp() { if (help) top.insertBefore(help, wideScreen() ? form : answers); }
   placeHelp();
-  findEls = { placeHelp: placeHelp, fill: fill, setMode: setMode, answers: answers, filters: filters, results: results, map: mapEl, what: fWhat, zip: fZip, resolveNear: resolveNear, toggle: toggle, body: body, top: top, sumText: sumText };
+  findEls = { placeHelp: placeHelp, fill: fill, setMode: setMode, answers: answers, filters: filters, results: results, map: mapEl, what: fWhat, zip: fZip, miles: fMiles, payer: fPayer, resolveNear: resolveNear, toggle: toggle, body: body, top: top, sumText: sumText };
   var view = h('section', { class: 'find' }, top, body);
   findEls.view = view;
   setTimeout(function () { mountMap(); paintFind(true); }, 0);
@@ -1090,6 +1095,10 @@ function chip(label, on, onclick) {
 function paintFind(refit) {
   if (!findEls) return;
   var s = state.search, f = s.filters;
+  if (bringingBack && s.ran && !s.loading) {   // the listing left open can show again
+    bringingBack = false;
+    if (/^(p|book|callback)$/.test(route().name)) setTimeout(render, 0);
+  }
   var list = visibleResults();
   paintAnswers();
 
@@ -1921,6 +1930,7 @@ function bookHash(p) { return (state.session ? '#/book/' : '#/callback/') + p.np
 var CALL_TIMES = [['any', 'Any time'], ['morning', 'Morning'], ['afternoon', 'Afternoon'], ['evening', 'Early evening']];
 function callbackSheet(npi) {
   var p = findResult(npi);
+  if (!p && bringingBack) return comingBack();
   if (!p || !p.registered) {
     return sheet('Ask them to call you', [h('p', { class: 'muted' },
       'That practice is no longer in your results, or does not take callback requests here. Search again, or call them.')]);
@@ -1970,6 +1980,7 @@ function callbackSheet(npi) {
 
 function bookSheet(npi) {
   var p = findResult(npi);
+  if (!p && bringingBack) return comingBack();
   if (!p || !p.registered) {
     return sheet('Request an appointment', [h('p', { style: 'color:var(--muted)' },
       'That provider is no longer in your results, or does not take requests here yet. Search again, or call them.')]);
@@ -2109,6 +2120,8 @@ var sheetSeen = null;
 function detailSheet(npi) {
   var p = findResult(npi);
   if (p && sheetSeen !== npi) { sheetSeen = npi; track('step', 'sheet_open', leadNpi(p)); }
+  if (!p && bringingBack) return comingBack();
+  if (!p && state.search && state.search.error) return sheet('Provider', [h('p', { class: 'muted' }, 'This listing did not load. Close this and press Search to try again.')]);
   if (!p) return sheet('Provider', [h('p', { style: 'color:var(--muted)' }, 'That provider is no longer in your results.')]);
 
   // From Medicare records (2026-12-22): our monthly copy of CMS's Doctors and
@@ -2589,6 +2602,88 @@ function hideGuide() {
   if (findMap.map) { findMap.map.invalidateSize(); paintMarkers(visibleResults(), true); }
 }
 
+/* ---------- keep the search through a language change (2026-12-23) ---------
+   i18n.js reloads the page to change language, and calls keepSearch() first.
+   The search waits in this tab's sessionStorage, is read once as the page
+   starts and is removed as it is read. Nothing goes in the address bar.
+
+   What is kept is a name from our own lists, never what was typed for a kind of
+   care: that can be a symptom. So the "Also for diabetes" strip, which comes
+   from the typed words, does not return. After a guided search, or one the
+   helper chose from a description, only the specialty, place and distance do. */
+var KEEP_KEY = 'pp.lang.search', KEEP_MS = 60000;
+var bringingBack = false;    // a restored search is still loading
+function keptCare(s) {
+  if (s.procedure) return { kind: 'procedure', name: s.procedure.label };
+  if (s.door) return { kind: 'door', name: s.door };
+  if (s.first) return { kind: 'site', name: s.first };
+  var sp = specialtyByLabel(s.label);
+  if (sp && sp[1] === s.terms.join(',')) return { kind: 'specialty', name: sp[0] };
+  // The helper's answer: our nearest specialty for the name it gave.
+  var hit = s.label && s.label !== 'Providers' ? resolveQuery(s.label) : null;
+  return hit && specialtyByLabel(hit.label) ? { kind: 'specialty', name: hit.label, helped: true } : null;
+}
+function keepSearch() {
+  var s = state.search;
+  if (!s) return;
+  var k = { at: Date.now(), mode: s.mode, zip: s.zip, origin: s.origin, miles: s.miles, payer: s.payer, filters: s.filters, sort: s.sort };
+  if (!s.ran && findEls) {   // nothing searched yet: the form, less the words in its first box
+    var z = findEls.zip.value.trim();
+    if (/^\d{5}$/.test(z)) { k.zip = z; k.origin = null; }
+    k.miles = parseInt(findEls.miles.value, 10); k.payer = findEls.payer.value;
+  }
+  if (s.ran && s.mode === 'name') {
+    // A symptom typed in the name box finds no one; it is not a name to keep.
+    if (s.all.length || !relatedFor(s.text, '')) k.text = s.text;
+  } else if (s.ran) {
+    k.care = keptCare(s);
+    if (s.guided || !k.care || k.care.helped) k = { at: k.at, mode: 'care', care: k.care, zip: k.zip, origin: k.origin, miles: k.miles };
+  }
+  try { sessionStorage.setItem(KEEP_KEY, JSON.stringify(k)); } catch (e) { /* private mode: the page starts afresh, as before */ }
+}
+window.PPKeepSearch = keepSearch;
+
+// Read once and gone, whatever it says. Null when there is nothing to use.
+function takeKept() {
+  var raw = null;
+  try { raw = sessionStorage.getItem(KEEP_KEY); sessionStorage.removeItem(KEEP_KEY); } catch (e) { return null; }
+  try { var k = JSON.parse(raw); return k && Date.now() - k.at < KEEP_MS ? k : null; } catch (e) { return null; }
+}
+// Fills a new search from what was kept, through our own lists. True when it can run.
+function bringBack(s, k) {
+  var o = k.origin;
+  if (o && isFinite(o.lat) && isFinite(o.lng) && o.label) { s.origin = { lat: +o.lat, lng: +o.lng, label: String(o.label), zip: /^\d{5}$/.test(o.zip) ? o.zip : '' }; s.zip = s.origin.zip; }
+  else if (/^(\d{5})?$/.test(k.zip)) s.zip = k.zip;
+  if (RADIUS_CHOICES.indexOf(k.miles) !== -1) s.miles = k.miles;
+  if (typeof k.payer === 'string') s.payer = k.payer;
+  if (k.filters) Object.keys(s.filters).forEach(function (f) { s.filters[f] = k.filters[f] === true; });
+  if (/^(best|near|verified)$/.test(k.sort)) s.sort = k.sort;
+  if (k.mode === 'name') { s.mode = 'name'; s.text = String(k.text || ''); return !!s.text; }
+  var c = k.care, n = c && c.name, sp = null, hit = null;
+  if (!c) return false;
+  if (c.kind === 'procedure') hit = ProcedureFinder.PROCEDURES.filter(function (p) { return p.label === n; }).map(function (p) { return { label: p.label, terms: [p.label], procedure: p }; })[0];
+  else if (c.kind === 'door' && DOOR_NAMES.indexOf(n) !== -1) hit = doorHit(n);
+  else if (c.kind === 'site') hit = resolveQuery(n);
+  else if ((sp = specialtyByLabel(n))) hit = { label: sp[0], terms: sp[1].split(',') };
+  if (!hit) return false;
+  s.label = hit.label; s.text = hit.text || hit.label; s.terms = hit.terms; s.door = hit.door || null; s.procedure = hit.procedure || null; s.first = hit.first || '';
+  return hasPlace(s);
+}
+function takeRestored(s) { var r = !!s.restored; s.restored = false; return r; }
+function comingBack() { return sheet('Provider', [h('p', { class: 'muted', role: 'status' }, h('span', { class: 'spin' }), 'Loading this listing…')]); }
+// The first paint of the page, with the kept search when there is one.
+function firstRender() {
+  var k = takeKept(), run = false;
+  if (k) {
+    state.search = newSearch();
+    run = state.search.restored = bringingBack = bringBack(state.search, k);
+    // The listing left open was already counted as opened.
+    if (run && route().name === 'p') sheetSeen = route().arg;
+  }
+  render();
+  if (run) runProviderSearch();
+}
+
 /* ---------- router / render ----------------------------------------------- */
 function route() {
   var hash = location.hash || '';
@@ -2667,9 +2762,9 @@ if (state.session) {
   var boot = (state.session.expiresAt - 60000 < Date.now())
     ? doRefresh().then(function (ok) { if (!ok) { state.session = null; clearSession(); } })
     : Promise.resolve(scheduleRefresh());
-  boot.then(function () { return state.session ? bootstrap() : null; }).then(render);
+  boot.then(function () { return state.session ? bootstrap() : null; }).then(firstRender);
 } else {
-  render();
+  firstRender();
 }
 
 })();
