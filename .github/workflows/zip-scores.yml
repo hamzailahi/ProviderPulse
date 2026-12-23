@@ -7,6 +7,8 @@ name: ZIP market scores
 # apply; a manual run defaults to a dry run of a few ZIPs that writes nothing.
 # A run that reaches its time budget starts the next one, which skips ZIPs
 # scored in the last 20 days.
+# After a scoring change, set rescore_before: every ZIP last scored before that
+# date is due, whatever its age, and each run hands the same date to the next.
 
 on:
   schedule:
@@ -21,6 +23,9 @@ on:
       sample:
         description: ZIPs to score in a dry run
         default: "60"
+      rescore_before:
+        description: Optional, YYYY-MM-DD. Score every ZIP last scored before this date (blank = the usual 20-day rule)
+        default: ""
 
 permissions:
   contents: read
@@ -50,11 +55,13 @@ jobs:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           MODE: ${{ github.event_name == 'schedule' && 'apply' || inputs.mode }}
           SAMPLE: ${{ inputs.sample || '60' }}
+          RESCORE_BEFORE: ${{ inputs.rescore_before }}
         run: bash scripts/zip-scores.sh
       - name: Continue a stopped run
         if: success() && steps.score.outputs.continue == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          RESCORE_BEFORE: ${{ inputs.rescore_before }}
         run: |
-          gh workflow run zip-scores.yml --ref main -f mode=apply
+          gh workflow run zip-scores.yml --ref main -f mode=apply ${RESCORE_BEFORE:+-f "rescore_before=$RESCORE_BEFORE"}
           echo "Started the next run." | tee -a "$GITHUB_STEP_SUMMARY"

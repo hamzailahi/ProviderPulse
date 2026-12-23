@@ -4,12 +4,14 @@
 // dashboard does. One call returns every scored specialty for that ZIP.
 //
 //   node scripts/zip-scores.mjs --zips Z.csv --out DIR [--concurrency 6]
-//        [--budget-min 320] [--limit N] [--load]
+//        [--budget-min 320] [--limit N] [--load] [--rescore]
 // Z.csv: zip,state,lat,lng,adults (oldest-scored first). Every --chunk ZIPs
 // (default 400) the rows go to DIR/chunk-N.csv and the ZIPs the model cannot
 // score to DIR/drop-N.txt; with --load each chunk is written to the database
 // by scripts/zip-scores-load.sh straight away, so a run that stops at its
 // budget keeps what it did. A failed ZIP is listed and keeps its old rows.
+// --rescore (a rescore_before run): do not start another run after one that
+// scored nothing, or it would go round for ever on the same ZIPs.
 import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync, mkdirSync, appendFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
@@ -92,6 +94,8 @@ const summary = [
 ].join('\n');
 console.log(summary);
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary + '\n');
-if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `continue=${stopped && load ? 'true' : 'false'}\n`);
+const stuck = process.argv.includes('--rescore') && load && stopped && !stats.ok;
+if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `continue=${stopped && load && !stuck ? 'true' : 'false'}\n`);
+if (stuck) { console.error('Nothing was scored before the time budget, so no further run is started.'); process.exit(1); }
 // Too many failures means the database or the function is unwell: fail the run.
 if (done >= 50 && stats.failed / done > 0.1) { console.error('Over 10% of ZIPs failed.'); process.exit(1); }
