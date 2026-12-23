@@ -372,7 +372,6 @@
                     countyGeoJSONLayer.resetStyle(layer);
                     lockedCounty = null; lockedCountyLayer = null;
                     document.getElementById('searchInput').value = '';
-                    document.getElementById('placesMetrics').innerHTML = '<em style="color: var(--text-muted);">Click a county to load health measures from CDC PLACES.</em>';
                     renderMap();
                     return;
                 }
@@ -396,6 +395,7 @@
                     });
                 }
                 const fips = feature.properties._fips || feature.properties.GEOID || feature.properties.FIPS || '';
+                panelNarrowed = 'county';
                 fetchPLACESData(Array.from(zipsInCounty));
                 fetchCMSCountyData(fips, label);
                 // Extract county and state from label e.g. "Shelby, TN"

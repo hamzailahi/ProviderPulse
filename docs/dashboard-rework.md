@@ -1,6 +1,7 @@
 # Market dashboard rework: plan and two mockups
 
-Written 2026-12-23. This is a plan. No product code changed, and nothing here is live.
+Written 2026-12-23, with the decisions and live findings added the same day. The first pull
+request in section 6 is built: phone width and the five fixes below. The new layout has not started.
 
 - [Mockup A: answer first](mockups/dashboard-a.html)
 - [Mockup B: map first](mockups/dashboard-b.html)
@@ -9,15 +10,56 @@ GitHub shows those files as code. Download one and open it in a browser. Both si
 `v2/`, so Netlify never publishes them. The dark bar at the top switches between the five
 states and belongs to the mockup, not the design.
 
+## Decided on 2026-12-23
+
+1. **Mockup A**, answer first.
+2. **Drop the whole-area score** from the dashboard, Ask AI and reports.
+3. **Use the new labels** in section 2, including "Limited" for heart's track record.
+4. **Population before the layout**, dry run first.
+
+### Changes to Mockup A, for the later pull requests
+
+The mockup file still shows the earlier version. These points win where they differ.
+
+- **Lead with the result, not the number.** 38103 scores 69 and is "not a clear opening", while
+  38680 scores 65 and is a strong one. The score gets smaller, with a line beside it saying why a
+  higher number can be a weaker result: an opening needs high need and thin supply together, and
+  the number also counts how well a practice could be paid.
+- **When no nearby ZIP is an opening, say so above the list.**
+- **"None listed nearby" is not an opening**, so it never gets the strongest color on the map.
+- **Under "Lower than most", say "Lower than 66% of the US"**, not "Higher than 34%". One check
+  first: the 34 for heart in 38017 is a weighted average of several rankings, and one of them
+  (residents 65+) is within the state. It is not a share of US ZIPs, so that sentence is only true
+  for a single health measure. For a combined figure the wording needs to say "average ranking".
+- **Filters becomes "Map options"** inside Where, closed by default, with no second specialty picker.
+
+## Found in the live dashboard, signed in
+
+| Problem | Cause | Now |
+|---|---|---|
+| Changing the specialty on the right left Filters, the map and the link on the old one | Each picker kept its own copy | One shared choice, in every direction, including Reports and Ask AI |
+| Procedures stayed on "Click a ZIP boundary or search a ZIP" | The data loaded, then every redraw of the map put the prompt back. Choosing a specialty redraws the map | The prompt shows only when nothing is loaded |
+| Need was "than most of the US" for age shares | One sentence for every specialty, though age is ranked within the state | Each reason names its own comparison, in Ask AI and reports too |
+| Heart in 38017: 1 on the map, 104 in the score | They cover different areas, and the page did not say so | Both numbers appear together with their areas |
+| Pediatrics led with Medicare | One order for every specialty | Medicaid first, with the reason |
+
+**The 104 is not a drive-time count**, although the page's own wording suggested it. It is every
+heart listing, clinicians and organizations, in 38017 and its 10 nearest ZIPs (within 10 miles).
+The rate per 1,000 adults is the separate drive-time figure, about 60 minutes for heart.
+
+**The phone needed more than one line.** With the width fixed, the phone layout turned out to hide
+the search box, open the map key over the results and leave Filters with nothing to open. The
+first pull request repairs those too, without changing the layout.
+
 ## Recommendation
 
 Build **A, answer first**. A practice owner gets one sentence, three reasons and a next step
 before scrolling, and each of the other three places opens as its own page. Take one idea from
 B: the map colors every nearby ZIP by its result, not by a separate layer the reader has to find.
 
-Before any of that, fix the phone. The dashboard is the only page of nine without the line
-that tells a phone to use its own width, so phones get a shrunken computer page. The phone
-layout already in the code never appears on a real phone. That is the first small pull request.
+Before any of that, fix the phone. The dashboard was the only page of nine without the line
+that tells a phone to use its own width, so phones got a shrunken computer page. The phone
+layout already in the code never appeared on a real phone. That is the first small pull request.
 
 ## What we saw on the page
 
@@ -331,7 +373,7 @@ Each pull request leaves the dashboard working and can be undone alone.
 
 | # | Pull request | What a user notices | Done when |
 |---|---|---|---|
-| 1 | Phone width | Phones get the phone layout | Search, tabs, map and Ask work on an emulated and a real phone; a test keeps the line on every page |
+| 1 | Phone width and the five live fixes (built) | Phones get the phone layout; one specialty everywhere; procedures appear; each figure names its comparison and area | Search, tabs, map and Ask work on an emulated and a real phone; a test keeps the line on every page; 20 ZIPs score the same before and after |
 | 2 | Population dry run | Nothing | The report is in your hands |
 | 3 | Population switch | One population figure | Live figures match the dry run |
 | 4 | Fresh rankings | "Where" shows its run date and checks the openings it names live | Rankings rerun after each drive-time refresh; a stale opening is not named |
@@ -346,14 +388,11 @@ Each pull request leaves the dashboard working and can be undone alone.
 After 7, ask three people who have never seen the site to say what the answer is and what they
 would do next. If they cannot do it without help, fix that before 8.
 
-Numbers 2 and 3 can run beside 4 to 6. Numbers 3 and 4 need a job run by you or with your go-ahead.
+Numbers 2 and 3 come before the layout, which starts at 6. Numbers 3 and 4 need a job run by you or with your go-ahead.
 
-## 7. Decisions needed
+## 7. Decisions
 
-1. **A or B?** I recommend A.
-2. **Drop the whole-area score from the dashboard?** I recommend yes. Ask AI and reports would stop quoting it too.
-3. **Use the new plain labels in section 2?** I recommend yes, including "Limited" for heart's track record.
-4. **Population before the layout?** I recommend yes, dry run first.
+All four are made; see "Decided on 2026-12-23" at the top.
 
 ## What was not checked
 

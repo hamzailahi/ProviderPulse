@@ -505,6 +505,13 @@
             return fetchedAny;
         }
 
+        // Where the listings on the map are. The score counts a wider area, so a
+        // map count always names its own.
+        function mapPlaceWords() {
+            const z = new Set([...zipsWithClinics, ...neighborZipSet].map(x => String(x).padStart(5, '0')));
+            return z.size === 1 ? 'ZIP ' + [...z][0] : z.size ? 'the ' + z.size.toLocaleString() + ' ZIPs loaded' : 'this area';
+        }
+
         function updateDemographics() {
             if (lockedZip) {
                 const inCircle = !!searchCircle;
@@ -526,17 +533,35 @@
                 }
                 // Load PLACES data for this ZIP
                 const zipPadded = String(lockedZip).padStart(5,'0');
-                fetchPLACESData([zipPadded]);
-                fetchProceduresData([zipPadded]);
+                // Once per ZIP: this runs on every map redraw, and reloading then
+                // cleared whatever had been typed in the procedure search.
+                if (panelNarrowed !== zipPadded) {
+                    panelNarrowed = zipPadded;
+                    fetchPLACESData([zipPadded]);
+                    fetchProceduresData([zipPadded]);
+                }
                 document.getElementById('cmsMetrics').innerHTML = '<em style="color:var(--text-muted);">Click a county boundary to load Medicare utilization data.</em>';
                 return;
             }
 
             document.getElementById('closePanelBtn').style.display = 'none';
-            document.getElementById('placesMetrics').innerHTML = '<em style="color: var(--text-muted);">Click a county to load health measures from CDC PLACES.</em>';
-            document.getElementById('cmsMetrics').innerHTML = '<em style="color:var(--text-muted);">Click a county to load Medicare utilization data.</em>';
-            document.getElementById('hpsaMetrics').innerHTML = '<em style="color:var(--text-muted);">Click a county to load shortage area data.</em>';
-            document.getElementById('proceduresContent').innerHTML = '<em style="color:var(--text-muted);font-size:12px;">Click a ZIP boundary or search a ZIP to load Medicare procedure data.</em>';
+            // This runs on every map redraw. Until 2026-12-23 it put the "click a
+            // ZIP" prompts back each time, so re-applying the specialty after a
+            // search wiped procedures that had loaded. Now the prompts stand only
+            // while nothing is loaded, and leaving a clicked ZIP or county brings
+            // the searched area's figures back.
+            if (!lockedCounty || panelNarrowed !== 'county') {
+                document.getElementById('cmsMetrics').innerHTML = '<em style="color:var(--text-muted);">Click a county to load Medicare utilization data.</em>';
+                document.getElementById('hpsaMetrics').innerHTML = '<em style="color:var(--text-muted);">Click a county to load shortage area data.</em>';
+                if (panelNarrowed) {
+                    panelNarrowed = '';
+                    if (areaPanelZips.length) { fetchPLACESData(areaPanelZips); fetchProceduresData(areaPanelZips); }
+                }
+            }
+            if (!areaPanelZips.length && !procZips.length) {
+                document.getElementById('placesMetrics').innerHTML = '<em style="color: var(--text-muted);">Search an area or click a county to load health measures from CDC PLACES.</em>';
+                document.getElementById('proceduresContent').innerHTML = '<em style="color:var(--text-muted);font-size:12px;">Click a ZIP boundary or search a ZIP to load procedure data.</em>';
+            }
 
             function aggregateZips(zipList) {
                 let agg = {};
@@ -605,13 +630,15 @@
             } else {
                 if (zipGeoJSONLayer) { zipGeoJSONLayer.eachLayer(l => zipGeoJSONLayer.resetStyle(l)); }
 
-                const uniqueZips = [...new Set(currentlyVisiblePractices.map(p => String(p['ZIP Code'] || p['Zipcode'] || '').trim().split('-')[0].padStart(5, '0')))].filter(z => z !== '00000' && (zipDemographics[z] || zipDemographics[String(z).padStart(5,'0')]));
+                // Every ZIP loaded, not only those with a listing passing the
+                // filters: choosing a specialty does not change who lives here.
+                const uniqueZips = [...new Set(Object.values(groupedData).flatMap(g => g.practices).map(p => String(p['ZIP Code'] || p['Zipcode'] || '').trim().split('-')[0].padStart(5, '0')))].filter(z => z !== '00000' && (zipDemographics[z] || zipDemographics[String(z).padStart(5,'0')]));
 
                 const agg = aggregateZips(uniqueZips);
 
                 acsView = uniqueZips.slice();
                 document.getElementById('dashboard-title').textContent = "MARKET OVERVIEW";
-                document.getElementById('dashboard-context').innerHTML = `<span style="color:var(--accent);font-weight:600;font-size:13px;">${currentlyVisiblePractices.length} Providers</span> visible on map.`;
+                document.getElementById('dashboard-context').innerHTML = `<span style="color:var(--accent);font-weight:600;font-size:13px;">${currentlyVisiblePractices.length.toLocaleString()} listing${currentlyVisiblePractices.length === 1 ? '' : 's'}</span> on the map, at addresses in ${escHtml(mapPlaceWords())}.`;
                 renderDashboard(agg);
             }
         }

@@ -54,6 +54,7 @@ Rules that must hold:
   else prime; access ≥ 60 and need < 55 → latent; access < 40 → crowded
   premium if pay ≥ 60, else saturated; otherwise balanced.
 - **Reasons** are the top 3 factors by distance from 50 × weight, in words.
+- **Need names its comparison (2026-12-23).** PLACES measures rank among US ZIPs, age shares among the state's (`needVs`, `needScope`), so a reason says US, state or both. The factor is a weighted average of rankings: never write it as "higher than N% of the US" when there is more than one part.
 - **An inverted need measure** (`COLON_SCREEN`, `CHECKUP`, `DENTAL`: low uptake is need) is labelled by what is missing, so its `parts[].value` is `100 - uptake` with `uptake` beside it. Until 2026-10-22 the raw uptake went out under the "missed" label (a report: "58.8% missed colon screening" when 58.8% were screened).
 
 **Places patients go (2026-10-25).** `MarketModel.facilities` counts the

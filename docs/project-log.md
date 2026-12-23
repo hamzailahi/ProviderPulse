@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 562 changes over 83 working days, 2026-05-13 to 2026-12-23.
-- 2026-08-19 onward: from the README changelog (388 entries, written for a reader).
+- 569 changes over 83 working days, 2026-05-13 to 2026-12-23.
+- 2026-08-19 onward: from the README changelog (395 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 95 |
+| December 2026 | 102 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -19,8 +19,15 @@ Every change to the product, newest first, with the date it shipped. Generated f
 
 ## 2026-12-23
 
+- **The market dashboard now fits a phone.** It lacked the setting that tells a phone to use its own width. Search, Filters, the map key and all six tabs now work at phone size; before, the phone layout would have hidden the search box. On tablets and narrow windows search takes its own row, and the Ask bar gives way to the Ask AI tab. On a computer, that bar no longer covers the side panel.
+- **One specialty across the dashboard.** Changing it in Filters, the verdict, the ranked list, Reports or Ask AI changes it everywhere, with the map and the link. A specialty the site lists but does not score now says so.
+- **Procedures appear right after a search.** The data had loaded, but redrawing the map put the "click a ZIP" message back over it. Clearing a clicked ZIP now brings the searched area's figures back.
+- **Need reasons name the right comparison.** Health measures are ranked against ZIPs across the US, and age shares against ZIPs in the same state. The dashboard, the portal, Ask AI and reports now say which. No score changed: 20 ZIPs and all 40 specialties match before and after.
+- **Each count says what area it covers.** Heart in 38017 has 1 listing on the map, in that ZIP, and 104 behind its score, in that ZIP and its 10 nearest. The map note now counts listings, not kinds of provider.
+- **Pediatrics leads with Medicaid**, with the reason, and Medicare follows as a short note. This applies to the Insights card, Procedures, Ask AI and reports.
+- **The dashboard plan records the decisions** (Mockup A, no whole-area score, new labels, population first) and the changes to Mockup A. The new layout has not started.
 - **A plan for a simpler market dashboard, with two clickable mockups** (`docs/dashboard-rework.md`, `docs/mockups/`). It lists everything on today's page with a decision for each, moves it into four places (Answer, Where, Area facts, Ask and reports), plans the population switch, and orders the work in 11 small pull requests. The live dashboard has not changed.
-- **Found while planning, not fixed yet:** phones show the dashboard as a shrunken computer page, because it alone lacks the setting the other pages have. Stored "Where should I open?" rankings can also lag behind newer drive times.
+- **Found while planning, not fixed yet:** stored "Where should I open?" rankings can lag behind newer drive times.
 - **Migrations 068 and 069 are applied**, so a new public name now waits for review and "My specialists" can appear. Both ran twice on a scratch database and passed, including a direct rename attempt and running 043 again.
 - **A new public name waits for review.** When a practice changes the name patients see, the current name stays live and the new one waits on the admin review page, for the account's own NPI and for added NPIs. The practice sees "Waiting for review" with both names, can withdraw the new one, and is told if it is not approved. Everything else still saves at once. This starts when migration 068 is applied, which also stops an owner changing the name straight in the database. Apply it after this version of the site is live.
 - **"Find a referral" in the provider portal.** Pick a specialty, ZIP, distance and, if wanted, a plan. Results come from the patient search's own data and order. With a plan chosen, listings that confirmed it lead and the rest say "Insurance not confirmed, call to check". Searches are not saved, and there is nowhere to type about a patient.

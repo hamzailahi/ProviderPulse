@@ -281,10 +281,31 @@
             setTimeout(() => { btn.textContent = label; }, 4000);
         }
 
-        function setProcSource(src, keepFilter) {
+        // Children's care opens on Medicaid (2026-12-23, the user's choice). The
+        // specialty only moves the source by itself; a source the reader picks
+        // stands until the specialty changes, and only that pick is remembered.
+        const MEDICAID_FIRST = ['Pediatrics (children)'];
+        const MEDICAID_FIRST_WHY = 'Medicaid and CHIP come first for children\'s care. Traditional Medicare mostly covers people 65 and older, so it holds very little of it.';
+        let procSpec = '', procBefore = null;
+        function procForSpecialty(label) {
+            label = label || '';
+            if (label === procSpec) return;
+            procSpec = label;
+            if (MEDICAID_FIRST.includes(label)) {
+                if (procSource !== 'medicaid') { procBefore = procSource; setProcSource('medicaid', (document.getElementById('proceduresSearch') || {}).value || '', true); }
+                else if (otherProcData) renderOtherProcedures(((document.getElementById('proceduresSearch') || {}).value || '').trim().toLowerCase());
+            } else if (procBefore) {
+                const back = procBefore; procBefore = null;
+                setProcSource(back, (document.getElementById('proceduresSearch') || {}).value || '', true);
+            }
+        }
+        function procSpecNote() {
+            return MEDICAID_FIRST.includes(procSpec) ? `<div class="proc-note">${escHtml(MEDICAID_FIRST_WHY)}</div>` : '';
+        }
+        function setProcSource(src, keepFilter, auto) {
             procSource = src;
             procPendingFilter = keepFilter || '';
-            try { localStorage.setItem('pp.dash.procSource', src); } catch (e) {}
+            if (!auto) { procBefore = null; try { localStorage.setItem('pp.dash.procSource', src); } catch (e) {} }
             document.querySelectorAll('#procSourceToggle .proc-src').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.src === src)));
             const searchEl = document.getElementById('proceduresSearch');
             if (searchEl) {
@@ -377,8 +398,9 @@
             otherProcData = null; groupOrder = {}; hospitalRadius = null;
             if (!procZips.length) { el.innerHTML = '<em style="color:var(--text-muted);font-size:12px;">No ZIPs loaded.</em>'; return; }
             el.innerHTML = `<em style="color:var(--text-muted);font-size:12px;">Loading ${escHtml(cfg.label)} procedure data...</em>`;
+            const area = procKey();
             const r = await procLoad(src);
-            if (procSource !== src) return;                   // switched while loading
+            if (procSource !== src || procKey() !== area) return;   // switched source or area while loading
             if (r.error) {
                 el.innerHTML = r.error === 'not loaded yet'
                     ? `<em style="color:var(--text-muted);font-size:12px;">${escHtml(cfg.label)} procedure data has not been loaded yet.</em>`
@@ -462,6 +484,11 @@
                 ? Object.keys(otherProcData.groups).sort((a, b) => (groupOrder[a] ?? 999) - (groupOrder[b] ?? 999))
                 : Object.keys(otherProcData.groups).sort((a, b) =>
                     otherProcData.groups[b].reduce((s, p) => s + (p[sortKey] || 0), 0) - otherProcData.groups[a].reduce((s, p) => s + (p[sortKey] || 0), 0));
+            // On Medicaid, a children's search reads its own specialty's codes first.
+            if (cfg.group !== 'hospital' && MEDICAID_FIRST.includes(procSpec) && window.ppSpecialty) {
+                const own = window.ppSpecialty.medicaidNames(procSpec);
+                names.sort((a, b) => own.includes(b) - own.includes(a));
+            }
             const matches = ProcedureSearch.match(filter);
             names.forEach(name => {
                 const groupMatch = !filter || name.toLowerCase().includes(filter);
@@ -494,7 +521,7 @@
             const groupWord = cfg.group === 'hospital' ? 'hospitals' : 'specialties';
             const summary = filter
                 ? `<div style="font-size:10px;color:var(--accent);margin-bottom:10px;">Showing ${shown} results for "${escHtml(filter)}". <span style="cursor:pointer;text-decoration:underline;" onclick="document.getElementById('proceduresSearch').value='';filterProcedures('')">Clear</span></div><div id="procCross"></div>`
-                : `<div style="font-size:10px;color:var(--text-muted);margin-bottom:10px;">${cfg.group === 'hospital' && hospitalRadius ? `Nearest hospitals within ${hospitalRadius} miles, closest first (distance from the centre of the area in view; a hospital is listed at the address it bills Medicare under). ` : ''}${shown.toLocaleString()} code${shown !== 1 ? 's' : ''} across ${names.length} ${names.length !== 1 ? groupWord : groupWord.replace(/ies$/, 'y').replace(/s$/, '')} · ${escHtml(otherProcData.year || '')} ${escHtml(cfg.unitNote)}</div>`;
+                : procSpecNote() + `<div style="font-size:10px;color:var(--text-muted);margin-bottom:10px;">${cfg.group === 'hospital' && hospitalRadius ? `Nearest hospitals within ${hospitalRadius} miles, closest first (distance from the centre of the area in view; a hospital is listed at the address it bills Medicare under). ` : ''}${shown.toLocaleString()} code${shown !== 1 ? 's' : ''} across ${names.length} ${names.length !== 1 ? groupWord : groupWord.replace(/ies$/, 'y').replace(/s$/, '')} · ${escHtml(otherProcData.year || '')} ${escHtml(cfg.unitNote)}</div>`;
             el.innerHTML = summary + html + `<div style="font-size:10px;color:var(--text-muted);margin-top:8px;">${escHtml(cfg.foot)}</div>`;
             if (filter) paintCross(filter);
         }

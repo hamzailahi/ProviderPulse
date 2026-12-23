@@ -584,12 +584,34 @@
     });
   }
 
+  // What a need figure is ranked against. CDC health measures are ranked among
+  // US ZIPs; the age share is ranked among the ZIPs of the same state
+  // (market-score.js), so the two must never share one label (2026-12-23).
+  var NEED_VS = { measure: 'US ZIPs', demo: 'ZIPs in the state' };
+  function needVs(part) { return part && part.demo ? NEED_VS.demo : NEED_VS.measure; }
+  function needScope(parts) {
+    var d = (parts || []).some(function (p) { return p.demo; }), m = (parts || []).some(function (p) { return !p.demo; });
+    return d && m ? 'mixed' : d ? 'state' : 'us';
+  }
+  function ageShare(parts) {
+    return 'the share of ' + parts.filter(function (p) { return p.demo; }).map(function (p) { return p.label; }).join(' and ');
+  }
+
   function explain(k, v, e, label) {
     var hi = v >= 60, lo = v < 40;
     if (k === 'need') {
-      var top = (e.parts || []).slice().sort(function (a, b) { return b.percentile - a.percentile; })[0];
+      var parts = e.parts || [], scope = needScope(parts);
+      var top = parts.slice().sort(function (a, b) { return b.percentile - a.percentile; })[0];
       var what = top ? (top.measure ? MEASURE_NAME[top.measure] || top.measure : top.label || 'health measures') : 'health measures';
-      return (hi ? 'Higher' : lo ? 'Lower' : 'Average') + ' modelled need than most of the US (' + ord(v) + ' pct), led by ' + what + '.';
+      // One part is a true percentile; several are the weighted average of theirs.
+      var at = ' (' + (parts.length > 1 ? 'average percentile ' : 'percentile ') + Math.round(v) + ')';
+      if (scope === 'mixed') {
+        return 'Modelled need is ' + (hi ? 'above average' : lo ? 'below average' : 'about average') + at + ', led by ' + what +
+          '. Health measures are compared with ZIPs across the US, ' + ageShare(parts) + ' with ZIPs in the state.';
+      }
+      var where = scope === 'state' ? 'ZIPs in the state' : 'US ZIPs';
+      return 'Modelled need is ' + (hi ? 'higher than in most ' + where : lo ? 'lower than in most ' + where : 'about average among ' + where) + at +
+        (scope === 'state' ? ', from ' + ageShare(parts) + ' alone.' : ', led by ' + what + '.');
     }
     if (k === 'access' && e.basis === 'e2sfca') {
       return e.per_1k + ' ' + label.toLowerCase() + ' clinicians per 1,000 adults within about ' + e.catchment_minutes + ' minutes\' drive (shared with every community that drives there) vs ' + e.national_per_1k + ' nationally.';
@@ -697,7 +719,7 @@
 
   var API = {
     VERSION: VERSION, WEIGHTS: WEIGHTS, YIELD: YIELD, payerYield: payerYield, payerYieldAge: payerYieldAge, ageTilt: ageTilt, payerMix: payerMix, ACCESS_SHARE: ACCESS_SHARE, TRAVEL_TIERS: TRAVEL_TIERS, NEED_SHARE: NEED_SHARE, PAY_SHARE: PAY_SHARE, UNVALIDATED: UNVALIDATED, EVIDENCE: EVIDENCE, evidenceText: evidenceText, OPENING_LABELS: OPENING_LABELS, openings: openings, weightsFor: weightsFor, PROFILES: PROFILES, ARCHETYPES: ARCHETYPES, SHORTAGE_DISCIPLINE: SHORTAGE_DISCIPLINE,
-    score: score, classify: classify, pct: pct, rankIn: rankIn, measureIds: measureIds, MEASURE_NAME: MEASURE_NAME,
+    score: score, needVs: needVs, needScope: needScope, classify: classify, pct: pct, rankIn: rankIn, measureIds: measureIds, MEASURE_NAME: MEASURE_NAME,
     FACILITY_TYPES: FACILITY_TYPES, facilities: facilities, facilityCodes: facilityCodes
   };
   if (global) global.MarketModel = API;

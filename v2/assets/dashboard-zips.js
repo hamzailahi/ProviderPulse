@@ -24,6 +24,8 @@
             neighborSeedZip = null;
             ringBaseZips = null;
             lockedZip = null; lockedLayer = null;
+            // Back to the searched ZIPs, in the Health and Procedures tabs too.
+            areaPanelZips = [...zipsWithClinics].map(z => String(z).padStart(5, '0')); panelNarrowed = 'rings';
             if (zipGeoJSONLayer) zipGeoJSONLayer.eachLayer(l => zipGeoJSONLayer.resetStyle(l));
             showNeighborButtons(false);
             document.getElementById('clearZipsBtn').style.display = 'none';
@@ -356,6 +358,7 @@
 
                 // Auto-load procedures and PLACES for all loaded ZIPs
                 const allNeighborZips = allZips;
+                areaPanelZips = allZips;
                 fetchProceduresData(allNeighborZips);
                 fetchPLACESData(allNeighborZips);
 

@@ -219,6 +219,11 @@
         // --- MOBILE BOTTOM SHEET ---
         function isMobile() { return window.innerWidth <= 768; }
 
+        function labelSheet(open) {
+            const pill = document.getElementById('sheet-drag-pill'), text = document.getElementById('sheet-drag-label');
+            if (pill) pill.setAttribute('aria-expanded', String(open));
+            if (text) text.textContent = open ? 'Show the map' : 'Show results';
+        }
         function toggleBottomSheet(forceOpen) {
             if (!isMobile()) return;
             const sidebar = document.getElementById('sidebar');
@@ -226,10 +231,10 @@
             const isOpen = sidebar.classList.contains('sheet-open');
             if (forceOpen === true || (!isOpen && forceOpen !== false)) {
                 sidebar.classList.add('sheet-open');
-                btn.textContent = '✕';
+                btn.textContent = '✕'; labelSheet(true);
             } else {
                 sidebar.classList.remove('sheet-open');
-                btn.textContent = '📊';
+                btn.textContent = '📊'; labelSheet(false);
             }
         }
 
@@ -329,8 +334,7 @@
                     // The picker's value is re-applied after the load (the
                     // processData wrapper), so set it before searching. An
                     // unknown label leaves the picker on All.
-                    const sel = document.getElementById('specialty-select');
-                    if (sel) sel.value = Array.prototype.some.call(sel.options, o => o.value === spec) ? spec : '';
+                    if (window.ppSpecialty) window.ppSpecialty.preset(spec);
                     const box = document.getElementById('addressInput');
                     if (box) box.value = q;
                     omniSearch(q);
@@ -385,6 +389,11 @@
         async function runAreaDeepLink(zip, wantTax) {
             const statusEl = document.getElementById('dbStatus');
             document.getElementById('dbSearchInput').value = zip;
+            // A link's types can be one of our specialties: then it is the page's
+            // specialty, so the pickers name what the map shows. Other types clear
+            // the picker, and no types leave it as it was.
+            const S = window.ppSpecialty, spec = S && wantTax.length ? S.forTerms(wantTax) : '';
+            if (S && wantTax.length) S.preset(spec);
             // Say what is happening straight away. Without this the visitor sees an
             // apparently idle page for several seconds and assumes the link did nothing.
             if (statusEl) statusEl.textContent = 'Opening your results for ' + zip + '…';
@@ -408,6 +417,8 @@
                 return;
             }
 
+            if (S && spec) { S.apply(spec); return; }
+            if (!wantTax.length && S && S.chosen()) return;      // the picker's choice is already on the map
             applyNavigatorTaxonomyFilter(wantTax);
         }
 
@@ -428,7 +439,8 @@
 
         // codes (optional): the specialty picker's NUCC codes. Without them the
         // terms match stored names, as #tax= deep links always have.
-        function applyNavigatorTaxonomyFilter(wantTax, codes) {
+        // label: what to call the listings in the status line.
+        function applyNavigatorTaxonomyFilter(wantTax, codes, label) {
             const norm = s => String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
             const wanted = wantTax.map(norm).filter(Boolean);
             specialtyCodeSet = codes && codes.length ? new Set(codes) : null;
@@ -475,10 +487,14 @@
                 boxes.forEach(chk => { chk.checked = matched.has(chk.value); });
                 document.getElementById('chk-all').checked = matched.size === boxes.length;
                 updateDropdownLabel(); updateLegend();
-                if (statusEl) statusEl.textContent = `Showing ${matched.size} matching provider type${matched.size === 1 ? '' : 's'} in this area`;
             }
 
             renderMap();
+            if (matched.size && statusEl) {
+                // Listings, not kinds of listing (2026-12-23), and where they are.
+                const n = currentlyVisiblePractices.length, part = (document.getElementById('load-warning') || {}).textContent;
+                statusEl.textContent = `${part ? 'At least ' : ''}${n.toLocaleString()} ${label || 'matching'} listing${n === 1 ? '' : 's'} on the map, in ${mapPlaceWords()}`;
+            }
 
             // Frame whatever ended up visible after filtering
             const pts = markers.map(m => m.getLatLng()).map(p => [p.lat, p.lng]);
@@ -773,7 +789,7 @@
             const summary = filter
                 ? `<div style="font-size:10px;color:var(--accent);margin-bottom:10px;">Showing ${totalShown} results for "${escHtml(filter)}". <span style="cursor:pointer;text-decoration:underline;" onclick="document.getElementById('proceduresSearch').value='';filterProcedures('')">Clear</span></div>` +
                   procNoteFor('medicare', filter) + '<div id="procCross"></div>'
-                : `<div style="font-size:10px;color:var(--text-muted);margin-bottom:10px;">${totalShown.toLocaleString()} procedures across ${Object.keys(bySpec).length} specialties · 2024 Medicare FFS Part B</div>` +
+                : procSpecNote() + `<div style="font-size:10px;color:var(--text-muted);margin-bottom:10px;">${totalShown.toLocaleString()} procedures across ${Object.keys(bySpec).length} specialties · 2024 Medicare FFS Part B</div>` +
                   (procPartial ? `<div style="font-size:10px;color:var(--orange);margin-bottom:10px;">${escHtml(procPartial)}</div>` : '');
 
             el.innerHTML = summary + html +
@@ -803,8 +819,9 @@
                 return;
             }
             el.innerHTML = '<em style="color:var(--text-muted);font-size:12px;">Loading Medicare procedure data...</em>';
+            const area = procKey();
             const r = await procLoad('medicare');
-            if (procSource !== 'medicare') return;          // switched while loading
+            if (procSource !== 'medicare' || procKey() !== area) return;   // switched source or area while loading
             if (r.error) { el.innerHTML = `<em style="color:var(--orange);font-size:12px;">Error: ${escHtml(r.error)}</em>`; return; }
             if (!Object.keys(r.bySpec).length) {
                 el.innerHTML = r.failedBatches
