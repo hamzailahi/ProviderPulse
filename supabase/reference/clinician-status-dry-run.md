@@ -54,8 +54,6 @@ Run 2026-12-23 by scripts/dac-load.mjs. CMS Doctors and Clinicians file released
 
 Specialties can share a code, so the column totals overlap and are not shown.
 
-Migration 066 (the Medicare rates column) is applied.
-
 ## Market scores: what this load would change
 
 Checked 1,996 of the 21,545 scored ZIPs, picked at random (79,695 scores) in 19 minutes. Each was scored from one set of reads with today's weights and with the new ones, so nothing else differs. Nothing was written. 4 more ZIPs could not be checked and are left out.
@@ -94,3 +92,7 @@ By specialty, after both:
 | Acupuncture, massage & naturopathy | 0.2% | 1 |
 | Dental | 0.1% | 1 |
 | Behavior therapy (ABA) | under 0.1% | 1 |
+
+## Applied 2026-12-23
+
+- 1646970 clinicians stored in clinician_status.
