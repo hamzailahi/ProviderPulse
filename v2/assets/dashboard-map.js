@@ -470,6 +470,9 @@
             if (zipGeoJSONLayer) markers.forEach(m => { if (m && typeof m.bringToFront === 'function') m.bringToFront(); });
             if (countyGeoJSONLayer && showCounties && map.hasLayer(countyGeoJSONLayer)) countyGeoJSONLayer.bringToFront();
             markers.forEach(m => { if (m && typeof m.bringToFront === 'function') m.bringToFront(); });
+            // A switch or a circle changes the counts, so the note that states them follows.
+            const said = document.getElementById('dbStatus');
+            if (said && countNote && said.textContent === countNote.text) sayCount(countNote.label, countNote.atLeast);
             updateDemographics();
             // The map key (dashboard-v3.js) lists each grouping with its count and
             // reports listings hidden for a missing or unknown code.
@@ -514,6 +517,17 @@
 
         // Where the listings on the map are. The score counts a wider area, so a
         // map count always names its own.
+        // "64 dental listings at 28 addresses, in ZIP 38017" (2026-12-23). The bubbles on
+        // the map count addresses, so the note gives both numbers. An address is one
+        // pin: "Ln N" and "LANE NORTH" at the same place are one address, not two.
+        let countNote = null;
+        function sayCount(label, atLeast) {
+            const n = currentlyVisiblePractices.length, a = markers.length, what = label === 'every' ? '' : (label || 'matching') + ' ';
+            const text = `${atLeast ? 'At least ' : ''}${n.toLocaleString()} ${what}listing${n === 1 ? '' : 's'}${label === 'every' ? ' of every kind' : ''} ` +
+                `${n && a ? `at ${a.toLocaleString()} address${a === 1 ? '' : 'es'}` : 'on the map'}, in ${mapPlaceWords()}`;
+            countNote = { label, atLeast, text };
+            document.getElementById('dbStatus').textContent = text;
+        }
         function mapPlaceWords() {
             const z = new Set([...zipsWithClinics, ...neighborZipSet].map(x => String(x).padStart(5, '0')));
             return z.size === 1 ? 'ZIP ' + [...z][0] : z.size ? 'the ' + z.size.toLocaleString() + ' ZIPs loaded' : 'this area';

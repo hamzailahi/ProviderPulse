@@ -313,8 +313,7 @@ function filterMap(label) {
     if (typeof updateDropdownLabel === 'function') updateDropdownLabel();
     if (typeof updateLegend === 'function') updateLegend();
     renderMap();
-    var st = $('dbStatus');
-    if (st) st.textContent = visibleCount().toLocaleString() + ' listing' + (visibleCount() === 1 ? '' : 's') + ' of every kind on the map, in ' + mapPlaceWords();
+    if ($('dbStatus')) sayCount('every');
     return;
   }
   var s = null;
@@ -335,7 +334,7 @@ function filterMap(label) {
   symbols.appendChild(el('details', { class: 'lg-symbols' },
       el('summary', null, 'What the symbols mean'),
       el('div', { class: 'lg-row' }, el('i', { class: 'lg-line home' }), 'The ZIP the answer is about'),
-      el('div', { class: 'lg-row' }, el('i', { class: 'lg-cluster' }, '12'), 'Listings close together: click to zoom in'),
+      el('div', { class: 'lg-row' }, el('i', { class: 'lg-cluster' }, '12'), 'How many addresses are close together, not how many listings: one address can have several. Click to zoom in'),
       el('div', { class: 'lg-row' }, el('i', { class: 'lg-dot', style: 'background:#42545C' }), 'One address. Grey while ZIPs have a color, otherwise the color of its provider group'),
       el('div', { class: 'lg-row', title: 'The practice claimed this listing and its NPI was checked against the federal NPPES registry.' }, el('i', { class: 'lg-dot ring' }), 'Verified by ProviderPulse (claimed by the practice)'),
       el('div', { class: 'lg-row' }, el('i', { class: 'lg-dot', style: 'background:#fff;box-shadow:0 0 0 2.5px #f0883e' }), 'Suggested by the care navigator'),

@@ -63,6 +63,25 @@ wide.matches = false; w.go('answer'); ok(w.dock.parentNode.id === 'place-where',
 ok(!/processData|fetchProviderRows|loadState\(/.test(fnSrc(ui, 'openPlace') + fnSrc(core, 'resizeMapKeepingView')) && !/processData|fetchProviderRows|omniSearch/.test(where.slice(where.indexOf('placeOpened:'), where.indexOf('var drawnLive'))), 'changing place loads no listings');
 ok(/min-width: 1200px/.test(ui) && /@media \(min-width: 1200px\) \{[\s\S]{0,400}#place-answer\.on, #place-facts\.on/.test(css), 'the script and the layout switch at the same width');
 
+// ---- the first click on a ZIP: hovering never moves the ZIP's own shape --------
+{
+  const log = [], own = { feature: {}, resetStyle: () => log.push('restyled'), bringToFront: () => log.push('moved') };
+  const heat = new Function('hotZip', 'layers', 'map', 'L', 'document', 'zipGeoJSONLayer', 'hotLine', fnSrc(where, 'drawHot') + fnSrc(where, 'heat') + ';return heat')(
+    null, () => ({ '38017': own }), { removeLayer: () => log.push('line off') }, { geoJSON: (f, o) => ({ addTo: () => { log.push(o.interactive === false && o.pane === 'hot' ? 'line on' : 'WRONG'); return {}; } }) },
+    { querySelectorAll: () => [] }, own, null);
+  heat('38017'); heat(null);
+  ok(log.join() === 'line on,line off', 'the highlight is a separate line the mouse passes through', log);
+}
+ok(!/bringToFront|removeLayer\(l\)/.test(where + fnSrc(core, 'restyleZips')) && !/hotZip/.test(fnSrc(core, 'zipLook')), 'nothing here or in a restyle brings a ZIP to the front');
+ok(/getPane\('hot'\)\.style\.pointerEvents = 'none'/.test(where) && /\.zip-tip \{[^}]*pointer-events: none/.test(css), 'the highlight and the hover label let the mouse through');
+ok(/if \(finger\) return;/.test(where) && /if \(finger\) heat\(zip\)/.test(where), 'a tap changes nothing until its card opens');
+
+{
+  let go, asks = 0; const names = {}, want = new Function('names', 'nameBusy', 'sbGet', 'D', fnSrc(where, 'wantNames') + ';return wantNames')(names, {}, () => { asks++; return new Promise(r => { go = r; }); }, { titleWord: t => t.toUpperCase() });
+  want(['38018']); const second = want(['38018']).then(() => names['38018']); go([{ city: 'Cordova' }]);
+  ok(await second === 'CORDOVA' && asks === 1, 'a quick click waits for the place name the hover asked for');
+}
+
 // ---- every old map tool, in Map options or on the map ------------------------
 const rail = html.slice(html.indexOf('id="filter-rail"'), html.indexOf('id="where-cards"')), more = rail.slice(rail.indexOf('id="opt-more"'));
 for (const id of ['zip-shade', 'circle-size', 'radiusInput', 'drawRadiusBtn', 'circleHomeBtn']) ok(rail.slice(0, rail.indexOf('id="opt-more"')).includes(`id="${id}"`), 'in Map options: ' + id);

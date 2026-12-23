@@ -879,7 +879,6 @@
             if (sh) Object.assign(look, { color: '#64747B', weight: 0.7, dashArray: null }, sh);
             if (circleZips.has(z)) Object.assign(look, { color: '#B45309', weight: 1.6 }, sh ? {} : { fillColor: '#f0883e', fillOpacity: 0.15 });
             if (typeof neighborZipSet !== 'undefined' && neighborZipSet.has(z)) Object.assign(look, { color: '#15803D', weight: 1.6 }, sh ? {} : { fillColor: '#3fb950', fillOpacity: 0.2 });
-            if (hotZip === z) Object.assign(look, { color: '#14232A', weight: 2.5 });
             return look;
         }
 

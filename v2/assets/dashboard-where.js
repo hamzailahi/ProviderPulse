@@ -49,16 +49,15 @@ function rowOf(zip) { var s = spec(); return s ? liveRow(zip, s) || (store.spec 
 /* ---------- place names: the city most of a ZIP's listings give -------------- */
 var names = {}, nameBusy = {};
 function nameOf(zip) { return names[zip] || ''; }
+// A name already asked for (by the hover) is waited for, not skipped: a quick click
+// opened a card that never got its place name.
 function wantNames(zips) {
-  var need = zips.filter(function (z) { return names[z] === undefined && !nameBusy[z]; });
-  if (!need.length) return Promise.resolve();
-  need.forEach(function (z) { nameBusy[z] = 1; });
-  return Promise.all(need.map(function (z) {
-    return sbGet('clinics?zip=in.(' + z + ',' + parseInt(z, 10) + ')&select=city&limit=20').then(function (rows) {
+  return Promise.all(zips.filter(function (z) { return names[z] === undefined; }).map(function (z) {
+    return nameBusy[z] || (nameBusy[z] = sbGet('clinics?zip=in.(' + z + ',' + parseInt(z, 10) + ')&select=city&limit=20').then(function (rows) {
       var n = {}, best = '';
       rows.forEach(function (r) { var c = String(r.city || '').trim().toLowerCase(); if (!c) return; n[c] = (n[c] || 0) + 1; if (!best || n[c] > n[best]) best = c; });
       names[z] = best ? D.titleWord(best) : '';
-    }, function () { /* no name shown; asked again next time */ }).then(function () { delete nameBusy[z]; });
+    }, function () { /* no name shown; asked again next time */ }).then(function () { delete nameBusy[z]; }));
   }));
 }
 
@@ -219,6 +218,7 @@ map.on('moveend', refresh);
 
 // The searched ZIP: a dark line on a white one, above every color.
 map.createPane('home').style.zIndex = 450; map.getPane('home').style.pointerEvents = 'none';
+map.createPane('hot').style.zIndex = 440; map.getPane('hot').style.pointerEvents = 'none';
 var homeLine = null, homeKey = '', index = { n: -1, map: {} };
 function layers() {
   var n = zipGeoJSONLayer ? zipGeoJSONLayer.getLayers().length : 0;
@@ -234,7 +234,7 @@ function outlineHome() {
     return L.geoJSON(l.feature, { pane: 'home', interactive: false, style: { color: x[1], weight: x[0], fill: false, className: 'home-line' } });
   })).addTo(map);
 }
-window.ppOutlines = function () { index.n = -1; homeKey = '?'; refresh(); };
+window.ppOutlines = function () { index.n = -1; homeKey = '?'; drawHot(); refresh(); };
 
 function drawKey() {
   var box = $('map-legend'), m = mode(), s = spec(), items = [], note = '', retry = null, head = '';
@@ -279,7 +279,12 @@ function zipWords(z) {
   return out;
 }
 var tip = null, tipZip = null;
+// A tap sends a pretend hover first. Changing the page then can cost the click, so
+// a finger only highlights once its tap has opened the card.
+var finger = false;
+['pointerdown', 'pointermove'].forEach(function (t) { document.addEventListener(t, function (e) { finger = e.pointerType === 'touch'; }, true); });
 window.ppZipHot = function (zip, layer) {
+  if (finger) return;
   heat(zip);
   tipZip = zip;
   if (tip) { map.removeLayer(tip); tip = null; }
@@ -288,15 +293,25 @@ window.ppZipHot = function (zip, layer) {
   var mine = tip;
   if (!nameOf(zip)) wantNames([zip]).then(function () { if (tipZip === zip && tip === mine) mine.setContent(el('span', {}, zipWords(zip))); });
 };
+// The highlight is its own line on top, and the mouse passes through it. It must
+// never move or replace the ZIP's own shape: until 2026-12-23 it brought the shape
+// to the front, and a press at that moment lost its click.
+var hotLine = null;
+function drawHot() {
+  if (hotLine) { map.removeLayer(hotLine); hotLine = null; }
+  var l = hotZip && layers()[hotZip];
+  if (l) hotLine = L.geoJSON(l.feature, { pane: 'hot', interactive: false, style: { color: '#14232A', weight: 2.5, fill: false, className: 'hot-line' } }).addTo(map);
+}
 function heat(zip) {
-  var was = hotZip; if (was === zip) return;
+  if (hotZip === zip) return;
   hotZip = zip;
-  [was, zip].forEach(function (z) { var l = z && layers()[z]; if (l) { zipGeoJSONLayer.resetStyle(l); if (z === zip && l.bringToFront) l.bringToFront(); } });
+  drawHot();
   document.querySelectorAll('.nb-row').forEach(function (r) { r.classList.toggle('hot', r.dataset.zip === zip); });
 }
 
 var popup = null, popZip = null;
 window.ppZipClick = function (zip, at) {
+  if (finger) heat(zip);
   popZip = zip;
   wantNames([zip]).then(function () { if (popZip === zip) updatePopup(); });
   var r = rowOf(zip);

@@ -416,9 +416,8 @@
 
             renderMap();
             if (matched.size && statusEl) {
-                // Listings, not kinds of listing (2026-12-23), and where they are.
-                const n = currentlyVisiblePractices.length, part = (document.getElementById('load-warning') || {}).textContent;
-                statusEl.textContent = `${part ? 'At least ' : ''}${n.toLocaleString()} ${label || 'matching'} listing${n === 1 ? '' : 's'} on the map, in ${mapPlaceWords()}`;
+                // Listings, not kinds of listing (2026-12-23), at how many addresses, and where.
+                sayCount(label, !!(document.getElementById('load-warning') || {}).textContent);
             }
 
             // Frame whatever ended up visible after filtering

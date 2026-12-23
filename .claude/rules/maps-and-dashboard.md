@@ -216,6 +216,13 @@ shortage score too. A five-digit search is scored at once, without waiting for t
 if they fail, the answer stays with a note (`early()`). `renderVerdict` never runs for an area with no population row, so the
 `#dbStatus` watcher scores a single ZIP itself.
 
+**Never move or replace a ZIP's own path on hover.** `bringToFront()` re-inserts it, and a press at
+that moment goes to the group, so the browser sends no click. The highlight is a separate line
+in the `hot` pane (`drawHot`), and a finger highlights only after its tap opens the card.
+
+**The map note** (`sayCount`) gives listings and addresses, because bubbles count addresses. An
+address is one pin (same coordinates). `renderMap` rewrites the note only while it still shows a count.
+
 **Claimed-practice pins.** `drawLocationPins` draws addresses a claimed practice gave us, for
 every specialty: solid when we checked it, hollow when the registry has not confirmed it.
 Both have a row under "What the symbols mean".
