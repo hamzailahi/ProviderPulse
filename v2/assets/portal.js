@@ -226,7 +226,9 @@ var S = {
   demand: null, payers: null, comp: null, noListing: false,
   // NPIs added to the account (provider-npis, migration 044) and which listing
   // My listing is editing: null is the account's own.
-  npis: null, npisEnabled: true, editing: null
+  npis: null, npisEnabled: true, editing: null,
+  // When each listing was last confirmed (listing-confirm, migration 067).
+  confirm: null
 };
 // Named apart from directory.js's displayName(name) (a raw-string cleaner):
 // both files load as plain scripts, so two globals of the same name collide
@@ -406,6 +408,30 @@ function loadNpis() {
     if (S.editing) S.editing = S.npis.filter(function (n) { return n.id === S.editing.id; })[0] || null;
   }).catch(function () { S.npis = S.npis || []; });
 }
+// {ready, can_confirm, dates: {listing id: {on, due}}}. ready is false before
+// migration 067, and then nothing about confirming is shown.
+function loadConfirm() {
+  return api('/listing-confirm').then(function (d) { S.confirm = d; }).catch(function () { S.confirm = { failed: true }; });
+}
+// What a practice confirms, one entry per listing patients can open: the account's
+// own NPI, its other locations, each added NPI. A location in the same building as
+// the listing's own address is that listing, not a second one.
+function confirmUnits(added) {
+  function unit(id, p, ins, kind, at) {
+    return { id: id, kind: kind, p: p, name: listingName(p), ins: ins, at: at || p, hours: EnhancedListing.hoursAt(p, (at || p).address_line, (at || p).zip),
+      phone: (at && at.phone) || p.phone, state: ((S.confirm || {}).dates || {})[id] || null };
+  }
+  if (added) return added.status === 'live' ? [unit(added.id, added, added.insurance || [], 'added')] : [];
+  var p = S.profile || {}, locs = S.locations || [], home = EnhancedListing.siteKey(p.address_line, p.zip);
+  if (p.review_status && p.review_status !== 'clear') return [];
+  var own = Object.assign({}, p, { locations: locs });
+  return [unit(p.id || 'demo', own, S.insurance || [], 'own', locs.filter(function (l) { return home && l.phone && EnhancedListing.siteKey(l.address_line, l.zip) === home; })
+    .map(function (l) { return Object.assign({}, p, { phone: l.phone }); })[0])]
+    .concat(locs.filter(function (l) { return l.id && l.address_line && EnhancedListing.siteKey(l.address_line, l.zip) !== home; })
+      .map(function (l) { return unit(l.id, own, S.insurance || [], 'location', l); }));
+}
+function unitWhere(u) { return (u.at.label ? u.at.label + ', ' : '') + titleCase(u.at.address_line || ''); }
+
 // Search counts stay hidden from practices until real patients are counted
 // (2026-12-22, the user's choice): the server answers available:false, and
 // every search tile, card and line is left out. The admin still sees them,
@@ -536,6 +562,20 @@ function reviewBanner(p) {
     'There is nothing you need to send. Once it is cleared, your listing appears to patients automatically; you can finish setting it up now.');
 }
 
+// A listing confirmed over 90 days ago keeps its date; the practice is asked here,
+// and only here, to look again. No email is sent.
+function confirmReminder() {
+  if (!S.confirm || !S.confirm.ready || !S.confirm.can_confirm || S.demo) return null;
+  var late = [[null, confirmUnits(null)]].concat((S.npis || []).map(function (n) { return [n, confirmUnits(n)]; }))
+    .map(function (x) { return [x[0], x[1].filter(function (u) { return u.state && u.state.due; })]; }).filter(function (x) { return x[1].length; });
+  if (!late.length) return null;
+  return h('div', { class: 'banner warn confirm-due' }, h('b', {}, 'Are these details still right? '), 'You confirmed them over ' + S.confirm.max_age_days + ' days ago, and patients see that date.',
+    h('ul', {}, late.map(function (x) { return x[1].map(function (u) {
+      return h('li', {}, u.name + (u.kind === 'location' ? ' (' + unitWhere(u) + ')' : '') + ', confirmed ' + EnhancedListing.longDate(u.state.on) + '. ',
+        h('a', { href: '#/listing/confirm', onclick: function () { S.editing = x[0]; } }, 'Check these details'));
+    }); })));
+}
+
 // Your listing as patients see it (UX plan 0.3): the same name, badges and
 // main action the patient app's card shows (patient.js badgesFor and
 // bookLabel), from the profile alone, with what is missing beside it.
@@ -583,6 +623,7 @@ VIEWS.overview = function () {
         p.review_status === 'pending' ? h('span', { class: 'chip warn' }, 'Listing under review') : null)),
     nextStepsCard(),
     reviewBanner(p),
+    confirmReminder(),
     h('div', { class: 'stats' + (searchesShown() ? '' : ' three') },
       stat(String(news.length + newCalls), 'New requests', newCalls ? newCalls + ' to call back' : news.length ? 'Waiting on you' : 'All caught up', '#/appointments', news.length + newCalls ? 'hot' : ''),
       stat(String(ups.length), 'Upcoming visits', 'Confirmed', '#/appointments/upcoming'),
@@ -1180,7 +1221,7 @@ VIEWS.listing = function () {
         track('step', 'listing_saved');
         btn.disabled = false; btn.textContent = 'Saved ✓';
         setTimeout(function () { btn.textContent = 'Save'; }, 1800);
-        paintPreview(); paintNav('listing');
+        paintPreview(); paintConfirm(); paintNav('listing');
       }).catch(function (e) { btn.disabled = false; toast(e.message, true); });
     };
   }
@@ -1306,6 +1347,73 @@ VIEWS.listing = function () {
       body);
   }
 
+  /* these details are still right */
+  // Jumps to a section of this page without redrawing it, so nothing typed is lost.
+  function jump(id) {
+    return function (e) {
+      var t = $('sec-' + id); if (!t) return;
+      e.preventDefault(); t.scrollIntoView({ block: 'start', behavior: 'smooth' }); t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash');
+      var f = t.querySelector('input:not([disabled]), textarea, .seg button'); if (f) f.focus({ preventScroll: true });
+    };
+  }
+  function foldNote(state) { return state ? ' · confirmed ' + EnhancedListing.longDate(state.on) : ' · not confirmed yet'; }
+  function confirmUnit(u, told) {   // told: the folded heading's note, when there is one
+    var none = h('span', { class: 'muted' }, 'Not listed'), at = u.at, saved = u.state;
+    var acc = p.accepting_new_patients;
+    function row(label, value, sec) {
+      return [h('dt', {}, label), h('dd', {}, h('span', {}, value || none.cloneNode(true)),
+        h('a', { class: 'cf-edit', href: sec === 'locations' ? '#/locations' : '#/listing/' + sec, onclick: sec === 'locations' ? null : jump(sec), 'aria-label': 'Edit ' + label.toLowerCase() }, 'Edit'))];
+    }
+    var hrs = EnhancedListing.week(u.hours.hours).length ? EnhancedListing.weekLine(u.hours.hours) + (u.hours.note ? ' (' + u.hours.note + ')' : '') : null;
+    var say = h('p', { class: 'small cf-say', role: 'status' });
+    function when() {
+      clear(say); if (!saved) { say.textContent = 'Not confirmed yet. Patients see no date.'; return; }
+      say.appendChild(h('b', {}, 'Confirmed ' + EnhancedListing.longDate(saved.on) + '. '));
+      say.appendChild(document.createTextNode(saved.due ? 'That was over ' + S.confirm.max_age_days + ' days ago. Please check them again.' : 'Patients see this date on your listing.'));
+    }
+    var btn = h('button', { class: 'btn primary', type: 'button', disabled: !S.confirm.can_confirm || S.demo, onclick: function () {
+      btn.disabled = true;
+      api('/listing-confirm', { method: 'POST', body: { id: u.id } }).then(function (d) {
+        saved = S.confirm.dates[d.id] = { on: d.on, due: d.due }; btn.disabled = false; when(); btn.focus();
+        box.classList.remove('due'); if (told) told.textContent = foldNote(saved);
+      }).catch(function (e) { btn.disabled = false; clear(say); say.textContent = e.status && e.message ? e.message : 'That did not save. Try again.'; });
+    } }, 'These details are still right');
+    when();
+    var box = h('div', { class: 'cf-unit' + (saved && saved.due ? ' due' : '') },
+      h('dl', { class: 'cf-list' }, row('Name', u.name, 'name'),
+        row('Address', at.address_line ? [titleCase(at.address_line), titleCase(at.city || ''), [at.state, at.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ') : null, u.kind === 'location' ? 'locations' : 'address'),
+        row('Phone', u.phone ? EnhancedListing.phone(u.phone) : null, 'about'), row('Hours', hrs, 'hours'),
+        row('Insurance', u.ins.length ? u.ins.join(', ') : null, 'insurance'),
+        row('New patients', acc === true ? 'Accepting new patients' : acc === false ? 'Not taking new patients' : null, 'availability')),
+      h('div', { class: 'cf-act' }, btn, say),
+      S.demo || !S.confirm.can_confirm ? h('p', { class: 'muted small' }, S.demo ? 'The button is switched off in this demo.' : 'This account is read only, so it cannot confirm details.') : null);
+    return box;
+  }
+  var confirmEl = h('div');
+  function paintConfirm() {
+    clear(confirmEl);
+    if (!S.confirm || S.confirm.ready === false) return;
+    if (S.confirm.failed) { confirmEl.appendChild(h('p', { class: 'muted small' }, 'We could not load when you last confirmed your details. Reload to try again.')); return; }
+    var units = confirmUnits(added); if (!units.length) return;
+    confirmEl.appendChild(h('div', { class: 'card sec cf', id: 'sec-confirm' }, h('div', { class: 'card-h' }, h('div', {}, h('h2', {}, 'Are these details still right?'),
+      h('p', { class: 'muted small' }, 'This is what patients see. Edit anything that is wrong, then confirm the rest. Saving an edit does not confirm the other details.' +
+        (units.length > 1 ? ' Each location is confirmed on its own.' : '')))),
+      units.length === 1 ? confirmUnit(units[0]) : units.map(function (u, i) {
+        var told = h('span', { class: 'muted small' }, foldNote(u.state));
+        return h('details', { open: i === 0 || !!(u.state && u.state.due) }, h('summary', {}, unitWhere(u) || u.name, told), confirmUnit(u, told));
+      })));
+  }
+
+  /* name */
+  var regName = [p.first_name, p.last_name].filter(Boolean).join(' ');
+  var fName = h('input', { value: p.org_name || '', maxlength: '120', 'aria-label': 'Name patients see', placeholder: titleCase(regName) });
+  var nameSave = h('button', { class: 'btn primary', type: 'button' }, 'Save');
+  nameSave.onclick = saver(nameSave, function () {
+    var v = fName.value.trim();
+    if (!v && (!regName || Number(p.entity_type) === 2)) { toast('Enter the name patients should see.', true); return null; }
+    return { org_name: v || null };
+  });
+
   // With added NPIs, a switcher picks which listing these sections edit.
   var picker = null;
   if (S.npis && S.npis.length) {
@@ -1324,8 +1432,11 @@ VIEWS.listing = function () {
     added && added.status !== 'live' ? h('div', { class: 'banner warn' }, added.status === 'review'
       ? 'This NPI is held for a short review before patients see it. You can fill in its listing meanwhile.'
       : 'This NPI was not approved, so patients do not see it.') : null,
+    confirmEl,
     h('div', { class: 'split' },
       h('div', { class: 'secs' },
+        !S.confirm || S.confirm.ready === false ? null : section('name', 'Name', regName && Number(p.entity_type) !== 2 ? 'Leave this blank to show ' + titleCase(regName) + '.' : 'The name patients see.',
+          h('div', { class: 'form' }, fName), nameSave),
         section('availability', 'Availability', 'The two things patients filter on most.',
           h('div', { class: 'form' }, h('label', {}, 'Accepting new patients'), fAccept, h('label', {}, 'Telehealth'), fTele), availSave),
         section('insurance', 'Insurance accepted', insSub,
@@ -1351,7 +1462,7 @@ VIEWS.listing = function () {
           h('p', { class: 'muted small' }, 'These come from the federal registry. Update them at nppes.cms.hhs.gov.'))),
       h('aside', { class: 'side' }, h('div', { class: 'sticky' }, h('div', { class: 'side-h' }, 'How patients see you'), preview,
         h('p', { class: 'muted small' }, 'Your card in patient search. Badges appear as you fill in the sections.')))));
-  paintPreview();
+  paintPreview(); paintConfirm();
   if (p.npi) loadRegistryContact(p.npi).then(function (rc) {
     var none = rc && rc.failed ? 'Could not load' : 'None on file';
     regPhone.textContent = rc && rc.phone ? fmtNumber(rc.phone) : none;
@@ -1907,7 +2018,7 @@ $('pmain').appendChild(h('div', { class: 'view' }, h('p', { class: 'muted' }, 'L
 if (window.Track) window.Track.view('portal');
 loadProfile().then(function () {
   if (S.noListing) return render();
-  return Promise.all([loadAppointments(), loadCallbacks(), loadLocations(), loadDemand(), loadNpis()]).then(render);
+  return Promise.all([loadAppointments(), loadCallbacks(), loadLocations(), loadDemand(), loadNpis(), loadConfirm()]).then(render);
 }).catch(function (e) {
   track('error', 'load_failed');
   clear($('pmain'));

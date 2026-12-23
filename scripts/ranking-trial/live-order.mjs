@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const TaxonomyMap = require('../../v2/assets/taxonomy-map.js');
-const { treatmentSite } = require('../../v2/assets/specialties.js');
+const { treatmentSite, supportRole, inNamedGroup } = require('../../v2/assets/specialties.js');
 const EnhancedListing = require('../../v2/assets/enhanced-listing.js');
 const HospitalCampuses = require('../../v2/assets/hospital-campuses.js');
 const ProcedureFinder = require('../../v2/assets/procedure-finder.js');
@@ -23,8 +23,8 @@ export function liveSearch(fetchImpl) {
     cut('function buildResults(rows, s)', '// Aggregate demand (migration 008)') +
     '\nreturn { milesBox, milesBetween, locateZip, zipsNear, inBatches, tableQuery, providerBoxQuery, specialtyCodes, codeFilter, addrKey, tierOf, buildResults, loadClaimedRegistry,' +
     ' setClaimed: function (r) { registeredNpis = r; }, visible: function (s) { state.search = s; return visibleResults(); } };';
-  return Object.assign(new Function('window', 'document', 'fetch', 'TaxonomyMap', 'EnhancedListing', 'HospitalCampuses', 'treatmentSite', code)(
-    {}, {}, fetchImpl, TaxonomyMap, EnhancedListing, HospitalCampuses, treatmentSite), { TaxonomyMap, HospitalCampuses, ProcedureFinder });
+  return Object.assign(new Function('window', 'document', 'fetch', 'TaxonomyMap', 'EnhancedListing', 'HospitalCampuses', 'treatmentSite', 'supportRole', 'inNamedGroup', code)(
+    {}, {}, fetchImpl, TaxonomyMap, EnhancedListing, HospitalCampuses, treatmentSite, supportRole, inNamedGroup), { TaxonomyMap, HospitalCampuses, ProcedureFinder });
 }
 
 export function newSearch(label, terms, miles, payer = '') {

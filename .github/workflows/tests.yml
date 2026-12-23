@@ -229,6 +229,9 @@ jobs:
       - name: Leads per claimed listing
         run: node scripts/test-listing-leads.mjs
 
+      - name: Confirming listing details (invented data)
+        run: node scripts/test-listing-confirm.mjs
+
       - name: Guided search gives the form's results
         run: node scripts/test-guided-search.mjs
 

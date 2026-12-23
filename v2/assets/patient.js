@@ -377,9 +377,9 @@ function resolveQuery(text) {
   if (!t) return null;
   var i, s;
   var raw = String(text).trim().toLowerCase();
-  // A treatment or test site asked for by name (specialties.js, 2026-12-22): its
-  // specialty's search, with those places first instead of the doctors.
-  var site = treatmentSiteTyped(raw);
+  // A treatment or test site, or an assistant's or technician's role, asked for by
+  // name (specialties.js): its specialty's search, with that group first.
+  var site = namedGroupTyped(raw);
   if (site) { s = specialtyByLabel(site.label); return { label: s[0], text: site.name, terms: s[1].split(','), first: site.name }; }
   var proc = typeof ProcedureFinder !== 'undefined' ? ProcedureFinder.match(text) : null;
   if (proc) return { label: proc.label, terms: [proc.label], procedure: proc };
@@ -484,7 +484,7 @@ function isPlainName(text) {
   if (!plainNames) {
     plainNames = {};
     SPECIALTIES.forEach(function (x) { plainNames[qNorm(x[0])] = plainNames[qNorm(x[2])] = true; });
-    DOOR_NAMES.concat(ProcedureFinder.PROCEDURES.map(function (p) { return p.label; }), TREATMENT_SITES.map(function (x) { return x.name; })).forEach(function (x) { plainNames[qNorm(x)] = true; });
+    DOOR_NAMES.concat(ProcedureFinder.PROCEDURES.map(function (p) { return p.label; }), TREATMENT_SITES.concat(SUPPORT_ROLES).map(function (x) { return x.name; })).forEach(function (x) { plainNames[qNorm(x)] = true; });
   }
   return plainNames[qNorm(text)] === true;
 }
@@ -507,7 +507,7 @@ function newSearch() {
   return {
     mode: 'care',   // 'care' (a kind of care) or 'name' (a doctor or clinic by name, 2026-11-19)
     text: '', label: '', terms: [], door: null, procedure: null, related: null,
-    first: '',      // a TREATMENT_SITES name: the patient asked for those places, so they lead (tierOf)
+    first: '',      // a TREATMENT_SITES or SUPPORT_ROLES name: the patient asked for that group, so it leads (tierOf)
     guided: null,   // the guided search's answers, shown above its results (this page only)
     origin: null,   // {lat, lng, label, zip}: a typed address or the browser's location (this visit only)
     zip: /^\d{5}$/.test(String(p.zip || '')) ? p.zip : '',
@@ -674,7 +674,7 @@ function runNameSearch() {
       });
       s.all = Object.keys(byNpi).map(function (npi) {
         var p = byNpi[npi], reg = registeredNpis[npi];
-        if (reg) { p.registered = true; p.name = reg.name || p.name; p.phone = p.phone || reg.phone; p.accepting_new_patients = reg.accepting_new_patients;
+        if (reg) { p.registered = true; p.name = reg.name || p.name; p.phone = fmtPhone(reg.phone) || p.phone; p.accepting_new_patients = reg.accepting_new_patients;
           p.telehealth = reg.telehealth; p.payers = reg.payers || []; p.office_hours = reg.office_hours; p.bio = reg.bio; }
         return p;
       });
@@ -813,7 +813,7 @@ function buildResults(rows, s) {
     var cur = byNpi[r.npi];
     // At one address the registry's row stays, with the practice's own phone if
     // it gave one; but a bulk secondary row gives way, as it can't wear the badge.
-    if (r.own && cur && r.miles === cur.miles && cur.src !== 'secondary') { cur.phone = r.phone || cur.phone; return; }
+    if (r.own && cur && r.miles === cur.miles && cur.src !== 'secondary') { if (r.phone) { cur.phone = r.phone; cur.given = true; } return; }
     if (!cur || r.miles < cur.miles || (r.own && r.miles === cur.miles)) byNpi[r.npi] = r;
   }
   var found = {};   // npi -> its registry rows in this search
@@ -861,7 +861,9 @@ function buildResults(rows, s) {
     if (reg && p.src !== 'secondary') {
       p.registered = true;
       p.name = reg.name || p.name;
-      p.phone = p.phone || reg.phone;
+      // The number the practice gave leads, its location's own first: the registry's
+      // once hid a number changed in the portal.
+      if (!((p.own || p.given) && p.phone)) p.phone = fmtPhone(reg.phone) || p.phone;
       p.accepting_new_patients = reg.accepting_new_patients;
       p.telehealth = reg.telehealth;
       p.payers = reg.payers || [];
@@ -912,7 +914,8 @@ function isLowCost(p) { return !!codeInfo(p).safetyNet; }
 // and the specialty's own profession (the NUCC grouping holding most of its
 // clinician codes: counselors for mental health, therapists for PT); tier 1:
 // nurse practitioners and physician assistants; tier 2: the rest. Distance
-// orders each tier. A door search is all one tier: its codes are the door.
+// orders each tier. A door search is one tier, its codes being the door, with
+// assistants and technicians after it.
 // Either way, sites with an eligibility rule come last.
 var leadGroupings = {};
 function leadGrouping(label) {
@@ -934,11 +937,14 @@ function tierOf(p, s) {
   // Sites only some people can use (veterans, military, tribal, students)
   // follow the ones open to everyone: a VA pharmacy is no use to most.
   if (t.eligibility) return 3;
-  if (s.door) return 0;
+  // Assistants and technicians follow there too: "Dental" is a tile (2026-12-23).
+  if (s.door) return supportRole(p.code) ? 2 : 0;
   // Places that only treat, test or sell (treatmentSite, specialties.js) follow
   // everyone who sees patients, and lead when asked for by name.
-  var site = treatmentSite(p.code, s.label);
-  if (site) return s.first === site.name ? -1 : 1.5;
+  // Assistants and technicians (supportRole) follow them all, and lead the same way.
+  if (inNamedGroup(p.code, s.label, s.first)) return -1;
+  if (treatmentSite(p.code, s.label)) return 1.5;
+  if (supportRole(p.code, s.label)) return 2;
   if (!t.grouping) return 1;
   if (!t.individual || t.grouping === 'Allopathic & Osteopathic Physicians' || t.grouping === leadGrouping(s.label)) return 0;
   return t.grouping === 'Physician Assistants & Advanced Practice Nursing Providers' ? 1 : 2;
@@ -1219,12 +1225,12 @@ var WIDE = window.matchMedia ? window.matchMedia('(min-width: 901px)') : null;
 function wideScreen() { return !!(WIDE && WIDE.matches); }
 if (WIDE && WIDE.addEventListener) WIDE.addEventListener('change', function () { if (findEls) { findEls.placeHelp(); paintFind(); } });
 
-// A search for a kind of place by name is headed with that place, never with the
+// A search for a kind of place or role by name is headed with that name, never with the
 // specialty it is filed under: "iron infusion" once opened a page headed "Cancer
 // care / oncology". The specialty's other listings follow, counted as related.
 function siteHeading(s, list, floor) {
   var sites = 0;
-  list.forEach(function (g) { [g].concat(g.here || []).forEach(function (p) { var t = treatmentSite(p.code, s.label); if (t && t.name === s.first) sites++; }); });
+  list.forEach(function (g) { [g].concat(g.here || []).forEach(function (p) { if (inNamedGroup(p.code, s.label, s.first)) sites++; }); });
   var rest = list.listings - sites, near = ' within ' + s.miles + ' mi of ' + placeWords(s);
   // With part of the directory unread, "none" would be a guess: leave it out.
   return [h('b', {}, s.first), ' · ', h('span', {}, (sites ? (floor ? 'at least ' : '') + sites.toLocaleString() : floor ? '' : 'none listed') + near),
@@ -2454,6 +2460,12 @@ function detailSheet(npi) {
     });
   }
 
+  // "Confirmed by the practice on ..." (067) for the address on this page. An
+  // enhanced page lists every location, so there each carries its own date.
+  function confirmedText(on) { var d = EnhancedListing.longDate(on); return d ? 'Confirmed by the practice on ' + d : null; }
+  var claimed = p.registered ? registeredNpis[p.npi] : null;
+  var confirmed = confirmedText(EnhancedListing.confirmedOn(claimed, p.address, p.zip));
+
   var info = codeInfo(p);
   // An enhanced listing opens with the practice's own details, contact actions
   // last; the registry facts and records below are the same for everyone.
@@ -2464,7 +2476,9 @@ function detailSheet(npi) {
   return sheet(p.name || 'Provider', [
     rich ? [EnhancedListing.detailParts(h, {
       bio: rich.bio, badges: badgesFor(p, (rich.payers || []).length > 0), hours: at.hours, hoursNote: at.note, payers: rich.payers,
-      locations: (rich.locations || []).length ? rich.locations : [rich],
+      locations: ((rich.locations || []).length ? rich.locations : [rich]).map(function (l) {
+        return Object.assign({}, l, { confirmed: confirmedText(EnhancedListing.confirmedOn(claimed, l.address_line, l.zip)) });
+      }),
       locActions: function (l) {
         var phone = fmtPhone(l.phone);
         return [phone ? callLink(phone, null, p) : null,
@@ -2473,6 +2487,7 @@ function detailSheet(npi) {
       actions: enhancedActions(p, rich, true).concat(p.phone ? [] : callSlot)   // callSlot: the registry's number, once it loads
     }), showOnMap ? h('div', { class: 'actions' }, showOnMap) : null] : [
     h('div', { class: 'badges', style: 'margin-top:0' }, badgesFor(p, !chosenPlan() && p.registered && (p.payers || []).length > 0)),
+    confirmed ? h('p', { class: 'confirmed' }, confirmed) : null,
     h('div', { class: 'actions sheet-acts' },
       online ? h('button', { class: 'act primary', type: 'button',
         onclick: function () { location.hash = bookHash(p); } }, bookLabel()) : null,

@@ -34,7 +34,8 @@ const PUBLIC_COLUMNS = 'npi,npi_verified,accepting_new_patients,telehealth,bio,o
 // badge, which already works. Fall back to the columns that definitely exist.
 const BASE_COLUMNS = 'npi,npi_verified,accepting_new_patients,telehealth,bio,org_name,first_name,last_name,city,state,zip,phone,taxonomy_desc';
 // Locations arrive with migration 006; absent until it runs.
-const LOCATION_COLUMNS = 'provider_id,npi,label,address_line,city,state,zip,latitude,longitude,verified,is_primary,phone,accepting_new_patients,telehealth,office_hours,hours_note';
+// `id` finds the location's confirmed date and is stripped before publishing.
+const LOCATION_COLUMNS = 'id,provider_id,npi,label,address_line,city,state,zip,latitude,longitude,verified,is_primary,phone,accepting_new_patients,telehealth,office_hours,hours_note';
 
 const MAX_NPIS = 80;
 
@@ -71,6 +72,21 @@ async function pagedAll(url, key, headers) {
   return { rows, ok: true, truncated: true };
 }
 
+// The day each listing's practice last confirmed its details (migration 067), as
+// {listing id: date}. Its own query: before 067, or when it fails, listings are
+// published as always without a date, and the review filter is never touched.
+async function loadConfirmed(env, svc, npis) {
+  const base = `${env.SUPABASE_URL}/rest/v1/listing_confirmations?select=listing_id,confirmed_on`;
+  let rows;
+  if (npis) {
+    const r = await fetch(`${base}&npi=in.(${npis.join(',')})&limit=1000`, { headers: svc, signal: AbortSignal.timeout(6000) });
+    rows = r.ok ? await r.json() : [];
+  } else rows = (await pagedAll(base, 'listing_id', svc)).rows;
+  const by = {};
+  for (const c of (Array.isArray(rows) ? rows : [])) by[c.listing_id] = c.confirmed_on;
+  return by;
+}
+
 // Cleared added NPIs (all, or the ones asked for) with their payer names.
 async function loadAdded(env, svc, npis) {
   if (npis && !npis.length) return [];
@@ -101,8 +117,8 @@ async function loadAdded(env, svc, npis) {
       if (batch.length < 1000) break;
     }
   }
-  // The internal row id never leaves this function.
-  return rows.map(({ id, ...pub }) => pub);
+  // `id` is only for the confirmed date below; the handler never publishes it.
+  return rows;
 }
 
 exports.handler = async (event) => {
@@ -196,7 +212,9 @@ exports.handler = async (event) => {
 
     // Added NPIs, with their own insurance. Additive: a missing table (044 not
     // applied) or a failed read leaves the account listings standing.
-    const added = await loadAdded(env, svc, wantAll ? null : npis).catch(() => []);
+    const [added, confirmed] = await Promise.all([
+      loadAdded(env, svc, wantAll ? null : npis).catch(() => []),
+      loadConfirmed(env, svc, wantAll ? null : npis).catch(() => ({}))]);
     if (!rows.length && !added.length) {
       return { statusCode: 200, headers: CORS, body: JSON.stringify({ providers: {} }) };
     }
@@ -217,8 +235,8 @@ exports.handler = async (event) => {
       );
       idRows = idRes.ok ? await idRes.json() : [];
     }
-    const npiById = {};
-    for (const r of (Array.isArray(idRows) ? idRows : [])) npiById[r.id] = r.npi;
+    const npiById = {}, confirmedOn = {};   // confirmedOn: the account's own listing, by NPI
+    for (const r of (Array.isArray(idRows) ? idRows : [])) { npiById[r.id] = r.npi; confirmedOn[r.npi] = confirmed[r.id] || null; }
 
     // provider_insurance and provider_locations are both fetched with an
     // `in.(...)` over provider ids and no `limit`. Two separate ceilings apply
@@ -278,7 +296,8 @@ exports.handler = async (event) => {
         for (const row of locRows) {
           const npi = npiById[row.provider_id];
           if (!npi) continue;
-          const { provider_id, ...pub } = row;   // never publish the auth user id
+          const { provider_id, id, ...pub } = row;   // never publish the auth user id
+          if (confirmed[id]) pub.confirmed_on = confirmed[id];
           (locsByNpi[npi] = locsByNpi[npi] || []).push(pub);
         }
       } catch (e) { /* locations are additive; the overlay stands without them */ }
@@ -308,6 +327,7 @@ exports.handler = async (event) => {
         booking_url: Enhanced.httpsUrl(r.booking_url),
         payers: payersByNpi[r.npi] || []
       };
+      if (confirmedOn[r.npi]) providers[r.npi].confirmed_on = confirmedOn[r.npi];
     }
 
     for (const a of added) {
@@ -323,6 +343,7 @@ exports.handler = async (event) => {
         booking_mode: a.booking_mode || 'phone', booking_url: Enhanced.httpsUrl(a.booking_url),
         payers: a.payers || []
       };
+      if (confirmed[a.id]) providers[a.npi].confirmed_on = confirmed[a.id];
     }
 
     // Added NPIs are read with review_status=eq.clear and no fallback, so they

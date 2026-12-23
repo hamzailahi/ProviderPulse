@@ -112,6 +112,54 @@ function treatmentSiteTyped(text) {
   return TREATMENT_SITES.filter(function (x) { return x.name.toLowerCase() === t || x.typed.test(t); })[0] || null;
 }
 
+// Assistants, technicians and the like (2026-12-23, the user's list): in these
+// specialties they follow the doctors or the profession people come for (tier 2 in
+// tierOf); asked for by name (`typed`), they come first. Therapists, counselors,
+// audiologists and dietitians are the care itself and are never listed here.
+var SUPPORT_ROLES = [
+  { name: 'Dental hygienists', label: 'Dental', codes: ['124Q00000X'], typed: /\bhygienists?\b|\bhigienistas?\b/ },
+  { name: 'Dental assistants', label: 'Dental', codes: ['126800000X'], typed: /\bdental assistants?\b|\basistentes? dental(es)?\b/ },
+  { name: 'Dental lab technicians', label: 'Dental', codes: ['126900000X'], typed: /\bdental (lab(oratory)? )?technicians?\b|\bt[eé]cnicos? dental(es)?\b/ },
+  { name: 'Dental therapists', label: 'Dental', codes: ['125J00000X', '125K00000X'], typed: /\bdental therapists?\b|\bterapeutas? dental(es)?\b/ },
+  { name: 'Denturists', label: 'Dental', codes: ['122400000X'], typed: /\bdenturists?\b|\bdenturistas?\b/ },
+  { name: 'Opticians', label: 'Eye care', codes: ['156FX1800X'], typed: /\boptici?ans?\b|(^|\s)[oó]pticos?$/ },
+  { name: 'Eye technicians and assistants', label: 'Eye care', codes: ['156F00000X', '156FX1100X', '156FX1101X', '156FX1201X', '156FX1202X'], typed: /\b(eye|ophthalmic|ophthalmology|optometric|optometry) (assistant|tech)|\b(asistentes?|t[eé]cnicos?) (de ojos|oft[aá]lmic|optom[eé]tric)/ },
+  { name: 'Contact lens fitters', label: 'Eye care', codes: ['156FC0801X', '156FC0800X'], typed: /\bcontact lens (fitt|tech)|\badaptador(es)? de lentes de contacto/ },
+  { name: 'Ocularists', label: 'Eye care', codes: ['156FX1700X'], typed: /\bocularists?\b|\bocularistas?\b/ },
+  { name: 'Orthoptists', label: 'Eye care', codes: ['156FX1900X'], typed: /\borthoptists?\b|\bort[oó]ptic(o|a|os|as|istas?)$/ },
+  { name: 'Hearing aid specialists', label: 'Hearing & audiology', codes: ['237700000X'], typed: /\bhearing (aid|instrument) (specialist|dispenser|fitter|practitioner)|\bespecialistas? en aud[ií]fonos/ },
+  { name: 'Audiology assistants', label: 'Hearing & audiology', codes: ['2355A2700X'], typed: /\baudiolog(y|ist'?s?) assistants?\b|\basistentes? de audiolog[ií]a/ },
+  { name: 'Hearing technologists', label: 'Hearing & audiology', codes: ['235500000X'], typed: /\bhearing tech|\bt[eé]cnicos? (de|en) audici[oó]n/ },
+  { name: 'Podiatric assistants', label: 'Foot & ankle / podiatry', codes: ['211D00000X'], typed: /\bpodiatr(ic|y|ist'?s?) assistants?\b|\basistentes? de podiatr[ií]a/ },
+  { name: 'Dietetic technicians', label: 'Nutrition & dietitian', codes: ['136A00000X'], typed: /\b(dietetic|dietary|nutrition) tech|\bt[eé]cnicos? (en|de) (diet[eé]tica|nutrici[oó]n)/ },
+  { name: 'Dietary managers', label: 'Nutrition & dietitian', codes: ['132700000X'], typed: /\b(dietary|dietetic) managers?\b|\bgerentes? de diet[eé]tica/ },
+  { name: 'Physical therapy assistants', label: 'Physical & occupational therapy', codes: ['225200000X'], typed: /\bphysical therap(y|ist'?s?) (assistant|aide)|^ptas?$|\basistentes? de (fisioterapia|terapia f[ií]sica)/ },
+  { name: 'Occupational therapy assistants', label: 'Physical & occupational therapy', codes: ['224Z00000X', '224ZR0403X', '224ZE0001X', '224ZF0002X', '224ZL0004X'], typed: /\boccupational therap(y|ist'?s?) (assistant|aide)|^c?otas?$|\basistentes? de terapia ocupacional/ },
+  { name: 'Athletic trainers', label: 'Physical & occupational therapy', codes: ['2255A2300X'], typed: /\bathletic trainers?\b|\bentrenador(es)? atl[eé]ticos?\b/ },
+  { name: 'Recreation therapists', label: 'Physical & occupational therapy', codes: ['225800000X', '226000000X'], typed: /\brecreation(al)? therap|\bterap(ia|eutas?) recreativ/ },
+  { name: 'Speech therapy assistants', label: 'Speech & language therapy', codes: ['2355S0801X'], typed: /\bspeech([ -](language|therap(y|ist'?s?)|patholog(y|ist'?s?)|language patholog(y|ist'?s?)))? assistants?\b|^slpas?$|\basistentes? (de|del) (habla|lenguaje|terapia del habla)/ },
+  { name: 'Speech technologists', label: 'Speech & language therapy', codes: ['235500000X'], typed: /\bspeech tech|\bt[eé]cnicos? (de|del) (habla|lenguaje)/ },
+  { name: 'Behavior technicians', label: 'Behavior therapy (ABA)', codes: ['106S00000X'], typed: /\b(behaviou?r(al)?|aba) tech|^rbts?$|\bt[eé]cnicos? (de|en) (conducta|comportamiento)/ },
+  { name: 'Assistant behavior analysts', label: 'Behavior therapy (ABA)', codes: ['106E00000X'], typed: /\bassistant behaviou?r(al)? analysts?\b|^bcabas?$|\banalistas? de (conducta|comportamiento) asistentes?/ },
+  { name: 'Drama therapists', label: 'Mental health & counseling', codes: ['101200000X'], typed: /\bdrama therap|\bdramaterap/ },
+  { name: 'Poetry therapists', label: 'Mental health & counseling', codes: ['102X00000X'], typed: /\bpoetry therap|\bpoesiaterap|\bterap(ia|eutas?) de poes[ií]a/ }
+];
+// Without a label, a role in any specialty: a care-type tile (Dental, Therapy &
+// rehab) spans several.
+function supportRole(code, label) {
+  return SUPPORT_ROLES.filter(function (x) { return (!label || x.label === label) && x.codes.indexOf(code) !== -1; })[0] || null;
+}
+// A place or a role asked for by name. Roles first: a "hearing aid specialist" is a
+// person, not a hearing aid store.
+function namedGroupTyped(text) {
+  var t = String(text || '').trim().toLowerCase();
+  return SUPPORT_ROLES.filter(function (x) { return x.name.toLowerCase() === t || x.typed.test(t); })[0] || treatmentSiteTyped(text);
+}
+// Whether a listing is in the group whose name leads the page (s.first).
+function inNamedGroup(code, label, name) {
+  return !!name && SUPPORT_ROLES.concat(TREATMENT_SITES).some(function (x) { return x.name === name && x.label === label && x.codes.indexOf(code) !== -1; });
+}
+
 if (typeof window !== 'undefined') window.SCORED_SPECIALTIES = SCORED_SPECIALTIES;
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = SPECIALTIES;
@@ -121,4 +169,8 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports.PLACE_SPECIALTIES = PLACE_SPECIALTIES;
   module.exports.treatmentSite = treatmentSite;
   module.exports.treatmentSiteTyped = treatmentSiteTyped;
+  module.exports.SUPPORT_ROLES = SUPPORT_ROLES;
+  module.exports.supportRole = supportRole;
+  module.exports.namedGroupTyped = namedGroupTyped;
+  module.exports.inNamedGroup = inNamedGroup;
 }

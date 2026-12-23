@@ -418,3 +418,6 @@ dl.f dd.m { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .phi { border-radius: var(--pp-radius); border-color: var(--pp-border); font-size: 14px; color: var(--pp-muted); background: var(--pp-bg); }
 .msg.err { color: var(--pp-danger-strong); }
 .msg.ok { color: var(--pp-success); }
+
+/* the day the practice confirmed its details */
+.sheet p.confirmed { margin: 10px 0 0; font-size: 14px; color: var(--muted); }

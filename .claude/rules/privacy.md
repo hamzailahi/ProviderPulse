@@ -47,6 +47,8 @@ same rows thinner; re-derive the threshold before adding one.
 
 `providers-public` also publishes a claimed listing's `taxonomy_code` (2026-12-22):
 the NUCC code NPPES holds for the NPI, public there already.
+And `confirmed_on` (2026-12-23), the day the practice confirmed a listing or location:
+a date only, never a time or who pressed the button.
 
 The guided search's answers (kind of care, place, insurance, distance) are never
 stored, logged, counted or put in the address bar; see `maps-and-dashboard.md`.

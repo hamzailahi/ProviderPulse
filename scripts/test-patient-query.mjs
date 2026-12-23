@@ -15,7 +15,7 @@ const ok = (cond, name) => { if (cond) pass++; else { fail++; console.log('FAIL'
 const src = readFileSync('v2/assets/patient.js', 'utf8');
 const code = src.slice(src.indexOf('var CONDITION_HINTS'), src.indexOf('function newSearch'));
 const ProcedureFinder = require('../v2/assets/procedure-finder.js');
-const lifted = new Function('SPECIALTIES', 'ProcedureFinder', 'TREATMENT_SITES', 'treatmentSiteTyped', code + ';return { resolveQuery, relatedFor, CONDITION_PATHS, DOOR_NAMES };')(SPECIALTIES, ProcedureFinder, SPECIALTIES.TREATMENT_SITES, SPECIALTIES.treatmentSiteTyped);
+const lifted = new Function('SPECIALTIES', 'ProcedureFinder', 'TREATMENT_SITES', 'SUPPORT_ROLES', 'namedGroupTyped', code + ';return { resolveQuery, relatedFor, CONDITION_PATHS, DOOR_NAMES };')(SPECIALTIES, ProcedureFinder, SPECIALTIES.TREATMENT_SITES, SPECIALTIES.SUPPORT_ROLES, SPECIALTIES.namedGroupTyped);
 const resolveQuery = lifted.resolveQuery;
 const label = q => { const r = resolveQuery(q); return r ? r.label : null; };
 const doorOf = q => { const r = resolveQuery(q); return r ? r.door || null : null; };
@@ -98,6 +98,15 @@ for (const [, cond, items] of lifted.CONDITION_PATHS) {
     ok((typed[x.name] || []).length && [x.name, ...typed[x.name]].every(q => first(q) === x.name && label(q) === x.label), x.name + ' lead when asked for by name');
     ok(SPECIALTIES.some(s => s[0] === x.label) && x.codes.every(c => { const t = TaxonomyMap.get(c); return t && !t.individual && TaxonomyMap.codesFor(x.label).includes(c); }), x.name + ': real places its specialty searches');
   }
+  // Assistants and technicians by name (2026-12-23), in the words people use.
+  const roles = { 'Dental hygienists': ['dental hygienist', 'hygienist', 'higienista dental'], 'Dental assistants': ['dental assistant'], 'Dental lab technicians': ['dental laboratory technician', 'dental technician'], 'Dental therapists': ['dental therapist'], Denturists: ['denturist'],
+    Opticians: ['optician', 'Opticians', 'optician near me', 'óptico'], 'Eye technicians and assistants': ['ophthalmic technician', 'optometric assistant'], 'Contact lens fitters': ['contact lens fitter'], Ocularists: ['ocularist'], Orthoptists: ['orthoptist'],
+    'Hearing aid specialists': ['hearing aid specialist', 'hearing instrument specialist', 'especialista en audífonos'], 'Audiology assistants': ['audiology assistant'], 'Hearing technologists': ['hearing technologist'], 'Podiatric assistants': ['podiatric assistant', 'podiatry assistant'],
+    'Dietetic technicians': ['dietetic technician'], 'Dietary managers': ['dietary manager'], 'Physical therapy assistants': ['physical therapy assistant', 'physical therapist assistant', 'PTA'], 'Occupational therapy assistants': ['occupational therapy assistant', 'COTA'], 'Athletic trainers': ['athletic trainer'], 'Recreation therapists': ['recreational therapist', 'recreation therapy'],
+    'Speech therapy assistants': ['speech therapy assistant', 'speech-language assistant', 'SLPA'], 'Speech technologists': ['speech technologist'], 'Behavior technicians': ['behavior technician', 'RBT'], 'Assistant behavior analysts': ['assistant behavior analyst'], 'Drama therapists': ['drama therapist'], 'Poetry therapists': ['poetry therapy'] };
+  for (const x of SPECIALTIES.SUPPORT_ROLES) { const bad = [x.name, ...(roles[x.name] || [''])].filter(q => first(q) !== x.name || label(q) !== x.label); ok(!bad.length, x.name + ' lead when asked for by name: ' + bad.join(', '));
+    ok(x.codes.every(c => { const t = TaxonomyMap.get(c); return t && t.individual && TaxonomyMap.codesFor(x.label).includes(c); }), x.name + ': real people its specialty searches'); }
+  const lead = ['physical therapist', 'physical therapy', 'occupational therapist', 'speech therapist', 'speech therapy', 'audiologist', 'counselor', 'therapist', 'dentist', 'optometrist', 'eye doctor', 'podiatrist', 'dietitian', 'behavior analyst', 'physician assistant', 'contact lenses', 'athlete\'s foot'].filter(q => /\w/.test(first(q))); ok(!lead.length, 'the lead professions are never sent to a role: ' + lead.join(', '));
   const doctors = [...SPECIALTIES.flatMap(s => [s[0], s[2]]), ...lifted.DOOR_NAMES, ...ProcedureFinder.PROCEDURES.map(p => p.label), 'sleep study', 'sleep apnea', 'upper endoscopy', 'colonoscopy', 'mammogram', 'eye exam for glasses', 'cancer', 'oncologist',
     'chemo', 'home infusion', 'rehab', 'hearing test', 'cardiologist', 'kidney disease', 'heart disease', 'urologist', 'cpap', 'autism'];
   const led = doctors.filter(first); ok(!led.length, 'a doctor, specialty, procedure or condition never puts them first: ' + led.join(', '));

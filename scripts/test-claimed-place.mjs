@@ -19,7 +19,7 @@ const src = readFileSync('v2/assets/directory.js', 'utf8') + cut('function fmtPh
    function track() {} function paintFind() {} function foldSearch() {} function logSearch() {} function zipState() { return Promise.resolve(null); }
    function hasPlace() { return true; } function loadRegistered() { return Promise.resolve(); }
    return { run: function () { return new Promise(function (done) { logSearch = done; runProviderSearch(); setTimeout(done, 60); }); }, visible: visibleResults, kindOf: kindOf, plainType: plainType, isLowCost: isLowCost, codeInfo: codeInfo };`;
-const live = new Function('window', 'document', 'fetch', 'TaxonomyMap', 'EnhancedListing', 'HospitalCampuses', 'ProcedureFinder', 'NameSearch', 's', 'claimed', 'treatmentSite', src);
+const live = new Function('window', 'document', 'fetch', 'TaxonomyMap', 'EnhancedListing', 'HospitalCampuses', 'ProcedureFinder', 'NameSearch', 's', 'claimed', 'treatmentSite', 'supportRole', 'inNamedGroup', src);
 
 const LAT = 35.05, LNG = -89.66, up = miles => LAT + miles / 69.09;
 const row = (npi, code, miles, address, more) => ({ npi, name: 'INVENTED ' + npi.slice(-3), address, city: 'TESTVILLE', state: 'TN', zip: '38017', primary_taxonomy: TM.get(code).displayName, taxonomy_code: code, latitude: up(miles), longitude: LNG, phone: '9015550100', ...more });
@@ -44,7 +44,7 @@ async function search({ rows = [], tables = {}, claimed = {}, label = 'Primary c
   };
   const spec = SPEC.find(x => x[0] === label);
   const s = { mode: 'care', label, terms: spec ? spec[1].split(',') : [label], door: null, procedure: null, miles: 10, payer: '', zip: '38017', sort: 'best', filters: {}, suggested: {}, all: [], seq: 0, ...more };
-  const app = live({ HospitalCampuses: HC }, {}, fetch, TM, EL, HC, PF, NS, s, claimed, SPEC.treatmentSite);
+  const app = live({ HospitalCampuses: HC }, {}, fetch, TM, EL, HC, PF, NS, s, claimed, SPEC.treatmentSite, SPEC.supportRole, SPEC.inNamedGroup);
   await app.run();
   const cards = app.visible();
   const spot = npi => { const i = cards.findIndex(c => c.npi === npi || c.here.some(x => x.npi === npi)), p = s.all.find(x => x.npi === npi);
