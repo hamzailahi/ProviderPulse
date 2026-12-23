@@ -118,6 +118,14 @@ jobs:
 
       - name: Callback requests (guests ask a practice to call)
         run: node scripts/test-callback-request.mjs
+      - name: One rule for which state a ZIP is in
+        run: |
+          node scripts/build-zip-states.mjs --check
+          node scripts/test-zip-state.mjs
+      - name: A provider count that did not load is not zero
+        run: node scripts/test-listing-count.mjs
+      - name: Pages of 1,000 rows never lose part of a ZIP
+        run: node scripts/test-paged-reads.mjs
       - name: ZIP market scores and the dashboard's Phase 1 cards
         run: node scripts/test-zip-scores.mjs
       - name: Phase 3 (demo profiles, review queue, product counters, status page)
@@ -136,7 +144,7 @@ jobs:
         run: node scripts/test-hold-confirm.mjs
       - name: Portal Phase 1 (market card, specialty searches, key fields, listings table, you vs them)
         run: node scripts/test-portal-phase1.mjs
-      - name: Data as of panel (dates file, its writer, the jobs that record dates)
+      - name: Data dates panel (dates file, its writer, the jobs that record dates)
         run: |
           node scripts/data-dates.mjs --check
           node scripts/test-data-dates.mjs

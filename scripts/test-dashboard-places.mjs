@@ -30,7 +30,7 @@ let a = W.build(d, row('Heart / cardiology', 'prime', { need: 80, access: 75, pa
 ok(a.tone === 'open' && /strong opening/.test(a.head) && a.reasons.length === 3 && a.reasons.every(r => r.mark === 'up'), 'strong: a yes and three reasons', a);
 ok(a.reasons.every(r => r.sources.length) && a.reasons.every(r => /38017|TN|US/.test(r.title + r.short)), 'each reason names its area and its sources');
 ok(a.area === 'Covers 38017 and its 10 nearest ZIPs, up to 10 miles out: 245,100 adults.', 'the area it covers', a.area);
-ok(/higher number can be a weaker result/.test(a.scoreLine), 'the score is explained beside it');
+ok(/The score alone is not the answer\. An opening needs both high need and few clinicians, so a place can score well and still not be one\./.test(a.scoreLine), 'the score is explained beside it');
 a = W.build(d, row('Heart / cardiology', 'saturated', { need: 34, access: 20, pay: 30 }));
 ok(a.head === 'Already crowded.' && a.reasons.every(r => r.mark === 'down'), 'weak', a);
 a = W.build(d, row('Pediatrics (children)', 'prime', { need: 88, access: 80, pay: 95 }));

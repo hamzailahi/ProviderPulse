@@ -25,9 +25,9 @@ states and belongs to the mockup, not the design.
 The mockup file still shows the earlier version. These points win where they differ.
 
 - **Lead with the result, not the number.** 38103 scores 69 and is "not a clear opening", while
-  38680 scores 65 and is a strong one. The score gets smaller, with a line beside it saying why a
-  higher number can be a weaker result: an opening needs high need and thin supply together, and
-  the number also counts how well a practice could be paid.
+  38680 scores 65 and is a strong one. The score gets smaller, with a line beside it saying the
+  score alone is not the answer: an opening needs both high need and few clinicians, so a place can
+  score well and still not be one. The number also counts how well a practice could be paid.
 - **When no nearby ZIP is an opening, say so above the list.**
 - **"None listed nearby" is not an opening**, so it never gets the strongest color on the map.
 - **Under "Lower than most", say "Lower than 66% of the US"**, not "Higher than 34%". One check
@@ -355,7 +355,10 @@ insured and uninsured rates.
 ### Steps
 
 **Status, 2026-12-23:** the dry run job ("Population dry run") was started by the owner. The switch
-is not built.
+is not built. Run 1 stopped on the second condition: 11 states were more than 3% off, because 122
+populated ZIPs sat in the wrong state, 273 in two and 44 in none. One rule now decides every ZIP's
+state (`v2/assets/zip-state.js`). Next, each with your go-ahead: rerun the Census import, then the
+market benchmarks, then this dry run.
 
 1. **Dry run, writes nothing.** Compute old and new for every ZIP: population, state average,
    listings per 1,000, whole-area score and every specialty score. Report how many ZIPs move by 1,

@@ -208,7 +208,7 @@ body {
 .pp-h2 { font: var(--pp-text-lg); color: var(--pp-text); }
 .pp-code { font: 500 14px/20px var(--mono); color: var(--pp-text); }
 
-/* "Data as of" panel (assets/data-dates.js, UX plan 0.7, 2026-12-14). */
+/* "Data dates" panel (assets/data-dates.js, UX plan 0.7, 2026-12-14). */
 .pp-dates-link { background: none; border: 0; padding: 0; font: inherit; font-size: var(--pp-text-sm, 13px); color: var(--pp-teal-strong, #0f766e); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .pp-dates-link:focus-visible { outline: 2px solid var(--pp-focus, #2563eb); outline-offset: 2px; border-radius: 4px; }
 .pp-dates-foot { padding: 16px; text-align: center; font-size: var(--pp-text-sm, 13px); color: var(--pp-muted, #64748b); }

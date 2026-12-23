@@ -64,7 +64,7 @@ jobs:
           git pull -q --rebase origin main
           git push origin HEAD:main
 
-      # The site's "Data as of" panel reads v2/data-dates.json (UX plan 0.7).
+      # The site's "Data dates" panel reads v2/data-dates.json (UX plan 0.7).
       - name: Record the data date
         if: success() && (github.event_name == 'schedule' || inputs.mode == 'apply')
         run: |

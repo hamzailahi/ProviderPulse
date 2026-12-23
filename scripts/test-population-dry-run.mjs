@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 import { run, report, files, censusTotals } from './population-dry-run.mjs';
 import { scorers, compareZip, pickZip, reader, spellings } from './lib/population-dry-run.mjs';
 const require = createRequire(import.meta.url);
-const MM = require('../v2/assets/market-model.js'), { SCORED } = require('../v2/assets/specialties.js'), TM = require('../v2/assets/taxonomy-map.js');
+const MM = require('../v2/assets/market-model.js'), { SCORED } = require('../v2/assets/specialties.js'), TM = require('../v2/assets/taxonomy-map.js'), ZS = require('../v2/assets/zip-state.js');
 let pass = 0, fail = 0;
 const ok = (c, m, x) => { if (c) pass++; else { fail++; console.error('FAIL', m, x === undefined ? '' : JSON.stringify(x).slice(0, 400)); } };
 
@@ -32,17 +32,19 @@ function zip(z, st, { old = 10000, now = old, oldState = st, acsState = st, at =
   }
   T.access_e2sfca.push({ zip: z, specialty: codes[0][0], per_1k: 0.5, catchment_minutes: 30 });
 }
+// A real ZIP of the state: the site works a ZIP's state out from its digits.
+const zipIn = st => { for (let z = Number(ZS.ranges(st)[0][0]); ; z++) if (ZS.stateOf(z) === st) return String(z).padStart(5, '0'); };
 FIPS.forEach(([st, f], i) => {
   T.medicare_county_enrollment.push({ fips: f + '001', state: st, county: 'Sample County', total_benes: 1000, original_medicare_benes: 600, ma_and_other_benes: 400, data_month: 'August', data_year: 2026 });
   T.hpsa_designations.push({ id: id++, state: st, hpsa_score: 12, hpsa_type: 'Geographic', discipline: 'Primary Care', county: 'Elsewhere' });
-  if (st !== 'TN' && st !== 'KY') zip(String(50001 + i * 100), st, { old: 700000, at: [30 + i % 15, -100 + i] });
+  if (st !== 'TN' && st !== 'KY') zip(zipIn(st), st, { old: 700000, at: [30 + i % 15, -100 + i] });
 });
 for (let i = 0; i < 40; i++) { zip(String(38000 + i), 'TN', { old: 20000, now: 20000 + i * 5, at: [35 + i * 0.03, -89.9 + i * 0.02], n: 5 + i % 9, city: i < 3 ? 'BIGCITY' : 'TOWN ' + i }); zip(String(40000 + i), 'KY', { old: 20000, at: [37 + i * 0.03, -86], n: 4 + i % 5, city: 'KTOWN ' + i }); }
 const set = (z, f) => { T.census_acs_zcta.filter(r => r.zip === z).forEach(f); };
 set('38002', r => { r.pop_total = 60000; r.ins_universe = 20000; });                      // three times the residents
-zip('38900', 'TN', { old: 90000, oldState: ['TN', 'KY'], acsState: 'TN', at: [36.4, -88], n: 30, city: 'BORDER' });   // in two states
-zip('38901', 'TN', { old: null, now: 5000, acsState: null, at: [36.5, -88.1], city: 'NEWTOWN' });                  // no older count, no state
-zip('38902', 'TN', { old: 3000, now: 0, at: [36.6, -88.2], city: 'EMPTIED' });                                    // the Census lists no residents
+zip('38400', 'TN', { old: 90000, oldState: ['TN', 'KY'], acsState: 'TN', at: [36.4, -88], n: 30, city: 'BORDER' });   // in two states
+zip('38401', 'TN', { old: null, now: 5000, acsState: null, at: [36.5, -88.1], city: 'NEWTOWN' });                  // no older count, no state
+zip('38402', 'TN', { old: 3000, now: 0, at: [36.6, -88.2], city: 'EMPTIED' });                                    // the Census lists no residents
 T.clinics.find(r => r.zip === '38001').city = 'BIGCITY';
 T.demographics_raw.push({ id: id++, zip: '00000', state: 'IA', 'Total Population': null });
 for (const [st] of FIPS) {
@@ -76,7 +78,7 @@ function server({ fail: bad, once } = {}) {
     return { ok: true, status: 200, json: async () => structuredClone(rows.slice(0, Math.min(1000, Number(u.searchParams.get('limit') || 1000)))) };
   };
 }
-const quiet = { say() {}, wait: 1, checkZips: ['38017', '38900', '38901', '40003', '38902'] };
+const quiet = { say() {}, wait: 1, checkZips: ['38017', '38400', '38401', '40003', '38402'] };
 const right = () => { const m = new Map(FIPS.map(([st, f]) => [f, T.census_acs_zcta.filter(r => { const a = FIPS.find(x => x[0] === (r.state || 'TN')); return a[0] === st; }).reduce((s, r) => s + r.pop_total, 0)])); return m; };
 const census = { year: 2024, by: right() };
 
@@ -88,15 +90,15 @@ ok(rep.verdict === 'CLEAR' && rep.stop.every(s => s[1] === 'PASS') && /All three
 ok(R.rows.reduce((s, r) => s + r.scored, 0) > 500 && R.rows.every(r => !r.spec.length || r.now == null), 'specialty scores were compared and none moved', R.rows.filter(r => r.spec.length && r.now != null).slice(0, 2));
 // A ZIP in two states.
 const st = R.avg.get('TN'), ky = R.avg.get('KY');
-ok(p('38900').listed.join() === 'TN,KY' && p('38900').state === 'TN' && R.totals.counted.filter(c => c[0] === '38900').length === 1, 'a ZIP in two states is counted once', p('38900'));
+ok(p('38400').listed.join() === 'TN,KY' && p('38400').state === 'TN' && R.totals.counted.filter(c => c[0] === '38400').length === 1, 'a ZIP in two states is counted once', p('38400'));
 ok(ky.oldPeople === 890000 && ky.people === 800000 && ky.now > ky.old, 'the second state loses its people and its average rises', ky);
 ok(/Listed under two or more states today: 1 ZIPs, 90,000 people/.test(rep.md), 'and the report says so');
 // No older count.
-ok(p('38901').state === 'TN' && p('38901').old === null && row('38901').basis === 'acs' && row('38901').old != null && row('38901').now != null, 'no older count: the state comes from the county file, and it is scored both ways', row('38901'));
+ok(p('38401').state === 'TN' && p('38401').old === null && row('38401').basis === 'acs' && row('38401').old != null && row('38401').now != null, 'no older count: the state comes from the county file, and it is scored both ways', row('38401'));
 ok(st.people === 40 * 20000 + 5 * 780 - 20010 + 60000 + 90000 + 5000, 'its residents join the new state total', st.people);
 // The Census lists nobody.
-ok(row('38902').old != null && row('38902').now === null && row('38902').spec.length && row('38902').spec.every(x => /loses its score/.test(x.why)), 'an emptied ZIP loses its score, with the reason', row('38902'));
-ok(/Gain: 0\. Lose: 1\./.test(rep.md) && /\| 38902 \| TN \| loses \| 3,000 \| 0 \|/.test(rep.md), 'the report lists it');
+ok(row('38402').old != null && row('38402').now === null && row('38402').spec.length && row('38402').spec.every(x => /loses its score/.test(x.why)), 'an emptied ZIP loses its score, with the reason', row('38402'));
+ok(/Gain: 0\. Lose: 1\./.test(rep.md) && /\| 38402 \| TN \| loses \| 3,000 \| 0 \|/.test(rep.md), 'the report lists it');
 // A big move, its label, and the insured rate's base.
 const big = row('38002'); ok(big.move > 5 && big.newPop === 60000 && /38002/.test(rep.md.split('20 largest whole-area moves')[1].split('###')[0]), 'the largest move is listed', big);
 const { now, next } = scorers(), one = await now('38002', server()), two = await next('38002', server());
@@ -108,14 +110,14 @@ ok(line.includes('| ' + [1, 3, 5, 10].map(s => moved.filter(m => m >= s).length)
 ok(R.picks.find(x => x.search === 'BIGCITY, TN').changed && /\| BIGCITY, TN \| \d+ \| 38000 \| 38002 \|/.test(rep.md), 'a city search that would pick another ZIP', R.picks.filter(x => x.changed));
 ok(pickZip(new Map([['1', 1000], ['2', 5]]), z => (z === '2' ? 9e5 : 10)) === '1', 'a ZIP with under 1% of the listings is not picked');
 ok(spellings()('St. Louis').includes('SAINT LOUIS'), 'city spellings are the page\'s own');
-const f = files(R); ok(f['zips.csv'].split('\n').length === R.rows.length + 2 && /38902/.test(f['specialties.csv']) && /"BIGCITY, TN"/.test(f['searches.csv']), 'full tables are kept');
+const f = files(R); ok(f['zips.csv'].split('\n').length === R.rows.length + 2 && /38402/.test(f['specialties.csv']) && /"BIGCITY, TN"/.test(f['searches.csv']), 'full tables are kept');
 
 // ---- each stop condition can fail, and a gap is never a pass -------------------------
 const off = new Map(census.by); off.set('47', Math.round(off.get('47') * 1.04));
 let x = report({ ...R, pub: { year: 2024, by: off } }); ok(x.verdict === 'STOP' && x.stop[1][1] === 'FAIL' && /TN/.test(x.stop[1][2]) && /\| TN .*\| FAIL \|/.test(x.md), 'a state more than 3% off stops it', x.stop[1]);
 off.set('47', Math.round(census.by.get('47') * 1.029)); ok(report({ ...R, pub: { year: 2024, by: off } }).stop[1][1] === 'PASS', 'under 3% passes');
 x = report({ ...R, pub: { failed: 'no Census key was given' } }); ok(x.verdict === 'INCOMPLETE' && x.stop[1][1] === 'NOT CHECKED' && /not a pass/.test(x.md), 'no Census totals: not checked', x.stop[1]);
-x = report({ ...R, totals: { ...R.totals, counted: R.totals.counted.concat([['38900', 'KY']]) } }); ok(x.verdict === 'STOP' && x.stop[2][1] === 'FAIL' && /38900/.test(x.stop[2][2]), 'a ZIP counted in two states stops it', x.stop[2]);
+x = report({ ...R, totals: { ...R.totals, counted: R.totals.counted.concat([['38400', 'KY']]) } }); ok(x.verdict === 'STOP' && x.stop[2][1] === 'FAIL' && /38400/.test(x.stop[2][2]), 'a ZIP counted in two states stops it', x.stop[2]);
 const later = structuredClone(two); later.model.specialties[0].score += 4;
 const strange = compareZip(p('38002'), one, later); ok(strange.spec.length === 1 && strange.spec[0].why === null, 'a specialty move with no reason is seen', strange.spec);
 x = report({ ...R, rows: R.rows.concat(strange) }); ok(x.verdict === 'STOP' && x.stop[0][1] === 'FAIL' && /NOT EXPLAINED/.test(x.md), 'and stops it', x.stop[0]);

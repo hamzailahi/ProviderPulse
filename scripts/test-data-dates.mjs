@@ -1,4 +1,4 @@
-// The "Data as of" panel (UX plan 0.7): the dates file, its writer, the commit
+// The "Data dates" panel (UX plan 0.7): the dates file, its writer, the commit
 // script on a throwaway git remote, the jobs that call it and the pages.
 import { readFileSync, readdirSync, writeFileSync, mkdtempSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';

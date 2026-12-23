@@ -118,7 +118,7 @@ body:has(#pp-admin) #where-cards { padding-bottom: 84px; }
 .an-sureh { font-weight: 600; grid-row: 1 / 3; }
 .an-sure .an-body { padding: 0 16px 10px; }
 .an-area { margin-top: 10px !important; }
-.an-next { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; padding: 14px 16px; border-radius: 12px; background: var(--pp-teal-tint); }
+.an-next { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
 .an-btn { min-height: 44px; padding: 0 18px; border: 1px solid var(--pp-teal); border-radius: 8px; background: #fff; color: var(--pp-teal-strong); font: 600 15px/22px var(--sans); cursor: pointer; }
 .an-btn.main { background: var(--pp-teal); color: #fff; }
 .an-btn:hover { background: var(--pp-teal-tint); } .an-btn.main:hover { background: var(--pp-teal-strong); }
@@ -135,6 +135,18 @@ body:has(#pp-admin) #where-cards { padding-bottom: 84px; }
 .an-what { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--pp-border); }
 .an-what p { margin: 0; font: 400 14px/20px var(--sans); color: var(--muted); } .an-what b { display: block; font: 600 16px/24px var(--sans); color: var(--text); }
 .ins-src { font: 400 13px/18px var(--sans) !important; color: var(--faint) !important; }
+
+/* a wide screen: one centered column that the bars and every place share. The
+   bars keep their full-width background; the map in Where keeps the full width. */
+@media (min-width: 1201px) {
+  :root { --frame: max(24px, calc((100% - 1240px) / 2)); }
+  #topbar-v2 { padding-inline: var(--frame) !important; }
+  #places, #ctx, .place:not(#place-where) { padding-inline: var(--frame); }
+  #insights-panel { max-width: none; }
+  #place-facts.on { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 0 28px; align-content: start; align-items: start; }
+  #place-facts > :not(.subnav) { grid-column: 2; max-width: none; }
+  .subnav { grid-column: 1; grid-row: 1 / span 9; flex-direction: column; margin: 0; position: sticky; top: 0; } .subnav button { text-align: left; }
+}
 
 @media (max-width: 1100px) { #where-cards { width: 430px; padding: 12px; } #place-ask { gap: 12px; } }
 

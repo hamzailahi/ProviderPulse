@@ -47,6 +47,9 @@ All in `.github/workflows/`, each with `workflow_dispatch`:
 - **Census SAHIE** (`import-sahie.mjs`, yearly Sept 10): newest year found by
   trying back from last year, county slice `AGECAT=0&RACECAT=0&SEXCAT=0&IPRCAT=0`,
   column check before parsing, floor 3,000 counties. Needs `CENSUS_API_KEY`.
+  The job also runs `scripts/build-zip-states.mjs --compare`: a warning there
+  means HUD moved a ZIP to another state, so rebuild `v2/assets/zip-state.js`
+  and commit it.
 - **Market benchmarks** (`build-market-benchmarks.mjs`, quarterly 27th):
   measure percentiles, per-specialty national rates, and per-state density
   (`state_density`). Run it by hand after changing what it computes.

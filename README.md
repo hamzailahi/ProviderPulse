@@ -328,8 +328,8 @@ score computes, and the UI shows the organization/individual split so the
 total is something a reader can check.
 
 PostgREST caps every response at 1,000 rows no matter what `limit` says,
-so every query that could exceed that pages explicitly (keyset on a
-unique key, or offset where no unique key exists), and the response says
+so every query that could exceed that pages explicitly (keyset, reading a
+repeated key whole when a page ends inside it, or offset), and the response says
 when a count is a floor rather than a total.
 
 ## How the AI pieces are scoped
@@ -630,6 +630,9 @@ node scripts/test-guided-search.mjs       # guided search: the same requests, re
 node scripts/test-language-search.mjs     # the search survives a language change, both ways: what comes back, what is never kept, used once, nothing counted twice
 node scripts/test-map-fit.mjs             # dashboard results zoom into the part of the map no panel covers
 node scripts/test-population-dry-run.mjs  # the population dry run on invented data: a ZIP in two states, no older count, failed reads, every stop condition
+node scripts/test-zip-state.mjs           # one rule for which state a ZIP is in: misfiled ZIPs, state lines, no county row, failed reads
+node scripts/test-listing-count.mjs       # a provider count that did not load is "not available", never zero
+node scripts/test-paged-reads.mjs         # a ZIP split across two pages of results keeps all its health measures
 node scripts/test-ranking-trial.mjs       # the trial "Best match" score (docs/ranking-trial.md): points, unknown against no, what never counts, the limit, the live order untouched; the "patients without insurance" wording
 node scripts/test-claimed-place.mjs       # the same practice claimed and unclaimed: same group, place, pin and badges, in care, name and procedure searches
 node scripts/test-search-page.mjs         # the search page as a visitor uses it: treatment sites after doctors in every specialty, assistants and technicians after the lead professionals, searches for a place headed with it, Medicare's rates, related care, chosen insurance, computer layout, Medicare records, searches opened from "Describe it"
@@ -697,6 +700,11 @@ browser harness, but don't yet have dedicated scripts in `scripts/`.
 
 ### 2026-12-23
 
+- **Every ZIP is now scored in the right state.** Our older Census table files 122 populated ZIPs under the wrong state (Virginia Beach's 23454 under Vermont) and 273 under two, and the newer one has no state for 8,152. Ability to pay and age mix are ranked within a state, so those scores were compared with the wrong places or left out the ZIP's own figures. One rule, starting from the county that holds most of a ZIP's homes, now decides the state everywhere. 144 ZIPs change state and 43 that could not be scored now can be. One ZIP, 20317 in Washington, has no state any source settles and is no longer guessed at.
+- **Many specialty scores move because of it.** 7,683 mostly small ZIPs had been scored without their own age and income figures and now have them, so their scores can move a lot. Most other ZIPs shift by a point or two, because each state's comparison list is now complete. No weight, formula, label or opening rule changed. The stored rankings under "Where" keep the old scores until they are refreshed.
+- **A provider count that does not load no longer reads as zero.** 10016 in Manhattan showed 1,394 organizations and 0 clinicians because the clinician lookup timed out. The dashboard, registration page, Ask AI and reports now say the count could not load, and supply is left out of the score then. The lookup is also fast enough to finish: 10016 has 10,773 clinicians. Counts no longer stop at 6,000, which had cut short 34 busy ZIPs.
+- **Health measures are no longer lost in dense areas.** Where an area covers more than 30 ZIPs, some measures of one or two ZIPs were skipped between pages of results. All are read now, and if they do not load the score says so.
+- **The market dashboard uses a wide screen.** From about 1,200 pixels the bars and content share one centered column, and Area facts lists its sections down the left. The band behind "See nearby ZIPs" and "Ask why" is gone, the line beside the score is reworded, and "Data as of" is now "Data dates".
 - **The market dashboard opens on an answer.** After a search it says in plain words whether the area looks like an opening for the specialty, gives three reasons, and says how complete the data is and how the score did against hospital data. The score is smaller, with a line explaining why a higher number can be a weaker result. Everything else on that screen stays closed until opened. No score or opening rule changed: 20 ZIPs and 40 specialties match before and after.
 - **Four places replace the six tabs.** Answer, Where (the map, nearby ZIPs and compare), Area facts (people, health, procedures, supply and care), and Ask and reports. On a phone they sit at the bottom. One line at the top names the specialty and place, with Change beside it. Old links still open the right area, specialty and place.
 - **New names for results.** "Prime expansion" is now "Strong opening", or "Possible opening, not tested" where no hospital data exists to check it. "Unserved" is "None listed nearby", "Balanced" is "Not a clear opening", and both crowded types are "Already crowded". A specialty whose scores did not hold up is never called an opening. The dashboard, portal, provider page, Ask AI and reports all use them.

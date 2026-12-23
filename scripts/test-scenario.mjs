@@ -27,13 +27,13 @@ globalThis.fetch = async (url) => {
   if (u.includes('cdc_places?measureid=eq.DENTAL&lat=gte')) return J([home]);
   if (u.includes('cdc_places?zip=in.(')) return J([{ zip: '38017', measureid: 'CHD', value: 8.5, pop_18plus: 30000, data_year: 2023 }]);
   if (u.includes('demographics_raw?zip=eq')) return J([dem]);
-  if (u.includes('demographics_raw?state')) return J([dem]);
-  if (u.includes('clinics?zip=in.(')) return J(cardiologists.concat([dentist]));
-  if (u.includes('provider_individuals?zip=in.(')) return J([]);
+  if (u.includes('demographics_raw?zip=gte')) return J([dem]);
+  if (u.includes('clinics?zip=in.(') && u.includes('primary_taxonomy')) return J(cardiologists.concat([dentist]));
+  if (u.includes('provider_individuals?zip=in.(') && u.includes('primary_taxonomy')) return J([]);
   // ZIP-level supply count: one clinician by code section, one organization, one with no code.
   if (u.includes('hpsa_designations')) return J(withHpsa ? [{ id: 1, hpsa_score: 20, hpsa_type: 'x', discipline: 'Mental Health', county: 'Shelby' }, { id: 2, hpsa_score: 5, hpsa_type: 'x', discipline: 'Primary Care', county: 'Shelby' }] : []);
-  if (u.includes('clinics?or=(')) return J([{ npi: '1', taxonomy_code: '261QP2300X' }, { npi: '2', taxonomy_code: null }]);
-  if (u.includes('provider_individuals?or=(')) return J([{ npi: '3', taxonomy_code: '207Q00000X' }]);
+  if (u.includes('clinics?zip=in.(')) return J([{ npi: '1', taxonomy_code: '261QP2300X' }, { npi: '2', taxonomy_code: null }]);
+  if (u.includes('provider_individuals?zip=in.(')) return J([{ npi: '3', taxonomy_code: '207Q00000X' }]);
   if (u.includes('market_benchmarks')) return J([{ kind: 'specialty', key: SPEC, data: { rate_per_1k: 0.22 } }]);
   return J([]);
 };

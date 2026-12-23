@@ -68,7 +68,7 @@ npm ci --prefix v2
 for f in scripts/test-*.mjs; do node "$f" || echo "FAILED $f"; done
 pip install duckdb==1.1.3
 for f in scripts/test-*.py; do python "$f" || echo "FAILED $f"; done
-for f in build-taxonomy-map build-hospital-campuses build-project-log build-nad-counties data-dates; do node "scripts/$f.mjs" --check || echo "FAILED $f"; done
+for f in build-taxonomy-map build-hospital-campuses build-project-log build-nad-counties data-dates build-zip-states; do node "scripts/$f.mjs" --check || echo "FAILED $f"; done
 ```
 
 In PowerShell, the Node tests are

@@ -112,7 +112,7 @@ globalThis.fetch = async (url, init) => {
     if (want.length === 1 && want[0] === 'B01003_001E') return u.includes('/2019/') ? J([['B01003_001E', 'zip code tabulation area'], ['50', '38017'], ['-666666666', '38138']]) : J({}, false, 404);
     return J([want.concat(['zip code tabulation area'])].concat(zips.map(z => want.map(k => String(rec[k])).concat([z]))));
   }
-  if (u.includes('demographics_raw')) return J(u.includes('zip=gt.') ? [] : [{ zip: '38017', state: 'TN' }, { zip: '38138', state: 'tn' }]);
+  if (u.includes('demographics_raw')) return J(u.includes('id=gt.') ? [] : [{ id: 1, zip: '38017', state: 'TN' }, { id: 2, zip: '38138', state: 'VT' }, { id: 3, zip: '99999', state: 'zz' }]);
   if (u.includes('census_acs_zcta')) { writeFileSync(${JSON.stringify(out)}, init.body); return J([]); }
   throw new Error('unexpected fetch ' + u);
 };
@@ -132,7 +132,7 @@ check('seniors living alone use people 65+ in households as the universe', w0 &&
 check('a figure with no table is unknown, not zero', w0 && w0.signals.va.n === null && w0.signals.va.of === null);
 check('growth baseline comes from five years earlier; a suppressed one is unknown', w0 && w0.pop_prior === 50 && w0.pop_prior_year === 2019 && w1 && w1.pop_prior === null && w1.pop_prior_year === null);
 check('every ZCTA is written once', written && written.length === 3 && new Set(written.map(r => r.zip)).size === 3);
-check('state comes from demographics_raw, upper-cased; unmatched ZIPs have none', written && written.find(r => r.zip === '38138').state === 'TN' && written.find(r => r.zip === '00501').state === null);
+check('state comes from the shared rule, not from the state demographics_raw files the ZIP under', written && written.find(r => r.zip === '38138').state === 'TN' && written.find(r => r.zip === '00501').state === 'NY', JSON.stringify(written && written.map(r => [r.zip, r.state])));
 check('the Census label check ran', /variable labels verified/.test(p.stdout));
 p = runImporter({ NO_INS: '1' });
 check('one unmatched figure is logged and the rest still imports', p.status === 0 && /medicaid 0 from B27007/.test(p.stdout) && /written/.test(p.stdout), p.stdout + p.stderr);
@@ -158,7 +158,7 @@ globalThis.fetch = async (url) => {
   if (u.includes('cdc_places?zip=eq.')) return J([home]);
   if (u.includes('cdc_places?measureid=eq.DENTAL&lat=gte')) return J([home]);
   if (u.includes('cdc_places?zip=in.(')) return J([{ zip: '38017', measureid: 'CHD', value: 8.5, pop_18plus: 30000, data_year: 2023 }]);
-  if (u.includes('demographics_raw?zip=eq') || u.includes('demographics_raw?state')) return J([dem]);
+  if (u.includes('demographics_raw?zip=eq') || u.includes('demographics_raw?zip=gte')) return J([dem]);
   if (u.includes('census_acs_zcta')) { if (acsRows === 'throw') throw new Error('boom'); return J(acsRows); }
   return J([]);
 };

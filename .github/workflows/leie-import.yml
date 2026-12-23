@@ -42,7 +42,7 @@ jobs:
           set -euo pipefail
           node scripts/import-leie.mjs 2>&1 | tee "$RUNNER_TEMP/import.log"
 
-      # The site's "Data as of" panel reads v2/data-dates.json (UX plan 0.7).
+      # The site's "Data dates" panel reads v2/data-dates.json (UX plan 0.7).
       - name: Record the data date
         if: success() && inputs.dry_run != true && inputs.discover != true
         run: bash scripts/data-dates-commit.sh leie

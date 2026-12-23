@@ -63,10 +63,15 @@ async function pagedAll(url, key, headers) {
     if (!res.ok) return { rows, ok: rows.length > 0, truncated: false, status: res.status };
     const batch = await res.json();
     if (!Array.isArray(batch) || !batch.length) return { rows, ok: true, truncated: false };
-    rows.push(...batch);
-    if (batch.length < 1000) return { rows, ok: true, truncated: false };
-    const next = batch[batch.length - 1][key];
-    if (next == null || next === cursor) return { rows, ok: true, truncated: true };
+    if (batch.length < 1000) { rows.push(...batch); return { rows, ok: true, truncated: false }; }
+    // The key can repeat (one NPI on two accounts), so a full page drops its last
+    // value and the next page reads it whole, as market-score's pagedGet does.
+    const last = batch[batch.length - 1][key];
+    let keep = batch.length;
+    while (keep && batch[keep - 1][key] === last) keep--;
+    const next = keep ? batch[keep - 1][key] : null;
+    if (next == null || next === cursor) { rows.push(...batch); return { rows, ok: true, truncated: true }; }
+    rows.push(...batch.slice(0, keep));
     cursor = next;
   }
   return { rows, ok: true, truncated: true };

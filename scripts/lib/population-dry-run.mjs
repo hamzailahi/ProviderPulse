@@ -8,6 +8,7 @@ import vm from 'node:vm';
 const FN = new URL('../../v2/netlify/functions/market-score.js', import.meta.url).pathname;
 const require = createRequire(import.meta.url);
 const MarketModel = require('../../v2/assets/market-model.js');
+const ZipState = require('../../v2/assets/zip-state.js');
 const POP = 'Total Population';
 export const pad = z => String(z == null ? '' : z).trim().padStart(5, '0');
 const num = v => (v == null || v === '' || !isFinite(Number(v)) ? null : Number(v));
@@ -124,8 +125,8 @@ export function memory(t) {
     return i === 0 && rows.length <= 1000 ? rows : rows.slice(i, i + 1000);
   };
   const sortedBy = (m, k) => { for (const v of m.values()) v.sort(asc(k)); return m; };
-  const demZip = by(t.demographics, r => r.zip), demState = sortedBy(by(t.demographics, r => r.state), 'zip');
-  const acsZip = new Map(t.census.map(r => [r.zip, r])), acsState = sortedBy(by(t.census, r => r.state), 'zip');
+  const demZip = by(t.demographics, r => r.zip), demAll = t.demographics.slice().sort(asc('zip'));
+  const acsZip = new Map(t.census.map(r => [r.zip, r])), acsAll = t.census.slice().sort(asc('zip'));
   const cw = sortedBy(by(t.zipCounties, r => pad(r.zip)), 'id'), hpsa = sortedBy(by(t.shortages, r => r.state), 'id');
   const medState = sortedBy(by(t.medicare, r => r.state), 'fips'), medFips = new Map(t.medicare.map(r => [r.fips, r]));
   const geoRows = t.centres.map(r => ({ ...r, source: 'cdc_places' })).concat(t.extraCentres).sort(asc('zip'));
@@ -145,11 +146,19 @@ export function memory(t) {
   // of numbered stand-ins serves every ZIP.
   const pool = [];
   const standIns = (n, after) => { const i = after == null ? 0 : Number(after) + 1; while (pool.length < Math.min(n, i + 1000)) pool.push({ npi: String(pool.length).padStart(10, '0'), taxonomy_code: null }); return pool.slice(i, Math.min(n, i + 1000)); };
+  // One ZIP, or a run of them (`gte`, `lt`) from a cursor (`gt`).
+  const byZip = (one, all) => P => {
+    const z = Object.fromEntries(P.getAll('zip').map(v => [v.slice(0, v.indexOf('.')), v.slice(v.indexOf('.') + 1)]));
+    if (z.eq) return one(z.eq);
+    if (!z.gte) throw new Error('unexpected read: a table without a ZIP or a run of them');
+    const at = v => { let lo = 0, hi = all.length; while (lo < hi) { const m = (lo + hi) >> 1; if (all[m].zip >= v) hi = m; else lo = m + 1; } return lo; };
+    return page(all.slice(at(z.gte), z.lt ? at(z.lt) : all.length), 'zip', z.gt);
+  };
   const zipsIn = v => v.replace(/^in\.\(|\)$/g, '').split(',');
 
   const tables = {
-    demographics_raw: P => P.has('state') ? page(demState.get(P.get('state').slice(3)) || [], 'zip', P.getAll('zip').map(v => v.slice(3))[0]) : demZip.get(P.get('zip').slice(3)) || [],
-    census_acs_zcta: P => P.has('state') ? page(acsState.get(P.get('state').slice(3)) || [], 'zip', P.getAll('zip').map(v => v.slice(3))[0]) : [acsZip.get(P.get('zip').slice(3))].filter(Boolean),
+    demographics_raw: byZip(z => demZip.get(z) || [], demAll),
+    census_acs_zcta: byZip(z => [acsZip.get(z)].filter(Boolean), acsAll),
     zip_county_crosswalk: P => {
       const rows = cw.get(/zip\.eq\.(\d{5})/.exec(P.get('or'))[1]) || [];
       return /res_ratio/.test(P.get('order')) ? rows.slice().sort((a, b) => (Number(b.res_ratio) || 0) - (Number(a.res_ratio) || 0)).slice(0, 1) : page(rows, 'id', P.has('id') ? Number(P.get('id').slice(3)) : null);
@@ -179,8 +188,9 @@ export function memory(t) {
     sahie_county: () => [], market_concentration: () => []   // shown beside the score, never in it
   };
   const listings = i => P => {
-    if (!P.has('or')) return [];        // no totals for the whole catchment: no listings there
-    const forms = [...new Set([...P.get('or').matchAll(/zip\.eq\.(\d+)/g)].map(m => m[1]))];
+    // The whole catchment, listing by listing: only asked when it has no totals.
+    if (/primary_taxonomy/.test(P.get('select'))) return [];
+    const forms = zipsIn(P.getAll('zip').find(v => v.startsWith('in.')));
     return standIns(forms.reduce((n, z) => n + (t.dir.zip[i].get(z) || 0), 0), P.has('npi') ? P.get('npi').slice(3) : null);
   };
   tables.clinics = listings(0); tables.provider_individuals = listings(1); tables.provider_individuals_weighted = () => [];
@@ -222,19 +232,18 @@ export function scorers(source = readFileSync(FN, 'utf8')) {
 }
 
 // ---- one state per ZIP, and the averages ---------------------------------------
-// The state a ZIP's score card already uses: market-score.js's own rule, with the
-// main county of the HUD file when no table names one.
+// The site's own rule (v2/assets/zip-state.js), so a ZIP counts once, in the
+// state its score is ranked in. `county` is the live table's main county, kept
+// beside it so the report shows when that file has gone out of date.
 export function assignStates(t) {
-  const { pickDemRow, stateFromFips } = require(FN);
   const dem = by(t.demographics, r => r.zip), cw = by(t.zipCounties, r => pad(r.zip)), out = new Map();
-  const main = z => { const r = (cw.get(z) || []).slice().sort((a, b) => (Number(b.res_ratio) || 0) - (Number(a.res_ratio) || 0))[0]; return r ? stateFromFips(r.fips) : null; };
+  const main = z => { const m = ZipState.mainCounty(cw.get(z)); return m ? m.state : null; };
   const acs = new Map(t.census.map(r => [r.zip, r]));
   for (const z of new Set([...dem.keys(), ...acs.keys()])) {
     if (!/^\d{5}$/.test(z) || z === '00000') continue;
     const rows = dem.get(z) || [], a = acs.get(z) || null, county = main(z);
-    const p = pickDemRow(rows, a, county);
     const listed = [...new Set(rows.filter(r => num(r[POP]) > 0).map(r => String(r.state || '').trim().toUpperCase()).filter(Boolean))];
-    out.set(z, { zip: z, state: String((p.dem && p.dem.state) || (a && a.state) || county || '').toUpperCase() || null, county, listed,
+    out.set(z, { zip: z, state: ZipState.stateOf(z, rows.map(r => r.state).concat(a ? a.state : [])), county, listed,
       old: Math.max(0, ...rows.map(r => num(r[POP]) || 0)) || null, now: a && num(a.pop_total) != null ? num(a.pop_total) : null });
   }
   return out;

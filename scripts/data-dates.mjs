@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The "Data as of" dates the site shows (UX plan 0.7, 2026-12-14).
+// The "Data dates" the site shows (UX plan 0.7, 2026-12-14).
 // Scheduled import jobs record what they loaded in v2/data-dates.json; the
 // panel (v2/assets/data-dates.js) reads that file. Dates only: no counts, no
 // names, nothing from the database.

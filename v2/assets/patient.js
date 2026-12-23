@@ -1342,10 +1342,10 @@ function startEl() {
       return h('button', { class: 'spec-chip', type: 'button', onclick: function () { pickSpecialty(i); } }, label);
     }),
       h('button', { class: 'spec-chip more-specs', type: 'button', onclick: function () { location.hash = '#/specialties'; } }, 'All ' + SPECIALTIES.length + ' specialties →')),
-    // "Data as of" panel (assets/data-dates.js, UX plan 0.7).
+    // "Data dates" panel (assets/data-dates.js, UX plan 0.7).
     // The link itself shows only for the admin (data-dates.js hides it otherwise).
     h('p', { class: 'muted', style: 'font-size:13px;margin-top:20px' }, 'Listings come from public CMS, Census and CDC data. ',
-      h('button', { class: 'pp-dates-link', type: 'button', 'data-dates-open': '1' }, 'Data as of')));
+      h('button', { class: 'pp-dates-link', type: 'button', 'data-dates-open': '1' }, 'Data dates')));
 }
 
 function pickSpecialty(i, keepRelated, lowcost, site) {

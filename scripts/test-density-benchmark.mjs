@@ -25,9 +25,9 @@ globalThis.fetch = async (url) => {
   if (/[?&](npi|zip|fips|id)=gt\./.test(u)) return J([]);
   if (u.includes('market_benchmarks')) { asked.push(u); return J(u.includes('state_density') && stateBench ? [{ data: stateBench }] : []); }
   if (u.includes('demographics_raw?zip=eq')) return J([dem]);
-  if (u.includes('demographics_raw?state')) return J([dem, { ...dem, zip: '38018', 'Insured Population': 34000 }, { ...dem, zip: '38019', 'Insured Population': 36000 }]);
-  if (u.includes('clinics?or=')) return J(orgs);
-  if (u.includes('provider_individuals?or=')) return J(people);
+  if (u.includes('demographics_raw?zip=gte')) return J([dem, { ...dem, zip: '38018', 'Insured Population': 34000 }, { ...dem, zip: '38019', 'Insured Population': 36000 }]);
+  if (u.includes('clinics?zip=in.(38017)')) return J(orgs);
+  if (u.includes('provider_individuals?zip=in.(38017)')) return J(people);
   if (u.includes('hpsa_designations')) return J([{ id: 1, hpsa_score: 14, discipline: 'Primary Care', county: 'Shelby' }]);
   return J([]);
 };

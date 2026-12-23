@@ -18,11 +18,13 @@
 // (otherwise the newest year the Census serves).
 // Run: node scripts/import-census-acs.mjs [--dry-run]
 
+import { createRequire } from 'node:module';
 import { VARIABLES, EXPECTED_LABELS, toRow, rowProblems, INSURANCE_TABLES, pickInsuranceVars, insuranceVarIds,
   SIGNAL_RULES, pickSignalVars, signalVarIds, pickAgeBands, ageVarIds } from './lib/acs.mjs';
 
 const dryRun = process.argv.includes('--dry-run');
 const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, CENSUS_API_KEY, ACS_YEAR } = process.env;
+const ZipState = createRequire(import.meta.url)('../v2/assets/zip-state.js');
 if (!dryRun && (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY)) throw new Error('SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required');
 const MIN_ZCTAS = Number(process.env.MIN_ZCTAS) || 30000;       // the Census publishes about 33,000
 const H = { apikey: SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}` };
@@ -158,17 +160,18 @@ async function fetchAll(year, extraVars) {
   return byZip;
 }
 
-// zip -> state from demographics_raw, so market-score can rank within a state.
+// zip -> the state or states demographics_raw names. ZipState (the shared rule,
+// v2/assets/zip-state.js) decides; these only settle a ZIP it does not cover.
 async function zipStates() {
   const map = new Map();
   let last = '';
   for (;;) {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/demographics_raw?select=zip,state${last ? `&zip=gt.${last}` : ''}&order=zip&limit=1000`, { headers: H });
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/demographics_raw?select=id,zip,state${last ? `&id=gt.${last}` : ''}&order=id&limit=1000`, { headers: H });
     if (!res.ok) throw new Error(`demographics_raw: HTTP ${res.status}`);
     const rows = await res.json();
-    rows.forEach(r => { if (r.state) map.set(String(r.zip).padStart(5, '0'), String(r.state).trim().toUpperCase()); });
+    rows.forEach(r => { const z = String(r.zip).padStart(5, '0'); if (r.state) map.set(z, (map.get(z) || []).concat(String(r.state).trim().toUpperCase())); });
     if (rows.length < 1000) return map;
-    last = rows[rows.length - 1].zip;
+    last = rows[rows.length - 1].id;
   }
 }
 
@@ -188,13 +191,13 @@ async function main() {
   const rows = [];
   let unsound = 0, noState = 0;
   for (const [zip, rec] of raw) {
-    const row = toRow(zip, rec, year, states.get(String(zip).padStart(5, '0')), picks, sig,
+    const row = toRow(zip, rec, year, ZipState.stateOf(zip, states.get(String(zip).padStart(5, '0'))), picks, sig,
       prior ? { year: prior.year, value: prior.values.has(String(zip).padStart(5, '0')) ? prior.values.get(String(zip).padStart(5, '0')) : null } : null, ab);
     if (!row.state) noState++;
     if (rowProblems(row).length) unsound++;
     rows.push(row);
   }
-  console.log(`${rows.length} rows; ${noState} without a state (no demographics_raw row); ${unsound} whose bands do not add up`);
+  console.log(`${rows.length} rows; ${noState} without a state; ${unsound} whose bands do not add up`);
   if (unsound > rows.length * 0.01) throw new Error(`${unsound} rows fail the band-total check; the Census layout may have changed`);
   const sample = rows.find(r => r.zip === '38017');
   if (sample) console.log('38017:', JSON.stringify({ households: sample.households, median: sample.median_hh_income, income: sample.income_bands,

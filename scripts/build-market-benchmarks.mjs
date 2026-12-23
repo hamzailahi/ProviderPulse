@@ -54,6 +54,7 @@ const MarketModel = require('../v2/assets/market-model.js');
 const SPECIALTIES = require('../v2/assets/specialties.js').SCORED;
 // A specialty's national rate counts the listings whose NUCC code the reviewed table puts in it.
 const TaxonomyMap = require('../v2/assets/taxonomy-map.js');
+const ZipState = require('../v2/assets/zip-state.js');
 
 const TABLE = 'market_benchmarks';
 const GEO_MEASURE = 'DENTAL';   // same measure market-score.js reads pop_18plus from
@@ -143,24 +144,31 @@ async function tallyTable(table) {
   return { tally, stateTally, wtally, total };
 }
 
-// Census population and ZIP count by state. zip is unique in demographics_raw,
-// so keyset on it is safe. ZIPs with a NULL population (PO boxes, mostly)
-// contribute nothing, exactly as they contribute nothing locally.
+// Census population and ZIP count by state: each ZIP once, in the state the
+// shared rule gives it (v2/assets/zip-state.js, 2026-12-23). Until then the
+// stored state was used, so 273 ZIPs counted in two states and 122 in a wrong
+// one. Walked on `id`, which is unique; `zip` is not. ZIPs with a NULL
+// population (PO boxes, mostly) contribute nothing, as they do locally.
 async function statePopulation() {
-  const pop = new Map(), zips = new Map();
+  const pop = new Map(), zips = new Map(), each = new Map();
   let last = '';
   for (;;) {
-    const res = await rest(`demographics_raw?select=zip,state,%22Total%20Population%22${last ? `&zip=gt.${last}` : ''}&order=zip&limit=1000`);
+    const res = await rest(`demographics_raw?select=id,zip,state,%22Total%20Population%22${last ? `&id=gt.${last}` : ''}&order=id&limit=1000`);
     const rows = await res.json();
     for (const r of rows) {
-      const st = String(r.state || '').trim().toUpperCase(), p = Number(r['Total Population']) || 0;
-      if (!st || p <= 0) continue;
-      pop.set(st, (pop.get(st) || 0) + p);
-      zips.set(st, (zips.get(st) || 0) + 1);
+      const p = Number(r['Total Population']) || 0, e = each.get(r.zip) || { people: 0, named: [] };
+      e.people = Math.max(e.people, p); e.named.push(r.state); each.set(r.zip, e);
     }
-    if (rows.length < 1000) return { pop, zips };
-    last = rows[rows.length - 1].zip;
+    if (rows.length < 1000) break;
+    last = rows[rows.length - 1].id;
   }
+  for (const [zip, e] of each) {
+    const st = ZipState.stateOf(zip, e.named);
+    if (!st || e.people <= 0) continue;
+    pop.set(st, (pop.get(st) || 0) + e.people);
+    zips.set(st, (zips.get(st) || 0) + 1);
+  }
+  return { pop, zips };
 }
 
 async function main() {

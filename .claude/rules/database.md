@@ -303,8 +303,10 @@ Tables:
   `scripts/import-census-acs.mjs`: `income_bands` (16 household income bands,
   Under $10k to $200k+; the Census top-codes ZIP income at $200,000 or more, so
   no finer split exists), `median_hh_income`, poverty, `age_male`/`age_female`
-  (18 five-year bands), `race`, `education`. `state` is copied from
-  `demographics_raw` so `market-score` can rank within a state. Suppressed
+  (18 five-year bands), `race`, `education`. `state` is written by
+  the importer from `ZipState` since 2026-12-23 (it was copied from
+  `demographics_raw`, which left 8,152 ZIPs with none and 127 in the wrong one
+  until the import is next run), and nothing that scores reads it. Suppressed
   Census values are `null`, never 0. `median_hh_income` 250,001 is the
   Census cap ("$250,000 or more"): the Demographics tab, Insights and
   `get_area_profile` show it as $250,000+, count it as 250,000 in area

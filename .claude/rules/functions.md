@@ -309,10 +309,16 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   failed read with no populated older row answers "Scoring is unavailable
   right now" with `detail: 'acs_read_<status>'`, never "no population" (the
   first scoring run after the fallback refused 904 ZIPs that the live check
-  then scored). An ACS row with no state (its state is copied from
-  `demographics_raw`, so a ZCTA missing there has none, e.g. 80310) takes
-  the state of the ZIP's main county in `zip_county_crosswalk` (`stateFromFips`,
-  `FIPS_STATE`); a failed read is unavailable.
+  then scored). The state never comes from either row: it is `ZipState.stateOf`
+  (`assets/zip-state.js`, see the market model rules), and a ZIP it cannot
+  place answers "No state data for this ZIP, so it cannot be scored".
+  **Counts that did not load (2026-12-23):** `metrics.listings_status` is `ok`,
+  `failed` or `partial`; anything but `ok` leaves the missing count and every
+  total built on it `null`, leaves supply out of the score, says so in
+  `finding` and sends `no-store`. The lookup asks `zip=in.(...)`: the old
+  `or=(zip.eq.10016,zip.eq.10016)` made Postgres walk the NPI index and hit the
+  3-second limit in ZIPs with thousands of clinicians. It stops at
+  `LOCAL_MAX_ROWS` (40,000; 48334 has 37,500 listings).
 - **demand-stats.js**: aggregate read of `demand_log` with suppression, for the
   admin only until real patients are counted (see demand logging).
 - **market-assistant.js**: provider-only (staff included). The dashboard's

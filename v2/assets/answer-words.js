@@ -48,7 +48,7 @@
     var w = h.weights || {}, names = { need: 'health need', access: 'supply', pay: 'ability to pay' };
     var on = ['need', 'access', 'pay'].filter(function (k) { return w[k] > 0 && num(h.factors[k]) != null; }).map(function (k) { return names[k]; });
     var list = on.length > 2 ? on.slice(0, -1).join(', ') + ' and ' + on[on.length - 1] : on.join(' and ');
-    return (list ? 'Counts ' + list + '. ' : '') + 'An opening needs high need and few clinicians together, so a higher number can be a weaker result.';
+    return (list ? 'Counts ' + list + '. ' : '') + 'The score alone is not the answer. An opening needs both high need and few clinicians, so a place can score well and still not be one.';
   }
 
   // One line per part of the need figure, each naming what it is ranked against.
@@ -126,6 +126,6 @@
   }
   // The server says "unavailable" both for a place with no figures and for a
   // read that failed. Only the first is an answer; anything else is a failure.
-  function notScorable(reason) { return /^No (demographic|population|ZIP cent)/i.test(String(reason || '')); }
+  function notScorable(reason) { return /^No (demographic|population|state|ZIP cent)/i.test(String(reason || '')); }
   return { build: build, result: result, reasons: reasons, sure: sure, areaCovered: areaCovered, scoreLine: scoreLine, notScorable: notScorable };
 });
