@@ -128,6 +128,8 @@ jobs:
         run: node scripts/test-paged-reads.mjs
       - name: ZIP market scores and the dashboard's Phase 1 cards
         run: node scripts/test-zip-scores.mjs
+      - name: Rescoring every ZIP after a scoring change (the date, and the hand-off between runs)
+        run: node scripts/test-zip-rescore.mjs
       - name: Phase 3 (demo profiles, review queue, product counters, status page)
         run: node scripts/test-phase3.mjs
       - name: Nominatim pins (which matches are written)

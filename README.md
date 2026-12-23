@@ -536,7 +536,7 @@ by hand from the Actions tab (`workflow_dispatch`).
 
 | Workflow | Cadence | Source |
 |---|---|---|
-| `zip-scores.yml` | monthly, the 16th (continues itself until done) | scores every ZIP with 1,000+ adults by calling the market score itself, for the dashboard's "Where should I open?" ranking (`zip_market_scores`, migration 061) |
+| `zip-scores.yml` | monthly, the 16th (continues itself until done) | scores every ZIP with 1,000+ adults by calling the market score itself, for the dashboard's "Where should I open?" ranking (`zip_market_scores`, migration 061). After a scoring change, run it with `rescore_before` set to that day's date to score every ZIP again |
 | `leie-import.yml` | monthly, the 8th | HHS OIG exclusion list; a full refresh, not an upsert, so a reinstated provider actually disappears from the table |
 | `medicare-activity-import.yml` | monthly, the 12th | CMS Physician & Other Practitioners PUF + PECOS Order & Referring |
 | `medicare-enrollment-import.yml` | monthly, the 18th | CMS Medicare Monthly Enrollment, newest month only, overwriting the table rather than accumulating history |
@@ -634,6 +634,7 @@ node scripts/test-enhanced-listing.mjs   # enhanced listings: who qualifies, wha
 node scripts/test-guided-search.mjs       # guided search: the same requests, results, order and pins as the form for every choice, Back and Edit, 911 and 988, nothing stored or counted, Spanish
 node scripts/test-language-search.mjs     # the search survives a language change, both ways: what comes back, what is never kept, used once, nothing counted twice
 node scripts/test-map-fit.mjs             # dashboard results zoom into the part of the map no panel covers
+node scripts/test-zip-rescore.mjs         # rescoring every ZIP after a scoring change: who is due, refused dates, the hand-off between runs
 node scripts/test-population-dry-run.mjs  # the population dry run on invented data: a ZIP in two states, no older count, failed reads, every stop condition
 node scripts/test-zip-state.mjs           # one rule for which state a ZIP is in: misfiled ZIPs, state lines, no county row, failed reads
 node scripts/test-listing-count.mjs       # a provider count that did not load is "not available", never zero
@@ -710,6 +711,7 @@ browser harness, but don't yet have dedicated scripts in `scripts/`.
 - **One "Map options" button replaces the map key and the options panel.** It is closed to start and never covers the map. Every earlier tool is still there. County lines now start off, and a circle is drawn around the searched ZIP unless another center is chosen.
 - **Clicking a ZIP on the map opens a small card** with its result and a "See this ZIP's answer" button. Before, a click moved the whole page to that ZIP.
 - **The answer appears about 0.3 to 0.5 seconds sooner,** because it no longer waits for the map's listings. If they fail to load, the answer still shows, with a note.
+- **The stored rankings can be refreshed after a scoring change.** The ZIP scores job skips anything scored in the last 20 days, so a run now would have kept the rankings from December 14 and 15. It takes an optional date, `rescore_before`: every ZIP last scored before it is scored again, over as many runs as that needs. The job also says how many ZIPs are due and about how long they will take. Nothing changes when no date is given.
 - **Every ZIP is now scored in the right state.** Our older Census table files 122 populated ZIPs under the wrong state (Virginia Beach's 23454 under Vermont) and 273 under two, and the newer one has no state for 8,152. Ability to pay and age mix are ranked within a state, so those scores were compared with the wrong places or left out the ZIP's own figures. One rule, starting from the county that holds most of a ZIP's homes, now decides the state everywhere. 144 ZIPs change state and 43 that could not be scored now can be. One ZIP, 20317 in Washington, has no state any source settles and is no longer guessed at.
 - **Many specialty scores move because of it.** 7,683 mostly small ZIPs had been scored without their own age and income figures and now have them, so their scores can move a lot. Most other ZIPs shift by a point or two, because each state's comparison list is now complete. No weight, formula, label or opening rule changed. The stored rankings under "Where" keep the old scores until they are refreshed.
 - **A provider count that does not load no longer reads as zero.** 10016 in Manhattan showed 1,394 organizations and 0 clinicians because the clinician lookup timed out. The dashboard, registration page, Ask AI and reports now say the count could not load, and supply is left out of the score then. The lookup is also fast enough to finish: 10016 has 10,773 clinicians. Counts no longer stop at 6,000, which had cut short 34 busy ZIPs.
