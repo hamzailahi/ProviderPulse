@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 583 changes over 83 working days, 2026-05-13 to 2026-12-23.
-- 2026-08-19 onward: from the README changelog (409 entries, written for a reader).
+- 584 changes over 83 working days, 2026-05-13 to 2026-12-23.
+- 2026-08-19 onward: from the README changelog (410 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 116 |
+| December 2026 | 117 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -19,6 +19,7 @@ Every change to the product, newest first, with the date it shipped. Generated f
 
 ## 2026-12-23
 
+- **The stored rankings can be refreshed after a scoring change.** The ZIP scores job skips anything scored in the last 20 days, so a run now would have kept the rankings from December 14 and 15. It takes an optional date, `rescore_before`: every ZIP last scored before it is scored again, over as many runs as that needs. The job also says how many ZIPs are due and about how long they will take. Nothing changes when no date is given.
 - **Every ZIP is now scored in the right state.** Our older Census table files 122 populated ZIPs under the wrong state (Virginia Beach's 23454 under Vermont) and 273 under two, and the newer one has no state for 8,152. Ability to pay and age mix are ranked within a state, so those scores were compared with the wrong places or left out the ZIP's own figures. One rule, starting from the county that holds most of a ZIP's homes, now decides the state everywhere. 144 ZIPs change state and 43 that could not be scored now can be. One ZIP, 20317 in Washington, has no state any source settles and is no longer guessed at.
 - **Many specialty scores move because of it.** 7,683 mostly small ZIPs had been scored without their own age and income figures and now have them, so their scores can move a lot. Most other ZIPs shift by a point or two, because each state's comparison list is now complete. No weight, formula, label or opening rule changed. The stored rankings under "Where" keep the old scores until they are refreshed.
 - **A provider count that does not load no longer reads as zero.** 10016 in Manhattan showed 1,394 organizations and 0 clinicians because the clinician lookup timed out. The dashboard, registration page, Ask AI and reports now say the count could not load, and supply is left out of the score then. The lookup is also fast enough to finish: 10016 has 10,773 clinicians. Counts no longer stop at 6,000, which had cut short 34 busy ZIPs.
