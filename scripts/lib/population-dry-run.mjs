@@ -9,6 +9,7 @@ const FN = new URL('../../v2/netlify/functions/market-score.js', import.meta.url
 const require = createRequire(import.meta.url);
 const MarketModel = require('../../v2/assets/market-model.js');
 const ZipState = require('../../v2/assets/zip-state.js');
+const Population = require('../../v2/assets/population.js');
 const POP = 'Total Population';
 export const pad = z => String(z == null ? '' : z).trim().padStart(5, '0');
 const num = v => (v == null || v === '' || !isFinite(Number(v)) ? null : Number(v));
@@ -202,21 +203,14 @@ export function memory(t) {
   };
 }
 
-// ---- the site's scoring code, as it is and with the population changed --------
-// `now` is market-score.js untouched. `next` is the same file with two lines
-// changed in memory: residents come from the Census count, and the insured rate
-// keeps the older count as its base. If either line is not found exactly once the
-// run stops. Nothing on the site changes.
-const SWAPS = [
-  ["const pop = Number(dem['Total Population']) || 0;\n    // A missing insured", "const insBase = Number(dem['Total Population']) || 0;\n    const pop = acsMe && Number(acsMe.pop_total) > 0 ? Number(acsMe.pop_total) : 0;\n    // A missing insured"],
-  ['const insuredRate = pop && insured != null ? insured / pop : null;', 'const insuredRate = insBase && insured != null ? insured / insBase : null;']
-];
+// ---- the site's scoring code, with each set of averages -----------------------
+// One file, run twice (2026-12-23; until the switch was built the job swapped two
+// lines of it in memory). Which count it uses depends only on whether the averages
+// stored under the version name are there (v2/assets/population.js), so `now` reads
+// tables without them and `next` reads tables with them.
 export function scorers(source = readFileSync(FN, 'utf8')) {
-  let changed = source;
-  for (const [a, b] of SWAPS) {
-    if (source.split(a).length !== 2) throw new Error('market-score.js has changed: the population lines this job swaps were not found once each. Update SWAPS.');
-    changed = changed.replace(a, () => b);
-  }
+  if (!Population.VERSION) throw new Error('v2/assets/population.js names no version, so there is no second count to compare');
+  if (!/Population\.isLive\(/.test(source) || !/Population\.averageKey\(state, byResidents\)/.test(source)) throw new Error('market-score.js has changed: it no longer chooses its population by the stored version. Update this job.');
   // Each copy gets its own fetch, so two can never read each other's tables.
   const load = src => {
     const m = { exports: {} }, box = { fetch: null };
@@ -228,7 +222,7 @@ export function scorers(source = readFileSync(FN, 'utf8')) {
       return r.statusCode === 200 ? JSON.parse(r.body) : { available: false, reason: 'HTTP ' + r.statusCode, failed: true };
     };
   };
-  return { now: load(source), next: load(changed) };
+  return { now: load(source), next: load(source) };
 }
 
 // ---- one state per ZIP, and the averages ---------------------------------------
@@ -257,15 +251,19 @@ export function stateTotals(places) {
 // no average under 100,000 people. The listings are the stored ones, so only the
 // population differs.
 export function averages(t, people) {
-  const stored = new Map(t.benchmarks.filter(r => r.kind === 'state_density').map(r => [r.key, r.data])), out = new Map();
+  const stored = new Map(t.benchmarks.filter(r => r.kind === 'state_density' && /^[A-Z]{2}$/.test(r.key)).map(r => [r.key, r.data])), out = new Map();
   for (const st of new Set([...stored.keys(), ...people.keys()])) {
     const o = stored.get(st) || null, n = people.get(st) || 0, listings = o ? o.listings : t.dir.state.get(st) || 0;
     out.set(st, { old: o ? Number(o.per_1k) : null, oldPeople: o ? o.population : null, people: n, listings, now: listings && n >= 100000 ? Number((listings / n * 1000).toFixed(2)) : null });
   }
   return out;
 }
+// The tables as they were before the version was written, and as they are after.
+const versioned = r => r.kind === 'state_density' && !/^[A-Z]{2}$/.test(r.key);
+export const withoutVersion = t => ({ ...t, benchmarks: t.benchmarks.filter(r => !versioned(r)) });
 export function withAverages(t, avg) {
-  return { ...t, benchmarks: t.benchmarks.filter(r => r.kind !== 'state_density').concat([...avg].filter(([, a]) => a.now != null).map(([key, a]) => ({ kind: 'state_density', key, data: { per_1k: a.now, listings: a.listings, population: a.people } }))) };
+  const mine = [...avg].filter(([, a]) => a.now != null).map(([st, a]) => ({ kind: 'state_density', key: Population.averageKey(st, true), data: { per_1k: a.now, listings: a.listings, population: a.people } }));
+  return { ...t, benchmarks: withoutVersion(t).benchmarks.concat(mine, { kind: 'state_density', key: Population.VERSION, data: { complete: true, states: mine.length } }) };
 }
 
 // ---- city and state searches ----------------------------------------------------

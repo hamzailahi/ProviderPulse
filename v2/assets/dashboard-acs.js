@@ -48,8 +48,22 @@
                 .then(() => {
                     if (mine !== acsReq) return;                          // a newer view won
                     const rowsFor = list => list.map(z => acsRowCache.get(z)).filter(x => x && Array.isArray(x.income_bands));
-                    const rows = rowsFor(zips);
+                    const rows = rowsFor(zips).filter(r => zips.length === 1 || Population.people(r.pop_total));
                     const viewFailed = zips.filter(z => failed.has(z)).length;
+                    // A ZIP the Census counts nobody in has no population data. Its
+                    // row is all zeros, which would read as an area of no one.
+                    if (!viewFailed && (zips.length === 1 || rows.length) && !zips.some(z => Population.people((acsRowCache.get(z) || {}).pop_total))) {
+                        acsDestroy();
+                        card.hidden = false; dmPanelState(true);
+                        document.getElementById('acs-title').textContent = zips.length === 1 ? 'ZIP ' + zips[0] : zips.length + ' ZIPs on the map';
+                        document.getElementById('acs-body').hidden = true;
+                        document.getElementById('legacy-charts').hidden = true;
+                        document.getElementById('acs-error').hidden = false;
+                        document.getElementById('acs-again').hidden = true;
+                        document.getElementById('acs-error-text').textContent = 'There is no population data for ' + (zips.length === 1 ? 'ZIP ' + zips[0] : 'these ZIPs') + ' in the Census figures, so there is nothing to show here.';
+                        return;
+                    }
+                    document.getElementById('acs-again').hidden = false;
                     if (!rows.length) {
                         acsDestroy();
                         if (viewFailed) {
@@ -140,7 +154,7 @@
             const growth = r.pop_prior != null && r.pop_total != null && N(r.pop_prior) > 0 ? (N(r.pop_total) - N(r.pop_prior)) / N(r.pop_prior) * 100 : null;
             return {
                 zip: String(r.zip).padStart(5, '0'), place: places[String(r.zip).padStart(5, '0')] || '',
-                pop: r.pop_total != null ? N(r.pop_total) : null,
+                pop: Population.people(r.pop_total),
                 g: growth != null && Math.abs(growth) <= 50 ? growth : null,
                 age: am && am.value != null ? am.value : null,
                 inc: r.median_hh_income != null ? N(r.median_hh_income) : null,
@@ -277,7 +291,7 @@
                 const ch = (popTotal - then) / then * 100;
                 if (Math.abs(ch) <= 50) growth = (ch >= 0 ? '+' : '−') + Math.abs(ch).toFixed(1) + '% since ' + rows[0].pop_prior_year;
             }
-            tile('Population', fmtCount(popTotal), growth || 'residents');
+            tile('Population', popTotal > 0 ? fmtCount(popTotal) : 'No data', popTotal > 0 ? growth || 'residents' : 'The Census has no population for ' + (single ? 'this ZIP' : 'these ZIPs'));
             tile('Households', hh ? fmtCount(hh) : '--', hh && popTotal ? (popTotal / hh).toFixed(1) + ' people per household' : '');
             if (hasIns && insU) {
                 tile('Insured', fmtCount(insU - insNo), (100 - insNo / insU * 100).toFixed(1) + '% of civilian residents');

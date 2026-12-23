@@ -1,9 +1,9 @@
 # Market dashboard rework: plan and two mockups
 
-Written 2026-12-23, with the decisions and live findings added the same day. Steps 1, 2 and
-5 to 8 in section 6 are built: phone width and the five fixes, the population dry run, the new
-labels, the four places, the Answer screen and Where. Area facts, and Ask and reports hold the old
-content until steps 9 and 10.
+Written 2026-12-23, with the decisions and live findings added the same day. Steps 1, 2, 3 and
+5 to 8 in section 6 are built (3 waits for its averages): phone width and the five fixes, the
+population dry run, the new labels, the four places, the Answer screen and Where. Area facts, and
+Ask and reports hold the old content until steps 9 and 10.
 
 - [Mockup A: answer first](mockups/dashboard-a.html)
 - [Mockup B: map first](mockups/dashboard-b.html)
@@ -95,7 +95,7 @@ Six things confuse a reader more than the length does:
    right, but side by side they look like an error. The new page names the area on each figure.
 3. **The shortage score shows as 22 and as 16.** One is the county, the other the middle of the
    state. A third card on Health is empty until a county is clicked.
-4. **Two population counts.** 56,456 in scoring, 56,826 in Demographics.
+4. **Two population counts.** 56,456 in scoring, 56,826 in Demographics. Fixed by step 3 of section 6.
 5. **A high score is not an opening.** The full specialty list for 38017 puts oncology at 95
    ("Crowded premium market") above everything else.
 6. **"Most populous ZIP in this area"** appears even when one ZIP was searched.
@@ -354,11 +354,24 @@ insured and uninsured rates.
 
 ### Steps
 
-**Status, 2026-12-23:** the dry run job ("Population dry run") was started by the owner. The switch
-is not built. Run 1 stopped on the second condition: 11 states were more than 3% off, because 122
-populated ZIPs sat in the wrong state, 273 in two and 44 in none. One rule now decides every ZIP's
-state (`v2/assets/zip-state.js`). Next, each with your go-ahead: rerun the Census import, then the
-market benchmarks, then this dry run.
+**Status, 2026-12-23:** steps 1 and 2 are done and step 4 is built, waiting for the averages.
+
+- **Dry run 1 stopped on the second condition.** 11 states were more than 3% off, because 122
+  populated ZIPs sat in the wrong state, 273 in two and 44 in none. One rule now decides every ZIP's
+  state (`v2/assets/zip-state.js`).
+- **Dry run 2 passed all three conditions.** 1,324,303 specialty scores compared and none changed;
+  all 52 state totals within 3% of the Census; every ZIP counted in one state.
+- **The switch is built and off by itself.** The new averages go in under the version name
+  `residents-v1`, beside the old ones. Until they are there, the site keeps the old count with the
+  old averages.
+- **19 West Virginia ZIPs lose their score.** The Census lists nobody living in them, so their pages
+  say there is no population data. None of them is in the stored rankings.
+
+**What is left, each with your go-ahead:** merge, run "Build market benchmarks" with `residents_only`
+ticked, as a dry run and then for real (the scheduled run of 27 January would also do it), check 38017 shows 56,826, then step 5.
+
+**Going back:** in `v2/assets/population.js`, change `VERSION = 'residents-v1'` to `VERSION = ''` and
+publish. Nothing in the database has to change.
 
 1. **Dry run, writes nothing.** Compute old and new for every ZIP: population, state average,
    listings per 1,000, whole-area score and every specialty score. Report how many ZIPs move by 1,
@@ -382,11 +395,11 @@ Each pull request leaves the dashboard working and can be undone alone.
 | # | Pull request | What a user notices | Done when |
 |---|---|---|---|
 | 1 | Phone width and the five live fixes (built) | Phones get the phone layout; one specialty everywhere; procedures appear; each figure names its comparison and area | Search, tabs, map and Ask work on an emulated and a real phone; a test keeps the line on every page; 20 ZIPs score the same before and after |
-| 2 | Population dry run (job built, started by the owner) | Nothing | The report is in your hands |
+| 2 | Population dry run (done: run 2 passed all three stop conditions) | Nothing | The report is in your hands |
 | 5 | One name and one area per figure (built) | New labels; each figure names its area; one shortage score | Scores and label rules match before and after |
 | 6 | Four places (built) | Four places hold today's content; one "Change" line | Every old link opens the right place |
 | 7 | Answer (built) | The new first screen | All five states pass on phone and computer |
-| 3 | Population switch | One population figure | Live figures match the dry run |
+| 3 | Population switch (built; starts when the new averages are written) | One population figure | Live figures match the dry run |
 | 4 | Fresh rankings | "Where" shows its run date and checks the openings it names live | Rankings rerun after each drive-time refresh; a stale opening is not named |
 | 8 | Where, and the map beside Answer and Area facts (built) | Map by result, list, compare; map options closed | Tray gone; every map tool still reachable |
 | 9 | Area facts | Five short sections | Every kept figure found, with its source |
@@ -428,4 +441,3 @@ All four are made; see "Decided on 2026-12-23" at the top.
 - The street map behind the ZIP outlines, which this session's network blocks. The mockups draw real
   ZIP outlines without streets.
 - The mockups with real users or a screen reader.
-- The population effect is an estimate from two tables, not the dry run.

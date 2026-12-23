@@ -398,6 +398,18 @@
             return cityNameVariants(raw).map(v => 'city.eq.' + encodeURIComponent(v)).join(',');
         }
 
+        // Census rows for up to 50 ZIPs with the population the site uses now
+        // (assets/population.js). Null when they did not load.
+        function demographicRows(zips) {
+            return Population.rows(zips, async path => {
+                try {
+                    const res = await fetch(SUPABASE_URL + '/rest/v1/' + path, { headers: { 'apikey': SUPABASE_KEY, 'Accept': 'application/json' }, signal: AbortSignal.timeout(12000) });
+                    const rows = res.ok ? await res.json() : null;
+                    return Array.isArray(rows) ? rows : null;
+                } catch (e) { return null; }
+            });
+        }
+
         document.getElementById('dbSearchBtn').addEventListener('click', async () => {
             const searchTerm = document.getElementById('dbSearchInput').value.trim();
             const searchUpper = searchTerm.toUpperCase();
@@ -414,6 +426,10 @@
             // AND not be a single "City, ST" format (exactly 2 parts where second is 2 letters)
             const isSingleCityST = commaParts.length === 2 && commaParts[1].trim().match(/^[A-Z]{2}$/i);
             const allAreCities = commaParts.length > 1 && !isSingleCityST && commaParts.every(p => p.length > 2 && !p.match(/^\d+$/));
+            // Listings carry two-letter codes from abroad too ("ZA"), so a code that
+            // is no state would load a few and answer for whichever ZIP they named.
+            const code = /^[A-Z]{2}$/.test(searchUpper) ? searchUpper : isSingleCityST ? commaParts[1].toUpperCase() : '';
+            if (code && !ZipState.isState(code)) { statusEl.textContent = `${code} is not a US state. Check the two letters, or search by city or ZIP.`; return; }
             if (allAreZips) { await searchMultipleZips(commaParts); return; }
             if (allAreCities) { await searchMultipleCities(commaParts); return; }
 
@@ -460,10 +476,8 @@
                 const ZIP_BATCH_SIZE = 50;
                 for (let i = 0; i < zips.length; i += ZIP_BATCH_SIZE) {
                     const zipBatch = zips.slice(i, i + ZIP_BATCH_SIZE);
-                    const demQuery = SUPABASE_URL + '/rest/v1/demographics_raw?zip=in.(' + zipBatch.join(',') + ')&select=*';
-                    const demResponse = await fetch(demQuery, { headers: { 'apikey': SUPABASE_KEY, 'Accept': 'application/json' } });
-                    if (!demResponse.ok) continue;
-                    const demData = await demResponse.json();
+                    const demData = await demographicRows(zipBatch);
+                    if (!demData) continue;
                     demData.forEach(d => {
                         if (!demByZip[d.zip]) demByZip[d.zip] = { 'ZIP Code': d.zip, 'State': d.state };
                         Object.keys(d).forEach(key => {
@@ -773,12 +787,8 @@
                 const demBatches = [];
                 for (let i = 0; i < allZips.length; i += 50) demBatches.push(allZips.slice(i, i + 50));
                 await Promise.all(demBatches.map(async (batch) => {
-                    const res = await fetch(
-                        `${SUPABASE_URL}/rest/v1/demographics_raw?zip=in.(${batch.join(',')})&select=*`,
-                        { headers: { 'apikey': SUPABASE_KEY, 'Accept': 'application/json' } }
-                    );
-                    if (!res.ok) return;
-                    const data = await res.json();
+                    const data = await demographicRows(batch);
+                    if (!data) return;
                     data.forEach(d => {
                         if (!demByZip[d.zip]) demByZip[d.zip] = { 'ZIP Code': d.zip, 'State': d.state };
                         Object.keys(d).forEach(k => { if (k !== 'id' && k !== 'created_at') demByZip[d.zip][k] = d[k]; });
@@ -840,10 +850,8 @@
                 const demBatches = [];
                 for (let i = 0; i < allZips.length; i += 50) demBatches.push(allZips.slice(i, i + 50));
                 await Promise.all(demBatches.map(async (batch) => {
-                    const res = await fetch(`${SUPABASE_URL}/rest/v1/demographics_raw?zip=in.(${batch.join(',')})&select=*`,
-                        { headers: { 'apikey': SUPABASE_KEY, 'Accept': 'application/json' } });
-                    if (!res.ok) return;
-                    const data = await res.json();
+                    const data = await demographicRows(batch);
+                    if (!data) return;
                     data.forEach(d => {
                         if (!demByZip[d.zip]) demByZip[d.zip] = { 'ZIP Code': d.zip, 'State': d.state };
                         Object.keys(d).forEach(k => { if (k !== 'id' && k !== 'created_at') demByZip[d.zip][k] = d[k]; });

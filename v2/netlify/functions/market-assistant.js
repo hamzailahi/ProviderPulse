@@ -34,7 +34,8 @@
 const AnthropicModule = require('@anthropic-ai/sdk');
 const Anthropic = AnthropicModule.default || AnthropicModule;
 const { getUser, isProvider } = require('./lib/auth.js');
-const { validatePlan, buildPath, summarise, TABLES, OPS } = require('./lib/query-plan.js');
+const { validatePlan, buildPath, summarise, residentsRefusal, fromResidents, withoutPeople, TABLES, OPS } = require('./lib/query-plan.js');
+const Population = require('../../assets/population.js');
 const { verifyText } = require('./lib/answer-check.js');
 const { getProcedures, SOURCES: PROC_SOURCES } = require('./lib/procedures.js');
 const { getAreaProfile, mapZips } = require('./lib/area-profile.js');
@@ -544,7 +545,10 @@ async function getMarketInsights({ zip, specialty }, ctx) {
   const m = d.metrics || {};
   return {
     zip: d.zip, state: d.state,
-    population: m.population, insured_rate: m.insured_rate, state_insured_rate: m.state_insured_rate,
+    population: m.population, insured_rate: m.insured_rate,
+    // Not everyone is covered by the insurance question, so its count stays the base.
+    insured_rate_basis: m.insurance_base ? { people_the_insurance_question_covers: m.insurance_base, note: 'insured_rate is a share of these people, not of population' } : undefined,
+    state_insured_rate: m.state_insured_rate,
     // A count that did not load is null in market-score and says so here: the
     // model must not read a gap as none.
     listings_in_zip: m.listings_status && m.listings_status !== 'ok' ? 'could not load' : m.total_listings ?? null,
@@ -625,12 +629,24 @@ async function queryDatabase(input) {
   if (!check.ok) return { refused: true, reason: check.error };
   if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return { error: 'Database is not configured' };
   try {
-    const r = await fetch(`${env.SUPABASE_URL}/rest/v1/${buildPath(check.plan)}`, {
+    const read = (path, ms) => fetch(`${env.SUPABASE_URL}/rest/v1/${path}`, {
       headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` },
-      signal: AbortSignal.timeout(9000)
+      signal: AbortSignal.timeout(ms)
     });
+    // Population questions use the count every page and score uses now.
+    let byResidents = false;
+    if (check.plan.table === 'demographics_raw' && Population.VERSION) {
+      const m = await read(Population.markerPath(), 4000);
+      if (!m.ok) return { error: 'The query could not be run (HTTP ' + m.status + ')' };
+      byResidents = Population.isLive(await m.json());
+      const no = byResidents && residentsRefusal(check.plan);
+      if (no) return { refused: true, reason: no };
+    }
+    const r = await read(buildPath(check.plan, byResidents), 9000);
     if (!r.ok) return { error: 'The query could not be run (HTTP ' + r.status + ')' };
-    return { plan: check.plan, results: summarise(check.plan, await r.json()) };
+    const rows = await r.json(), none = byResidents ? withoutPeople(check.plan, rows) : [];
+    return { plan: check.plan, ...(none.length ? { no_population_data: none, note: 'The Census has no population for these ZIPs. Say there is no population data; it is not zero.' } : {}), results: summarise(check.plan, byResidents ? fromResidents(check.plan, rows) : rows),
+      ...(check.plan.table === 'demographics_raw' ? { population_is: byResidents ? 'all residents (Census ACS 5-year); take an insured rate from "People the insurance question covers", not from Total Population' : 'the people the insurance question covers' } : {}) };
   } catch (e) {
     return { error: 'The query could not be run against the database.' };
   }

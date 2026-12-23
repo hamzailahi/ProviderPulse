@@ -19,6 +19,10 @@
 //                    every listing, both tables, over Census population. (It used to
 //                    compare with a hard-coded 5.8 built from organizations alone,
 //                    which overstated supply.)
+//                    Since 2026-12-23 also key 'residents-v1:TN': the same
+//                    listings over ALL residents (census_acs_zcta), and key
+//                    'residents-v1', the marker that says that set is complete.
+//                    v2/assets/population.js decides which set the site reads.
 //
 //   kind 'care_type' key = a facility type (MarketModel.FACILITY_TYPES, 2026-10-25)
 //                    data = { rate_per_10k, sites, adults }
@@ -46,7 +50,7 @@
 // says so in every specialty's caveats and confidence.
 //
 // Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
-// Run: node scripts/build-market-benchmarks.mjs [--dry-run]
+// Run: node scripts/build-market-benchmarks.mjs [--dry-run] [--residents-only]
 
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
@@ -55,10 +59,12 @@ const SPECIALTIES = require('../v2/assets/specialties.js').SCORED;
 // A specialty's national rate counts the listings whose NUCC code the reviewed table puts in it.
 const TaxonomyMap = require('../v2/assets/taxonomy-map.js');
 const ZipState = require('../v2/assets/zip-state.js');
+const Population = require('../v2/assets/population.js');
 
 const TABLE = 'market_benchmarks';
 const GEO_MEASURE = 'DENTAL';   // same measure market-score.js reads pop_18plus from
 const dryRun = process.argv.includes('--dry-run');
+const residentsOnly = process.argv.includes('--residents-only');
 
 const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } = process.env;
 if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) throw new Error('SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required');
@@ -168,6 +174,26 @@ async function statePopulation() {
     pop.set(st, (pop.get(st) || 0) + e.people);
     zips.set(st, (zips.get(st) || 0) + 1);
   }
+  return { pop, zips, each };
+}
+
+// All residents by state, the count behind the versioned averages (2026-12-23):
+// census_acs_zcta, each ZIP once, in the state the shared rule gives it.
+async function residentsByState(each) {
+  const pop = new Map(), zips = new Map();
+  let last = '';
+  for (;;) {
+    const res = await rest(`census_acs_zcta?select=zip,state,pop_total${last ? `&zip=gt.${last}` : ''}&order=zip&limit=1000`);
+    const rows = await res.json();
+    for (const r of rows) {
+      const n = Population.people(r.pop_total), st = n && ZipState.stateOf(r.zip, ((each.get(r.zip) || {}).named || []).concat(r.state || []));
+      if (!st) continue;
+      pop.set(st, (pop.get(st) || 0) + n);
+      zips.set(st, (zips.get(st) || 0) + 1);
+    }
+    if (rows.length < 1000) break;
+    last = rows[rows.length - 1].zip;
+  }
   return { pop, zips };
 }
 
@@ -206,7 +232,7 @@ async function main() {
   for (const [t, n] of individuals.wtally) mergedW.set(t, (mergedW.get(t) || 0) + n);
 
   // Like-for-like density per state: every listing over Census population.
-  const { pop, zips: zipCount } = await statePopulation();
+  const { pop, zips: zipCount, each } = await statePopulation();
   const totalPop = [...pop.values()].reduce((a, b) => a + b, 0);
   console.log(`\nCensus population across ${pop.size} states/territories: ${totalPop.toLocaleString()}`);
   if (totalPop < 250e6) throw new Error(`population total ${totalPop} is implausibly low; demographics_raw incomplete?`);
@@ -221,6 +247,27 @@ async function main() {
     rows.push({ kind: 'state_density', key: st, data });
   }
   console.log(`  all states: ${(allListings / totalPop * 1000).toFixed(2)} listings per 1,000 residents`);
+
+  // The same listings over ALL residents, beside the rows above and never in
+  // place of them, under a version name (v2/assets/population.js). The marker row
+  // goes in the same request: the site uses this version only once it is there.
+  const VERSION = Population.VERSION || 'residents-v1';
+  const now = await residentsByState(each);
+  const residents = [...now.pop.values()].reduce((a, b) => a + b, 0);
+  if (residents < 320e6) throw new Error(`resident total ${residents} is implausibly low; census_acs_zcta incomplete?`);
+  let built = 0;
+  console.log(`\nAll residents (${VERSION}): ${residents.toLocaleString()} across ${now.pop.size} states/territories`);
+  for (const [st, n] of [...now.pop.entries()].sort()) {
+    const orgs = clinics.stateTally.get(st) || 0, people = individuals.stateTally.get(st) || 0, listings = orgs + people;
+    if (!listings || n < 100000) { console.log(`  ${st}: skipped (${listings} listings, ${n} residents)`); continue; }
+    const per_1k = Number(((listings / n) * 1000).toFixed(2)), was = rows.find(r => r.kind === 'state_density' && r.key === st);
+    console.log(`  ${st}: ${listings.toLocaleString()} listings / ${n.toLocaleString()} residents = ${per_1k}/1k (older count: ${was ? was.data.per_1k : 'none'})`);
+    rows.push({ kind: 'state_density', key: VERSION + ':' + st, data: { per_1k, listings, organizations: orgs, individuals: people, population: n, zips: now.zips.get(st) || 0 } });
+    built++;
+  }
+  const want = ZipState.states().length;
+  if (built < want) throw new Error(`only ${built} of ${want} states have a resident average; nothing written`);
+  rows.push({ kind: 'state_density', key: VERSION, data: { complete: true, states: built, population: residents } });
 
   for (const [label] of SPECIALTIES) {
     let clinicians = 0, weighted = 0;
@@ -241,9 +288,13 @@ async function main() {
     if (sites > 0) rows.push({ kind: 'care_type', key: type, data });
   }
 
-  console.log(`\n${rows.length} benchmark rows`);
+  // --residents-only (2026-12-23): write the resident averages and their marker and
+  // nothing else, so turning them on cannot also refresh a national rate.
+  const mine = r => r.kind === 'state_density' && (r.key === VERSION || r.key.startsWith(VERSION + ':'));
+  const out = residentsOnly ? rows.filter(mine) : rows;
+  console.log(`\n${out.length} benchmark rows${residentsOnly ? ` to write, of ${rows.length} worked out: only the resident averages` : ''}`);
   if (dryRun) { console.log('dry run, nothing written'); return; }
-  const stamped = rows.map(r => ({ ...r, refreshed_at: new Date().toISOString() }));
+  const stamped = out.map(r => ({ ...r, refreshed_at: new Date().toISOString() }));
   await rest(`${TABLE}?on_conflict=kind,key`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },

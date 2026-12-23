@@ -545,7 +545,7 @@ by hand from the Actions tab (`workflow_dispatch`).
 | `zip-county-crosswalk-import.yml` | quarterly, the 25th of Jan/Apr/Jul/Oct | HUD USPS ZIP Code Crosswalk API: which county each ZIP falls in, weighted by residential addresses |
 | `import-sahie.yml` | yearly, September 10 (SAHIE trails by about two years) | Census SAHIE county uninsured estimates for people under 65 into `sahie_county` |
 | `import-census-acs.yml` | yearly, January 15 (the ACS 5-year release lands each December) | ACS 5-year detail by ZIP into `census_acs_zcta`: household income in 16 bands, median income, poverty, age by sex, race and ethnicity, education |
-| `market-benchmarks.yml` | quarterly, the 27th of Jan/Apr/Jul/Oct | builds the market model's benchmarks from CDC PLACES and the provider tables: national health-measure percentiles, national listings per specialty, and each state's listings per 1,000 residents |
+| `market-benchmarks.yml` | quarterly, the 27th of Jan/Apr/Jul/Oct | builds the market model's benchmarks from CDC PLACES and the provider tables: national health-measure percentiles, national listings per specialty, and each state's listings per 1,000 residents, by the older count and by all residents. `residents_only` writes just the all-residents averages |
 | `cdc-places-import.yml` | yearly, September 20 | CDC PLACES health measures by ZCTA |
 | `nppes-refresh.yml` | weekly, Wednesdays | NPPES weekly files: adds new organizations, clinicians and secondary sites, updates moved or changed listings, and removes deactivated NPIs across the directory. New and moved addresses are placed only by an exact Census match; anything else is stored unplaced, never at a guessed point (a Google tier is built in but off). Falls back to the NPI Registry API when CMS's download site is down, refuses to write when a week's totals look abnormal, and commits its summary to `supabase/reference/nppes-refresh/`. a daily check starts the one-time March-to-now catch-up from the monthly file the day CMS offers it again (`mode: full` runs it by hand) |
 | `place-unmapped.yml` | weekly, Thursdays | gives listings that have no map coordinates an exact location from the Census geocoder (up to 60,000 a week), filling in only what is missing; an address without an exact match stays off the map |
@@ -635,6 +635,7 @@ node scripts/test-guided-search.mjs       # guided search: the same requests, re
 node scripts/test-language-search.mjs     # the search survives a language change, both ways: what comes back, what is never kept, used once, nothing counted twice
 node scripts/test-map-fit.mjs             # dashboard results zoom into the part of the map no panel covers
 node scripts/test-zip-rescore.mjs         # rescoring every ZIP after a scoring change: who is due, refused dates, the hand-off between runs
+node scripts/test-population.mjs          # one population count: new averages only with the new count, no specialty score moves on 720 ZIPs, no population data is never zero
 node scripts/test-population-dry-run.mjs  # the population dry run on invented data: a ZIP in two states, no older count, failed reads, every stop condition
 node scripts/test-zip-state.mjs           # one rule for which state a ZIP is in: misfiled ZIPs, state lines, no county row, failed reads
 node scripts/test-listing-count.mjs       # a provider count that did not load is "not available", never zero
@@ -706,6 +707,11 @@ browser harness, but don't yet have dedicated scripts in `scripts/`.
 
 ### 2026-12-23
 
+- **One population figure everywhere, once its averages are written.** Scores, Area facts, Ask AI and reports will all use every resident the Census counts: 56,826 for 38017 instead of 56,456 in some places. Insured and uninsured rates keep their own base, the people the insurance question covers. The change waits for new state averages, built by "Build market benchmarks" and stored beside the old ones; until then nothing moves. Specialty scores and labels do not change.
+- **A ZIP the Census counts nobody in says there is no population data.** 19 West Virginia ZIPs lose a score that rested on a wrong count. Their pages never show a zero.
+- **A city search can open on another ZIP,** because it takes the one with the most residents. If some counts did not load, the page says a larger ZIP may have been missed.
+- **A code that is not a US state says so.** "ZA" used to load a few stray listings and answer for whichever ZIP they named.
+- **The population dry run passed.** The second run compared 1,324,303 specialty scores and none changed, all 52 state totals were within 3% of the Census, and every ZIP counted in one state.
 - **The dashboard map shows the answer.** ZIPs are colored by result for the chosen specialty: opening, possible opening not tested, few clinicians with less need, not an opening, and not enough data. The searched ZIP has a dark outline. A line under the map says what the colors mean and when the results were run. On wide screens the map also stands beside Answer and Area facts, where it follows the section being read.
 - **Nearby ZIPs are short rows, openings first.** Each has a distance, a result and one reason, with the figures under Details. A ZIP marked as an opening in the monthly run is scored again before the page calls it one. If none is an opening, the page says so. Two ZIPs can be compared side by side.
 - **One "Map options" button replaces the map key and the options panel.** It is closed to start and never covers the map. Every earlier tool is still there. County lines now start off, and a circle is drawn around the searched ZIP unless another center is chosen.

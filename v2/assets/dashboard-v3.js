@@ -431,7 +431,7 @@ function searchDone() { scoredThis = false; areaHome = null; search.state = ''; 
     var t = (st.textContent || '').trim(), line = $('an-load');
     if (/(\.\.\.|…)$/.test(t)) { if (line) line.textContent = t; return; }
     if (!t || /^(Loaded|Partly loaded)/.test(t)) return;
-    search.msg = t; search.state = /^(No providers found|Enter )/.test(t) ? 'none' : 'failed';
+    search.msg = t; search.state = /^(No providers found|Enter )|is not a US state/.test(t) ? 'none' : 'failed';
     formOpen = true;
     paintInsights();
   }).observe(st, { childList: true, characterData: true, subtree: true });
@@ -465,12 +465,14 @@ window.renderVerdict = function (zip) {
         per[z] = (per[z] || 0) + 1; total++;
       });
     });
+    var unread = false;
     var pick = function (minShare) {
-      var b = null, bPop = -1;
+      var b = null, bPop = 0;     // a ZIP with no population is never the most populous
       Object.keys(demo).forEach(function (z) {
         var key = String(z).padStart(5, '0');
         if ((per[key] || 0) < total * minShare) return;
         var pop = Number((demo[z] || {})['Total Population']) || 0;
+        if (demo[z] && demo[z]['Total Population'] === undefined) unread = true;
         if (pop > bPop) { bPop = pop; b = key; }
       });
       return b;
@@ -478,6 +480,7 @@ window.renderVerdict = function (zip) {
     var best = pick(0.01) || pick(0);
     if (!best) { lastScore = null; lastZip = null; paintInsights(); return; }
     if (best !== loadedQ) anchorNote = 'Scored on ' + best + ', the most populous ZIP in this area. For another one, click it on the map or pick it under Where.';
+    if (unread) anchorNote = 'Scored on ' + best + '. Some population figures did not load, so a larger ZIP may have been missed. Search again, or click a ZIP on the map.';
     zip = best;
   }
   if (!lockedZip) areaHome = { zip: zip, note: anchorNote };
@@ -668,6 +671,11 @@ function paintAnswer(p) {
     return;
   }
   if (search.state === 'failed') { p.appendChild(failBox('The answer did not load.', 'We could not load ' + search.q + ', so we are not showing a score. ' + search.msg, function () { omniSearch(search.q); })); return; }
+  if (search.state === 'none' && /is not a US state/.test(search.msg)) {
+    say(search.msg);
+    p.appendChild(el('div', { class: 'an-plain' }, el('h2', { id: 'an-head', tabindex: '-1' }, search.msg.split('. ')[0] + '.'), el('p', {}, search.msg.split('. ').slice(1).join('. '))));
+    return;
+  }
   if (search.state === 'none') {
     say('Nothing found for ' + search.q);
     p.appendChild(el('div', { class: 'an-plain' }, el('h2', { id: 'an-head', tabindex: '-1' }, 'We found no listings for “' + search.q + '”.'), el('p', {}, 'Check the spelling, or search by ZIP. Nothing listed is not the same as nobody there.')));
@@ -749,7 +757,7 @@ function paintCare(p) {
     use('census_acs');
     F.push([dpts > 1 ? 'good' : dpts < -1 ? 'bad' : 'neutral', 'Insurance in ' + zip,
       (m.insured_rate * 100).toFixed(1) + '% insured, ' + (dpts >= 0 ? '+' : '') + dpts.toFixed(1) + ' points vs the ' + d.state + ' median. ' +
-      fmtN((m.population || 0) - (m.insured_population || 0)) + ' residents uninsured.']);
+      (m.insurance_base > 0 && m.insured_population != null ? fmtN(Math.max(0, m.insurance_base - m.insured_population)) + ' residents uninsured.' : '')]);
   }
   // Two sources, two places: the count is this ZIP's (Census survey), the
   // Medicare Advantage share is its county's or state's (CMS).

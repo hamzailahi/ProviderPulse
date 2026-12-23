@@ -418,7 +418,7 @@ function pick(z) {
 function paint(p) {
   var n = D.now(), d = n.d, h = n.h, card = function () { return el('div', { class: 'ins-card' }, Array.prototype.slice.call(arguments)); };
   if (!d) {
-    p.appendChild(card(el('p', { style: 'margin:0' }, n.loading ? 'Loading nearby ZIPs…' : n.search.state === 'failed' ? 'This place did not load. ' + n.search.msg : n.search.state === 'none' ? 'No listings found for ' + n.search.q + '.'
+    p.appendChild(card(el('p', { style: 'margin:0' }, n.loading ? 'Loading nearby ZIPs…' : n.search.state === 'failed' ? 'This place did not load. ' + n.search.msg : n.search.state === 'none' ? (/is not a US state/.test(n.search.msg) ? n.search.msg : 'No listings found for ' + n.search.q + '.')
       : n.scored ? 'Nearby ZIPs are ranked once this ZIP has a score. See Answer for why it has none.' : 'Choose a place to see the ZIPs near it.')));
     return;
   }

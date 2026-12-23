@@ -295,6 +295,17 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   that specialty at the ZIP centre and returns `model.scenario` with before,
   after and assumptions; supply only, need, payers and shortage are held fixed). Returns
   `available:false` with a reason rather than a synthesized score.
+  **Which count (2026-12-23):** `assets/population.js` names one version,
+  `residents-v1`: all residents (`census_acs_zcta.pop_total`). Its state averages
+  are `state_density` rows keyed `residents-v1:TN`, and the row keyed
+  `residents-v1` (`complete: true`) says the set is whole. Without that row the
+  scorer uses the older count and the older averages; it never mixes them. If the
+  marker or, once it is there, the ACS row cannot be read, the answer is "Scoring
+  is unavailable right now". `metrics.population_version` says which was used and
+  `metrics.insurance_base` is the older count, always the base of the insured rate:
+  never subtract the insured from `population`. **To go back**, set `VERSION` to
+  `''`. The paragraph below is about the older table, still read for the insured
+  rate, age mix and state medians.
   **Population (2026-12-15):** `pickDemRow` reads up to 5 `demographics_raw`
   rows for the ZIP and uses one with a population (several: the one in the
   ACS row's state, else the largest; 07869 had an empty NC row beside NJ).
