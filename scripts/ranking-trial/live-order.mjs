@@ -18,9 +18,8 @@ export function liveSearch(fetchImpl) {
     return patient.slice(a, b);
   };
   const code = readFileSync(at('directory.js'), 'utf8') +
-    '\n' + cut('function fmtPhone(', '\n}\n') + '\n}\n' +
-    'var registeredNpis = {}, state = {};\n' +
-    cut('function buildResults(rows, s)', '// Aggregate demand (migration 008)') +
+    '\n' + readFileSync(at('care-search.js'), 'utf8') + '\nvar state = {};\n' +
+    cut('function visibleResults()', '// Aggregate demand (migration 008)') +
     '\nreturn { milesBox, milesBetween, locateZip, zipsNear, inBatches, tableQuery, providerBoxQuery, specialtyCodes, codeFilter, addrKey, tierOf, buildResults, loadClaimedRegistry,' +
     ' setClaimed: function (r) { registeredNpis = r; }, visible: function (s) { state.search = s; return visibleResults(); } };';
   return Object.assign(new Function('window', 'document', 'fetch', 'TaxonomyMap', 'EnhancedListing', 'HospitalCampuses', 'treatmentSite', 'supportRole', 'inNamedGroup', code)(

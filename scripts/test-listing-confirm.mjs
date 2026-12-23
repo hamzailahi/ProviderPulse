@@ -130,7 +130,7 @@ globalThis.Date = RealDate; globalThis.fetch = realFetch;
   const rich = await go(reg({ enhanced: true, confirmed_on: '2026-12-23', locations: [{ address_line: '1 Main Street', zip: '38017', city: 'X', state: 'TN' }, { address_line: '200 East Ave', zip: '38017', city: 'X', state: 'TN' }] }));
   same((rich.sheet.match(/Confirmed by the practice/g) || []).length, 1, 'an enhanced page dates each location, and only the confirmed one');
   ok(/\(901\) 555-0177/.test(conf.sheet) && !/555-0100/.test(conf.sheet), 'patients see the phone the practice gave, the one it confirms, not the registry\'s'); }
-{ const src = read('v2/assets/patient.js'), order = src.slice(src.indexOf('function tierOf'), src.indexOf('// Aggregate demand (migration 008)')); ok(!/confirm/i.test(order), 'the ordering code never reads a confirmed date'); }
+{ const src = read('v2/assets/care-search.js'), order = src.slice(src.indexOf('function tierOf')).replace(/\/\/.*/g, ''); ok(/function orderListings/.test(order) && !/confirm/i.test(order), 'the ordering code never reads a confirmed date'); }
 
 // ---- the portal's list of what to confirm ----------------------------------------------------
 { const src = read('v2/assets/portal.js'), lift = name => { const i = src.indexOf('function ' + name + '('); let k = src.indexOf('{', i), d = 0; for (; ; k++) { if (src[k] === '{') d++; else if (src[k] === '}' && --d === 0) break; } return src.slice(i, k + 1); };

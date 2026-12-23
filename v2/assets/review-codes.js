@@ -10,6 +10,7 @@
   var LABELS = {
     oig_name: 'Name and state match the OIG exclusion list',
     name_mismatch: 'Registry name differs from the account holder',
+    new_name: 'New public name',
     other: 'Other reason',
     unspecified: 'No reason recorded'
   };
@@ -17,6 +18,7 @@
   var PROVIDER_TEXT = {
     oig_name: 'Your name and state match at least one record on the federal exclusion list (HHS OIG). Shared names are common, so a person checks that the record is not you.',
     name_mismatch: 'The federal registry lists a different person for this NPI than the name on your account, so a person checks that it belongs to your practice.',
+    new_name: 'We check a new name before patients see it.',
     other: 'A person checks the details against the federal registry.',
     unspecified: 'A person checks the details against the federal registry.'
   };

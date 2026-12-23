@@ -76,3 +76,7 @@ absent fails registration rather than inserting an unflagged row.
 `admin-review.html` + `admin-review.js` are the queue. `ADMIN_PASSWORD` is a
 **different secret from `AUDIT_ADMIN_KEY`**; neither should inherit the other's
 blast radius. Every decision writes to `audit_log`.
+
+**Find a referral** (2026-12-23) asks for a specialty, ZIP, distance and plan, never
+anything about a patient. Never log, count or store a search there (no demand log, ZIP
+queue or `track` step), and never add a free-text field or a note to a saved listing.

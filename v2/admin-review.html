@@ -32,7 +32,8 @@
   .empty { color: var(--muted); font-size: 14px; padding: 20px 0; }
   .tools { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin: 4px 0 16px; font-size: 13px; }
   .tools label { display: inline-flex; gap: 8px; align-items: center; margin: 0; font-size: 13px; font-weight: 600; color: var(--muted); }
-  .tools select { width: auto; margin: 0; min-height: 40px; padding: 0 34px 0 12px; font-size: 13px; }
+  .tools label { max-width: 100%; }
+  .tools select { width: auto; min-width: 0; max-width: 100%; margin: 0; min-height: 40px; padding: 0 34px 0 12px; font-size: 13px; }
   .chip { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--hairline-2); color: var(--muted); }
   .chip.oig { color: var(--caution); border-color: color-mix(in srgb, var(--caution) 45%, transparent); }
   .wait { font-size: 12px; color: var(--muted); margin-left: auto; }
@@ -43,8 +44,8 @@
 <body>
 <div class="aurora" aria-hidden="true"></div>
 <div class="card">
-  <div class="brand"><h1>Exclusion review</h1></div>
-  <div class="eyebrow">Providers flagged by OIG name screening · hidden from patients until reviewed</div>
+  <div class="brand"><h1>Listing review</h1></div>
+  <div class="eyebrow">Held listings, hidden from patients until reviewed · new names, not shown until approved</div>
 
   <form id="gate">
     <label for="pw">Admin password</label>
@@ -55,7 +56,7 @@
 
   <div id="queue" class="panel hidden">
     <div class="tools" id="tools">
-      <label>Kind <select id="fKind"><option value="">All</option><option value="account">Own NPI at sign-up</option><option value="added">NPI added to an account</option></select></label>
+      <label>Kind <select id="fKind"><option value="">All</option><option value="account">Own NPI at sign-up</option><option value="added">NPI added to an account</option><option value="name">New public name</option></select></label>
       <label>Reason <select id="fCode"><option value="">All</option></select></label>
       <span id="count" role="status" aria-live="polite"></span>
       <button class="btn" type="button" id="selAll">Select all approvable shown</button>
@@ -128,6 +129,8 @@ function paint(d) {
     return;
   }
   ROWS = d.pending || [];
+  $('bulkMsg').className = 'msg' + (d.names_failed ? ' err' : '');
+  $('bulkMsg').textContent = d.names_failed ? 'New names could not be loaded. Reload to try again.' : '';
   const labels = d.reason_labels || (window.ReviewCodes ? ReviewCodes.LABELS : {});
   const sel = $('fCode');
   if (sel.options.length === 1) Object.keys(labels).forEach(k => sel.appendChild(el('option', { value: k }, labels[k])));
@@ -145,7 +148,7 @@ function paintRows() {
   $('count').textContent = rows.length === left ? left + ' waiting' : rows.length + ' of ' + left + ' waiting shown';
   if (!left) {
     $('tools').classList.add('hidden');
-    list.appendChild(el('div', { class: 'empty' }, 'Nothing awaiting review. Every registered provider is visible to patients.'));
+    list.appendChild(el('div', { class: 'empty' }, 'Nothing awaiting review.'));
     return;
   }
   $('tools').classList.remove('hidden');
@@ -158,7 +161,7 @@ function syncBulk() {
   $('bulk').disabled = !n;
   $('bulk').textContent = n ? 'Approve selected (' + n + ')' : 'Approve selected';
 }
-function approvable(p) { return window.ReviewCodes ? ReviewCodes.bulkOk(p.review_reason) : !(p.reason_codes || []).includes('oig_name'); }
+function approvable(p) { return p.kind !== 'name' && ( window.ReviewCodes ? ReviewCodes.bulkOk(p.review_reason) : !(p.reason_codes || []).includes('oig_name')); }
 function waitText(iso) {
   if (!iso) return 'Waiting since: unknown';
   const days = Math.floor((Date.now() - Date.parse(iso)) / 86400000);
@@ -182,7 +185,7 @@ $('bulk').onclick = async () => {
     if (!r.ok) throw new Error(d.error || 'Failed');
     const okN = (d.results || []).filter(x => x.ok);
     const bad = (d.results || []).filter(x => !x.ok);
-    okN.forEach(x => { picked.delete(x.npi); const p = ROWS.find(q => q.npi === x.npi); if (p) p._done = true; });
+    okN.forEach(x => { picked.delete(x.npi); const p = ROWS.find(q => q.npi === x.npi && q.kind !== 'name'); if (p) p._done = true; });
     $('bulkMsg').className = bad.length ? 'msg err' : 'msg ok';
     $('bulkMsg').textContent = okN.length + ' approved.' + (bad.length ? ' Not approved: ' + bad.map(x => x.npi + ' (' + x.error + ')').join(', ') : '');
   } catch (err) {
@@ -191,7 +194,45 @@ $('bulk').onclick = async () => {
   paintRows();
 };
 
+// A new public name: the listing stays as it is whatever is decided here. Both
+// buttons send the request's own id, so a name typed since is never approved unseen.
+function nameRow(p) {
+  const msg = el('div', { class: 'msg' });
+  const decide = async (action, btn) => {
+    if (action === 'approve_name' && !window.confirm('Show patients the name "' + p.proposed_name + '"?')) return;
+    btn.disabled = true;
+    try {
+      const r = await fetch(FN + '/admin-review', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify({ password: PW || undefined, request_id: p.request_id, action })
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'Failed');
+      msg.className = 'msg ok';
+      msg.textContent = action === 'approve_name' ? 'Approved. Patients now see the new name.' : 'Rejected. Patients keep seeing the current name.';
+      wrap.querySelectorAll('.btn').forEach(b => b.disabled = true);
+      p._done = true;
+      $('count').textContent = ROWS.filter(q => !q._done).length + ' waiting';
+    } catch (err) { msg.className = 'msg err'; msg.textContent = err.message; btn.disabled = false; }
+  };
+  const yes = el('button', { class: 'btn ok', type: 'button' }, 'Approve new name');
+  const no = el('button', { class: 'btn no', type: 'button' }, 'Reject, keep current name');
+  yes.addEventListener('click', () => decide('approve_name', yes));
+  no.addEventListener('click', () => decide('reject_name', no));
+  const wrap = el('div', { class: 'qrow' },
+    el('div', { class: 'qhead' }, el('h3', {}, p.current_name || 'No name yet'), el('span', { class: 'npi' }, 'NPI ' + p.npi),
+      el('span', { class: 'npi' }, [p.city, p.state, p.zip].filter(Boolean).join(', ')), el('span', { class: 'wait' }, waitText(p.waiting_since))),
+    el('div', {}, el('span', { class: 'chip' }, 'New public name')),
+    el('table', {}, el('tr', {}, el('th', {}, p.live ? 'Patients see now' : 'Current name, listing not live'), el('td', {}, p.current_name || 'No name yet')),
+      el('tr', {}, el('th', {}, 'New name'), el('td', {}, el('b', {}, p.proposed_name)))),
+    el('div', { class: 'flag' }, p.to_registry_name ? 'Going back to the registry\'s name for this NPI.'
+      : 'Check on nppes.cms.hhs.gov that the new name belongs to this practice' + (p.registry_person ? '. The NPI is registered to ' + p.registry_person : '') + '.'),
+    el('div', { class: 'acts' }, yes, no), msg);
+  return wrap;
+}
+
 function row(p) {
+  if (p.kind === 'name') return nameRow(p);
   const name = p.entity_type === 2
     ? (p.org_name || 'Organization')
     : [p.first_name, p.last_name].filter(Boolean).join(' ');

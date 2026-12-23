@@ -111,8 +111,15 @@ the registry's, or patients would see a number other than the one confirmed.
 Live order: `visibleResults` sorts by `tierOf`, then miles; claiming counts for
 nothing. A trial score sits in `scripts/ranking-trial/` (`docs/ranking-trial.md`)
 and **nothing under `v2/` may load it** (tested). `live-order.mjs` lifts the live
-code by function name, so moving `fmtPhone`, `buildResults` or the "Aggregate
+code by function name, so moving `visibleResults` or the "Aggregate
 demand" comment in `patient.js` breaks it loudly.
+
+**One ranking, two pages** (2026-12-23): `care-search.js` holds `listingsNear`,
+`buildResults`, `tierOf` and `orderListings` for the patient search and the portal's
+"Find a referral" (`referral-finder.js`). Never copy them. The finder sets `planFirst`:
+listings that list the chosen plan lead, and each part keeps the patient order. The
+rest read "Insurance not confirmed, call to check", never that they do not take it.
+Saved, claimed or confirmed never moves a listing, and nothing there is paid for.
 
 **Claiming neither raises nor lowers a practice** (`test-claimed-place.mjs`). In
 `buildResults` a claimed listing's own address takes the registry row's taxonomy

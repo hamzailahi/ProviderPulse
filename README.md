@@ -107,6 +107,9 @@ a pitch only; a signed-in provider is sent straight to the portal.
 - *My NPIs*: add the NPIs of other offices or clinicians, each verified
   against the registry (live at once when the registry lists the account
   holder, otherwise after review) and each with its own listing.
+- *Find a referral*: specialists near a ZIP by specialty, distance and plan,
+  in the patient search's order with confirmed plans first, and a private
+  list of saved specialists.
 - *Listing accuracy check* (on Overview): the Directory Accuracy engine run
   on the provider's own listing, with what to fix.
 - *Medicare footprint* (on Overview): the provider's own top Medicare codes
@@ -442,7 +445,7 @@ v2/portal.html               provider portal
 v2/index.html                market dashboard (/dashboard)
 v2/auth.html                 sign-in, routes each role to its home
 v2/register-*.html           registration flows
-v2/admin-review.html         OIG review queue (oldest first, filters, bulk approval)
+v2/admin-review.html         review queue: held listings and new public names
 v2/status.html               staff status page (/status): data freshness and product counters
 v2/assets/                   shared browser modules, several also loaded by functions:
                                directory.js       map, search and taxonomy helpers
@@ -490,7 +493,7 @@ live schema) are the only record. To build a fresh project, run
 `supabase/schema/public.sql` once it exists; otherwise the migrations, after
 the core tables. `supabase/migrations/README.md` lists every file's status. There's no migration runner: run each file in order, by
 hand, in the Supabase SQL editor. The latest is
-`067_listing_confirmations.sql` (not yet applied: the date a practice last confirmed its details); `066_medicare_assignment.sql` (applied by 2026-12-23: whether a clinician accepts Medicare's rates; empty until the "Clinician status load" job's `apply`); `065_booking_counts.sql` (not yet applied: booking link clicks and booked counts per claimed listing); `064_listing_events.sql` (applied 2026-12-22 by the "Apply migration" job: leads per claimed listing); `063_product_events.sql` (applied 2026-12-15 by the "Apply migration" job); `062_zip_drive_minutes.sql` (applied 2026-12-15 by `access-dry-run.yml`; filled for every state, DC and Puerto Rico the same day); `061_zip_market_scores.sql` (applied 2026-12-14 by `zip-scores.yml`; `060_callback_requests.sql` was applied 2026-12-14 by the "Apply migration" job); concurrent-index files go through `concurrent-indexes.yml`; 031 and 032 are marked do-not-run, and `030_taxonomy_code_indexes.sql` runs after the taxonomy backfill.
+`069_saved_specialists.sql` (not yet applied: a practice's own list of saved specialists); `068_listing_name_changes.sql` (not yet applied, and only after the site is deployed: new public names wait for review); `067_listing_confirmations.sql` (applied by 2026-12-23: the date a practice last confirmed its details); `066_medicare_assignment.sql` (applied by 2026-12-23: whether a clinician accepts Medicare's rates; the December 4, 2026 file is loaded); `065_booking_counts.sql` (not yet applied: booking link clicks and booked counts per claimed listing); `064_listing_events.sql` (applied 2026-12-22 by the "Apply migration" job: leads per claimed listing); `063_product_events.sql` (applied 2026-12-15 by the "Apply migration" job); `062_zip_drive_minutes.sql` (applied 2026-12-15 by `access-dry-run.yml`; filled for every state, DC and Puerto Rico the same day); `061_zip_market_scores.sql` (applied 2026-12-14 by `zip-scores.yml`; `060_callback_requests.sql` was applied 2026-12-14 by the "Apply migration" job); concurrent-index files go through `concurrent-indexes.yml`; 031 and 032 are marked do-not-run, and `030_taxonomy_code_indexes.sql` runs after the taxonomy backfill.
 
 ## Environment variables
 
@@ -611,6 +614,8 @@ node scripts/test-procedure-search.mjs    # the procedures search: words like "c
 node scripts/test-provider-page.mjs       # the For providers page: links and short address, sign-up opens the provider form, pictures, no unsourced number or promise
 node scripts/test-dashboard-openings.mjs  # the dashboard\'s "Biggest opening" line, verdict card and report request: real openings only, the untested note, a plain line when none qualify
 node scripts/test-listing-leads.mjs       # leads per claimed listing: counting, repeats, claimed and cleared only, day and period edges, a missing table, each physician only their own; booking link clicks, and booked counts a practice keeps
+node scripts/test-name-review.mjs         # a new public name waits for an admin: own and added NPIs, direct writes refused, registration, before 068
+node scripts/test-referral-finder.mjs     # Find a referral: the patient search's order, confirmed plans first, a private saved list, nothing logged
 node scripts/test-listing-confirm.mjs     # "These details are still right": who may confirm, the server's date, each listing on its own, before 067, 90 days, both languages, search order unchanged
 node scripts/test-enhanced-listing.mjs   # enhanced listings: who qualifies, what the card and page show, https booking links, and identical search order, filters, pins and navigator picks with the setting on or off
 node scripts/test-guided-search.mjs       # guided search: the same requests, results, order and pins as the form for every choice, Back and Edit, 911 and 988, nothing stored or counted, Spanish
@@ -681,6 +686,11 @@ browser harness, but don't yet have dedicated scripts in `scripts/`.
 
 ### 2026-12-23
 
+- **A new public name waits for review.** When a practice changes the name patients see, the current name stays live and the new one waits on the admin review page, for the account's own NPI and for added NPIs. The practice sees "Waiting for review" with both names, can withdraw the new one, and is told if it is not approved. Everything else still saves at once. This starts when migration 068 is applied, which also stops an owner changing the name straight in the database. Apply it after this version of the site is live.
+- **"Find a referral" in the provider portal.** Pick a specialty, ZIP, distance and, if wanted, a plan. Results come from the patient search's own data and order. With a plan chosen, listings that confirmed it lead and the rest say "Insurance not confirmed, call to check". Searches are not saved, and there is nowhere to type about a patient.
+- **"My specialists", a private list.** A practice can save and remove specialists; only that account sees the list, and saving never changes the order. It appears once migration 069 is applied. Read-only accounts can search but not save.
+- **Migration 067 is applied and the December 4, 2026 Medicare file is loaded**, so confirmed dates and Medicare's rates can show.
+- **The admin review page fits a phone.** Its filters ran off the side.
 - **Practices can say "These details are still right", and patients see the date.** My listing in the provider portal opens with what patients see (name, address, phone, hours, insurance, new patients), an Edit link beside each and one button. The listing then reads "Confirmed by the practice on December 23, 2026", in English and Spanish. Each NPI and location is confirmed separately, only by its approved owner, and the server sets the date. Never confirmed shows nothing. After 90 days the date stays and the portal reminds the practice; no email is sent. Saving an edit confirms nothing, and search order never changes. All of it stays hidden until migration 067 is applied.
 - **A practice can change the name patients see** in My listing (also once 067 is applied).
 - **A claimed listing shows the phone number the practice gave.** The registry's number used to win, so a number changed in the portal never reached patients. No listing live on this date changes.

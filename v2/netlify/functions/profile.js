@@ -2,10 +2,12 @@
 // Authenticated profile endpoint for providers and patients.
 // GET  -> own profile (providers also get their insurance list)
 // PUT  -> update whitelisted fields; providers may replace their insurance list
-// All reads/writes use the caller's JWT against PostgREST, so RLS is the enforcement layer.
+//         a provider's new public name is held for an admin (lib/name-review.js)
+// All other reads/writes use the caller's JWT against PostgREST, so RLS is the enforcement layer.
 // Env vars: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY
 
 const { httpsUrl } = require('../../assets/enhanced-listing.js');
+const { loadNames, holdName, shown } = require('./lib/name-review.js');
 const BOOKING_ERROR = 'A booking link must be a full web address that starts with https://';
 
 const CORS = {
@@ -74,6 +76,12 @@ exports.handler = async (event) => {
 
     let insurance = [];
     if (role === 'provider') {
+      // Absent before migration 068, null when nothing is waiting, and
+      // name_change_failed when it could not be read.
+      if (profile) {
+        try { const names = await loadNames(env, user.id); if (names.ready) profile.name_change = shown(names.by[profile.id], profile); }
+        catch { profile.name_change_failed = true; }
+      }
       const insRes = await fetch(`${env.SUPABASE_URL}/rest/v1/provider_insurance?provider_id=eq.${user.id}&select=payer_name,plan_type`, { headers: userHeaders });
       insurance = await insRes.json();
     }
@@ -91,6 +99,15 @@ exports.handler = async (event) => {
       const typed = String(updates.booking_url == null ? '' : updates.booking_url).trim();
       updates.booking_url = httpsUrl(typed);
       if (typed && !updates.booking_url) return { statusCode: 400, headers: CORS, body: JSON.stringify({ error: BOOKING_ERROR }) };
+    }
+    // A provider's name is held for review, not saved, once migration 068 is there.
+    // Only a missing table saves it directly; a failed read saves nothing.
+    let names = null;
+    const typedName = updates.org_name;
+    if (role === 'provider' && 'org_name' in updates) {
+      try { names = await loadNames(env, user.id); }
+      catch { return { statusCode: 503, headers: CORS, body: JSON.stringify({ error: 'The new name did not save. Try again.' }) }; }
+      if (names.ready) delete updates.org_name; else names = null;
     }
     if (Object.keys(updates).length) {
       // Ensure a row exists. Accounts created outside the registration flow
@@ -177,16 +194,27 @@ exports.handler = async (event) => {
       }
     }
 
+    let nameChange;
+    if (names) {
+      const r = await fetch(`${env.SUPABASE_URL}/rest/v1/provider_profiles?id=eq.${user.id}&select=id,npi,org_name,first_name,last_name,entity_type`, { headers: userHeaders });
+      const rows = r.ok ? await r.json().catch(() => null) : null;
+      if (!Array.isArray(rows)) return { statusCode: 503, headers: CORS, body: JSON.stringify({ error: 'The new name did not save. Try again.' }) };
+      if (!rows[0] || !rows[0].npi) return { statusCode: 403, headers: CORS, body: JSON.stringify({ error: 'No provider listing on this account. Register your NPI first.' }) };
+      const held = await holdName(env, user.id, rows[0], names, typedName);
+      if (held.status !== 200) return { statusCode: held.status, headers: CORS, body: JSON.stringify({ error: held.error }) };
+      nameChange = held.change;
+    }
+
     // SOC2 audit: log the field names changed, never the values (PHI)
     await audit(env, {
       actor: user.id,
       actor_role: role,
       action: 'profile_updated',
-      detail: { fields: Object.keys(updates), insurance_replaced: role === 'provider' && Array.isArray(body.insurances) },
+      detail: { fields: Object.keys(updates), insurance_replaced: role === 'provider' && Array.isArray(body.insurances), ...(names ? { name_held: !!nameChange } : {}) },
       ip
     });
 
-    return { statusCode: 200, headers: CORS, body: JSON.stringify({ ok: true }) };
+    return { statusCode: 200, headers: CORS, body: JSON.stringify({ ok: true, ...(names ? { name_change: nameChange } : {}) }) };
   }
 
   return { statusCode: 405, headers: CORS, body: JSON.stringify({ error: 'GET or PUT only' }) };

@@ -181,6 +181,16 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   field is 400, so no patient detail can be sent. Only the account's own cleared
   listing; the admin and viewers are always 403. Today (UTC) only, 0 to 50
   (409 at either end). Never log the body.
+- **lib/name-review.js** (2026-12-23, migration 068): a new public name is held, not
+  saved, for the account's own NPI (`profile.js`) and added NPIs (`provider-npis.js`),
+  live or still under review. `org_name` stays the live name, so nothing that reads it
+  changes; GET adds `name_change` (`pending` or `rejected`). Sending the current name
+  withdraws it. Only a 404 table saves directly as before; any other failed read is
+  503. `admin-review.js` lists them as kind `name` (never in bulk) and decides by
+  `request_id`, claimed first, so a name sent since is never approved unseen.
+- **my-specialists.js** (2026-12-23, migration 069): the caller's own saved NPIs, 200
+  at most. The account comes from the session and a body with anything but `npi` is
+  400; viewers and accounts with no listing cannot write; `ready: false` before 069.
 - **listing-confirm.js** (2026-12-23, migration 067): "These details are still
   right". `POST {id}` and nothing else (a date sent is 400); the server's own date,
   US Pacific so no patient reads tomorrow's. Only the account's own cleared listing,
@@ -200,7 +210,7 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   failed read is `failed`, never zero. Keep `JOBS` in step with
   `data-dates.js` `SOURCES` (tested).
 - **profile.js**: GET/PUT own profile under the **caller's JWT**, so RLS is the
-  enforcement layer. PUT whitelists fields (`PROVIDER_FIELDS` /
+  enforcement layer (a new name aside, `lib/name-review.js`). PUT whitelists fields (`PROVIDER_FIELDS` /
   `PATIENT_FIELDS`) and verifies the PATCH touched a row. It **does not** create
   a missing provider row (that would let any account become a provider).
 - **providers-public.js**: public, unauthenticated lookup of claimed listings by

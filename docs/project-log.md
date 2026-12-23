@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 554 changes over 83 working days, 2026-05-13 to 2026-12-23.
-- 2026-08-19 onward: from the README changelog (380 entries, written for a reader).
+- 559 changes over 83 working days, 2026-05-13 to 2026-12-23.
+- 2026-08-19 onward: from the README changelog (385 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 87 |
+| December 2026 | 92 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -19,6 +19,11 @@ Every change to the product, newest first, with the date it shipped. Generated f
 
 ## 2026-12-23
 
+- **A new public name waits for review.** When a practice changes the name patients see, the current name stays live and the new one waits on the admin review page, for the account's own NPI and for added NPIs. The practice sees "Waiting for review" with both names, can withdraw the new one, and is told if it is not approved. Everything else still saves at once. This starts when migration 068 is applied, which also stops an owner changing the name straight in the database. Apply it after this version of the site is live.
+- **"Find a referral" in the provider portal.** Pick a specialty, ZIP, distance and, if wanted, a plan. Results come from the patient search's own data and order. With a plan chosen, listings that confirmed it lead and the rest say "Insurance not confirmed, call to check". Searches are not saved, and there is nowhere to type about a patient.
+- **"My specialists", a private list.** A practice can save and remove specialists; only that account sees the list, and saving never changes the order. It appears once migration 069 is applied. Read-only accounts can search but not save.
+- **Migration 067 is applied and the December 4, 2026 Medicare file is loaded**, so confirmed dates and Medicare's rates can show.
+- **The admin review page fits a phone.** Its filters ran off the side.
 - **Practices can say "These details are still right", and patients see the date.** My listing in the provider portal opens with what patients see (name, address, phone, hours, insurance, new patients), an Edit link beside each and one button. The listing then reads "Confirmed by the practice on December 23, 2026", in English and Spanish. Each NPI and location is confirmed separately, only by its approved owner, and the server sets the date. Never confirmed shows nothing. After 90 days the date stays and the portal reminds the practice; no email is sent. Saving an edit confirms nothing, and search order never changes. All of it stays hidden until migration 067 is applied.
 - **A practice can change the name patients see** in My listing (also once 067 is applied).
 - **A claimed listing shows the phone number the practice gave.** The registry's number used to win, so a number changed in the portal never reached patients. No listing live on this date changes.
