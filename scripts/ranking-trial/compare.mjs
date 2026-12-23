@@ -74,13 +74,13 @@ function compare(d, short, payer, moves) {
   // Where the claimed listings' cards sit; one may be tucked under a neighbour's card.
   people.filter(p => p.registered).forEach(p => {
     const spot = list => { const i = list.findIndex(x => x === p || (keyOf(x) && keyOf(x) === keyOf(p))); return `card ${i + 1}${list[i] === p ? '' : ', folded under a neighbour'}`; };
-    out.why.push(`   the claimed listing: ${spot(today)} -> ${spot(trial)}  ${p.miles.toFixed(1)} mi, ${KIND[p.tier]}, its plan ${p.takes_your_insurance}, new patients ${p.accepting_new_patients}`);
+    out.why.push(`   the claimed listing: ${spot(today)} -> ${spot(trial)}  ${p.miles.toFixed(1)} mi, ${KIND[Math.max(0, Math.ceil(p.tier))]}, its plan ${p.takes_your_insurance}, new patients ${p.accepting_new_patients}`);
   });
   if (moves) {
     const names = new Map(); [...a, ...b].forEach(p => { if (!names.has(p.npi)) names.set(p.npi, 'Listing ' + letter(names.size)); });
     names.forEach((name, npi) => {
       const i = today.findIndex(p => p.npi === npi) + 1, j = trial.findIndex(p => p.npi === npi) + 1, p = trial[j - 1] || today[i - 1];
-      if (i !== j) out.why.push(`   ${name}: ${i || 'folded'} -> ${j || 'folded'}  ${p.miles.toFixed(1)} mi, ${KIND[p.tier]}, score ${trialScore(facts(p), ctx).toFixed(1)}${p.registered ? ', CLAIMED' : ''}`);
+      if (i !== j) out.why.push(`   ${name}: ${i || 'folded'} -> ${j || 'folded'}  ${p.miles.toFixed(1)} mi, ${KIND[Math.max(0, Math.ceil(p.tier))]}, score ${trialScore(facts(p), ctx).toFixed(1)}${p.registered ? ', CLAIMED' : ''}`);
     });
   }
   return out;
@@ -91,7 +91,7 @@ function compare(d, short, payer, moves) {
 // each saying yes to the plan and to new patients: the most claiming can do.
 function plainPoints(items, ctx) {        // the reading in which unknown earns nothing
   const of = POINTS.fit + POINTS.distance + POINTS.accepting + (ctx.planChosen ? POINTS.plan : 0);
-  const sc = x => (POINTS.fit * FIT[x.tier] + POINTS.distance * (1 - x.miles / ctx.radius) + (ctx.planChosen && x.takesPlan ? POINTS.plan : 0) + (x.accepting ? POINTS.accepting : 0)) / of;
+  const sc = x => (POINTS.fit * FIT[Math.max(0, Math.ceil(x.tier))] + POINTS.distance * (1 - x.miles / ctx.radius) + (ctx.planChosen && x.takesPlan ? POINTS.plan : 0) + (x.accepting ? POINTS.accepting : 0)) / of;
   return items.map((x, i) => ({ x, i, s: sc(x), last: x.tier === 3 ? 1 : 0 })).sort((a, b) => a.last - b.last || (Math.abs(b.s - a.s) > 1e-9 ? b.s - a.s : a.i - b.i)).map(o => o.x);
 }
 const RULES = {

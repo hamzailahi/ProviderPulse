@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 543 changes over 82 working days, 2026-05-13 to 2026-12-22.
-- 2026-08-19 onward: from the README changelog (369 entries, written for a reader).
+- 545 changes over 82 working days, 2026-05-13 to 2026-12-22.
+- 2026-08-19 onward: from the README changelog (371 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 76 |
+| December 2026 | 78 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -19,6 +19,8 @@ Every change to the product, newest first, with the date it shipped. Generated f
 
 ## 2026-12-22
 
+- **In every doctor specialty, places that only treat, test or sell now come after the doctors, their practices, and nurse practitioners and physician assistants.** This covers sleep labs, infusion, endoscopy, lithotripsy, cardiac rehab and mammography centers, residential treatment, medical day care for children, and eyewear and hearing aid stores; it replaces the kidney-only rule, with the same kidney results. Typing one by name ("sleep lab", "drug rehab", "hearing aids") lists those places first. When no doctor is nearby, they still show. Clinics and hospitals stay level with doctors. Urgent care, pharmacy, imaging, home health, nursing homes, equipment and hospice did not change.
+- **The listing page reads fully in Spanish**, including the Medicare lines, notes about a kind of place, procedure names, and the call-back and appointment forms. Names, addresses and official specialty names stay in English.
 - **The AI navigator no longer favors claimed practices.** It used to add claimed practices from the patient's ZIP and list them first, and those went to the top of the search it opened. Its three suggestions are now the same, in the same order, whether or not a practice has claimed its listing. It still says when a suggested practice told us it takes the patient's plan. A search opened from "Describe it" also starts clean: after a care type or procedure search it could show the old results under the new name.
 - **"From Medicare records" now opens with our monthly copy and its release date.** Patients no longer wait for CMS's live service, which refuses requests from our servers ("403 Access Denied"); that was the real reason behind "didn't answer in time". Medical school, practice and Medicare assignment came only from that service, so they no longer show. Organizations no longer show this section, because Medicare's file lists individual clinicians only. The dashboard's lookup now records why CMS did not answer.
 - **Results start higher on computers.** "Help me search" sits beside the tabs and the sort menu beside the number of results. Phones are unchanged.

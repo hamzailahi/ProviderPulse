@@ -8,7 +8,8 @@
 export const POINTS = { fit: 45, distance: 25, plan: 15, accepting: 10 };
 
 // Specialty fit follows the live groups (tierOf): the specialty itself, nurse
-// practitioners and physician assistants, everyone else filed under it.
+// practitioners and physician assistants, everyone else filed under it. A place
+// that only treats or tests (tier 1.5 live) counts as filed under it.
 export const FIT = [1, 2 / 3, 1 / 3, 0];
 
 // item: { tier, miles, takesPlan, accepting }. Nothing else is read.
@@ -19,7 +20,7 @@ export const FIT = [1, 2 / 3, 1 / 3, 0];
 // plan nobody chose. Returns 0 to 100.
 export function trialScore(item, ctx) {
   const near = Math.max(0, 1 - item.miles / ctx.radius);
-  let got = POINTS.fit * FIT[item.tier] + POINTS.distance * near;
+  let got = POINTS.fit * FIT[Math.max(0, Math.ceil(item.tier))] + POINTS.distance * near;
   let of = POINTS.fit + POINTS.distance;
   const base = 100 * got / of;
   const add = (known, points) => {

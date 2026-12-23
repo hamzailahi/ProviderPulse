@@ -77,10 +77,15 @@ confirm".
 
 ### Best match order, and the trial score (2026-12-22)
 
-**Kidney only** (`tierOf`, 2026-12-22): doctors and their practices, then
-dialysis centers (`261QE0700X`), then nurses and technicians. `s.first =
-'dialysis'` (typed, or the Dialysis centers button) puts the centers first; every
-place that starts a search must reset `s.first`, `s.door` and `s.procedure`.
+**Treatment sites** (`TREATMENT_SITES` in `specialties.js`, `tierOf`, 2026-12-22, the
+user's rule): places that only treat, test or sell (dialysis, sleep labs, infusion,
+endoscopy...) follow doctors, practices, NPs and PAs (tier 1.5), except in
+`PLACE_SPECIALTIES`, where the place is the care. Add a code only when doctors
+plainly do not see patients there; `test-search-page.mjs` holds the exact list.
+Typing one by name (`typed`, checked before procedures and care groups) sets
+`s.first` to its name and puts it first (tier -1); every place that starts a search
+must reset `s.first`, `s.door` and `s.procedure`. Order only: nothing is hidden.
+Nurses never lead a specialty that has physicians (`leadGrouping`).
 Related care (`relatedFor`) shows after the third result, and never for a
 specialty, care group or procedure name (`isPlainName`). On computers
 (`wideScreen`, 901px) help sits beside the tabs and sort beside the count; phones

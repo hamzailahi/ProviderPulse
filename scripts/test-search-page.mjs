@@ -40,6 +40,40 @@ const go = async (what, o = {}) => { const p = await page({ listings: KIDNEY, cl
 { const p = await go('Kidney / nephrology', { listings: [...KIDNEY, at('1500000008', 'NP EIGHT', NP, 0.2)] }); ok(!names(p).includes('Np Eight'), 'the set searched is unchanged'); }
 ['Dialysis centers', 'dialysis centers first', 'Also for kidney care:', 'Also for diabetes:', 'Low-cost clinics (2)'].forEach(spanish);
 
+// ---- every doctor specialty: treatment and test sites after the doctors ----------------
+{ const SPEC = require('../v2/assets/specialties.js'), TM = require('../v2/assets/taxonomy-map.js'), PHYS = 'Allopathic & Osteopathic Physicians', NPPA = 'Physician Assistants & Advanced Practice Nursing Providers';
+  // The whole list, written out: a code joins or leaves only on purpose.
+  const MOVED = { 'Kidney / nephrology': ['261QE0700X'], 'Lung, breathing & sleep': ['261QS1200X'], 'Cancer care / oncology': ['261QI0500X'], 'Heart / cardiology': ['261QR0404X'], 'Digestive / gastroenterology': ['261QE0800X'], 'Urology': ['261QL0400X'],
+    'Mental health & counseling': ['320800000X', '322D00000X', '323P00000X', '324500000X', '3245S0500X'], 'Pediatrics (children)': ['261QM3000X', '322D00000X'], "Women's health / OB-GYN": ['261QR0206X', '261QR0207X'], 'Eye care': ['332H00000X'], 'Hearing & audiology': ['332S00000X'] };
+  const now = {}; for (const [l] of SPEC) { const c = TM.codesFor(l).filter(c => SPEC.treatmentSite(c, l)).sort(); if (c.length) now[l] = c; }
+  same(Object.entries(now).sort(), Object.entries(MOVED).sort(), 'exactly these codes move, in exactly these specialties');
+  ok(SPEC.PLACE_SPECIALTIES.length === 7 && SPEC.PLACE_SPECIALTIES.every(l => SPEC.some(s => s[0] === l) && !now[l]), 'urgent care, pharmacy, imaging, home health, nursing homes, equipment and hospice do not change');
+
+  for (const [l, moved] of Object.entries(MOVED)) {
+    const codes = TM.codesFor(l), has = f => codes.find(c => !TM.get(c).eligibility && f(TM.get(c), c));
+    const doctor = has(t => t.grouping === PHYS), clinic = has((t, c) => !t.individual && !moved.includes(c)), nurse = has(t => t.grouping === NPPA), rest = codes.find(c => TM.get(c).grouping === 'Nursing Service Providers');
+    const rows = [at('1600000001', 'SITE NEAR', moved[0], 1), at('1600000002', 'SITE FAR', moved.at(-1), 3), doctor && at('1600000003', 'DOCTOR', doctor, 8), clinic && at('1600000004', 'CLINIC', clinic, 7), nurse && at('1600000005', 'NURSE PRACTITIONER', nurse, 6), rest && at('1600000006', 'REGISTERED NURSE', rest, 0.5)].filter(Boolean);
+    const want = ['Clinic', 'Doctor', 'Nurse Practitioner', 'Site Near', 'Site Far', 'Registered Nurse'], here = new Set(rows.map(r => r.name.toLowerCase())), only = x => x.filter(n => here.has(n.toLowerCase()));
+    if (!doctor && l !== 'Hearing & audiology') ok(false, l + ' has no doctor to list');
+    const p = await go(l, { listings: rows }); same(names(p), only(want), l + ': doctors and clinics, then sites, nearest first in each');
+    // claimed, paid for, clicked: nothing moves
+    const paid = Object.fromEntries(['1600000001', '1600000002'].map(n => [n, { name: 'Site', specialty: l, payers: ['Aetna'], locations: [], accepting_new_patients: true, telehealth: true, enhanced: true, booking_url: 'https://example.com/book', bio: 'Text' }]));
+    const q = await go(l, { listings: rows, claimed: paid, payer: 'Aetna' }), order = q.$('.results').all('.res').map(c => c.getAttribute('data-npi'));
+    same(order, p.$('.results').all('.res').map(c => c.getAttribute('data-npi')), l + ': claimed, enhanced and taking the plan, the same order');
+    q.$('.results').all('.res')[order.indexOf('1600000001')].click(); await settle(); q.$('.sgo').click(); await settle(); same(q.$('.results').all('.res').map(c => c.getAttribute('data-npi')), order, l + ': clicked and searched again, the same order');
+    // no doctor nearby: the sites are the results
+    const alone = await go(l, { listings: rows.slice(0, 2) }); same(names(alone), ['Site Near', 'Site Far'], l + ': no doctors nearby, the sites still show');
+    const site = SPEC.TREATMENT_SITES.find(x => x.label === l); const typed = await go(site.name, { listings: rows });
+    same(names(typed).slice(0, 2), ['Site Near', 'Site Far'].filter((_, i) => site.codes.includes([moved[0], moved.at(-1)][i])).concat(only(want)).slice(0, 2), site.name + ': asked for by name, they lead');
+    ok(typed.$('.rhead').textContent.includes(site.name.toLowerCase() + ' first'), site.name + ': and the page says so'); spanish(site.name); spanish(site.name.toLowerCase() + ' first');
+  }
+  { const p = await go('Cancer care / oncology'); ok(!p.requests.some(r => /listing_events|product_events|booking_counts/.test(r)), 'a search never reads clicks'); }
+  // Nearest first is only about distance.
+  const p = await go('Cancer care / oncology', { listings: [at('1600000001', 'SITE NEAR', '261QI0500X', 1), at('1600000002', 'DOCTOR', '207RX0202X', 5)] }); same(names(p), ['Doctor', 'Site Near'], 'best match: the oncologist');
+  p.$('.fsort').value = 'near'; p.$('.fsort').fire('change', {}); await settle(); same(names(p), ['Site Near', 'Doctor'], 'nearest first: the infusion center');
+  // A place specialty: a hearing aid store among equipment sellers keeps its distance order.
+  same(names(await go('Medical equipment & supplies', { listings: [at('1600000001', 'HEARING STORE', '332S00000X', 1), at('1600000002', 'EQUIPMENT', '332B00000X', 5)] })), ['Hearing Store', 'Equipment'], 'equipment searches do not change'); }
+
 // ---- a chosen plan nobody has told us about -------------------------------------------
 const NONE = 'No practice in these results has told us its plans. Call to confirm they take TennCare.';
 const note = p => (p.$('.ins-note') || { textContent: null }).textContent;

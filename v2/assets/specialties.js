@@ -80,9 +80,45 @@ const SPECIALTIES = [
 var NOT_SCORED = ['Hospital-based clinicians', 'Other health services', 'Nursing (RN, LPN)', 'Physician assistant'];
 var SCORED_SPECIALTIES = SPECIALTIES.filter(function (s) { return NOT_SCORED.indexOf(s[0]) === -1; });
 
+// Places that only treat, test or sell (2026-12-22, the user's rule). In a search
+// for a kind of doctor they follow the doctors, their practices and the nurse
+// practitioners and physician assistants; asked for by name (`typed`), they come
+// first. A code belongs here only when doctors plainly do not see patients there:
+// clinics, hospitals and anything unclear stay level with the doctors.
+// label: the specialty the name searches. codes: NUCC.
+var TREATMENT_SITES = [
+  { name: 'Dialysis centers', label: 'Kidney / nephrology', codes: ['261QE0700X'], typed: /dialysis|di[aá]lisis/ },
+  { name: 'Sleep labs', label: 'Lung, breathing & sleep', codes: ['261QS1200X'], typed: /\bsleep (disorders? )?(lab|laborator|cent(er|re)|clinic)|(laboratorio|centro|cl[ií]nica)s? del? sue[nñ]o/ },
+  { name: 'Infusion centers', label: 'Cancer care / oncology', codes: ['261QI0500X'], typed: /^(?!.*\b(home|insulin|pharmac|domicilio|farmacia)).*\b(infusions?|iv therapy|infusi[oó]n|infusiones)(?![a-z])/ },
+  { name: 'Cardiac rehab centers', label: 'Heart / cardiology', codes: ['261QR0404X'], typed: /\b(cardiac|heart|cardio\w*) rehab|rehabilitaci[oó]n card[ií]aca/ },
+  { name: 'Endoscopy centers', label: 'Digestive / gastroenterology', codes: ['261QE0800X'], typed: /^endoscopy$|\bendoscopy (cent(er|re)|clinic)|^endoscopias?$|centros? de endoscopia/ },
+  { name: 'Lithotripsy centers', label: 'Urology', codes: ['261QL0400X'], typed: /lithotrips|litotric|litotrips/ },
+  { name: 'Residential treatment centers', label: 'Mental health & counseling', codes: ['322D00000X', '320800000X', '323P00000X', '324500000X', '3245S0500X'],
+    typed: /\bresidential (treatment|rehab)|\b(drug|alcohol|substance (abuse|use)) (and (drug|alcohol) )?(rehab|treatment cent)|tratamiento residencial|rehabilitaci[oó]n de (drogas|alcohol)/ },
+  { name: 'Medical day care for children', label: 'Pediatrics (children)', codes: ['261QM3000X'], typed: /\bmedical day ?care|medically fragile/ },
+  { name: 'Mammography centers', label: "Women's health / OB-GYN", codes: ['261QR0206X', '261QR0207X'], typed: /\bmammogra\w+ (cent(er|re)|clinic)|centros? de mamograf[ií]as?/ },
+  { name: 'Eyewear stores', label: 'Eye care', codes: ['332H00000X'], typed: /^(?!.*exam).*\b(eye ?glasses|glasses|eye ?wear|optical (shop|store)s?)\b|\b(anteojos|lentes|gafas|[oó]pticas?)$/ },
+  { name: 'Hearing aid stores', label: 'Hearing & audiology', codes: ['332S00000X'], typed: /\bhearing aids?\b|aud[ií]fonos?/ }
+];
+// Here the place is the care itself, so the nearest still comes first.
+var PLACE_SPECIALTIES = ['Urgent care & emergency', 'Pharmacy', 'Imaging & lab', 'Home health & in-home care', 'Nursing & assisted living',
+  'Medical equipment & supplies', 'Hospice & palliative care'];
+function treatmentSite(code, label) {
+  if (PLACE_SPECIALTIES.indexOf(label) !== -1) return null;
+  return TREATMENT_SITES.filter(function (x) { return x.codes.indexOf(code) !== -1; })[0] || null;
+}
+function treatmentSiteTyped(text) {
+  var t = String(text || '').trim().toLowerCase();
+  return TREATMENT_SITES.filter(function (x) { return x.name.toLowerCase() === t || x.typed.test(t); })[0] || null;
+}
+
 if (typeof window !== 'undefined') window.SCORED_SPECIALTIES = SCORED_SPECIALTIES;
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = SPECIALTIES;
   module.exports.SCORED = SCORED_SPECIALTIES;
   module.exports.NOT_SCORED = NOT_SCORED;
+  module.exports.TREATMENT_SITES = TREATMENT_SITES;
+  module.exports.PLACE_SPECIALTIES = PLACE_SPECIALTIES;
+  module.exports.treatmentSite = treatmentSite;
+  module.exports.treatmentSiteTyped = treatmentSiteTyped;
 }
