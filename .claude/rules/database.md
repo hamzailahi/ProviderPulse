@@ -139,12 +139,12 @@ Tables:
   `provider_profiles.id`, `provider_npis.id` or `provider_locations.id`. RLS on, no
   policies, anon/authenticated revoked: written only by `listing-confirm.js`. Not a
   column on those tables, which their owner can write directly.
-- `listing_name_changes` (068, written 2026-12-23, **not yet applied**): the latest
+- `listing_name_changes` (068, applied by 2026-12-23): the latest
   public name asked for, one row per listing, `request_id` new each time. 068 also
   revokes authenticated's UPDATE on `provider_profiles.org_name` and guards it with
   `trg_provider_name_guard`, as 043 run again would grant it back. Only the service
-  role writes a name; registration already did. Deploy the site before applying it.
-- `saved_specialists` (069, written 2026-12-23, **not yet applied**): `(account_id,
+  role writes a name; registration already did.
+- `saved_specialists` (069, applied by 2026-12-23): `(account_id,
   npi)`, nothing else. Never add a note, date or search column.
 - `listing_booked` (065, written 2026-12-22, **not yet applied**): patients a
   practice says booked, `(npi, day)` primary key and `n` from 0 to 50. Never add

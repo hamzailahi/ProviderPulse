@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 559 changes over 83 working days, 2026-05-13 to 2026-12-23.
-- 2026-08-19 onward: from the README changelog (385 entries, written for a reader).
+- 562 changes over 83 working days, 2026-05-13 to 2026-12-23.
+- 2026-08-19 onward: from the README changelog (388 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 92 |
+| December 2026 | 95 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -19,6 +19,9 @@ Every change to the product, newest first, with the date it shipped. Generated f
 
 ## 2026-12-23
 
+- **A plan for a simpler market dashboard, with two clickable mockups** (`docs/dashboard-rework.md`, `docs/mockups/`). It lists everything on today's page with a decision for each, moves it into four places (Answer, Where, Area facts, Ask and reports), plans the population switch, and orders the work in 11 small pull requests. The live dashboard has not changed.
+- **Found while planning, not fixed yet:** phones show the dashboard as a shrunken computer page, because it alone lacks the setting the other pages have. Stored "Where should I open?" rankings can also lag behind newer drive times.
+- **Migrations 068 and 069 are applied**, so a new public name now waits for review and "My specialists" can appear. Both ran twice on a scratch database and passed, including a direct rename attempt and running 043 again.
 - **A new public name waits for review.** When a practice changes the name patients see, the current name stays live and the new one waits on the admin review page, for the account's own NPI and for added NPIs. The practice sees "Waiting for review" with both names, can withdraw the new one, and is told if it is not approved. Everything else still saves at once. This starts when migration 068 is applied, which also stops an owner changing the name straight in the database. Apply it after this version of the site is live.
 - **"Find a referral" in the provider portal.** Pick a specialty, ZIP, distance and, if wanted, a plan. Results come from the patient search's own data and order. With a plan chosen, listings that confirmed it lead and the rest say "Insurance not confirmed, call to check". Searches are not saved, and there is nowhere to type about a patient.
 - **"My specialists", a private list.** A practice can save and remove specialists; only that account sees the list, and saving never changes the order. It appears once migration 069 is applied. Read-only accounts can search but not save.
