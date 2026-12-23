@@ -12,7 +12,7 @@
 
 Live at **https://providerpulse-v2.netlify.app**
 
-*Last updated 2026-12-22. See the [Changelog](#changelog) for what changed and when.*
+*Last updated 2026-12-23. See the [Changelog](#changelog) for what changed and when.*
 
 ## Contents
 
@@ -490,7 +490,7 @@ live schema) are the only record. To build a fresh project, run
 `supabase/schema/public.sql` once it exists; otherwise the migrations, after
 the core tables. `supabase/migrations/README.md` lists every file's status. There's no migration runner: run each file in order, by
 hand, in the Supabase SQL editor. The latest is
-`065_booking_counts.sql` (not yet applied: booking link clicks and booked counts per claimed listing); `064_listing_events.sql` (applied 2026-12-22 by the "Apply migration" job: leads per claimed listing); `063_product_events.sql` (applied 2026-12-15 by the "Apply migration" job); `062_zip_drive_minutes.sql` (applied 2026-12-15 by `access-dry-run.yml`; filled for every state, DC and Puerto Rico the same day); `061_zip_market_scores.sql` (applied 2026-12-14 by `zip-scores.yml`; `060_callback_requests.sql` was applied 2026-12-14 by the "Apply migration" job); concurrent-index files go through `concurrent-indexes.yml`; 031 and 032 are marked do-not-run, and `030_taxonomy_code_indexes.sql` runs after the taxonomy backfill.
+`066_medicare_assignment.sql` (not yet applied: whether a clinician accepts Medicare's rates; apply it before the "Clinician status load" job's `apply`); `065_booking_counts.sql` (not yet applied: booking link clicks and booked counts per claimed listing); `064_listing_events.sql` (applied 2026-12-22 by the "Apply migration" job: leads per claimed listing); `063_product_events.sql` (applied 2026-12-15 by the "Apply migration" job); `062_zip_drive_minutes.sql` (applied 2026-12-15 by `access-dry-run.yml`; filled for every state, DC and Puerto Rico the same day); `061_zip_market_scores.sql` (applied 2026-12-14 by `zip-scores.yml`; `060_callback_requests.sql` was applied 2026-12-14 by the "Apply migration" job); concurrent-index files go through `concurrent-indexes.yml`; 031 and 032 are marked do-not-run, and `030_taxonomy_code_indexes.sql` runs after the taxonomy backfill.
 
 ## Environment variables
 
@@ -615,7 +615,7 @@ node scripts/test-enhanced-listing.mjs   # enhanced listings: who qualifies, wha
 node scripts/test-guided-search.mjs       # guided search: the same requests, results, order and pins as the form for every choice, Back and Edit, 911 and 988, nothing stored or counted, Spanish
 node scripts/test-ranking-trial.mjs       # the trial "Best match" score (docs/ranking-trial.md): points, unknown against no, what never counts, the limit, the live order untouched; the "patients without insurance" wording
 node scripts/test-claimed-place.mjs       # the same practice claimed and unclaimed: same group, place, pin and badges, in care, name and procedure searches
-node scripts/test-search-page.mjs         # the search page as a visitor uses it: treatment sites after doctors in every specialty, related care, chosen insurance, computer layout, Medicare records, searches opened from "Describe it"
+node scripts/test-search-page.mjs         # the search page as a visitor uses it: treatment sites after doctors in every specialty, searches for a place headed with it, Medicare's rates, related care, chosen insurance, computer layout, Medicare records, searches opened from "Describe it"
 node scripts/test-phase3.mjs              # the dashboard split's load order, demo profiles, the review queue's reasons and bulk approval, the product counters (listed names only, nothing about the caller) and the staff status page
 ```
 
@@ -677,6 +677,13 @@ The appointment and briefing flows are verified by hand and in the
 browser harness, but don't yet have dedicated scripts in `scripts/`.
 
 ## Changelog
+
+### 2026-12-23
+
+- **A clinician's listing can say whether they accept Medicare's rates:** "Accepts Medicare's approved amount" or "May charge more than Medicare's approved amount", in English and Spanish, beside the date of the Medicare file. Nothing shows when the file does not say, and it never affects search order. It appears once migration 066 is applied and the "Clinician status load" job has run; until then the page is as before.
+- **The "Clinician status load" dry run now says what it would do to market scores:** how many of 2,000 random ZIPs' scores would change and by how much, after the weekly counts and after the quarterly national rates. It also says what share rests on stored drive-time figures, which the load does not change. An `apply` stops before changing anything if migration 066 is missing.
+- **Lung searches list respiratory therapists after lung doctors, their practices, nurse practitioners, physician assistants and sleep labs.** In 97301 two therapists had come before the first doctor.
+- **A search for a kind of place by name is headed with that place.** "Iron infusion" now reads "Infusion centers · 7 within 10 mi", where it said "Cancer care / oncology". The same goes for all 11 kinds of place, while searching and when nothing is found.
 
 ### 2026-12-22
 

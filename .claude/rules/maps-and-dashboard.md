@@ -85,7 +85,12 @@ plainly do not see patients there; `test-search-page.mjs` holds the exact list.
 Typing one by name (`typed`, checked before procedures and care groups) sets
 `s.first` to its name and puts it first (tier -1); every place that starts a search
 must reset `s.first`, `s.door` and `s.procedure`. Order only: nothing is hidden.
-Nurses never lead a specialty that has physicians (`leadGrouping`).
+Such a search is headed with the place, never its specialty (`siteHeading`, the
+loading and empty lines too): "Infusion centers · 7 within 10 mi of 76117 · 151
+related listings"; a part-loaded search never says "none". `DOCTORS_LEAD` (kidney,
+lung) keeps nurses and respiratory therapists out of `leadGrouping`; other
+specialties still rank assistants and technicians level (dental, eye, hearing,
+PT, podiatry, nutrition): the user decides before any changes.
 Related care (`relatedFor`) shows after the third result, and never for a
 specialty, care group or procedure name (`isPlainName`). On computers
 (`wideScreen`, 901px) help sits beside the tabs and sort beside the count; phones

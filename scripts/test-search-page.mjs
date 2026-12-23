@@ -27,7 +27,7 @@ const go = async (what, o = {}) => { const p = await page({ listings: KIDNEY, cl
   p.$('.fsort').value = 'near'; p.$('.fsort').fire('change', {}); await settle(); ok(names(p)[0] === 'Nurse Three' && names(p)[1] === 'Center One', '"Nearest first" is still nearest first'); }
 { const p = await go('dialysis');
   same(names(p), ['Center One', 'Center Two', 'Center Six', 'Kidney Practice Five', 'Doctor Seven', 'Nurse Three'], 'typing dialysis: the centers first (a shared building shows its center)');
-  ok(p.$('.what input').value === 'Dialysis centers' && /Kidney \/ nephrology within 10 mi of 38017 · dialysis centers first/.test(p.$('.rhead').textContent), 'and the page says so');
+  ok(p.$('.what input').value === 'Dialysis centers' && p.$('.rtext').textContent === 'Dialysis centers · 3 within 10 mi of 38017 · 4 related listings', 'and the page says so');
   p.$('.sgo').click(); await settle(); ok(names(p)[0] === 'Center One', 'searching again keeps them first');
   await p.form('Kidney / nephrology', '38017', 10, ''); ok(names(p)[0] === 'Doctor Four', 'choosing kidney doctors afterwards leads with doctors'); }
 { const p = await go('kidney disease'); ok(names(p)[0] === 'Doctor Four', 'a kidney condition leads with doctors');
@@ -38,7 +38,7 @@ const go = async (what, o = {}) => { const p = await page({ listings: KIDNEY, cl
 { const p = await go('kidney disease', { listings: KIDNEY.slice(3, 5) }); same(rows(p), ['card', 'card', STRIP], 'two results: after the last'); }
 { const p = await go('kidney disease', { listings: [] }); same(rows(p), [STRIP], 'no results: still offered'); }
 { const p = await go('Kidney / nephrology', { listings: [...KIDNEY, at('1500000008', 'NP EIGHT', NP, 0.2)] }); ok(!names(p).includes('Np Eight'), 'the set searched is unchanged'); }
-['Dialysis centers', 'dialysis centers first', 'Also for kidney care:', 'Also for diabetes:', 'Low-cost clinics (2)'].forEach(spanish);
+['Dialysis centers', 'Also for kidney care:', 'Also for diabetes:', 'Low-cost clinics (2)'].forEach(spanish);
 
 // ---- every doctor specialty: treatment and test sites after the doctors ----------------
 { const SPEC = require('../v2/assets/specialties.js'), TM = require('../v2/assets/taxonomy-map.js'), PHYS = 'Allopathic & Osteopathic Physicians', NPPA = 'Physician Assistants & Advanced Practice Nursing Providers';
@@ -65,8 +65,27 @@ const go = async (what, o = {}) => { const p = await page({ listings: KIDNEY, cl
     const alone = await go(l, { listings: rows.slice(0, 2) }); same(names(alone), ['Site Near', 'Site Far'], l + ': no doctors nearby, the sites still show');
     const site = SPEC.TREATMENT_SITES.find(x => x.label === l); const typed = await go(site.name, { listings: rows });
     same(names(typed).slice(0, 2), ['Site Near', 'Site Far'].filter((_, i) => site.codes.includes([moved[0], moved.at(-1)][i])).concat(only(want)).slice(0, 2), site.name + ': asked for by name, they lead');
-    ok(typed.$('.rhead').textContent.includes(site.name.toLowerCase() + ' first'), site.name + ': and the page says so'); spanish(site.name); spanish(site.name.toLowerCase() + ' first');
+    const n = rows.filter(r => site.codes.includes(r.taxonomy_code)).length, head = typed.$('.rtext').textContent;
+    same(head, `${site.name} · ${n} within 10 mi of 38017` + (rows.length > n ? ` · ${rows.length - n} related listing${rows.length - n === 1 ? '' : 's'}` : ''), site.name + ': the page is headed with the place'); spanish(site.name);
+    ok(!typed.$('.find-top').textContent.includes(l), site.name + ': and never with the specialty');
+    const none = await go(site.name, { listings: [] }); ok(none.has('No ' + site.name + ' within 10 miles') || none.$('.results').textContent.includes('No ' + site.name + ' within 10 miles'), site.name + ': nothing nearby is said about the place'); ok(!none.$('.results').textContent.includes(l), site.name + ': nor then'); spanish('No ' + site.name + ' within 10 miles');
   }
+  // "Iron infusion" is not a cancer search.
+  { const doc = at('1600000002', 'DOCTOR', '207RX0202X', 5), two = [at('1600000001', 'INFUSION', '261QI0500X', 1), doc, at('1600000003', 'INFUSION TWO', '261QI0500X', 6, '02 TEST RD')];
+    for (const t of ['infusion center', 'iron infusion', 'Infusion centers']) { const p = await go(t, { listings: two }); same(p.$('.rtext').textContent, 'Infusion centers · 2 within 10 mi of 38017 · 1 related listing', t + ': headed Infusion centers, one behind a shared address counted'); ok(!/cancer|oncology/i.test(p.$('.rhead').textContent + p.$('.find-top').textContent) && p.$('.what input').value === 'Infusion centers', t + ': no mention of cancer in the heading or the search box'); }
+    const none = await go('iron infusion', { listings: [doc] }); same(none.$('.rtext').textContent, 'Infusion centers · none listed within 10 mi of 38017 · 1 related listing', 'none nearby: said, not hidden');
+    const part = await go('iron infusion', { listings: [doc], answer: u => /\/rest\/v1\/clinics\?/.test(u) ? { status: 500 } : null }); ok(!/none/.test(part.$('.rtext').textContent), 'a directory table that did not load is never "none"');
+    const cancer = await go('Cancer care / oncology', { listings: two }); same(cancer.$('.rtext').textContent, '3 Cancer care / oncology within 10 mi of 38017', 'a cancer search keeps its heading'); }
+  ['2 within 10 mi of 38017', 'none listed within 10 mi of 38017', 'at least 2 within 10 mi of 38017', '1 related listing', 'at least 1,204 related listings'].forEach(spanish);
+
+  // Lung: respiratory therapists after everyone who diagnoses.
+  { const LUNG = [at('1600000001', 'THERAPIST', '227900000X', 0.5), at('1600000002', 'TECHNICIAN', '225B00000X', 0.6), at('1600000003', 'LUNG DOCTOR', '207RP1001X', 8), at('1600000005', 'SLEEP LAB', '261QS1200X', 2)];
+    const PR = TM.codesFor('Lung, breathing & sleep').find(c => !TM.get(c).individual && c !== '261QS1200X'); if (PR) LUNG.push(at('1600000004', 'LUNG PRACTICE', PR, 7));
+    same(names(await go('Lung, breathing & sleep', { listings: LUNG })), [...(PR ? ['Lung Practice'] : []), 'Lung Doctor', 'Sleep Lab', 'Therapist', 'Technician'], 'lung: doctors and practices, the sleep lab, then respiratory therapists');
+    same(names(await go('Lung, breathing & sleep', { listings: LUNG.slice(0, 2) })), ['Therapist', 'Technician'], 'lung: therapists still show when no doctor is near');
+    // Only lung changed: elsewhere the profession that leads is the one that led.
+    same(names(await go('Physical & occupational therapy', { listings: [at('1600000001', 'THERAPIST', '225100000X', 1), at('1600000002', 'DOCTOR', '208100000X', 5)] })), ['Therapist', 'Doctor'], 'physical therapy: therapists stay level with doctors');
+    same(names(await go('Mental health & counseling', { listings: [at('1600000001', 'COUNSELOR', '101YM0800X', 1), at('1600000002', 'DOCTOR', '2084P0800X', 5)] })), ['Counselor', 'Doctor'], 'mental health: counselors stay level with doctors'); }
   { const p = await go('Cancer care / oncology'); ok(!p.requests.some(r => /listing_events|product_events|booking_counts/.test(r)), 'a search never reads clicks'); }
   // Nearest first is only about distance.
   const p = await go('Cancer care / oncology', { listings: [at('1600000001', 'SITE NEAR', '261QI0500X', 1), at('1600000002', 'DOCTOR', '207RX0202X', 5)] }); same(names(p), ['Doctor', 'Site Near'], 'best match: the oncologist');
@@ -114,6 +133,18 @@ const note = p => (p.$('.ins-note') || { textContent: null }).textContent;
   const doc = '1500000004', center = '1500000001';
   { const s = await sheet(doc, { rows: [ROW] }); ok(s.shown && /Nephrology.*Enrolled in Medicare.*Offers telehealth.*File released2026-10-30/.test(s.text()), 'our monthly copy, with its release date'); ok(s.asked() === 0, 'without asking the live service'); }
   { const s = await sheet(doc, { rows: [ROW] }); ok(!/in time|live service/.test(s.text()) && !s.p.has('Try again') && !/20[01]\d$|Graduated/.test(s.text().replace(ROW.release_date, '')), 'nothing about a live service, a timeout or a graduation year'); }
+  // Medicare's rates (migration 066): two lines, or nothing.
+  { const YES = "Accepts Medicare's approved amount", MAY = "May charge more than Medicare's approved amount"; [YES, MAY, "Medicare's rates"].forEach(spanish);
+    ok(new RegExp("Medicare's rates" + YES + '.*File released2026-10-30').test((await sheet(doc, { rows: [{ ...ROW, medicare_assignment: 'Y' }] })).text()), 'Y: accepts, with the file date');
+    ok(new RegExp("Medicare's rates" + MAY + '.*File released2026-10-30').test((await sheet(doc, { rows: [{ ...ROW, medicare_assignment: 'M' }] })).text()), 'M: may charge more, with the file date');
+    for (const v of [null, undefined, '', 'N']) ok(!/rates|approved amount/.test((await sheet(doc, { rows: [{ ...ROW, medicare_assignment: v }] })).text()), 'nothing shown for ' + v);
+    // Before the migration the column does not exist and the database refuses the read.
+    const p = await go('Kidney / nephrology', { answer: u => /clinician_status.*medicare_assignment/.test(u) ? { status: 400 } : /clinician_status.*npi=eq/.test(u) ? [ROW] : null });
+    const open = async n => { p.location.hash = '#/p/' + n; await settle(); await settle(); await settle(); return p.$('.sheet').textContent; };
+    ok(/Enrolled in Medicare.*File released2026-10-30/.test(await open(doc)) && !p.has('Try again'), 'before the migration: the section reads as it did'); ok(/Enrolled in Medicare/.test(await open('1500000005')), 'and for the next listing');
+    ok(p.requests.filter(r => /medicare_assignment/.test(r)).length === 1, 'asking for the missing column only once');
+    // Never in a search: not read, so it cannot order anything.
+    const q = await go('Kidney / nephrology'); ok(!q.requests.some(r => /clinician_status|assignment/.test(r)), 'a search never reads it'); }
   { const s = await sheet(center, { type: 'NPI-2' }); ok(!s.shown && s.asked() === 0, 'an organization has no Medicare section and no lookup'); }
   { const s = await sheet(doc, { type: 'NPI-2' }); ok(!s.shown, 'nor a practice registered under a doctor\'s code'); }
   { const s = await sheet(center, { nppes: false }); ok(!s.shown, 'nor a place when the registry cannot be reached'); }
