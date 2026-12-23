@@ -264,5 +264,8 @@ jobs:
       - name: For providers page tests
         run: node scripts/test-provider-page.mjs
 
+      - name: Dashboard map and nearby ZIP tests
+        run: node scripts/test-where-map.mjs
+
       - name: Dashboard biggest opening tests
         run: node scripts/test-dashboard-openings.mjs

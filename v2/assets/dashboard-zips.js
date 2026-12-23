@@ -5,6 +5,7 @@
         // --- ZIP HOVER & CLICK LOGIC ---
         // Simple logic: click ZIP = isolate demographics. Show Neighbors button loads adjacent ZIPs.
         let neighborZipSet = new Set(); // Currently loaded neighbor ZIPs
+        let pickedZip = null;           // the ZIP last clicked on the map, which a ring grows from
         let neighborSeedZip = null; // The ZIP that neighbors were loaded around
         // A city or multi-ZIP search selects no ZIP, so rings grow from every
         // searched ZIP instead (2026-11-04; before, "Add neighbors" did nothing
@@ -14,19 +15,19 @@
 
         function showNeighborButtons(show) {
             const nb = document.getElementById('neighborsBtn');
-            nb.textContent = neighborZipSet.size ? '+ Add next ring' : '+ Add Neighbors';
+            nb.textContent = neighborZipSet.size ? 'Add the next ring' : 'Add neighboring ZIPs';
             nb.style.display = show ? 'inline-block' : 'none';
             document.getElementById('clearZipsBtn').style.display = show ? 'none' : 'none';
         }
 
         function clearNeighbors() {
             neighborZipSet.clear();
-            neighborSeedZip = null;
+            neighborSeedZip = null; pickedZip = null;
             ringBaseZips = null;
             lockedZip = null; lockedLayer = null;
             // Back to the searched ZIPs, in the Health and Procedures tabs too.
             areaPanelZips = [...zipsWithClinics].map(z => String(z).padStart(5, '0')); panelNarrowed = 'rings';
-            if (zipGeoJSONLayer) zipGeoJSONLayer.eachLayer(l => zipGeoJSONLayer.resetStyle(l));
+            restyleZips();
             showNeighborButtons(false);
             document.getElementById('clearZipsBtn').style.display = 'none';
             updateDemographics();
@@ -34,40 +35,23 @@
 
         function attachZipHover(feature, layer) {
             const zip = feature.properties.ZCTA5CE10;
-            layer.on('click', function() {
-                // If clicking the already-locked ZIP, unlock back to whichever aggregate is active
-                if (lockedZip === zip) {
-                    lockedZip = null; lockedLayer = null;
-                    zipGeoJSONLayer.resetStyle(layer);
-                    showNeighborButtons(false);
-                    document.getElementById('clearZipsBtn').style.display = neighborZipSet.size > 0 ? 'inline-block' : 'none';
-                    updateDemographics();
-                    return;
-                }
-
-                // Reset previous locked layer
-                if (lockedLayer) zipGeoJSONLayer.resetStyle(lockedLayer);
-
-                lockedZip = zip;
-                lockedLayer = layer;
-                layer.setStyle({ weight: 3, color: '#58a6ff', fillOpacity: 0.4, fillColor: '#58a6ff' });
-
-                // Show neighbors button
+            // A ZIP says its number, place and result in words; a click opens them
+            // with a button to its answer (dashboard-where.js). Until 2026-12-23 a
+            // click moved the whole page to that ZIP at once.
+            layer.on('click', e => {
+                if (isPlacingCircle) return;      // the map's own click puts the center there
+                pickedZip = String(zip).padStart(5, '0');
                 showNeighborButtons(true);
-                updateDemographics();
+                if (window.ppZipClick) window.ppZipClick(pickedZip, e.latlng);
             });
-
-            layer.on('mouseover', function() {
-                if (lockedZip !== zip && !neighborZipSet.has(zip)) {
-                    layer.setStyle({ weight: 2, color: '#58a6ff', fillOpacity: 0.2, fillColor: '#58a6ff' });
-                }
-            });
-
-            layer.on('mouseout', function() {
-                if (lockedZip !== zip && !neighborZipSet.has(zip)) {
-                    zipGeoJSONLayer.resetStyle(layer);
-                }
-            });
+            layer.on('mouseover', () => { if (window.ppZipHot) window.ppZipHot(String(zip).padStart(5, '0'), layer); });
+            layer.on('mouseout', () => { if (window.ppZipHot) window.ppZipHot(null); });
+        }
+        // Narrow the page to one loaded ZIP, without loading anything again.
+        function lockZip(zip) {
+            lockedZip = zip; lockedLayer = null;
+            showNeighborButtons(true);
+            updateDemographics();
         }
 
         const STATE_NEIGHBORS = {
@@ -169,7 +153,7 @@
             // One run at a time: a double click used to start a second run that
             // found every ZIP already loaded and reported "No neighboring ZIPs".
             if (neighborLoadInFlight) return;
-            let seedZip = lockedZip || neighborSeedZip;
+            let seedZip = lockedZip || pickedZip || neighborSeedZip;
             if (!seedZip) {
                 // No selected ZIP: grow from the whole searched area.
                 const base = [...zipsWithClinics].map(z => String(z).padStart(5, '0')).filter(z => !strayAreaZips.has(z));
@@ -250,8 +234,8 @@
 
             // Highlight neighbor ZIP boundaries
             foundNeighbors.forEach(n => {
-                n.layer.setStyle({ weight: 2, color: '#3fb950', fillOpacity: 0.2, fillColor: '#3fb950' });
                 neighborZipSet.add(n.zip);
+                zipGeoJSONLayer.resetStyle(n.layer);
             });
 
             const neighborZipList = foundNeighbors.map(n => n.zip);
@@ -351,7 +335,7 @@
                 document.getElementById('dashboard-context').innerHTML = `
                     <span style="color:var(--accent);font-weight:600;font-size:12px;">${ringBaseZips ? ringBaseZips.size + ' searched ZIPs' : neighborSeedZip} + ${neighborZipSet.size} neighbors</span>
                     <button onclick="clearNeighbors()" style="margin-left:8px;padding:3px 8px;font-size:11px;background:var(--bg-elevated);border:1px solid #da3633;color:#f85149;border-radius:4px;cursor:pointer;font-family:'DM Sans',sans-serif;">✕ Clear</button>
-                    <br/><span style="font-size:10px;color:var(--text-muted);">Click any ZIP to see its individual demographics</span>`;
+                    `;
                 document.getElementById('closePanelBtn').style.display = 'none';
                 renderDashboard(agg);
                 renderMap();
@@ -365,7 +349,7 @@
                 statusEl.textContent = `Added ${neighborZipList.length} bordering ZIP${neighborZipList.length === 1 ? '' : 's'} (${clinicData.length} listings). Area: ${allZips.length} ZIPs`;
                 document.getElementById('clearZipsBtn').style.display = 'inline-block';
                 const nb = document.getElementById('neighborsBtn');
-                nb.textContent = '+ Add next ring';
+                nb.textContent = 'Add the next ring';
                 nb.style.display = 'inline-block';
 
             } catch(e) {

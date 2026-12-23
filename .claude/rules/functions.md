@@ -439,11 +439,9 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   footprint card) and `downloadCompetition` (CSV of public fields; `csvCell`
   guards formula cells).
   **Dashboard Phase 1** (2026-12-14, UX plan 1.3 to 1.5, `dashboard-v3.js`):
-  Where has `whereCard` (reads `zip_market_scores` for the headline
-  specialty in a box around the scored ZIP's centre, 10/25/50 miles, top 15
-  by score; "Score it" calls `market-score?add=1`; a failed read waits for
-  Try again, `whereState` is keyed so a repaint never refetches) and
-  `compareCard` (a second ZIP through `market-score`, 24s wait, side by side).
+  Where's nearby list and comparison are in `dashboard-where.js` since
+  2026-12-23 (see the maps and dashboard rules); each live check calls
+  `market-score` once per ZIP, and "Work it out" calls it with `add=1`.
   Reports: `docCard` has Save / Remove; saved reports live in localStorage
   `pp.dash.savedReports` (at most 30, title, kind, body, area, date; a full
   store says so), listed under "Saved reports" in Ask and reports.

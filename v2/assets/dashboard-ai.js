@@ -1,4 +1,4 @@
-// dashboard-ai.js: part 8 of 8 of the market dashboard's own script (the search box's routing, the compare tray and map clusters).
+// dashboard-ai.js: part 8 of 8 of the market dashboard's own script (the search box's routing and map clusters).
 // Moved verbatim out of index.html on 2026-12-15 (UX plan 3.5). These are plain scripts that share
 // one global scope, loaded in order by index.html: a top-level statement here can use only what
 // this part or an earlier one defines, so keep load-time code below the definitions it calls.
@@ -27,47 +27,6 @@
             goToAddress(q);   // an address: just fly there
         }
 
-        // 3. Compare tray — holds ZIPs for territory comparison.
-        var compareZips = [];
-        var compareArmed = false;
-        function armCompareAdd() {
-            compareArmed = !compareArmed;
-            var b = document.getElementById('compare-add');
-            if (b) b.classList.toggle('armed', compareArmed);
-            if (compareArmed) {
-                var st = document.getElementById('dbStatus');
-                if (st) st.textContent = 'Click a ZIP on the map to add it to the comparison';
-            }
-        }
-        function addCompareZip(zip) {
-            if (!/^\d{5}$/.test(String(zip || ''))) return;
-            if (compareZips.indexOf(zip) === -1) compareZips.push(zip);
-            if (compareZips.length > 4) compareZips.shift();
-            compareArmed = false;
-            var b = document.getElementById('compare-add');
-            if (b) b.classList.remove('armed');
-            paintCompare();
-        }
-        function paintCompare() {
-            var tray = document.getElementById('compare-tray');
-            var wrap = document.getElementById('compare-chips');
-            if (!tray || !wrap) return;
-            wrap.innerHTML = '';
-            compareZips.forEach(function (z, i) {
-                var b = document.createElement('button');
-                b.type = 'button';
-                b.className = 'cc' + (i === compareZips.length - 1 ? ' on' : '');
-                b.textContent = z;
-                b.title = 'Remove ' + z;
-                b.onclick = function () {
-                    compareZips = compareZips.filter(function (x) { return x !== z; });
-                    paintCompare();
-                };
-                wrap.appendChild(b);
-            });
-            tray.hidden = false;
-        }
-
         // 5. Cluster the markers. 1,500 individually-placed pins stacked into an
         //    unreadable pile; this groups them by proximity and only resolves to
         //    individual dots once zoomed in. markercluster is loaded lazily so
@@ -92,13 +51,13 @@
 
         function clusterIcon(cluster) {
             var n = cluster.getChildCount();
-            var size = n > 500 ? 74 : n > 100 ? 60 : n > 20 ? 48 : 38;
-            var label = size >= 60 ? '<small>PROVIDERS</small>' : '';
+            // White on a dark slate at 13 px or more (contrast 12 to 1), and small
+            // enough to leave the ZIP colors readable (2026-12-23).
+            var size = n > 500 ? 46 : n > 100 ? 40 : n > 20 ? 34 : 30;
             return L.divIcon({
-                className: '',
+                className: 'pp-cl',
                 iconSize: [size, size],
-                html: '<div class="pp-cluster" style="width:' + size + 'px;height:' + size + 'px;font-size:' +
-                      Math.round(size * 0.26) + 'px">' + n + label + '</div>'
+                html: '<div class="pp-cluster" title="' + n.toLocaleString() + ' listings here. Click to zoom in." style="width:' + size + 'px;height:' + size + 'px">' + n.toLocaleString() + '</div>'
             });
         }
 

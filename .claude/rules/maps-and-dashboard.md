@@ -3,6 +3,7 @@ paths:
   - "v2/{app,portal,index}.html"
   - "v2/assets/{patient,portal,directory,area-zips}.js"
   - "v2/assets/dashboard*"
+  - "v2/assets/map-results.js"
   - "v2/netlify/functions/{patient-match,providers-public,provider-locations}.js"
 ---
 
@@ -169,11 +170,32 @@ search state that a reload should keep goes in both `keepSearch` and `bringBack`
 
 **Zooming to results (2026-12-23).** Use `fitMap(bounds, {maxZoom})` or
 `centerMap(ll, zoom)`, never Leaflet's `fitBounds` directly: `MapFit`
-(`map-fit.js`) works out the part of the map that Map options, the two buttons,
-the key and the notes leave clear. The map refits when the key or a note grows
-within 5 seconds, unless the reader has moved it. A `ResizeObserver` calls
-`invalidateSize`, since Leaflet first measured half the real height. Every note
-over the map goes in `#map-notes`. The key hides while Map options is open.
+(`map-fit.js`) works out the part of the map that the two buttons and the notes leave
+clear. The map refits when a note grows within 5 seconds, unless the reader has moved it.
+A `ResizeObserver` calls `invalidateSize`, since Leaflet first measured half the real
+height. Every note over the map goes in `#map-notes`. The key is a line under the map and
+Map options opens beside it (under it below 640px), so neither covers a ZIP. A single-ZIP
+search is fitted with about 8 miles around it (`withNeighbors`).
+
+**One map in three places (2026-12-23, step 8).** `#map-dock` holds the only map.
+`homeMap()` in `dashboard-ui.js` moves it beside Answer and Area facts from 1,200px and
+back to Where otherwise; `resizeMapKeepingView` keeps what it showed. Never create a second
+map or reload listings on a place change (`test-where-map.mjs`). `#app-body-v2` has
+`contain: layout`, which is what the fixed column is measured from.
+
+**Colors, list and compare: `dashboard-where.js`, rules in `map-results.js`.** The color
+groups follow `MarketModel.openings` and the words are always `labelFor`, never the score;
+"None listed nearby" is grey. Stored results (`zip_market_scores`, fetched for the view box)
+carry their run date. A live `market-score` answer replaces a stored one in the list and on
+the map (`rowOf`). A stored opening reads "Checking now" until its live check returns (six
+at once, two at a time, only in Where; "Check more" for the rest), a failed check says so,
+and "No ZIP is an opening" is said only when none is unchecked. A ZIP that became an
+opening since the run is not caught. Area facts colors by the card being read (`PARTS`).
+A color picked in Map options holds until another place opens. All ZIP styling goes through
+`zipLook`; do not call `setStyle` on a ZIP. A ZIP click opens a card with "See this ZIP's
+answer" (`seeAnswer`), and does not rescore the page. A circle or added neighbors never
+change which ZIP is answered (`areaHome`). County lines start off and load when turned on.
+The circle loads only the states it reaches: all of Tennessee's neighbors froze the page.
 
 **Four places (2026-12-23, `docs/dashboard-rework.md`).** `openPlace(name)` in
 `dashboard-ui.js` shows Answer, Where, Area facts or Ask and reports; the others are
@@ -182,7 +204,7 @@ tab names through `TAB_PLACE`. The link carries `&place=` (none means Answer);
 `linkPlace` sends `#pin=`, `#goto=`, `rec=` and `pins=` to Where. Start on the link's
 place, or the first `openPlace` rewrites it. The line above the places (`paintCtx`,
 `#ctx`) is the only place and specialty control: `#specialty-select` and `#home-switch`
-live in its form, which folds after a search. Layout is in `dashboard-places.css`, loaded last. From 1,201px the bars and every place but Where share one centered 1,240px column (`--frame`), and Area facts lists its sections down the left.
+live in its form, which folds after a search. Layout is in `dashboard-places.css`, loaded last. Every width uses the full screen, and Area facts keeps its section buttons in a row above.
 
 **The Answer screen.** `paintAnswer` picks the state (nothing chosen, loading, failed, no
 data, answered) and `paintModel` draws `AnswerWords.build(d, h)` from `answer-words.js`,
@@ -190,12 +212,13 @@ which follows the label, never the number. It has to fit 390 x 664 without scrol
 keep short lines under about 55 characters. A failed read says so and shows no number;
 `notScorable` tells "no figures here" apart. Folds keep their state in `openFolds`.
 `paintInsights` redraws Where's cards, the procedures card, Supply and care and the
-shortage score too. `renderVerdict` never runs for an area with no population row, so the
+shortage score too. A five-digit search is scored at once, without waiting for the map's listings;
+if they fail, the answer stays with a note (`early()`). `renderVerdict` never runs for an area with no population row, so the
 `#dbStatus` watcher scores a single ZIP itself.
 
 **Claimed-practice pins.** `drawLocationPins` draws addresses a claimed practice gave us, for
 every specialty: solid when we checked it, hollow when the registry has not confirmed it.
-Both have a row in the key.
+Both have a row under "What the symbols mean".
 
 **One dashboard** (the My market / Explore switch and `pp.dash.mode` were
 merged away 2026-10-20, the user's choice). A provider's dashboard opens on

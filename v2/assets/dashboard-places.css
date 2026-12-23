@@ -55,29 +55,93 @@
 
 /* where */
 #place-where { display: flex; padding: 0; overflow: hidden; }
-#map-container { position: relative; flex: 1; min-width: 0; height: 100%; width: auto !important; }
 #where-cards { flex: none; width: 440px; overflow-y: auto; padding: 16px; border-left: 1px solid var(--pp-border); background: var(--pp-bg, #F5F8F8); }
-.wh-now { display: flex; align-items: center; justify-content: space-between; gap: 12px; font: 400 14px/20px var(--sans); }
+
+/* the map: one box that moves between places. Its key is a line under it and its
+   options open beside it (under it on a narrow one), so nothing covers the ZIPs. */
+#app-body-v2 { contain: layout; }   /* the map's fixed column is measured from here, below the bars */
+#map-dock { flex: 1; min-width: 0; height: 100%; container: dock / inline-size; }
+#dock-in { display: flex; height: 100%; min-height: 0; }
+#map-container { position: relative; inset: auto; flex: 1; min-width: 0; min-height: 0; width: auto !important; display: flex; flex-direction: column; overflow: hidden; }
+#map { flex: 1; min-height: 0; height: auto; }
+#map.placing { cursor: crosshair; } #map.placing:focus { outline: 3px solid var(--pp-focus); outline-offset: -3px; }
 #welcome-overlay { z-index: 900; }
 #welcome-overlay h2 { font: 600 24px/30px var(--serif); }
-#filters-toggle, #nl-toggle { position: absolute; top: 12px; left: 12px; z-index: 800; min-height: 44px; padding: 0 14px !important; border: 1px solid var(--pp-border-strong); border-radius: 8px; background: #fff;
+#filters-toggle, #nl-toggle { position: absolute; top: 12px; right: 12px; z-index: 800; min-height: 44px; padding: 0 14px !important; border: 1px solid var(--pp-border-strong); border-radius: 8px; background: #fff;
   font: 600 14px/20px var(--sans) !important; color: var(--text); box-shadow: var(--pp-shadow-1); cursor: pointer; }
-#nl-toggle { left: 162px; }
-#nl-panel { top: 120px; }
-#filter-rail { top: 64px; left: 12px; max-height: calc(100% - 76px); z-index: 850; }
-#filter-rail.open { border-radius: 8px !important; border: 1px solid var(--pp-border) !important; }
+#filters-toggle.on { border-color: var(--pp-teal); color: var(--pp-teal-strong); }
+#nl-toggle { right: auto; left: 12px; }
+#nl-panel { top: 16px; max-height: calc(100% - 32px); }
 #map-notes { position: absolute; z-index: 810; top: 64px; left: 12px; right: 12px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; pointer-events: none; }
-body.filters-open #map-notes { left: 304px; }
-body.filters-open #map-legend { display: none; }
-#map-legend { max-width: 330px; max-height: calc(100% - 200px); overflow-y: auto; }
-/* the admin and read-only accounts' button sits bottom left: keep the key and the last lines clear of it */
-body:has(#pp-admin) #map-legend { bottom: 66px; }
+#map-legend { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 3px 14px; min-height: 34px; padding: 5px 12px; background: #fff; border-top: 1px solid var(--pp-border); font: 400 13px/18px var(--sans); color: var(--text); }
+#map-legend b { font-weight: 600; } #map-legend .rp-link { min-height: 24px; font-size: 13px; }
+.lg-item { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.lg-when { color: var(--muted); }
+.lg-sw { display: inline-block; flex: none; width: 14px; height: 14px; border-radius: 3px; border: 1px solid rgba(20,35,42,.3); }
+.lg-sw.none { border: 1px dashed #74858C; }
+.lg-line.home { border-top: 4px solid #14232A; } .lg-line.ring { border-top: 2px solid #15803D; } .lg-line.circle { border-top: 2px dashed #B45309; } .lg-line.county { border-top: 2px dashed #f0883e; }
+/* pins stay quiet while ZIPs carry a color; claimed and suggested ones keep theirs */
+#map.quiet .pp-pin:not(.keep) > div { background: #42545C !important; border: 1.5px solid #fff !important; box-shadow: none !important; transform: scale(.72); }
+#map.quiet .pp-cluster { opacity: .92; border-width: 1.5px; box-shadow: none; }
+.leaflet-popup-content .zp { min-width: 200px; font: 400 14px/20px var(--sans); }
+#map-container:has(.zip-pop) #map-notes { visibility: hidden; }
+.zip-pop a.leaflet-popup-close-button { width: 36px; height: 36px; font: 400 20px/36px var(--sans); color: var(--muted); }
+.zp-h { display: block; padding-right: 24px; }
+.zp p { margin: 6px 0 0 !important; } .zp-h { font: 600 16px/22px var(--sans); } .zp-go { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.leaflet-tooltip.zip-tip { font: 600 13px/18px var(--sans); max-width: 260px; white-space: normal; width: max-content; pointer-events: none; }
+.ins-btn.quiet { background: #fff; color: var(--pp-teal-strong); border: 1px solid var(--pp-teal); }
+
+#filter-rail, #filter-rail.open { position: relative; inset: auto; z-index: 1; flex: none; width: 288px !important; height: auto; max-height: none; overflow-y: auto; box-sizing: border-box; padding: 14px 16px 20px; gap: 0; border: 0 !important; border-left: 1px solid var(--pp-border) !important; border-radius: 0 !important; box-shadow: none; }
+#filter-rail h3 { margin: 0 0 10px; font: 600 17px/24px var(--sans); letter-spacing: 0; text-transform: none; color: var(--text); }
+.opt-close { position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; border: 0; background: none; font: 400 24px/1 var(--sans); color: var(--muted); cursor: pointer; }
+.opt { margin: 0; padding: 12px 0; border: 0; border-top: 1px solid var(--pp-border); min-width: 0; }
+.opt-h { display: block; padding: 0; margin: 0 0 6px; font: 600 14px/20px var(--sans); color: var(--text); }
+fieldset.opt > legend { float: left; width: 100%; } fieldset.opt > legend + * { clear: both; }
+summary.opt-h { cursor: pointer; min-height: 28px; margin: 0; color: var(--pp-teal-strong); }
+.opt h4 { margin: 14px 0 6px; font: 600 14px/20px var(--sans); color: var(--text); letter-spacing: 0; text-transform: none; }
+.opt select, .opt input[type="number"], .opt input[type="text"] { width: 100%; min-height: 40px; padding: 0 10px; border: 1px solid var(--pp-border-strong); border-radius: 8px; background: #fff; color: var(--text); font: 400 14px/20px var(--sans); }
+#circle-custom { display: flex; align-items: center; gap: 8px; margin-top: 8px; font: 400 14px/20px var(--sans); } #circle-custom input { width: 110px; }
+.opt-note { margin: 6px 0 8px; font: 400 13px/18px var(--sans); color: var(--muted); }
+#filter-rail .tax-option { padding: 5px 0; min-height: 32px; font: 400 14px/20px var(--sans); color: var(--text); align-items: center; }
+#filter-rail .filter-rail-btn, #tax-dropdown-btn { width: 100%; min-height: 40px; margin: 0 0 6px; padding: 0 12px; text-align: left; border: 1px solid var(--pp-border-strong); border-radius: 8px; background: #fff; font: 600 14px/20px var(--sans); color: var(--pp-teal-strong); cursor: pointer; }
+#drawRadiusBtn[aria-pressed="true"] { background: var(--pp-teal-tint); border-color: var(--pp-teal); }
+#tax-dropdown-list { position: static; width: auto; max-width: none; box-shadow: none; }
+#opt-groups .lg-groups, .lg-groups { max-height: none; }
+.lg-symbols { margin-top: 14px; } .lg-symbols .lg-row { font: 400 13px/18px var(--sans); margin-top: 6px; }
+@container dock (max-width: 639px) {
+  #dock-in { flex-direction: column; }
+  #filter-rail.open { width: 100% !important; border-left: 0 !important; border-top: 1px solid var(--pp-border) !important; flex: 1 1 42%; min-height: 0; }
+  #map-dock.opts #map-container { flex: 1 0 58%; } #map-dock.opts #map-notes { display: none; }
+}
+/* the admin and read-only accounts' button sits bottom left: keep the last lines clear of it */
 body:has(#pp-admin) .place { padding-bottom: 84px; }
 body:has(#pp-admin) #place-where { padding-bottom: 0; }
 body:has(#pp-admin) #where-cards { padding-bottom: 84px; }
-.lg-symbols { padding-left: 3px; }
 #county-note { min-height: 44px; border: 1px solid var(--pp-teal); border-radius: 8px; background: #fff; padding: 0 14px; font: 600 14px/20px var(--sans); color: var(--pp-teal-strong); cursor: pointer; }
-#compare-tray { left: auto; right: 64px; bottom: 26px; }
+
+/* nearby ZIPs: one short row each */
+.wh-now { display: flex; align-items: center; justify-content: space-between; gap: 12px; font: 400 14px/20px var(--sans); }
+.wh-act { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.nb h2, .cmp h2 { margin: 0; font: 600 18px/24px var(--sans); color: var(--text); }
+.nb-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .nb-head select { width: auto; max-width: 170px; margin: 0; }
+.nb-sum { margin: 8px 0 0; font: 400 15px/22px var(--sans); color: var(--text); }
+.nb-list { list-style: none; margin: 10px 0 0; padding: 0; }
+.nb-row { margin: 0 -10px; padding: 10px; border-top: 1px solid var(--pp-border); }
+.nb-row.hot { background: var(--pp-teal-tint); box-shadow: inset 3px 0 0 #14232A; }
+.nb-top, .nb-ctl { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.nb-zip { min-height: 32px; padding: 0; border: 0; background: none; text-align: left; font: 400 15px/22px var(--sans); color: var(--pp-teal-strong); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.nb-mi { flex: none; font: 400 14px/20px var(--sans); color: var(--muted); }
+.nb-res { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; margin: 0; font: 400 15px/22px var(--sans); color: var(--text); }
+.wh-now .nb-res { display: block; } .wh-now .lg-sw { margin-right: 7px; vertical-align: -2px; }
+.nb-why { margin: 2px 0 0; font: 400 14px/20px var(--sans); color: var(--muted); }
+.nb-ctl .rp-link { min-height: 36px; }
+.nb-cmp { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; font: 400 14px/20px var(--sans); color: var(--text); cursor: pointer; } .nb-cmp input { width: 18px; height: 18px; margin: 0; accent-color: var(--pp-teal); }
+.nb-facts { margin: 4px 0 2px; padding: 8px 12px; background: var(--pp-bg, #F5F8F8); border-radius: 8px; font: 400 14px/20px var(--sans); }
+.nb-facts > div:not(.nb-src) { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; } .nb-facts dt { color: var(--muted); } .nb-facts dd { margin: 0; text-align: right; font-weight: 600; }
+.nb-facts .rp-link { min-height: 24px; } .nb-src { margin-top: 4px; color: var(--muted); font-size: 13px; }
+.cmp .rp-input { max-width: 120px; min-height: 44px; } .cmp .wi-btns { margin-top: 10px; }
+.cmp-t { width: 100% !important; min-width: 0 !important; margin-top: 10px; table-layout: fixed; } .cmp-t th, .cmp-t td { padding: 7px 6px 7px 0; vertical-align: top; text-align: left; font: 400 14px/20px var(--sans); overflow-wrap: anywhere; }
+.cmp-t thead th { font-weight: 600; font-size: 15px; } .cmp-t thead span { display: block; font-weight: 400; font-size: 13px; color: var(--muted); } .cmp-t tbody th { color: var(--muted); }
 
 /* ask and reports: side by side on a computer */
 #place-ask { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px; overflow: hidden; }
@@ -136,24 +200,31 @@ body:has(#pp-admin) #where-cards { padding-bottom: 84px; }
 .an-what p { margin: 0; font: 400 14px/20px var(--sans); color: var(--muted); } .an-what b { display: block; font: 600 16px/24px var(--sans); color: var(--text); }
 .ins-src { font: 400 13px/18px var(--sans) !important; color: var(--faint) !important; }
 
-/* a wide screen: one centered column that the bars and every place share. The
-   bars keep their full-width background; the map in Where keeps the full width. */
-@media (min-width: 1201px) {
-  :root { --frame: max(24px, calc((100% - 1240px) / 2)); }
-  #topbar-v2 { padding-inline: var(--frame) !important; }
-  #places, #ctx, .place:not(#place-where) { padding-inline: var(--frame); }
+/* a wide screen: the words on the left, the map on the right for as long as the
+   page scrolls. Everything uses the full width, and the bars line up with it. */
+.an-part { margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--pp-warning); border-radius: 8px; background: var(--pp-warning-tint); font: 400 14px/20px var(--sans); }
+@media (min-width: 1200px) {
   #insights-panel { max-width: none; }
-  #place-facts.on { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 0 28px; align-content: start; align-items: start; }
-  #place-facts > :not(.subnav) { grid-column: 2; max-width: none; }
-  .subnav { grid-column: 1; grid-row: 1 / span 9; flex-direction: column; margin: 0; position: sticky; top: 0; } .subnav button { text-align: left; }
+  #place-answer.on, #place-facts.on { display: block; right: clamp(460px, 42%, 900px); width: auto; }
+  #place-facts > :not(.subnav):not(#map-dock) { max-width: none; }
+  #place-answer > #map-dock, #place-facts > #map-dock { position: fixed; max-width: none; top: 0; right: 0; bottom: 0; width: clamp(460px, 42%, 900px); border-left: 1px solid var(--pp-border); }
+  .no-area #place-answer.on { right: 0; } .no-area #place-answer > #map-dock { visibility: hidden; }
 }
+/* beside the map the answer's two halves stack until there is room for both */
+@media (min-width: 1200px) and (max-width: 1599px) {
+  .an-top { grid-template-columns: 1fr; gap: 10px; }
+  .an-score { display: flex; gap: 14px; align-items: center; border: 0; padding: 0; } .an-num { flex: none; }
+  .an h2, .an-plain h2, .an-fail h2 { font-size: 30px; line-height: 36px; }
+}
+@media (min-width: 1700px) { #where-cards { width: 520px; } }
 
-@media (max-width: 1100px) { #where-cards { width: 430px; padding: 12px; } #place-ask { gap: 12px; } }
+@media (max-width: 1199px) { #where-cards { width: 400px; padding: 12px; } #place-ask { gap: 12px; } }
 
 /* tablets: the map stacks over its cards */
 @media (max-width: 900px) {
   #place-where { display: block; overflow-y: auto; }
-  #map-container { height: 56vh; }
+  #map-dock, #dock-in { height: auto; } #dock-in { flex-direction: column; } #map-container, #map-dock.opts #map-container { flex: none; }
+  #map { flex: none; height: 50vh; } #filter-rail.open { width: 100% !important; border-left: 0 !important; border-top: 1px solid var(--pp-border) !important; }
   #where-cards { width: auto; border: 0; overflow: visible; }
   .an-top { grid-template-columns: 1fr; gap: 8px; }
   .an-score { display: flex; gap: 14px; align-items: center; border: 0; padding: 0; }
@@ -199,19 +270,15 @@ body:has(#pp-admin) #where-cards { padding-bottom: 84px; }
   .an-what { grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 10px; padding-top: 12px; }
   .subnav { flex-wrap: nowrap; overflow-x: auto; margin: 0 -16px 12px; padding: 3px 16px; } .subnav button { flex: none; padding: 0 12px; }
   #place-where { padding: 0; }
-  #map-container { height: min(52vh, 420px); }
+  #map { height: min(50vh, 400px); }
+  #map-legend { font-size: 13px; gap: 2px 12px; }
   body:has(#pp-admin) #place-ask { padding-bottom: 60px; }
-  #map-legend, body:has(#pp-admin) #map-legend, body.filters-open #map-legend { left: 12px; bottom: 12px; max-width: calc(100% - 76px); max-height: calc(100% - 76px); overflow-y: auto; }
-  #map-legend .lg-head { min-height: 44px; }
   #map .leaflet-control-zoom { margin: 0 12px 12px 0 !important; }
   #map .leaflet-control-zoom a { width: 40px; height: 40px; line-height: 40px; }
-  body.filters-open #map-notes { left: 12px; }
-  #filter-rail.open { right: 12px; width: auto !important; }
-  #compare-tray { right: auto; left: 12px; bottom: 64px; }
   .lg-check { min-height: 30px; }
   #filter-rail .filter-rail-btn, #tax-dropdown-btn { min-height: 44px; }
   #filter-rail .tax-option { min-height: 36px; align-items: center; }
-  .ins-spec, #radiusInput, #filter-rail select, #zip-shade { font-size: 16px !important; min-height: 44px; }
+  .ins-spec, .opt select, .opt input[type="number"], .opt input[type="text"] { font-size: 16px !important; min-height: 44px; }
   #zip-loading, #county-loading { display: none !important; }   /* the note on the map says when an area has loaded */
   #nl-panel { top: 60px; max-height: calc(100dvh - 72px); overflow-y: auto; }
   .nl-act, .nl-go { min-height: 44px; }

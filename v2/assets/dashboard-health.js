@@ -407,12 +407,12 @@
         }
 
         // --- COUNTY TOGGLE ---
-        document.getElementById('toggleCountiesBtn').addEventListener('click', function() {
-            showCounties = !showCounties;
-            this.textContent = showCounties ? 'Counties ON' : 'Counties OFF';
-            this.classList.toggle('active', showCounties);
+        document.getElementById('toggleCountiesBtn').addEventListener('change', function() {
+            showCounties = this.checked;
+            document.getElementById('county-note-line').textContent = 'With county lines on, click a county for its shortage score and Medicare use.';
             if (countyGeoJSONLayer) {
-                if (showCounties) map.addLayer(countyGeoJSONLayer);
+                // Loaded only when asked for: the file covers every county in the country.
+                if (showCounties) { map.addLayer(countyGeoJSONLayer); activeStatesInCSV.forEach(loadCountyState); }
                 else map.removeLayer(countyGeoJSONLayer);
             }
         });
@@ -477,6 +477,5 @@
             // Lead with the verdict for whichever ZIP this panel is showing
             var vz = (lockedZip || (r['ZIP Code'] || r['zip'] || '')).toString().padStart(5, '0');
             renderVerdict(vz);
-            if (compareArmed) addCompareZip(vz);
         }
 

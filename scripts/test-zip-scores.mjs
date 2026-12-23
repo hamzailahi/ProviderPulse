@@ -33,10 +33,11 @@ const mig = readFileSync('supabase/migrations/061_zip_market_scores.sql', 'utf8'
 ok(COLUMNS.every(c => new RegExp('\\n  ' + c + '\\s').test(mig)), 'every CSV column exists in the table, in order');
 ok(/revoke insert, update, delete on public\.zip_market_scores from anon, authenticated/.test(mig) && /for select to anon, authenticated using \(true\)/.test(mig), 'public read, no public write');
 
-const dash = readFileSync('v2/assets/dashboard-v3.js', 'utf8');
-ok(/p\.appendChild\(whereCard\(d, h\)\);/.test(dash) && /p\.appendChild\(compareCard\(d, h\)\);/.test(dash), 'Insights carries both cards');
-ok(/if \(whereState && whereState\.key === key\) return;/.test(dash), 'a failed ranking load waits for Try again (no repaint loop)');
-ok(/SAVED_KEY = 'pp\.dash\.savedReports'/.test(dash) && /browser storage is full/.test(dash), 'saved reports live in this browser and say when storage is full');
+const dash = readFileSync('v2/assets/dashboard-where.js', 'utf8');
+const v3Src = readFileSync('v2/assets/dashboard-v3.js', 'utf8');
+ok(/p\.appendChild\(nearbyCard\(d, s\)\);/.test(dash) && (dash.match(/p\.appendChild\(compareCard\(s\)\);/g) || []).length === 2, 'Where carries the nearby list and the comparison');
+ok(/if \(near0 && near0\.key === key\) return;/.test(dash) && /store\.state === 'failed'\) return;/.test(dash), 'a failed ranking load waits for Try again, in the list and on the map (no repaint loop)');
+ok(/SAVED_KEY = 'pp\.dash\.savedReports'/.test(v3Src) && /browser storage is full/.test(v3Src), 'saved reports live in this browser and say when storage is full');
 ok(!/innerHTML/.test(dash.slice(dash.indexOf('function whereCard'), dash.indexOf('function titleWord'))), 'the new cards never use innerHTML');
 
 // market-score's demographics row (2026-12-15): the populated row wins, the

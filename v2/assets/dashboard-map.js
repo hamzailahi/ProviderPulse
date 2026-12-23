@@ -58,7 +58,7 @@
 
         function updateDropdownLabel() {
             const total = document.querySelectorAll('.tax-chk').length, selected = selectedTaxonomies.size;
-            document.getElementById('tax-dropdown-btn').textContent = selected === 0 ? 'None selected' : selected === total ? 'All Taxonomies' : `${selected} of ${total} selected`;
+            document.getElementById('tax-dropdown-btn').textContent = selected === 0 ? 'None selected' : selected === total ? 'All of them' : `${selected} of ${total} selected`;
         }
 
         // Despite the name, this is not just legend UI -- it also recomputes the
@@ -84,23 +84,42 @@
         }
 
         // --- Radius Tools ---
-        document.getElementById('drawRadiusBtn').addEventListener('click', function() {
-            const miles = parseFloat(document.getElementById('radiusInput').value);
-            if (isNaN(miles) || miles <= 0) return alert("Enter valid radius.");
-            circleRadiusMiles = miles; isPlacingCircle = true;
-            document.getElementById('map').style.cursor = 'crosshair';
-            this.textContent = 'Click Map...'; this.style.background = 'var(--orange)'; this.style.borderColor = 'var(--orange)';
-        });
-
-        document.getElementById('clearRadiusBtn').addEventListener('click', function() {
+        // The circle filters the loaded listings and outlines the ZIPs it touches.
+        // It is drawn around the searched ZIP (dashboard-where.js) or a center the
+        // reader picks: a click on the map, or Enter for the middle of the map.
+        function showPlacing(on) {
+            isPlacingCircle = on;
+            document.getElementById('map').classList.toggle('placing', on);
+            const b = document.getElementById('drawRadiusBtn');
+            b.setAttribute('aria-pressed', String(on));
+            b.textContent = on ? 'Cancel' : 'Choose a different center';
+        }
+        function clearCircle(quiet) {
             if (searchCircle) map.removeLayer(searchCircle);
             if (centerMarker) map.removeLayer(centerMarker);
-            searchCircle = null; circleCenter = null; centerMarker = null; isPlacingCircle = false;
-            document.getElementById('map').style.cursor = '';
-            document.getElementById('drawRadiusBtn').textContent = 'Set Center';
-            document.getElementById('drawRadiusBtn').style.background = 'var(--accent)'; document.getElementById('drawRadiusBtn').style.borderColor = 'var(--accent)';
+            searchCircle = null; circleCenter = null; centerMarker = null; circleRadiusMiles = 0; circleZips = new Set();
+            showPlacing(false);
+            if (window.ppCircleChanged) window.ppCircleChanged();
+            if (!quiet) renderMap();
+        }
+        function drawCircle(center, miles) {
+            if (searchCircle) map.removeLayer(searchCircle);
+            if (centerMarker) map.removeLayer(centerMarker);
+            showPlacing(false);
+            circleRadiusMiles = miles; circleCenter = L.latLng(center);
+            searchCircle = L.circle(circleCenter, { color: '#B45309', fill: false, radius: miles * 1609.34, weight: 2, dashArray: '5, 5', interactive: false }).addTo(map);
+            centerMarker = L.circleMarker(circleCenter, { radius: 5, color: '#fff', fillColor: '#B45309', fillOpacity: 1, weight: 2, interactive: false }).addTo(map);
+            lockedZip = null; lockedLayer = null;
+            if (window.ppCircleChanged) window.ppCircleChanged();
             renderMap();
-        });
+            fitMap(searchCircle.getBounds(), { maxZoom: 13 });
+            const statusEl = document.getElementById('dbStatus'), prev = statusEl.textContent;
+            statusEl.textContent = 'Loading ZIP outlines for the circle...';
+            ensureCircleStatesLoaded(circleCenter).then(() => {
+                statusEl.textContent = prev;
+                if (searchCircle) updateDemographics();
+            });
+        }
 
         // Find the state of the clinic nearest to a given lat/lng — used to ensure
         // ZIP boundaries are loaded for whatever state(s) a catchment circle covers.
@@ -124,7 +143,16 @@
         async function ensureCircleStatesLoaded(center) {
             const centerState = findNearestState(center);
             if (!centerState) return;
-            const statesToLoad = [centerState, ...(STATE_NEIGHBORS[centerState] || [])];
+            // Only the states the circle reaches. Every neighbor's outlines at once is
+            // thousands of shapes (eight states around Tennessee) and froze the page.
+            let reached = null;
+            try {
+                const b = searchCircle.getBounds();
+                const r = await fetch(`${SUPABASE_URL}/rest/v1/zip_market_scores?specialty=eq.${encodeURIComponent('Heart / cardiology')}&lat=gte.${b.getSouth()}&lat=lte.${b.getNorth()}&lng=gte.${b.getWest()}&lng=lte.${b.getEast()}&select=state&limit=1000`, { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } });
+                const rows = r.ok ? await r.json() : null;
+                if (rows && rows.length < 1000) reached = rows.map(x => x.state);
+            } catch (e) { /* not known: load every neighbor, as before */ }
+            const statesToLoad = [...new Set([centerState, ...(reached || STATE_NEIGHBORS[centerState] || [])])];
             const loadPromises = statesToLoad
                 .filter(st => STATE_FILES[st] && !loadedStates.has(st))
                 .map(st => loadState(st));
@@ -133,30 +161,9 @@
             }
         }
 
-        map.on('click', function(e) {
-            if (!isPlacingCircle) return;
-            isPlacingCircle = false; document.getElementById('map').style.cursor = '';
-            document.getElementById('drawRadiusBtn').textContent = 'Set Center';
-            document.getElementById('drawRadiusBtn').style.background = 'var(--accent)'; document.getElementById('drawRadiusBtn').style.borderColor = 'var(--accent)';
-            
-            if (searchCircle) map.removeLayer(searchCircle);
-            if (centerMarker) map.removeLayer(centerMarker);
-            circleCenter = e.latlng;
-            searchCircle = L.circle(circleCenter, { color: '#f0883e', fillColor: '#f0883e', fillOpacity: 0.1, radius: circleRadiusMiles * 1609.34, weight: 2, dashArray: '5, 5', interactive: false }).addTo(map);
-            centerMarker = L.circleMarker(circleCenter, { radius: 5, color: '#fff', fillColor: '#f0883e', fillOpacity: 1, weight: 2, interactive: false }).addTo(map);
-            
-            if (lockedLayer) zipGeoJSONLayer.resetStyle(lockedLayer);
-            lockedZip = null; lockedLayer = null;
-
-            renderMap();
-
-            const statusEl = document.getElementById('dbStatus');
-            const prevStatus = statusEl ? statusEl.textContent : null;
-            if (statusEl) statusEl.textContent = 'Loading boundaries for catchment area...';
-            ensureCircleStatesLoaded(circleCenter).then(() => {
-                if (statusEl) statusEl.textContent = prevStatus || 'Type a city, state, or ZIP';
-                if (searchCircle) updateDemographics();
-            });
+        map.on('click', e => { if (isPlacingCircle) drawCircle(e.latlng, circleRadiusMiles || 5); });
+        map.getContainer().addEventListener('keydown', e => {
+            if (isPlacingCircle && e.key === 'Enter' && e.target === map.getContainer()) { e.preventDefault(); drawCircle(map.getCenter(), circleRadiusMiles || 5); }
         });
 
         // --- REGISTERED PROVIDERS (claimed listings) ---
@@ -385,7 +392,7 @@
                         ${recBadge}${secondaryBadge}
                         <strong style="font-size:12px;">${escHtml(item.practice['Name'] || '—')}</strong><br/>
                         ${(() => { const e = taxEntry(item.practice); return e
-                            ? `<span style="color:var(--text-secondary);font-size:11px;">${escHtml(hierarchyText(e))}</span><br/><span style="color:var(--text-muted);font-size:10px;">NUCC ${escHtml(e.code)}</span><br/>`
+                            ? `<span style="color:var(--text-secondary);font-size:11px;">${escHtml(hierarchyText(e))}</span><br/><span style="color:var(--text-muted);font-size:10px;">Specialty code ${escHtml(e.code)}</span><br/>`
                             : `<span style="color:var(--text-secondary);font-size:11px;">${escHtml(item.practice['Primary Taxonomy'] || '—')}</span><br/>`; })()}
                         ${items.length > 1 ? `<span style="color:var(--text-muted);font-size:10px;">${escHtml(item.address)}</span><br/>` : ''}
                         ${affiliationNote}
@@ -426,7 +433,7 @@
                     : `<div style="width:14px; height:14px; border-radius:50%; background:${gradientStr}; border: 1.5px solid var(--bg-base); box-shadow: 0 0 4px rgba(0,0,0,0.4);"></div>`;
 
                 const marker = L.marker([group.lat, group.lng], {
-                    icon: L.divIcon({ className: 'multi-tax-icon', html: iconHtml, iconSize: [dotSize, dotSize], iconAnchor: [dotSize / 2, dotSize / 2] })
+                    icon: L.divIcon({ className: 'multi-tax-icon pp-pin' + (isRecommended || isRegistered ? ' keep' : ''), html: iconHtml, iconSize: [dotSize, dotSize], iconAnchor: [dotSize / 2, dotSize / 2] })
                 })
                 .bindTooltip(items.length === 1
                     ? (() => { const e = taxEntry(items[0].practice);
@@ -516,7 +523,7 @@
             if (lockedZip) {
                 const inCircle = !!searchCircle;
                 const inNeighbors = neighborZipSet.size > 0;
-                const backLabel = inCircle ? 'Back to Catchment Area' : (inNeighbors ? 'Back to Neighbor Area' : 'Clear ZIP');
+                const backLabel = inCircle ? 'Back to your circle' : (inNeighbors ? 'Back to the whole area' : 'Clear ZIP');
 
                 document.getElementById('dashboard-title').textContent = `ZIP CODE ${lockedZip}`;
                 document.getElementById('dashboard-context').textContent = "Isolated Demographic View";
@@ -540,7 +547,7 @@
                     fetchPLACESData([zipPadded]);
                     fetchProceduresData([zipPadded]);
                 }
-                document.getElementById('cmsMetrics').innerHTML = '<em style="color:var(--text-muted);">Click a county boundary to load Medicare utilization data.</em>';
+                document.getElementById('cmsMetrics').innerHTML = '<em style="color:var(--text-muted);">Medicare use is by county. Turn on county lines under Map options, then click a county.</em>';
                 return;
             }
 
@@ -551,16 +558,16 @@
             // while nothing is loaded, and leaving a clicked ZIP or county brings
             // the searched area's figures back.
             if (!lockedCounty || panelNarrowed !== 'county') {
-                document.getElementById('cmsMetrics').innerHTML = '<em style="color:var(--text-muted);">Click a county to load Medicare utilization data.</em>';
-                document.getElementById('hpsaMetrics').innerHTML = '<em style="color:var(--text-muted);">Click a county to load shortage area data.</em>';
+                document.getElementById('cmsMetrics').innerHTML = '<em style="color:var(--text-muted);">Medicare use is by county. Turn on county lines under Map options, then click a county.</em>';
+                document.getElementById('hpsaMetrics').innerHTML = '<em style="color:var(--text-muted);">Shortage scores are by county. Turn on county lines under Map options, then click a county.</em>';
                 if (panelNarrowed) {
                     panelNarrowed = '';
                     if (areaPanelZips.length) { fetchPLACESData(areaPanelZips); fetchProceduresData(areaPanelZips); }
                 }
             }
             if (!areaPanelZips.length && !procZips.length) {
-                document.getElementById('placesMetrics').innerHTML = '<em style="color: var(--text-muted);">Search an area or click a county to load health measures from CDC PLACES.</em>';
-                document.getElementById('proceduresContent').innerHTML = '<em style="color:var(--text-muted);font-size:12px;">Click a ZIP boundary or search a ZIP to load procedure data.</em>';
+                document.getElementById('placesMetrics').innerHTML = '<em style="color: var(--text-muted);">Search an area to load health measures from CDC PLACES.</em>';
+                document.getElementById('proceduresContent').innerHTML = '<em style="color:var(--text-muted);font-size:12px;">Search a ZIP to load procedure data.</em>';
             }
 
             function aggregateZips(zipList) {
@@ -584,18 +591,16 @@
 
                 if (zipGeoJSONLayer) {
                     zipGeoJSONLayer.eachLayer(layer => {
-                        zipGeoJSONLayer.resetStyle(layer);
-                        if (circleBounds.intersects(layer.getBounds())) {
-                            capturedZips.add(layer.feature.properties.ZCTA5CE10);
-                            layer.setStyle({ weight: 2, color: '#f0883e', fillOpacity: 0.15, fillColor: '#f0883e' });
-                        }
+                        if (circleBounds.intersects(layer.getBounds())) capturedZips.add(layer.feature.properties.ZCTA5CE10);
                     });
+                    circleZips = new Set([...capturedZips].map(z => String(z).padStart(5, '0')));
+                    restyleZips();
                 }
 
                 const agg = aggregateZips(capturedZips);
 
-                document.getElementById('dashboard-title').textContent = "CATCHMENT AREA";
-                document.getElementById('dashboard-context').innerHTML = `<span style="color:var(--accent);font-weight:600;font-size:13px;">${currentlyVisiblePractices.length} Providers</span><br/>Capturing ${capturedZips.size} intersecting ZIP codes.<br/><span style="color:var(--text-muted);font-size:10px;">Click any ZIP for its individual demographics.</span>`;
+                document.getElementById('dashboard-title').textContent = "INSIDE YOUR CIRCLE";
+                document.getElementById('dashboard-context').innerHTML = `<span style="color:var(--accent);font-weight:600;font-size:13px;">${currentlyVisiblePractices.length.toLocaleString()} loaded listing${currentlyVisiblePractices.length === 1 ? '' : 's'}</span> inside it. Figures cover the ${capturedZips.size} ZIPs it touches.`;
                 acsView = [...capturedZips].map(z => String(z).padStart(5, '0'));
                 renderDashboard(agg);
 
@@ -605,21 +610,15 @@
 
             } else if (neighborZipSet.size > 0) {
                 if (zipGeoJSONLayer) {
-                    zipGeoJSONLayer.eachLayer(l => {
-                        zipGeoJSONLayer.resetStyle(l);
-                        const z = String(l.feature.properties.ZCTA5CE10).padStart(5, '0');
-                        if (neighborZipSet.has(z)) {
-                            l.setStyle({ weight: 2, color: '#3fb950', fillOpacity: 0.2, fillColor: '#3fb950' });
-                        }
-                    });
+                    restyleZips();
                 }
 
                 const allZips = new Set([...neighborZipSet, ...(ringBaseZips || [])]);
                 if (neighborSeedZip) allZips.add(String(neighborSeedZip).padStart(5, '0'));
                 const agg = aggregateZips(allZips);
 
-                document.getElementById('dashboard-title').textContent = "NEIGHBOR AREA";
-                document.getElementById('dashboard-context').innerHTML = `<span style="color:var(--accent);font-weight:600;font-size:13px;">${currentlyVisiblePractices.length} Providers</span><br/>Covering ${allZips.size} ZIP codes (${ringBaseZips ? 'searched area' : 'seed'} + neighbors).<br/><span style="color:var(--text-muted);font-size:10px;">Click any ZIP for its individual demographics.</span>`;
+                document.getElementById('dashboard-title').textContent = "YOUR AREA AND ITS NEIGHBORS";
+                document.getElementById('dashboard-context').innerHTML = `<span style="color:var(--accent);font-weight:600;font-size:13px;">${currentlyVisiblePractices.length.toLocaleString()} listings</span> across ${allZips.size} ZIPs, neighbors included.`;
                 acsView = [...allZips];
                 renderDashboard(agg);
 
@@ -628,7 +627,7 @@
                 });
 
             } else {
-                if (zipGeoJSONLayer) { zipGeoJSONLayer.eachLayer(l => zipGeoJSONLayer.resetStyle(l)); }
+                restyleZips();
 
                 // Every ZIP loaded, not only those with a listing passing the
                 // filters: choosing a specialty does not change who lives here.

@@ -57,9 +57,11 @@ ok(uns('Eye care') === null && /^X is on the map but has no score, so this shows
 // Counts say what they cover.
 ok(!/matching provider type/.test(ui) && /listing\$\{n === 1 \? '' : 's'\} on the map, in \$\{mapPlaceWords\(\)\}/.test(ui), 'the map note counts listings and names the ZIP');
 ok(ui.indexOf('renderMap();', ui.indexOf('function applyNavigatorTaxonomyFilter')) < ui.indexOf('on the map, in ${mapPlaceWords()}'), 'and counts after the map is redrawn');
-const cl = new Function('mapListings', '$', 'fmtN', 'mapPlaceWords', 'catchWords', fnSrc(v3, 'countsLine') + ';return countsLine')(() => 1, () => null, String, () => 'ZIP 38017', () => 'this ZIP and its 10 nearest (within 10 mi)');
+const cl = new Function('search', 'mapListings', '$', 'fmtN', 'mapPlaceWords', 'catchWords', fnSrc(v3, 'countsLine') + ';return countsLine')({ state: '' }, () => 1, () => null, String, () => 'ZIP 38017', () => 'this ZIP and its 10 nearest (within 10 mi)');
 t = cl({ catchment: {} }, { specialty: 'Heart / cardiology', clinicians: 104, evidence: { access: { basis: 'e2sfca', catchment_minutes: 60 } } });
 ok(t === 'On the map: 1 listing at addresses in ZIP 38017. Behind the score: 104 listings in this ZIP and its 10 nearest (within 10 mi). Its rate per 1,000 adults covers a wider area, about 60 minutes by car.', 'both numbers and the drive-time rate name their own area: ' + t);
+t = new Function('search', 'mapListings', '$', 'fmtN', 'mapPlaceWords', 'catchWords', fnSrc(v3, 'countsLine') + ';return countsLine')({ state: 'loading' }, () => { throw new Error('old listings counted'); }, () => null, String, () => '', () => 'this ZIP')({ catchment: {} }, { specialty: 'Dental', clinicians: 4 });
+ok(t === null, 'an answer that is in before its listings does not count the old ones: ' + t);
 ok(!/within the catchment/.test(fnSrc(v3, 'evidenceLine')), 'no "within the catchment"');
 
 // Procedures: a redraw must not wipe what loaded, and a late reply for an old area is dropped.

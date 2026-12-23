@@ -138,7 +138,7 @@ keyword matching and no default bucket**. Three phases, each gated:
    pairs). Individual groupings take a vivid palette and organizational ones
    a muted palette (square dots in the key), assigned by position in
    `TaxonomyMap.groupings`, so a new NUCC release needs no code change. The
-   map key (`dashboard-v3.js`, fed by `window.onGroupingCounts` after each
+   provider groups in Map options (`dashboard-v3.js`, fed by `window.onGroupingCounts` after each
    `renderMap`) lists groupings present with a checkbox and a count of what
    passes every other filter, largest first, the top 5 per section with "Show N more" for the rest (an unchecked grouping always shows; the symbol legend folds under "What the symbols mean"; 2026-11-24, the user's ask for a shorter key); unchecking calls `setGroupingVisible`. Popups
    and single-pin tooltips show Grouping › Classification › Specialization
