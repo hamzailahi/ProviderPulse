@@ -1,7 +1,9 @@
 # Market dashboard rework: plan and two mockups
 
-Written 2026-12-23, with the decisions and live findings added the same day. The first pull
-request in section 6 is built: phone width and the five fixes below. The new layout has not started.
+Written 2026-12-23, with the decisions and live findings added the same day. Steps 1, 2 and
+5 to 7 in section 6 are built: phone width and the five fixes, the population dry run, the new
+labels, the four places and the Answer screen. Where, Area facts, and Ask and reports hold the old
+content until steps 8 to 10.
 
 - [Mockup A: answer first](mockups/dashboard-a.html)
 - [Mockup B: map first](mockups/dashboard-b.html)
@@ -15,7 +17,8 @@ states and belongs to the mockup, not the design.
 1. **Mockup A**, answer first.
 2. **Drop the whole-area score** from the dashboard, Ask AI and reports.
 3. **Use the new labels** in section 2, including "Limited" for heart's track record.
-4. **Population before the layout**, dry run first.
+4. **Steps 5, 6 and 7 go ahead of the population switch.** This replaces the first choice, which was
+   population before the layout. The dry run still comes before the switch.
 
 ### Changes to Mockup A, for the later pull requests
 
@@ -351,7 +354,8 @@ insured and uninsured rates.
 
 ### Steps
 
-**Status, 2026-12-23:** the dry run job is written ("Population dry run") and has not been run.
+**Status, 2026-12-23:** the dry run job ("Population dry run") was started by the owner. The switch
+is not built.
 
 1. **Dry run, writes nothing.** Compute old and new for every ZIP: population, state average,
    listings per 1,000, whole-area score and every specialty score. Report how many ZIPs move by 1,
@@ -365,9 +369,8 @@ insured and uninsured rates.
    is there, so old averages never meet new counts. The write happens only with your go-ahead, and going back means pointing at the old version.
 5. **Rerun the stored rankings** and compare them with the dry run.
 
-**Ship it before the new layout, on its own.** Then a number that moves has one possible cause,
-and the new pages start with one population figure. If the dry run raises questions, the layout
-can go ahead without it.
+**Ship it on its own.** The new layout went first and moved no score, so a number that moves
+afterwards still has one possible cause.
 
 ## 6. Build order
 
@@ -376,12 +379,12 @@ Each pull request leaves the dashboard working and can be undone alone.
 | # | Pull request | What a user notices | Done when |
 |---|---|---|---|
 | 1 | Phone width and the five live fixes (built) | Phones get the phone layout; one specialty everywhere; procedures appear; each figure names its comparison and area | Search, tabs, map and Ask work on an emulated and a real phone; a test keeps the line on every page; 20 ZIPs score the same before and after |
-| 2 | Population dry run (job written, not yet run) | Nothing | The report is in your hands |
+| 2 | Population dry run (job built, started by the owner) | Nothing | The report is in your hands |
+| 5 | One name and one area per figure (built) | New labels; each figure names its area; one shortage score | Scores and label rules match before and after |
+| 6 | Four places (built) | Four places hold today's content; one "Change" line | Every old link opens the right place |
+| 7 | Answer (built) | The new first screen | All five states pass on phone and computer |
 | 3 | Population switch | One population figure | Live figures match the dry run |
 | 4 | Fresh rankings | "Where" shows its run date and checks the openings it names live | Rankings rerun after each drive-time refresh; a stale opening is not named |
-| 5 | One name and one area per figure | New labels; each figure names its area; one shortage score | Scores and label rules match before and after |
-| 6 | Four places | Four tabs hold today's content; one "Change" line | Every old link opens the right place |
-| 7 | Answer | The new first screen | All five states pass on phone and computer |
 | 8 | Where | Map by result, list, compare; map options closed | Tray gone; every map tool still reachable |
 | 9 | Area facts | Five short sections | Every kept figure found, with its source |
 | 10 | Ask and reports | One page for both | Saved reports still open |
@@ -390,7 +393,12 @@ Each pull request leaves the dashboard working and can be undone alone.
 After 7, ask three people who have never seen the site to say what the answer is and what they
 would do next. If they cannot do it without help, fix that before 8.
 
-Numbers 2 and 3 come before the layout, which starts at 6. Numbers 3 and 4 need a job run by you or with your go-ahead.
+Steps 5, 6 and 7 were built together on 2026-12-23, ahead of 3 and 4. The numbers stay as they were,
+so the table is in build order rather than number order. Numbers 3 and 4 need a job run by you or
+with your go-ahead.
+
+Left for step 8: coloring the map by result, one list for nearby ZIPs, and saying above that list
+when none of them is an opening.
 
 ## 7. Decisions
 

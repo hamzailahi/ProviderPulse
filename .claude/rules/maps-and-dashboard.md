@@ -169,37 +169,57 @@ search state that a reload should keep goes in both `keepSearch` and `bringBack`
 
 **Zooming to results (2026-12-23).** Use `fitMap(bounds, {maxZoom})` or
 `centerMap(ll, zoom)`, never Leaflet's `fitBounds` directly: `MapFit`
-(`map-fit.js`) works out the part of the map the panel, Filters, the key, the
-notes and the Ask bar leave clear. The map refits when the key or a note grows
+(`map-fit.js`) works out the part of the map that Map options, the two buttons,
+the key and the notes leave clear. The map refits when the key or a note grows
 within 5 seconds, unless the reader has moved it. A `ResizeObserver` calls
 `invalidateSize`, since Leaflet first measured half the real height. Every note
-over the map goes in `#map-notes`, whose sides stay clear of the panel. The key
-hides while Filters is open at 769 to 1100 pixels.
+over the map goes in `#map-notes`. The key hides while Map options is open.
+
+**Four places (2026-12-23, `docs/dashboard-rework.md`).** `openPlace(name)` in
+`dashboard-ui.js` shows Answer, Where, Area facts or Ask and reports; the others are
+`inert`, never `display:none`, so the map keeps its size. `switchTab` still takes the old
+tab names through `TAB_PLACE`. The link carries `&place=` (none means Answer);
+`linkPlace` sends `#pin=`, `#goto=`, `rec=` and `pins=` to Where. Start on the link's
+place, or the first `openPlace` rewrites it. The line above the places (`paintCtx`,
+`#ctx`) is the only place and specialty control: `#specialty-select` and `#home-switch`
+live in its form, which folds after a search. Layout is in `dashboard-places.css`, loaded last.
+
+**The Answer screen.** `paintAnswer` picks the state (nothing chosen, loading, failed, no
+data, answered) and `paintModel` draws `AnswerWords.build(d, h)` from `answer-words.js`,
+which follows the label, never the number. It has to fit 390 x 664 without scrolling, so
+keep short lines under about 55 characters. A failed read says so and shows no number;
+`notScorable` tells "no figures here" apart. Folds keep their state in `openFolds`.
+`paintInsights` redraws Where's cards, the procedures card, Supply and care and the
+shortage score too. `renderVerdict` never runs for an area with no population row, so the
+`#dbStatus` watcher scores a single ZIP itself.
+
+**Claimed-practice pins.** `drawLocationPins` draws addresses a claimed practice gave us, for
+every specialty: solid when we checked it, hollow when the registry has not confirmed it.
+Both have a row in the key.
 
 **One dashboard** (the My market / Explore switch and `pp.dash.mode` were
 merged away 2026-10-20, the user's choice). A provider's dashboard opens on
 their ZIP and specialty via `#zip=…&tax=…` (unless a deep link is already in
 the hash), any ZIP, city or state can be searched from it, "Where you stand"
-reads their specialty against whatever area is scored, and a top-bar **My
-market** button (`#home-switch`, shown once the profile names a ZIP) goes
+reads their specialty against whatever area is scored, and a **My
+market** button beside the search (`#home-switch`, shown once the profile names a ZIP) goes
 back home. An account with no provider profile (staff demos, or a failed
 profile call) gets the search welcome and no personal parts; "Loading your
-market" shows only while `homePending`. The Insights headline is the map's
-specialty filter first, then the provider's own, then the first of
+market" shows only while `homePending`. The answer is for the chosen
+specialty first, then the provider's own, then the first of
 `MarketModel.openings`; with none it says "No strong openings" and offers the
 picker (`paintNoOpening`), never the top score. A wrapper around
 `processData` re-applies the specialty filter after every new search, so the
 picker never names one specialty over a map showing all of them (neighbor
 rings bypass `processData` and keep their selection). The assistant's
 context says `mode: 'mine'` only while the scored ZIP is the provider's own.
-Filters collapse off the map; a specialty select
-drives `applyNavigatorTaxonomyFilter`.
+Map options stay closed until asked for.
 
-**One specialty (2026-12-23).** `applySpecialty(label)` is the only setter: Filters,
-the verdict and no-opening pickers and the ranked list (`pickInPanel`), Reports and Ask
+**One specialty (2026-12-23).** `applySpecialty(label)` is the only setter: the
+place line, the ranked list (`pickInPanel`), Reports and Ask
 AI's `update_map` all call it, and it moves the map, `#spec=` and every `onSpecialty`
 listener. Read it with `chosenSpec()` (a pick) or `sharedSpec()` (a pick, else what the
-verdict shows, else the practice's own). Never set `focusSpec` alone: that left Filters,
+answer shows, else the practice's own). Never set `focusSpec` alone: that left Filters,
 the map and the link on the old one. Deep links use `window.ppSpecialty` (`preset` before
 a search, `apply` after, `forTerms` for a `tax=` that is one of our specialties); a link
 keeps its own address. An unscored pick gets `unscoredNote`.
@@ -216,12 +236,11 @@ or "within the drive time" for that count.
 whose `procKey()` has changed.
 
 **Phone width.** The page had no viewport line until 2026-12-23. The phone rules are at the
-end of `dashboard-v3.css`: search on its own row, Filters over the sheet, the key closed,
-and `#sheet-drag-pill` as the one labelled button that opens the panel. From 769 to
-1279px search also takes its own row and the Ask bar is hidden (the Ask AI tab stays). **Insights** is the first tab. Its
-**Procedures and reimbursement** card (Medicaid first for `MEDICAID_FIRST`, pediatrics, with the reason; `procForSpecialty` moves the Procedures tab's source without remembering it; `procCard` in `dashboard-v3.js`,
-2026-10-20; the portal's Market tab opens here) reads the Procedures tab's
-per-area loads through `procLoad` (no extra request once that tab has
+end of `dashboard-places.css`: the places sit at the bottom up to 768px, and the map stacks
+over its cards up to 900px. The
+**Procedures and reimbursement** card tops Procedures (Medicaid first for `MEDICAID_FIRST`, pediatrics, with the reason; `procForSpecialty` moves the Procedures source without remembering it; `procCard` in `dashboard-v3.js`,
+2026-10-20) reads the Procedures panel's
+per-area loads through `procLoad` (no extra request once that has
 loaded; skipped above 100 ZIPs unless already loaded) and shows what the
 headline specialty (`pickHeadline`: the pick, else the practice's own, else the
 first opening, else none) billed traditional Medicare: clinicians are the map's
@@ -274,9 +293,9 @@ loaded ZIP that holds at least 1% of the loaded listings (a city-name search
 picks up stray rows elsewhere: "Memphis" once anchored on 37066, Gallatin)
 and says so.
 
-### Dashboard tabs
+### Area facts
 
-- **The demographics tab leads with counts** (the user's choice, 2026-10-20): every box shows a number (`fmtCount`: full digits, then 1.2M) with its share in a small `.kpi-sub` line, and the charts plot people or households with the share in the tooltip (`countTip`). Do not turn a box back into a bare percentage. Since 2026-11-03 the tab is the user's "Market" canvas design (`paintAcs` in `index.html`, `.dm-*` in `dashboard-v3.css`), plain DOM from `census_acs_zcta`: summary tiles (counts, share underneath), age pyramid, coverage signals (only when every ZIP has them), 16 income bands (one ZIP: the Census median; an area: the median household of the summed bands, estimated inside its band, never an average of ZIP medians), and a sortable By ZIP table whose rows click like the map's ZIP outline (`dmSelectZip`; the area list, `acsAreaView`, stays while one ZIP is selected). Rows are cached per ZIP (`acsRowCache`, never a failed request), and a failed lookup shows "did not load" with Try again. Median age per ZIP is estimated from the 5-year bands and says so. The old four boxes (`#legacy-kpis`) show only when there is no Census row; the demographics_raw insurance charts stay below. **Health tab (2026-11-03, same canvas):** `healthTab` in `dashboard-v3.js` (`window.ppHealth`, called from `fetchPLACESData` and `fetchCMSCountyData` in `index.html`) reads our own `cdc_places` for the same ZIPs (10 per request, offset pages, four in flight; the newest year per ZIP and measure; rates weighted by `pop_18plus`), the US median ZIP from `market_benchmarks` kind `measure` (only model measures have one; others say "no US figure"), the specialty's `MarketModel.PROFILES` measures first (`market-model.js` is now loaded on the dashboard) and then `CHRONIC`. The county card lists counties holding 1%+ of the map's adults by HUD `res_ratio`, reads `cms_county_utilization` (newest year) and `medicare_county_enrollment`, and sets `window.cmsDataCache`; the old Medicare card is hidden and the CDC API list stays under a details fold. No US figure for the county numbers: we hold none. **Procedures tab (2026-11-03):** only the header changed (`.pr-head`: `#proc-sub` ZIP count and `#proc-meta` source note from `PROC_META` via `procMeta()`, the `.proc-src` buttons kept for `setProcSource` and the audit, `.pr-chip` examples); the result HTML is the same strings, lifted to readable sizes by `#proceduresContent [style*="font-size:.."]` rules in `dashboard-v3.css`, in one teal (the old per-specialty palette, `getSpecColor`, was deleted 2026-11-25). **Reports tab (2026-11-03):** same `reports()` brief, new form: radio-card types (`input[name=rp-type]`), `#rp-focus` (2,000 with counter), `#rp-codes` parsed by `CodeList.parse` and appended to the focus text as "Procedure codes to include: ..." (so the brief's code-list instruction covers it), `.rp-area` strip; the three kinds are still the assistant's `create_deliverable` kinds. **Insights (2026-11-03):** `paintModel`'s verdict is `.ins-v` (archetype badge `.ins-arch`, `.ins-bigscore` with `.ins-sbar`, confidence `.ins-sig` bars, reasons numbered in `.ins-reasons2` with a screen-reader "raises / lowers"); `facBar` stacks the facility verdict counts; `drawProc` lists top codes as `.ins-ptable`. No figure was added: the design's travel, patient-share and vs-2023 numbers are not in our data and were left out (the user's choice, "use what we have"). **Ask AI (2026-11-04):** restyled only (`.as-*` overrides at the end of `dashboard-v3.css`, "Ask" button, no glyphs). **Shade ZIPs by (2026-11-04):** `zipShade` in `dashboard-v3.js` adds a picker to the top of the map key; `window.ppZipShade(zip)` is read by the ZIP layer's `style` in `index.html`, so `resetStyle` keeps the shading. Since 2026-11-24 it shades every ZIP outline in the map's view (up to 800, repainted on pan and zoom; unsearched ZIPs get a thin grey outline when shaded), not only the searched ZIPs: the live audit showed a Collierville search shading 3 of 631 outlines, which the user read as broken; density stays limited to the ZIPs whose listings are loaded (searched ZIPs and neighbor rings; rings were missed until 2026-11-24 and are repainted after they load), and a band never starts and ends on the lowest value. Median household income uses fixed dollar bands (under $50k, 50 to 75, 75 to 100, 100 to 150, 150 to 200, 200 to 250, $250k+; seven colours, ZIP counts per band) and a new mode, households earning $200k or more (the Census's top band, `income_bands[15]` over all 16; under 5% to 40%+), both the user's choice 2026-11-24, so colours mean the same in every city; the other modes keep five equal-count bands. Figures from `acsRowCache` (fetched for missing map ZIPs, failures uncached) or, for density, `currentlyVisiblePractices` per ZIP over `pop_total` (200+ residents). Five quantile bands; equal values say so instead of shading. Per-ZIP opportunity is deliberately absent (a market-score call per ZIP).
+- **People and insurance leads with counts** (the user's choice, 2026-10-20): every box shows a number (`fmtCount`: full digits, then 1.2M) with its share in a small `.kpi-sub` line, and the charts plot people or households with the share in the tooltip (`countTip`). Do not turn a box back into a bare percentage. Since 2026-11-03 the tab is the user's "Market" canvas design (`paintAcs` in `index.html`, `.dm-*` in `dashboard-v3.css`), plain DOM from `census_acs_zcta`: summary tiles (counts, share underneath), age pyramid, coverage signals (only when every ZIP has them), 16 income bands (one ZIP: the Census median; an area: the median household of the summed bands, estimated inside its band, never an average of ZIP medians), and a sortable By ZIP table whose rows click like the map's ZIP outline (`dmSelectZip`; the area list, `acsAreaView`, stays while one ZIP is selected). Rows are cached per ZIP (`acsRowCache`, never a failed request), and a failed lookup shows "did not load" with Try again. Median age per ZIP is estimated from the 5-year bands and says so. The old four boxes (`#legacy-kpis`) show only when there is no Census row; the demographics_raw insurance charts stay below. **Health tab (2026-11-03, same canvas):** `healthTab` in `dashboard-v3.js` (`window.ppHealth`, called from `fetchPLACESData` and `fetchCMSCountyData` in `index.html`) reads our own `cdc_places` for the same ZIPs (10 per request, offset pages, four in flight; the newest year per ZIP and measure; rates weighted by `pop_18plus`), the US median ZIP from `market_benchmarks` kind `measure` (only model measures have one; others say "no US figure"), the specialty's `MarketModel.PROFILES` measures first (`market-model.js` is now loaded on the dashboard) and then `CHRONIC`. The county card lists counties holding 1%+ of the map's adults by HUD `res_ratio`, reads `cms_county_utilization` (newest year) and `medicare_county_enrollment`, and sets `window.cmsDataCache`; the old Medicare card is hidden and the CDC API list stays under a details fold. No US figure for the county numbers: we hold none. **Procedures tab (2026-11-03):** only the header changed (`.pr-head`: `#proc-sub` ZIP count and `#proc-meta` source note from `PROC_META` via `procMeta()`, the `.proc-src` buttons kept for `setProcSource` and the audit, `.pr-chip` examples); the result HTML is the same strings, lifted to readable sizes by `#proceduresContent [style*="font-size:.."]` rules in `dashboard-v3.css`, in one teal (the old per-specialty palette, `getSpecColor`, was deleted 2026-11-25). **Reports tab (2026-11-03):** same `reports()` brief, new form: radio-card types (`input[name=rp-type]`), `#rp-focus` (2,000 with counter), `#rp-codes` parsed by `CodeList.parse` and appended to the focus text as "Procedure codes to include: ..." (so the brief's code-list instruction covers it), `.rp-area` strip; the three kinds are still the assistant's `create_deliverable` kinds. **Insights (2026-11-03):** `paintModel`'s verdict is `.ins-v` (archetype badge `.ins-arch`, `.ins-bigscore` with `.ins-sbar`, confidence `.ins-sig` bars, reasons numbered in `.ins-reasons2` with a screen-reader "raises / lowers"); `facBar` stacks the facility verdict counts; `drawProc` lists top codes as `.ins-ptable`. No figure was added: the design's travel, patient-share and vs-2023 numbers are not in our data and were left out (the user's choice, "use what we have"). **Ask AI (2026-11-04):** restyled only (`.as-*` overrides at the end of `dashboard-v3.css`, "Ask" button, no glyphs). **Shade ZIPs by (2026-11-04):** `zipShade` in `dashboard-v3.js` adds a picker to the top of the map key; `window.ppZipShade(zip)` is read by the ZIP layer's `style` in `index.html`, so `resetStyle` keeps the shading. Since 2026-11-24 it shades every ZIP outline in the map's view (up to 800, repainted on pan and zoom; unsearched ZIPs get a thin grey outline when shaded), not only the searched ZIPs: the live audit showed a Collierville search shading 3 of 631 outlines, which the user read as broken; density stays limited to the ZIPs whose listings are loaded (searched ZIPs and neighbor rings; rings were missed until 2026-11-24 and are repainted after they load), and a band never starts and ends on the lowest value. Median household income uses fixed dollar bands (under $50k, 50 to 75, 75 to 100, 100 to 150, 150 to 200, 200 to 250, $250k+; seven colours, ZIP counts per band) and a new mode, households earning $200k or more (the Census's top band, `income_bands[15]` over all 16; under 5% to 40%+), both the user's choice 2026-11-24, so colours mean the same in every city; the other modes keep five equal-count bands. Figures from `acsRowCache` (fetched for missing map ZIPs, failures uncached) or, for density, `currentlyVisiblePractices` per ZIP over `pop_total` (200+ residents). Five quantile bands; equal values say so instead of shading. Per-ZIP opportunity is deliberately absent (a market-score call per ZIP).
 
 ### Deep links into `index.html`
 

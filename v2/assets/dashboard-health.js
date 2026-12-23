@@ -345,8 +345,6 @@
 
                 el.innerHTML = html;
 
-                // Switch to health tab so user sees it
-                switchTab('health');
 
             } catch(e) {
                 el.innerHTML = `<em style="color:var(--orange);font-size:11px;">Error loading HPSA data: ${e.message}</em>`;
@@ -403,6 +401,7 @@
                 const countyForHPSA = labelParts[0];
                 const stateForHPSA = labelParts[1] || '';
                 fetchHPSAData(countyForHPSA, stateForHPSA);
+                if (window.ppCountyLoaded) window.ppCountyLoaded(label);   // the details open under Area facts
                 fetchProceduresData(Array.from(zipsInCounty));
             });
         }

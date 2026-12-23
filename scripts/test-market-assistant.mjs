@@ -49,7 +49,7 @@ fn._setTraceSink(l => traces.push(JSON.parse(l.replace('[assistant-trace] ', '')
 // market-score is a separate function; stub its handler so these tests are
 // about the assistant, not the scorer.
 const marketScore = require('../v2/netlify/functions/market-score.js');
-const SPEC = { specialty: 'Heart / cardiology', score: 72, archetype_name: 'Prime expansion', strategy: 'Open here.',
+const SPEC = { specialty: 'Heart / cardiology', score: 72, archetype: 'prime', archetype_name: 'Prime expansion', strategy: 'Open here.',
   confidence: 'high', clinicians: 4, factors: { need: 80 }, evidence: {}, reasons: [{ text: 'High need.' }], caveats: [] };
 let scoreCalls = 0;
 const scoreQueries = [];
@@ -60,7 +60,7 @@ marketScore.handler = async (ev) => {
   const add = Number(ev.queryStringParameters.add) || 0;
   return { statusCode: 200, body: JSON.stringify({ available: true, zip: z, state: 'TN', score: 64, label: 'BALANCED',
     metrics: { population: 50000, insured_rate: 0.93 }, catchment: { radius_miles: 25, zip_count: 30, adults_18plus: 400000 },
-    model: { benchmarks: 'specialty', scenario: add ? { specialty: ev.queryStringParameters.specialty, added: add, at: z, before: { score: 72, archetype: 'Prime expansion', clinicians: 4 }, after: { score: 65, archetype: 'Balanced', clinicians: 4 + add }, score_change: -7, assumptions: 'Adds ' + add + ' listings. Only supply changes.' } : undefined, specialties: [SPEC, Object.assign({}, SPEC, { specialty: 'Skin / dermatology', score: 40, archetype_name: 'Saturated' })] } }) };
+    model: { benchmarks: 'specialty', scenario: add ? { specialty: ev.queryStringParameters.specialty, added: add, at: z, before: { score: 72, archetype: 'Strong opening', clinicians: 4 }, after: { score: 65, archetype: 'Not a clear opening', clinicians: 4 + add }, score_change: -7, assumptions: 'Adds ' + add + ' listings. Only supply changes.' } : undefined, specialties: [SPEC, Object.assign({}, SPEC, { specialty: 'Skin / dermatology', score: 40, archetype: 'saturated', archetype_name: 'Saturated' })] } }) };
 };
 
 // ---- fake Claude ------------------------------------------------------------
@@ -121,8 +121,9 @@ const toolTurn = fake.calls[1].messages[fake.calls[1].messages.length - 1];
 check('parallel calls return all results in ONE user turn, in order', toolTurn.role === 'user' && toolTurn.content.length === 2
   && toolTurn.content[0].tool_use_id === 't1' && toolTurn.content[1].tool_use_id === 't2');
 const insight = JSON.parse(toolTurn.content[0].content);
-check('market insights carry the specialty story', insight.specialty_detail && insight.specialty_detail.archetype === 'Prime expansion'
+check('market insights carry the specialty story', insight.specialty_detail && insight.specialty_detail.archetype === 'Strong opening'
   && insight.all_specialties_ranked[0][0] === 'Heart / cardiology');
+check('the whole-area score is gone', !/whole_area/.test(toolTurn.content[0].content) && !/whole_area/.test(JSON.stringify(I.TOOLS)));
 check('the map action is returned to the browser', r.body.actions.length === 1 && r.body.actions[0].zip === '38138');
 check('the deliverable is returned as a document', r.body.deliverables.length === 1 && r.body.deliverables[0].kind === 'client_pitch'
   && /Score 72/.test(r.body.deliverables[0].body));
@@ -358,11 +359,11 @@ console.log('\n8b. Openings: the server works them out, the assistant only repea
   const ask = async (zip, s, m = true) => { specs = s; model = m; return I.getMarketInsights({ zip, specialty: 'Cancer care / oncology' }, { npi: '' }); };
   let o = await ask('10001', crowd.concat([mk('Chiropractic', 'safety_net', 69), mk('Pediatrics (children)', 'prime', 88)]));
   check('only real openings, strongest first, each marked tested or not', JSON.stringify(o.openings) === JSON.stringify([
-    { specialty: 'Pediatrics (children)', score: 88, archetype: 'Prime expansion', tested_against_hospital_data: false },
-    { specialty: 'Chiropractic', score: 69, archetype: 'Safety-net opportunity', tested_against_hospital_data: true }]), JSON.stringify(o.openings));
+    { specialty: 'Pediatrics (children)', score: 88, archetype: 'Possible opening, not tested', tested_against_hospital_data: false },
+    { specialty: 'Chiropractic', score: 69, archetype: 'Opening, weaker coverage', tested_against_hospital_data: true }]), JSON.stringify(o.openings));
   check('the list matches MarketModel.openings exactly', o.openings.map(x => x.specialty).join() === MM.openings(specs).map(x => x.specialty).join());
-  check('any specialty can still be discussed: real score, label, back-test against it', o.specialty_detail.score === 95 && o.specialty_detail.archetype === 'Crowded premium market' && o.specialty_detail.back_test === 'against' && o.specialty_detail.back_test_detail === MM.evidenceText('Cancer care / oncology'));
-  check('the full ranking is unchanged, says it is by score, and carries the back-test', o.all_specialties_ranked.length === 6 && o.all_specialties_ranked[0].join('|') === 'Cancer care / oncology|95|Crowded premium market|high|5|against' && /not an opening/.test(o.ranked_note) && o.ranked_columns.length === 6);
+  check('any specialty can still be discussed: real score, label, back-test against it', o.specialty_detail.score === 95 && o.specialty_detail.archetype === 'Already crowded' && o.specialty_detail.back_test === 'against' && o.specialty_detail.back_test_detail === MM.evidenceText('Cancer care / oncology'));
+  check('the full ranking is unchanged, says it is by score, and carries the back-test', o.all_specialties_ranked.length === 6 && o.all_specialties_ranked[0].join('|') === 'Cancer care / oncology|95|Already crowded|high|5|against' && /not an opening/.test(o.ranked_note) && o.ranked_columns.length === 6);
   o = await ask('10002', crowd);
   check('none qualify: an empty list and a note to say so', Array.isArray(o.openings) && !o.openings.length && /No specialty qualifies/.test(o.openings_note));
   o = await ask('10003', crowd, false);
@@ -422,15 +423,15 @@ console.log('\n8d. An error in a written document is corrected in the document')
   const go = async (script, body) => { const f = fakeClient(script); fn._setClient(f); const r = await call(body || { question: 'Write a report.', context: CTX }); return { r: r.body, f }; };
   const lastErr = f => { const b = f.calls.at(-1).messages.at(-1).content[0]; return b.is_error ? b.content : ''; };
 
-  let { r: a, f } = await go([turn('tool_use', [insightsCall]), doc('# Report\n- Score 64, a prime spot', true), doc('## Notes\n- Clinicians 4', false, true),
-    say('The report is ready. One correction: the score should read 72, not 64.'), fix(['Score 64, a prime spot', 'Score 72, prime expansion']), say('I corrected the score in the report to 72.')]);
+  let { r: a, f } = await go([turn('tool_use', [insightsCall]), doc('# Report\n- Score 40, a strong opening', true), doc('## Notes\n- Clinicians 4', false, true),
+    say('The report is ready. One correction: the score should read 72, not 40.'), fix(['Score 40, a strong opening', 'Score 72, strong opening']), say('I corrected the score in the report to 72.')]);
   const c = a.deliverables.at(-1);
   check('an error only mentioned in chat is sent back to be corrected', a.deliverables.length === 3 && a.reply === 'I corrected the score in the report to 72.' && f.calls.length === 6 && !/One correction/.test(a.reply));
-  check('the correction carries the whole joined document, fixed', c.corrected === 1 && c.body === '# Report\n- Score 72, prime expansion\n\n## Notes\n- Clinicians 4' && c.id === a.deliverables[0].id && c.part === 2 && c.more === false, JSON.stringify(c));
+  check('the correction carries the whole joined document, fixed', c.corrected === 1 && c.body === '# Report\n- Score 72, strong opening\n\n## Notes\n- Clinicians 4' && c.id === a.deliverables[0].id && c.part === 2 && c.more === false, JSON.stringify(c));
   check('the correction result gives the model no figures to cite', !/72|Score/.test(f.calls[5].messages.at(-1).content[0].content));
 
   let b = await go([fix(['Clinicians 4', 'Clinicians in the catchment 4']), say('Corrected.')], { question: 'Clinicians where?', messages: a.messages, context: CTX });
-  check('a later question corrects on top of the first correction', b.r.deliverables[0].corrected === 2 && /Score 72, prime[\s\S]*Clinicians in the catchment 4/.test(b.r.deliverables[0].body), JSON.stringify(b.r.deliverables));
+  check('a later question corrects on top of the first correction', b.r.deliverables[0].corrected === 2 && /Score 72, strong[\s\S]*Clinicians in the catchment 4/.test(b.r.deliverables[0].body), JSON.stringify(b.r.deliverables));
   b = await go([fix(['Score 72', 'Score 91']), say('It still holds 72.')], { question: 'q', messages: a.messages, context: CTX });
   check('a correction with an untraced figure is refused', !b.r.deliverables.length && /Not corrected: these figures.*91/.test(lastErr(b.f)));
   b = await go([fix(['Clinicians 4', 'Clinicians four'], ['No such line', 'x']), say('ok')], { question: 'q', messages: a.messages, context: CTX });

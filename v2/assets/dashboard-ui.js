@@ -1,84 +1,59 @@
-// dashboard-ui.js: part 6 of 8 of the market dashboard's own script (sidebar, resizable panels, NPPES popups, mobile sheet, deep links, tabs).
+// dashboard-ui.js: part 6 of 8 of the market dashboard's own script (the four places, NPPES popups, deep links, address search).
 // Moved verbatim out of index.html on 2026-12-15 (UX plan 3.5). These are plain scripts that share
 // one global scope, loaded in order by index.html: a top-level statement here can use only what
 // this part or an earlier one defines, so keep load-time code below the definitions it calls.
-        // --- SIDEBAR NAV (select-based) ---
-        function switchTab(tab) {
-            const panels = {
-                demographics: document.getElementById('dashboard-panel'),
-                health: document.getElementById('health-panel'),
-                procedures: document.getElementById('procedures-panel'),
-                reports: document.getElementById('reports-panel'),
-                ai: document.getElementById('ai-panel')
-            };
-            Object.values(panels).forEach(p => { if (p) p.style.display = 'none'; });
+        // --- THE FOUR PLACES (2026-12-23, docs/dashboard-rework.md) ---
+        // Answer, Where, Area facts, Ask and reports. The older tab names stay as
+        // the way in, so every link, button and Ask AI step that used one still works.
+        const TAB_PLACE = { insights: 'answer', where: 'where', demographics: 'facts', health: 'facts', procedures: 'facts', care: 'facts', reports: 'ask', ai: 'ask' };
+        const FACT_PANELS = { demographics: 'dashboard-panel', health: 'health-panel', procedures: 'procedures-panel', care: 'care-panel' };
+        let curPlace = '', lastFacts = 'demographics', lastAsk = 'ai';
 
-            const panel = panels[tab];
-            if (panel) {
-                if (tab === 'ai') panel.style.display = 'flex';
-                else if (tab === 'reports') panel.style.display = 'flex';
-                else panel.style.display = 'block';
-            }
-
-            const select = document.getElementById('dashboard-select');
-            if (select && select.value !== tab) select.value = tab;
-
-            document.querySelectorAll('.tab-btn-v2').forEach(btn => {
-                btn.classList.toggle('active', btn.dataset.tab === tab);
+        function openPlace(name) {
+            if (!document.getElementById('place-' + name)) return;
+            const moved = curPlace !== name;
+            curPlace = name;
+            document.body.dataset.place = name;
+            document.querySelectorAll('.place').forEach(p => {
+                // Hidden with visibility, never display: the map keeps its size, so
+                // results zoom correctly while Where is closed. inert keeps the
+                // keyboard and screen readers out.
+                const on = p.dataset.place === name;
+                p.classList.toggle('on', on); p.inert = !on;
             });
-
-            if (tab === 'ai') document.getElementById('ai-input')?.focus();
+            document.querySelectorAll('#places [data-go]').forEach(b => {
+                if (b.dataset.go === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+            });
+            if (moved && window.ppPlaceOpened) window.ppPlaceOpened(name);
         }
-
-        // --- RESIZABLE PANELS ---
-        function makeResizable(handle, panel, opts) {
-            let startX, startWidth, dragging = false;
-            const isLeftPanel = opts.side === 'left';
-
-            handle.addEventListener('mousedown', function(e) {
-                dragging = true;
-                startX = e.clientX;
-                startWidth = panel.getBoundingClientRect().width;
-                handle.classList.add('dragging');
-                document.body.style.cursor = 'col-resize';
-                document.body.style.userSelect = 'none';
-                if (opts.badge) opts.badge.classList.add('show');
-                e.preventDefault();
+        function switchTab(tab, fromNav) {
+            const place = TAB_PLACE[tab];
+            if (!place) return;
+            if (place === 'facts') {
+                lastFacts = tab;
+                Object.keys(FACT_PANELS).forEach(k => { const e = document.getElementById(FACT_PANELS[k]); if (e) e.style.display = k === tab ? 'block' : 'none'; });
+                document.getElementById('place-facts').scrollTop = 0;
+            }
+            if (place === 'ask') { lastAsk = tab; document.getElementById('place-ask').dataset.tab = tab; }
+            document.querySelectorAll('.subnav [data-tab]').forEach(b => {
+                if (TAB_PLACE[b.dataset.tab] !== place) return;
+                b.setAttribute('aria-current', String(b.dataset.tab === tab));
+                // On a phone the row scrolls: bring the open one into view.
+                if (b.dataset.tab === tab) b.parentNode.scrollLeft = b.offsetLeft - b.parentNode.offsetLeft - 16;
             });
-
-            document.addEventListener('mousemove', function(e) {
-                if (!dragging) return;
-                const delta = e.clientX - startX;
-                let newWidth = isLeftPanel ? startWidth + delta : startWidth - delta;
-                newWidth = Math.max(opts.min, Math.min(opts.max, newWidth));
-                panel.style.width = newWidth + 'px';
-                if (opts.badge) opts.badge.textContent = Math.round(newWidth) + 'px';
-                if (typeof map !== 'undefined' && map) map.invalidateSize();
-            });
-
-            document.addEventListener('mouseup', function() {
-                if (!dragging) return;
-                dragging = false;
-                handle.classList.remove('dragging');
-                document.body.style.cursor = '';
-                document.body.style.userSelect = '';
-                if (opts.badge) setTimeout(() => opts.badge.classList.remove('show'), 600);
-                if (typeof map !== 'undefined' && map) map.invalidateSize();
-            });
+            openPlace(place);
+            if (fromNav) return;
+            // A button inside one place opened another: the keyboard follows.
+            const to = tab === 'ai' ? document.getElementById('ai-input') : document.getElementById('place-' + place);
+            if (to && document.activeElement !== document.body) to.focus({ preventScroll: true });
         }
+        document.querySelectorAll('#places [data-go]').forEach(b => b.addEventListener('click', () =>
+            switchTab({ answer: 'insights', where: 'where', facts: lastFacts, ask: lastAsk }[b.dataset.go], true)));
+        document.querySelectorAll('.subnav [data-tab]').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab, true)));
+        document.addEventListener('keydown', e => {
+            if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') { e.preventDefault(); switchTab('ai'); document.getElementById('ai-input')?.focus(); }
+        });
 
-        (function initResizeHandles() {
-            const leftHandle = document.getElementById('handle-left');
-            const rightHandle = document.getElementById('handle-right');
-            const filterRail = document.getElementById('filter-rail');
-            const sidebar = document.getElementById('sidebar');
-            if (leftHandle && filterRail) {
-                makeResizable(leftHandle, filterRail, { side: 'left', min: 160, max: 380 });
-            }
-            if (rightHandle && sidebar) {
-                makeResizable(rightHandle, sidebar, { side: 'right', min: 320, max: 700, badge: document.getElementById('sidebar-width-badge') });
-            }
-        })();
 
 
         // Text -> HTML-safe string, for values interpolated into innerHTML/popups.
@@ -217,83 +192,16 @@
         }
 
         // --- MOBILE BOTTOM SHEET ---
-        function isMobile() { return window.innerWidth <= 768; }
-
-        function labelSheet(open) {
-            const pill = document.getElementById('sheet-drag-pill'), text = document.getElementById('sheet-drag-label');
-            if (pill) pill.setAttribute('aria-expanded', String(open));
-            if (text) text.textContent = open ? 'Show the map' : 'Show results';
-        }
-        function toggleBottomSheet(forceOpen) {
-            if (!isMobile()) return;
-            const sidebar = document.getElementById('sidebar');
-            const btn = document.getElementById('sheet-toggle-btn');
-            const isOpen = sidebar.classList.contains('sheet-open');
-            if (forceOpen === true || (!isOpen && forceOpen !== false)) {
-                sidebar.classList.add('sheet-open');
-                btn.textContent = '✕'; labelSheet(true);
-            } else {
-                sidebar.classList.remove('sheet-open');
-                btn.textContent = '📊'; labelSheet(false);
-            }
-        }
-
-        // Touch drag on the pill / sheet header to open/close
-        function initSheetDrag() {
-            const sidebar = document.getElementById('sidebar');
-            const pill = document.getElementById('sheet-drag-pill');
-            const selectRow = document.getElementById('sidebar-select-row');
-            let startY = 0, startTranslate = 0, dragging = false;
-
-            function getTranslate() {
-                const style = window.getComputedStyle(sidebar);
-                const matrix = new WebKitCSSMatrix(style.transform);
-                return matrix.m42;
-            }
-
-            function onTouchStart(e) {
-                if (!isMobile()) return;
-                startY = e.touches[0].clientY;
-                startTranslate = getTranslate();
-                dragging = true;
-                sidebar.style.transition = 'none';
-            }
-
-            function onTouchMove(e) {
-                if (!dragging || !isMobile()) return;
-                const dy = e.touches[0].clientY - startY;
-                const newY = Math.max(0, startTranslate + dy);
-                sidebar.style.transform = `translateY(${newY}px)`;
-            }
-
-            function onTouchEnd(e) {
-                if (!dragging || !isMobile()) return;
-                dragging = false;
-                sidebar.style.transition = '';
-                const dy = e.changedTouches[0].clientY - startY;
-                if (dy < -40) {
-                    toggleBottomSheet(true);
-                } else if (dy > 40) {
-                    toggleBottomSheet(false);
-                } else {
-                    // snap back
-                    const isOpen = sidebar.classList.contains('sheet-open');
-                    sidebar.style.transform = '';
-                    toggleBottomSheet(isOpen);
-                }
-            }
-
-            [pill, selectRow].forEach(el => {
-                if (!el) return;
-                el.addEventListener('touchstart', onTouchStart, { passive: true });
-                el.addEventListener('touchmove', onTouchMove, { passive: true });
-                el.addEventListener('touchend', onTouchEnd, { passive: true });
-            });
-        }
-
         // Deep link from care navigator: #goto=<address>, #pin=<lat>,<lng>,<name>,
         // or #zip=<zip>&tax=<taxonomy,list>&rec=<npi,list> for a whole search area;
-        // #q=<search>&spec=<label> is the dashboard's own remembered search
+        // #q=<search>&spec=<label> is the dashboard's own remembered search.
+        // &place=answer|where|facts|ask says which of the four places to open; without
+        // it a link that points at the map or names listings opens Where, others Answer.
+        function linkPlace(h) {
+            const m = h.match(/[&#]place=(answer|where|facts|ask)(&|$)/);
+            if (m) return m[1];
+            return /^#(pin|goto)=/.test(h) || (/^#zip=/.test(h) && /&(rec|pins)=[^&]/.test(h)) ? 'where' : 'answer';
+        }
         // Runs on whichever of DOMContentLoaded / load happens first, and guards
         // against running twice. Binding only to `load` meant a slow or blocked
         // CDN script (Leaflet, Chart.js, TopoJSON are all third-party) could delay
@@ -314,6 +222,7 @@
             const isQuery = h.indexOf('#q=') === 0;
             if (!isPin && !isGoto && !isArea && !isQuery) return;
             console.log('[deeplink] hash detected:', h);
+            openPlace(linkPlace(h));
 
             const whenReady = (fn, tries) => {
                 tries = tries || 0;
@@ -366,6 +275,7 @@
                 const name = decodeURIComponent(parts.slice(2).join(',') || 'Provider');
                 if (isNaN(lat) || isNaN(lng)) { console.warn('[deeplink] bad coords:', h); return; }
                 whenReady(() => {
+                    hideWelcome();
                     centerMap([lat, lng], 16);
                     const mk = L.marker([lat, lng]).addTo(map);
                     mk.bindPopup('<b>' + name.replace(/</g, '&lt;') + '</b>').openPopup();
@@ -591,24 +501,17 @@
             });
         }
 
-        window.addEventListener('load', () => {
-            initSheetDrag();
-        });
-
-        // Open sheet when tab is switched on mobile
-        const _origSwitchTab = switchTab;
-        switchTab = function(tab) {
-            _origSwitchTab(tab);
-            if (isMobile()) toggleBottomSheet(true);
-        };
         let addressPin = null;
+
+        // The "choose a place" cover leaves the map once there is something on it.
+        function hideWelcome() { const w = document.getElementById('welcome-overlay'); if (w) w.style.display = 'none'; }
 
         async function goToAddress(query) {
             const statusEl = document.getElementById('addressStatus');
             const btn = document.getElementById('addressGoBtn');
             if (!query.trim()) return;
 
-            statusEl.style.display = 'block';
+            statusEl.hidden = false;
             statusEl.style.color = 'var(--text-muted)';
             statusEl.textContent = 'Searching...';
             btn.disabled = true;
@@ -658,6 +561,8 @@
                     .bindPopup(`<div style="font-size:11px;max-width:200px;"><strong>Address</strong><br>${escHtml(label)}</div>`)
                     .openPopup();
 
+                hideWelcome();
+                switchTab('where', true);
                 centerMap([lat, lng], 16, { animate: true, duration: 1.2 });
 
                 statusEl.style.color = 'var(--accent)';
@@ -665,20 +570,12 @@
 
             } catch(e) {
                 statusEl.style.color = 'var(--orange)';
-                statusEl.textContent = `Error: ${e.message}`;
+                statusEl.textContent = 'The address search did not load. Try again, or search a ZIP or city.';
             }
 
             btn.disabled = false;
         }
 
-        document.getElementById('addressGoBtn').addEventListener('click', () => {
-            if (typeof omniSearch === 'function') { omniSearch(document.getElementById('addressInput').value); return; }
-            goToAddress(document.getElementById('addressInput').value);
-        });
-
-        document.getElementById('addressInput').addEventListener('keydown', e => {
-            if (e.key === 'Enter') goToAddress(document.getElementById('addressInput').value);
-        });
         let proceduresRawData = {}; // store for search filtering
         let procPartial = '';       // set when some ZIP batches failed
 
@@ -948,4 +845,3 @@
                 partial: failedBatches ? failedBatches + ' of ' + batches.length + ' ZIP batches did not load in time, so totals are incomplete.' : ''
             };
         }
-

@@ -38,7 +38,6 @@ body {
   height: 100vh; overflow: hidden;
   padding: 0; gap: 0;
 }
-h2 { display: none; }               /* superseded by the topbar brand */
 * { padding: 0; }                   /* the original reset zeroed padding too */
 
 /* ---------------------------------------------------------------- topbar --- */
@@ -56,38 +55,11 @@ h2 { display: none; }               /* superseded by the topbar brand */
   display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 14px;
 }
 #topbar-v2 .brand .logo-text { font-weight: 660; font-size: 15px; letter-spacing: -.018em; }
-#topbar-v2 .divider { width: 1px; height: 20px; background: var(--hairline-2); }
-#topbar-v2 .subtitle { color: var(--muted); font-size: 12.5px; letter-spacing: -.005em; }
 #topbar-v2 .right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
 #topbar-v2 .right a { transition: color var(--dur) var(--ease); }
 #topbar-v2 .right a:hover { color: var(--a1) !important; }
 
 #app-body-v2 { flex: 1; display: flex; min-height: 0; position: relative; z-index: 1; }
-
-/* ------------------------------------------------------------- icon rail --- */
-#icon-rail {
-  width: 62px; flex: 0 0 auto; display: flex; flex-direction: column;
-  align-items: center; padding: 14px 0; gap: 6px;
-  background: color-mix(in srgb, var(--ground) 60%, transparent);
-  border-right: 1px solid var(--hairline);
-  backdrop-filter: blur(20px);
-}
-#icon-rail .rail-logo {
-  width: 34px; height: 34px; border-radius: 10px; margin-bottom: 12px;
-  background: var(--a1);
-  display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 15px;
-}
-.rail-btn {
-  width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center;
-  font-size: 16px; cursor: pointer; color: var(--muted);
-  border: 1px solid transparent; background: none;
-  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
-}
-.rail-btn:hover { background: var(--surface-2); color: var(--text); }
-.rail-btn.active {
-  background: color-mix(in srgb, var(--a1) 15%, transparent);
-  color: var(--a1); border-color: color-mix(in srgb, var(--a1) 38%, transparent);
-}
 
 /* ----------------------------------------------------------- filter rail --- */
 #filter-rail {
@@ -139,7 +111,6 @@ input[type="file"]::-webkit-file-upload-button {
 }
 .filter-rail-btn { width: 100%; text-align: left; }
 .filter-row .filter-rail-btn { width: auto; flex-shrink: 0; text-align: center; }
-.topbar-divider { width: 1px; height: 26px; background: var(--hairline-2); margin: 0 4px; flex-shrink: 0; }
 
 /* ------------------------------------------------------------- taxonomy ---- */
 #tax-dropdown-wrapper { position: relative; }
@@ -152,11 +123,7 @@ input[type="file"]::-webkit-file-upload-button {
 #tax-dropdown-btn:hover { color: var(--text); border-color: var(--hairline-2); }
 #tax-dropdown-list {
   display: none; position: absolute; top: calc(100% + 6px); left: 0; z-index: 10000;
-  /* #filter-rail is drag-resizable down to 160px (see makeResizable in index.html), but this
-     used to be a fixed 292px -- narrower than that, or than the map column when the sidebar is
-     dragged wide, and the dropdown would overflow the rail's edge onto whatever sits next to it.
-     Bounding it to the rail's own content width (100%) with a floor/ceiling keeps it inside the
-     rail it's anchored to instead of spilling onto the map or sidebar. */
+  /* bounded to the rail it is anchored to, so it cannot spill over the map */
   width: 100%; min-width: 240px; max-width: 320px; flex-direction: column; overflow: hidden;
   background: var(--ground-2); border: 1px solid var(--hairline-2);
   border-radius: var(--r-md); box-shadow: 0 16px 48px rgba(0,0,0,.5);
@@ -178,49 +145,17 @@ input[type="file"]::-webkit-file-upload-button {
 #tax-options-container { max-height: 232px; overflow-y: auto; }
 
 /* --------------------------------------------------------------- omnibar --- */
-#map-column { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 #omnibar-row {
   height: 62px; flex: 0 0 auto; display: flex; align-items: center; gap: 10px;
   padding: 0 16px; border-bottom: 1px solid var(--hairline);
   background: color-mix(in srgb, var(--ground) 60%, transparent);
   backdrop-filter: blur(20px);
-}
-#omnibar-row #controls {
-  border: none; background: none; padding: 0; flex: 1;
-  display: flex; gap: 12px; align-items: center; flex-wrap: nowrap; overflow-x: auto;
-}
-#omnibar-row #controls::-webkit-scrollbar { height: 0; }
-#omnibar-row #controls > div { flex-shrink: 0; }
-#omnibar-row #controls strong { display: none; }
-#controls strong {
-  font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
-  color: var(--faint); display: block; margin-bottom: 5px;
-}
-#search-wrapper { display: flex; gap: 5px; align-items: center; }
-#searchInput { width: 172px; } #radiusInput { width: 76px; }
+} #radiusInput { width: 76px; }
 
 /* ------------------------------------------------------------------ map --- */
-#main-area { flex: 1; display: flex; min-height: 0; border: none; position: relative; }
 #map-container { flex: 1; position: relative; overflow: hidden; }
 #map { width: 100%; height: 100%; background: var(--ground); }
 .multi-tax-icon { background: transparent; border: none; }
-
-.resize-handle {
-  width: 10px; flex-shrink: 0; cursor: col-resize; display: none;
-  align-items: center; justify-content: center; position: relative;
-}
-#handle-right { display: flex !important; }
-.resize-handle::after {
-  content: ''; width: 3px; height: 40px; background: var(--hairline-2);
-  border-radius: 2px; transition: background var(--dur) var(--ease);
-}
-.resize-handle:hover::after, .resize-handle.dragging::after { background: var(--a1); }
-.resize-handle.dragging { background: color-mix(in srgb, var(--a1) 14%, transparent); }
-.width-badge {
-  position: absolute; top: -22px; right: 0; font-size: 9.5px; color: var(--faint);
-  font-family: var(--mono); opacity: 0; transition: opacity var(--dur) var(--ease); pointer-events: none;
-}
-.width-badge.show { opacity: 1; }
 
 /* welcome / empty state — the first thing anyone sees */
 #welcome-overlay {
@@ -266,30 +201,6 @@ input[type="file"]::-webkit-file-upload-button {
 }
 .leaflet-control-attribution a { color: var(--muted) !important; }
 
-/* ---------------------------------------------------------------- sidebar -- */
-#sidebar {
-  width: 408px !important; flex-shrink: 0; display: flex; flex-direction: column;
-  overflow: hidden; position: relative; border-radius: 0;
-  border: none; border-left: 1px solid var(--hairline);
-  background: color-mix(in srgb, var(--ground) 55%, transparent);
-  backdrop-filter: blur(20px);
-}
-#sidebar-select-row { padding: 12px 14px 0; flex: 0 0 auto; }
-#dashboard-select { display: none; }   /* superseded by the tab bar, kept for JS */
-
-#tab-bar-v2 {
-  display: flex; gap: 3px; padding: 3px; margin: 12px;
-  background: var(--surface); border: 1px solid var(--hairline);
-  border-radius: var(--r-md);
-}
-.tab-btn-v2 {
-  flex: 1; background: transparent; border: none; cursor: pointer;
-  font-family: var(--sans); font-size: 11.5px; font-weight: 620;
-  padding: 9px 4px; border-radius: var(--r-sm); color: var(--muted);
-  transition: background var(--dur) var(--ease), color var(--dur) var(--ease);
-}
-.tab-btn-v2:hover:not(.active) { color: var(--text); }
-.tab-btn-v2.active { background: var(--a1); color: #fff; }
 
 /* --------------------------------------------------------- dashboard body -- */
 #dashboard-panel, #reports-panel, #ai-panel, #health-panel, #procedures-panel {
@@ -367,22 +278,10 @@ input[type="file"]::-webkit-file-upload-button {
 }
 .ai-msg-ai tr:last-child td { border-bottom: none; }
 .ai-msg-ai tr:hover td { background: var(--surface); }
-#ai-input-area {
-  padding: 10px; border-top: 1px solid var(--hairline); display: flex; gap: 7px;
-  background: color-mix(in srgb, var(--ground) 50%, transparent);
-}
 #ai-input {
   flex: 1; font-size: 12.5px; padding: 9px 11px; resize: none; height: 38px; line-height: 1.4;
   font-family: var(--sans);
 }
-#ai-send {
-  padding: 9px 15px; background: var(--a1); color: #fff;
-  border: none; border-radius: var(--r-sm); font-size: 12.5px; font-weight: 620;
-  cursor: pointer; font-family: var(--sans); white-space: nowrap;
-  transition: filter var(--dur) var(--ease);
-}
-#ai-send:hover:not(:disabled) { filter: brightness(1.09); }
-#ai-send:disabled { opacity: .5; cursor: not-allowed; }
 
 /* -------------------------------------------------------------- reports ---- */
 .report-card {
@@ -421,58 +320,10 @@ input[type="file"]::-webkit-file-upload-button {
 
 /* ---------------------------------------------------------------- mobile --- */
 @media (max-width: 768px) {
-  body { height: 100dvh; overflow: hidden; }
-  #icon-rail { display: none; }
-  #filter-rail { display: none !important; }
-  .resize-handle, .width-badge { display: none !important; }
-  #address-search-wrapper, #addressStatus { display: none !important; }
-
-  #topbar-v2 { height: 52px; padding: 0 13px; gap: 10px; }
-  #topbar-v2 .subtitle, #topbar-v2 .divider { display: none; }
-  #omnibar-row { height: 56px; padding: 0 12px; }
-  #controls > div { flex-shrink: 0; }
-  #controls strong { display: none; }
+  body { height: 100dvh; }
   /* 16px stops iOS zooming the viewport on focus */
   input[type="text"], input[type="number"], select, textarea { font-size: 16px; }
-
-  #main-area { flex: 1; position: relative; min-height: 0; overflow: hidden; }
-  #map-container { position: absolute; inset: 0; width: 100% !important; }
-
-  #sidebar {
-    position: absolute; bottom: 0; left: 0; right: 0;
-    width: 100% !important; height: auto; max-height: 80dvh;
-    border-radius: var(--r-lg) var(--r-lg) 0 0;
-    border: none; border-top: 1px solid var(--hairline-2);
-    background: color-mix(in srgb, var(--ground) 92%, transparent);
-    z-index: 500; overflow: hidden;
-    box-shadow: 0 -10px 40px rgba(0,0,0,.5);
-    transform: translateY(calc(100% - 58px));
-    transition: transform .32s cubic-bezier(.32,.72,0,1);
-  }
-  #sidebar.sheet-open { transform: translateY(0); }
-
-  #sheet-drag-pill {
-    display: block; width: 38px; height: 4px; background: var(--hairline-2);
-    border-radius: 2px; margin: 10px auto 4px; flex-shrink: 0;
-  }
-  #sidebar-select-row { padding: 6px 12px 4px; }
-  #dashboard-panel, #health-panel, #procedures-panel, #ai-panel, #reports-panel {
-    max-height: calc(80dvh - 104px); overflow-y: auto; -webkit-overflow-scrolling: touch;
-  }
-
-  #sheet-toggle-btn {
-    display: flex !important; position: absolute; bottom: 66px; right: 16px; z-index: 600;
-    background: var(--a1); color: #fff; border: none;
-    border-radius: 50%; width: 52px; height: 52px; align-items: center; justify-content: center;
-    font-size: 22px; box-shadow: 0 6px 24px rgba(0,0,0,.5); cursor: pointer;
-  }
-
-  .leaflet-control-zoom { margin-bottom: 84px !important; }
   .leaflet-control-attribution { display: none !important; }
-}
-@media (min-width: 769px) {
-  #sheet-toggle-btn { display: none !important; }
-  #sheet-drag-pill { display: none; }
 }
 
 /* ============================================================================
@@ -481,39 +332,11 @@ input[type="file"]::-webkit-file-upload-button {
    DOM barely changed, so the page's ~2,990 lines of JS keep working untouched.
    ============================================================================ */
 
-/* The icon rail is gone. Reports moved into the panel tabs and Ask AI became
-   the command bar over the map, so it duplicated both. */
-#icon-rail { display: none !important; }
-
-/* ---- topbar: surface switcher + the unified omnibar ---- */
-#surface-switch {
-  display: flex; gap: 2px; padding: 3px; border-radius: var(--r-pill);
-  background: var(--surface); border: 1px solid var(--hairline); font-size: 12px;
-}
-#surface-switch a, #surface-switch .active {
-  padding: 5px 14px; border-radius: var(--r-pill); text-decoration: none;
-  color: var(--muted); white-space: nowrap; transition: color var(--dur) var(--ease);
-}
-#surface-switch a:hover { color: var(--text); }
-#surface-switch .active {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--a1) 26%, transparent),
-                                      color-mix(in srgb, var(--a2) 26%, transparent));
-  border: 1px solid color-mix(in srgb, var(--a1) 36%, transparent);
-  color: var(--text); font-weight: 620; margin: -1px;
-}
-#omnibar-slot { flex: 1; display: flex; justify-content: center; min-width: 0; }
-
-/* JS relocates #omnibar-row into the slot; strip the chrome it had as a row */
-#topbar-v2 #omnibar-row {
-  height: auto; border: 0; background: none; backdrop-filter: none;
-  padding: 0; flex: 1; max-width: 640px; min-width: 0;
-}
-
 /* ---- map stage: everything floats over it ---- */
-#app-body-v2, #map-column, #main-area { position: relative; }
+#app-body-v2 { position: relative; }
 #map-container { position: absolute; inset: 0; width: 100% !important; }
 
-#filter-rail, #sidebar {
+#filter-rail {
   position: absolute; z-index: 500;
   background: color-mix(in srgb, var(--ground) 84%, transparent);
   backdrop-filter: blur(16px);
@@ -526,11 +349,6 @@ input[type="file"]::-webkit-file-upload-button {
   display: none; flex-direction: column; gap: 14px;
 }
 #filter-rail.open { display: flex; }
-#sidebar {
-  right: 16px; top: 16px; bottom: 16px; width: 416px !important;
-  border-radius: var(--r-lg); overflow: hidden; border-left: 1px solid var(--hairline-2);
-}
-#handle-right, .width-badge { display: none !important; }
 
 /* ---- compare tray ---- */
 #compare-tray {
@@ -556,73 +374,6 @@ input[type="file"]::-webkit-file-upload-button {
 }
 #compare-add:hover, #compare-add.armed { color: var(--a1); border-color: var(--a1); }
 
-/* ---- AI as the headline interaction, not tab five ---- */
-#ai-command {
-  position: absolute; left: 50%; transform: translateX(-50%); bottom: 18px; z-index: 501;
-  display: flex; align-items: center; gap: 12px;
-  width: clamp(320px, calc(100% - 780px), 520px);
-  padding: 12px 15px; border-radius: var(--r-md); cursor: pointer; text-align: left;
-  font: inherit; color: var(--muted);
-  background: color-mix(in srgb, var(--ground) 88%, transparent); backdrop-filter: blur(18px);
-  border: 1px solid color-mix(in srgb, var(--a1) 34%, transparent);
-  box-shadow: 0 8px 40px color-mix(in srgb, var(--a1) 14%, transparent),
-              0 8px 40px color-mix(in srgb, var(--a2) 14%, transparent);
-}
-#ai-command:hover { color: var(--text); }
-#ai-command .ai-mark {
-  width: 26px; height: 26px; flex-shrink: 0; border-radius: 8px; display: grid; place-items: center;
-  background: var(--a1); color: #fff; font-size: 13px;
-  animation: aipulse 3s var(--ease) infinite;
-}
-@keyframes aipulse { 0%, 100% { opacity: .6; } 50% { opacity: 1; } }
-#ai-command .ai-ph { flex: 1; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#ai-command kbd {
-  font: 11px var(--mono); padding: 2px 6px; border-radius: 5px;
-  border: 1px solid var(--hairline-2); color: var(--faint);
-}
-
-/* ---- verdict card: the answer, above the numbers ---- */
-#verdict-card {
-  margin: 0 12px 12px; padding: 15px; border-radius: var(--r-md);
-  display: flex; flex-wrap: wrap; gap: 15px; align-items: center;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--a1) 13%, transparent),
-                                      color-mix(in srgb, var(--a2) 13%, transparent));
-  border: 1px solid color-mix(in srgb, var(--a1) 30%, transparent);
-}
-#verdict-card[hidden] { display: none; }
-#verdict-card .ring { position: relative; width: 74px; height: 74px; flex-shrink: 0; }
-#verdict-card .ring > span {
-  position: absolute; inset: 0; display: flex; flex-direction: column;
-  align-items: center; justify-content: center;
-}
-#verdict-card .vscore { font: 800 21px var(--mono); color: var(--a1); font-variant-numeric: tabular-nums; }
-#verdict-card .vcap { font-size: 7.5px; letter-spacing: .1em; color: var(--muted); }
-#verdict-card .vbody { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-#verdict-card .vlabel {
-  align-self: flex-start; padding: 3px 9px; border-radius: 6px;
-  font: 700 10px var(--mono); letter-spacing: .09em;
-}
-#verdict-card .vlabel.under    { background: color-mix(in srgb, var(--good) 18%, transparent);    color: var(--good); }
-#verdict-card .vlabel.balanced { background: color-mix(in srgb, var(--caution) 18%, transparent); color: var(--caution); }
-#verdict-card .vlabel.served   { background: var(--surface-2); color: var(--muted); }
-#verdict-card .vfind { font-size: 12.5px; line-height: 1.45; color: var(--text); }
-#verdict-card .vfind b { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-/* Org/individual breakdown behind the total, and the state Medicare payer
-   mix -- both added 2026-08-19 so the headline number is checkable rather
-   than a single opaque total. Same size/color as .vsrc since both are
-   supporting detail, not the finding itself. */
-#verdict-card .vsupply, #verdict-card .vmedicare { font-size: 11px; color: var(--muted); line-height: 1.4; }
-#verdict-card .vsupply b, #verdict-card .vmedicare b { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--text); }
-#verdict-card .vsrc { font-size: 9.5px; color: var(--faint); }
-
-/* ---- per-specialty breakdown, below the main verdict ----
-   flex-basis:100% drops this onto its own row under the ring+body pair,
-   regardless of how wide those two are -- #verdict-card gained flex-wrap
-   for exactly this. ANALYST-FACING ONLY: this reads market-score's `groups`,
-   which is provider/market-opportunity data and must never reach the patient
-   app (patient.js has no code path to market-score at all -- keep it that
-   way). */
-
 /* ---- KPI deltas: no naked numbers ---- */
 .kpi-delta { font: 600 10.5px var(--mono); }
 .kpi-delta.up   { color: var(--good); }
@@ -640,18 +391,6 @@ input[type="file"]::-webkit-file-upload-button {
 }
 .pp-cluster small { font-size: 8.5px; font-weight: 700; letter-spacing: .08em; }
 
-@media (max-width: 1200px) { #sidebar { width: 380px !important; } }
-@media (max-width: 768px) {
-  #surface-switch, #omnibar-slot { display: none; }
-  #filter-rail { display: none !important; }
-  #compare-tray { display: none !important; }
-  #sidebar {
-    left: 0; right: 0; bottom: 0; top: auto; width: 100% !important;
-    border-radius: var(--r-lg) var(--r-lg) 0 0;
-  }
-  #ai-command { bottom: 76px; width: calc(100% - 32px); }
-}
-
 /* ============================================================================
    LIGHT THEME — the dashboard was built dark-first and every floating panel
    derives its background from `color-mix(var(--ground), transparent)`. On a
@@ -663,15 +402,11 @@ input[type="file"]::-webkit-file-upload-button {
    ============================================================================ */
 
 @media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) #topbar-v2,
-  :root:not([data-theme="dark"]) #omnibar-row {
+  :root:not([data-theme="dark"]) #topbar-v2 {
     background: rgba(255,255,255,.92);
     border-color: rgba(9,14,22,.12);
   }
-  :root:not([data-theme="dark"]) #filter-rail,
-  :root:not([data-theme="dark"]) #sidebar,
-  :root:not([data-theme="dark"]) #compare-tray,
-  :root:not([data-theme="dark"]) #ai-command {
+  :root:not([data-theme="dark"]) #filter-rail, :root:not([data-theme="dark"]) #compare-tray {
     background: rgba(255,255,255,.95);
     border-color: rgba(9,14,22,.14);
     box-shadow: 0 10px 34px rgba(9,14,22,.16);
@@ -691,15 +426,11 @@ input[type="file"]::-webkit-file-upload-button {
   :root:not([data-theme="dark"]) #map { background: #eef2f7; }
 }
 
-:root[data-theme="light"] #topbar-v2,
-:root[data-theme="light"] #omnibar-row {
+:root[data-theme="light"] #topbar-v2 {
   background: rgba(255,255,255,.92);
   border-color: rgba(9,14,22,.12);
 }
-:root[data-theme="light"] #filter-rail,
-:root[data-theme="light"] #sidebar,
-:root[data-theme="light"] #compare-tray,
-:root[data-theme="light"] #ai-command {
+:root[data-theme="light"] #filter-rail, :root[data-theme="light"] #compare-tray {
   background: rgba(255,255,255,.95);
   border-color: rgba(9,14,22,.14);
   box-shadow: 0 10px 34px rgba(9,14,22,.16);
@@ -726,26 +457,3 @@ input[type="file"]::-webkit-file-upload-button {
 }
 #dbStatus:empty { display: none; }
 
-/* Market memo affordances: a copy button, and the query plan behind the
-   numbers. The plan is shown on purpose -- an analyst should be able to see
-   exactly what ran before quoting a figure. */
-#ai-memo {
-  background: none; border: 1px solid rgba(255,255,255,.16);
-  color: #e7eaf0; border-radius: 8px; padding: 0 12px;
-  font: inherit; font-size: 12px; cursor: pointer; margin-left: 6px;
-}
-#ai-memo:hover:not(:disabled) { background: rgba(255,255,255,.08); }
-#ai-memo:disabled { opacity: .5; cursor: wait; }
-.ai-memo-tools { display: flex; gap: 8px; margin-top: 8px; }
-.ai-memo-tools button {
-  background: none; border: 1px solid rgba(255,255,255,.12);
-  color: #93a3b8; border-radius: 6px; padding: 3px 9px;
-  font: inherit; font-size: 11px; cursor: pointer;
-}
-.ai-memo-tools button:hover { color: #e7eaf0; }
-.ai-plan {
-  margin-top: 8px; padding: 9px 11px; border-radius: 8px;
-  background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.12);
-  font: 11px/1.5 ui-monospace, Menlo, monospace; color: #93a3b8;
-  overflow-x: auto; white-space: pre;
-}

@@ -12,6 +12,8 @@
 import { chromium } from 'playwright';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+// Place and specialty fold into one line after a search (2026-12-23).
+const openForm = async page => { if (!await page.locator('#ctx-form').isVisible()) await page.click('#ctx-change'); };
 
 const OUT = process.argv[2] || 'audit-out';
 const BASE = process.argv[3] || 'https://providerpulse-v2.netlify.app';
@@ -191,10 +193,10 @@ if (!ONLY) {
       r.steps.push({ label, err, snap: { ...(await snapshot(page)), ...(await look()) }, newRequests: [] });
       await page.screenshot({ path: join(OUT, 'home_' + label.replace(/[^A-Za-z0-9]+/g, '_') + '.png') });
     };
-    await step('search Austin, TX', async () => { await page.fill('#addressInput', 'Austin, TX'); await page.press('#addressInput', 'Enter'); });
+    await step('search Austin, TX', async () => { await openForm(page); await page.fill('#addressInput', 'Austin, TX'); await page.press('#addressInput', 'Enter'); });
     // The address follows the search: a reload reopens Austin with primary care.
     await step('reload on Austin', () => page.reload({ waitUntil: 'domcontentloaded' }));
-    await step('top-bar My market', () => page.click('#home-switch'));
+    await step('My market', async () => { await openForm(page); await page.click('#home-switch'); });
     await step('browser Back', () => page.goBack({ waitUntil: 'commit' }));
   } catch (e) { r.error = String(e.message || e).slice(0, 300); }
   r.requests = log.requests; r.console = log.console; r.pageErrors = log.pageErrors;

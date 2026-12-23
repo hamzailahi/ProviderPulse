@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 572 changes over 83 working days, 2026-05-13 to 2026-12-23.
-- 2026-08-19 onward: from the README changelog (398 entries, written for a reader).
+- 578 changes over 83 working days, 2026-05-13 to 2026-12-23.
+- 2026-08-19 onward: from the README changelog (404 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 105 |
+| December 2026 | 111 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -19,6 +19,12 @@ Every change to the product, newest first, with the date it shipped. Generated f
 
 ## 2026-12-23
 
+- **The market dashboard opens on an answer.** After a search it says in plain words whether the area looks like an opening for the specialty, gives three reasons, and says how complete the data is and how the score did against hospital data. The score is smaller, with a line explaining why a higher number can be a weaker result. Everything else on that screen stays closed until opened. No score or opening rule changed: 20 ZIPs and 40 specialties match before and after.
+- **Four places replace the six tabs.** Answer, Where (the map, nearby ZIPs and compare), Area facts (people, health, procedures, supply and care), and Ask and reports. On a phone they sit at the bottom. One line at the top names the specialty and place, with Change beside it. Old links still open the right area, specialty and place.
+- **New names for results.** "Prime expansion" is now "Strong opening", or "Possible opening, not tested" where no hospital data exists to check it. "Unserved" is "None listed nearby", "Balanced" is "Not a clear opening", and both crowded types are "Already crowded". A specialty whose scores did not hold up is never called an opening. The dashboard, portal, provider page, Ask AI and reports all use them.
+- **The whole-area score is gone** from the dashboard, Ask AI and reports. Three separate shortage scores became one, under Supply and care.
+- **The empty green circle on the map is in the key.** It marks a claimed practice at an address it gave us that the federal registry has not confirmed.
+- **An area with no population row no longer leaves the last area's score on screen**, and a failed load now says so with Try again.
 - **Changing the language keeps the search.** Pressing Español or English on the patient page brings back the same specialty or name, place, distance, insurance, filters and sort, and reopens the listing that was open. It is held in that browser tab, used once and cleared, and never goes in the address bar. After a guided search only the specialty, place and distance return; words typed about symptoms are never kept. A search or profile view brought back this way is not counted twice.
 - **The dashboard map keeps its results in view.** The note above the map no longer covers the Insights tab on tablets and narrow windows. Zooming to results now uses only the part of the map that Filters, the map key and the side panel leave clear. The lower half of the map, which could stay blank after a search, now fills.
 - **A population dry run is ready to start by hand.** "Population dry run" compares today's population count with all residents for every ZIP and marks each of the plan's stop conditions passed, failed or not checked. It only reads. It has not been run, and no score has changed.

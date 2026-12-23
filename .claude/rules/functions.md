@@ -261,7 +261,7 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   renders a stored audit as one self-contained HTML document (no external
   assets; it gets printed and forwarded), behind `x-audit-key`. Anything else
   returns 410: the dashboard's market reports moved to the assistant
-  (2026-09-29), and the Reports tab is a builder that sends it a brief.
+  (2026-09-29), and the report form is a builder that sends it a brief.
 - **market-score.js**: public. The ZIP opportunity verdict plus, since
   2026-09-29, the per-specialty **`model`** (see "Market opportunity model").
   ZIP-level score is `57% under-supply + 43% payer mix` (the 30% shortage term was retired 2026-11-19 and is returned as `components.hpsa_reference`), with
@@ -402,7 +402,7 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   `dashboard-v3.js`, the load-progress banner at the top of the file (it
   mirrors `#dbStatus` over the map while the text ends in "...", with seconds
   elapsed and a hint after 10s; placed first so an earlier script error cannot
-  stop it), and `GLOSSARY` / `glossaryBox()` under the Insights verdict
+  stop it), and `GLOSSARY` / `glossaryBody()` in the Answer screen's "What these words mean"
   (area types reuse `MarketModel.ARCHETYPES[*].strategy`, also the `title` of
   each `.ins-achip`); keep the entries in step with the model. In
   `patient.js`, a "Free or low-cost care" door tile (`pickLowCost`: primary
@@ -433,14 +433,14 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   footprint card) and `downloadCompetition` (CSV of public fields; `csvCell`
   guards formula cells).
   **Dashboard Phase 1** (2026-12-14, UX plan 1.3 to 1.5, `dashboard-v3.js`):
-  Insights adds `whereCard` (reads `zip_market_scores` for the headline
+  Where has `whereCard` (reads `zip_market_scores` for the headline
   specialty in a box around the scored ZIP's centre, 10/25/50 miles, top 15
   by score; "Score it" calls `market-score?add=1`; a failed read waits for
   Try again, `whereState` is keyed so a repaint never refetches) and
   `compareCard` (a second ZIP through `market-score`, 24s wait, side by side).
   Reports: `docCard` has Save / Remove; saved reports live in localStorage
   `pp.dash.savedReports` (at most 30, title, kind, body, area, date; a full
-  store says so), listed under "Saved reports" in the Reports tab.
+  store says so), listed under "Saved reports" in Ask and reports.
 - **listing-report.js** (2026-10-25): public. `POST {npi, issue}` with
   `issue` from `ISSUES` (closed, moved, wrong_phone, wrong_specialty,
   not_accepting, other) inserts one `listing_reports` row (migration 041)

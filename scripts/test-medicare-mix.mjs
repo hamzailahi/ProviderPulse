@@ -66,7 +66,7 @@ check('without a crosswalk row the share is the state\'s, named', d.medicare.lev
 
 console.log('\n3. Pages');
 const src = f => readFileSync(new URL('../v2/' + f, import.meta.url), 'utf8');
-for (const f of ['assets/dashboard-v3.js', 'assets/dashboard-ai.js', 'register-provider.html', 'netlify/functions/market-assistant.js']) {
+for (const f of ['assets/dashboard-v3.js', 'register-provider.html', 'netlify/functions/market-assistant.js']) {
   const s = src(f);
   check(`${f} names the place and never reads the old ZIP level`, /medicare\.area|med\.area/.test(s) && !/medicare\.level === 'zip'/.test(s) && !/medicare\.total_beneficiaries/.test(s));
 }

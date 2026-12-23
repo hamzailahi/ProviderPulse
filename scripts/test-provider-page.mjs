@@ -62,7 +62,7 @@ const mixed = [sp('Cancer care / oncology', 'crowded_premium', 95), sp('Urgent c
 const before = JSON.stringify(mixed), html = box({ specialties: mixed }, area, '38017');
 const names = [...html.matchAll(/spec-name">([^<]+?)(?: <small>|<)/g)].map(m => m[1]);
 ok(names.join('|') === 'Pediatrics (children)|Chiropractic', 'only prime and safety-net labels the back-test did not go against: ' + names.join('|'));
-ok(/Prime expansion · 88/.test(html) && JSON.stringify(mixed) === before, 'scores are shown as they were');
+ok(/Possible opening, not tested · 88/.test(html) && JSON.stringify(mixed) === before, 'scores are shown as they were');
 ok(/Pediatrics \(children\) <small>\(score not yet tested/.test(html) && !/Chiropractic <small>/.test(html), 'an untested specialty says so');
 ok(/1 of 10 specialties have no listing/.test(html), 'unserved specialties are still counted');
 const empty = box({ specialties: mixed.slice(0, 8) }, area, '59601');
