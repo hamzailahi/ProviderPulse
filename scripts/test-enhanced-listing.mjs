@@ -131,13 +131,13 @@ function lift(name) {
 const ctx = vm.createContext({ console, setTimeout, clearTimeout, AbortSignal, navigator: { userAgent: '' }, document: { createElement: () => ({}) } });
 ctx.window = ctx;
 for (const f of ['taxonomy-map', 'specialties', 'directory', 'enhanced-listing']) vm.runInContext(read(`v2/assets/${f}.js`), ctx);
-vm.runInContext(`var registeredNpis = {}, state = {}, leadGroupings = {}, drawn = [];
+vm.runInContext(read('v2/assets/care-search.js'), ctx);
+vm.runInContext(`var state = {}, drawn = [];
   var L = { circle: rec('circle'), circleMarker: rec('dot'), marker: rec('pin'), divIcon: function (o) { return o; } };
   function rec(kind) { return function (where, o) { drawn.push([kind, where, o]); return { addTo: function () { return this; }, bindTooltip: function (t, o) { drawn.push([t, o]); }, on: function () {} }; }; }
   var findMap = { map: { fitBounds: function (b) { drawn.push(['fit', b]); } }, layer: { clearLayers: function () {} }, markers: {} };
   ${src.match(/var PIN = .*;/)[0]}
-  var registryRows = {};
-  ${['fmtPhone', 'buildResults', 'codeInfo', 'isLowCost', 'leadGrouping', 'tierOf', 'addrKey', 'visibleResults', 'kindOf', 'dotStyle', 'pinIcon', 'paintMarkers', 'enhancedOf'].map(lift).join('\n')}`, ctx);
+  ${['visibleResults', 'kindOf', 'dotStyle', 'pinIcon', 'paintMarkers', 'enhancedOf'].map(lift).join('\n')}`, ctx);
 const names = ['PRETEND GROUP', 'SAMPLE PRACTICE', 'SECOND PRACTICE', 'MADE UP CARE', 'SAME DOOR CLINIC', 'NURSE TEST'];
 const rows = ['1999999984', A, B, '1999999992', '1888888882', '1888888890'].map((npi, i) => ({ npi, name: names[i], address: i === 4 ? '9 TEST RD STE 2' : ['5 FAKE ST', '100 EXAMPLE PKWY', '9 TEST RD', '77 NOWHERE LN', '', '8 AWAY ST'][i],
   city: 'COLLIERVILLE', state: 'TN', zip: '38017', primary_taxonomy: 'Family Medicine Physician', taxonomy_code: i === 5 ? '363LF0000X' : '207Q00000X', latitude: 35.05 + i * 0.01, longitude: -89.66, phone: null, _src: 'clinic' }));
@@ -161,7 +161,7 @@ ok(JSON.parse(r0)['best,telehealth,0'].order.length === 1 && JSON.parse(r0)['nea
 ok(r0 === r1, 'setting on or off: every sort, filter and suggestion gives the same results, order and pins (36 searches)');
 ok(!/enhanced/i.test(r1), 'no result carries the setting, so nothing later can sort by it');
 ok(vm.runInContext(`!!enhancedOf({ npi: '${A}', registered: true, src: 'clinic' }) && !enhancedOf({ npi: '${A}', registered: true, src: 'secondary' }) && !enhancedOf({ npi: '${A}' }) && !enhancedOf({ npi: '1999999984', registered: true })`, ctx), 'a card asks at draw time; an address borrowed from a parent NPI is never enhanced');
-{ const rest = ['enhancedOf', 'resultCard', 'detailSheet', 'enhancedActions', 'bookLink'].reduce((s, f) => s.replace(lift(f), ''), src).replace(/\/\/.*/g, '').replace(/EnhancedListing\.(siteKey|weekLine)\(/g, '(');   // address and hours helpers, not the setting
+{ const rest = (['enhancedOf', 'resultCard', 'detailSheet', 'enhancedActions', 'bookLink'].reduce((s, f) => s.replace(lift(f), ''), src) + read('v2/assets/care-search.js').replace(/\/\*[\s\S]*?\*\//g, '')).replace(/\/\/.*/g, '').replace(/EnhancedListing\.(siteKey|weekLine)\(/g, '(');   // address and hours helpers, not the setting
   ok(!/enhanced|EnhancedListing/i.test(rest), 'in the patient app only the card and the sheet read it'); }
 
 // ---- lead counts on the new buttons ----------------------------------------------

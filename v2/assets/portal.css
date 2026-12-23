@@ -527,3 +527,33 @@ a:hover { color: var(--pp-text); }
 .confirm-due ul { margin: 6px 0 0; padding-left: 18px; }
 .confirm-due a { font-weight: 600; color: inherit; text-decoration: underline; }
 @media (max-width: 640px) { .cf-list { grid-template-columns: 112px minmax(0, 1fr); } .cf-act .btn { width: 100%; } }
+
+/* a new name waiting for review (2026-12-23) */
+.nw { margin: 0 0 4px; }
+.nw .kv { margin: 8px 0; padding: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; }
+.nw .kv dt, .nw .kv dd { margin: 0; color: inherit; }
+.nw .kv dd { overflow-wrap: anywhere; font-weight: 600; }
+.nw p { margin: 0 0 10px; }
+.nw-line { color: var(--pp-warning); font-weight: 600; }
+
+/* find a referral (2026-12-23) */
+.rf-privacy { font-weight: 600; margin: 0 0 14px; }
+.rf-form { display: grid; grid-template-columns: 2fr 1fr 1.5fr 2fr auto; gap: 12px; align-items: end; padding: 18px; margin-bottom: 18px; }
+.rf-f { min-width: 0; }
+.rf-f label { display: block; font: 600 14px/20px var(--sans); margin-bottom: 4px; }
+.rf-f input, .rf-f select { width: 100%; min-height: 44px; border: 1px solid var(--pp-border-strong); border-radius: var(--pp-radius); padding: 8px 10px; font: 500 16px var(--sans); background: #fff; color: #0f172a; }
+.rf-form .btn { min-height: 44px; }
+.rf-say { font-weight: 600; margin: 4px 0 12px; }
+.rf-results, .rf-mine { display: grid; gap: 12px; }
+.rf-results .btn { justify-self: start; }
+.rf-group { font: 600 18px/26px var(--sans); margin: 10px 0 0; }
+.rf .res .actions { align-items: center; }
+.rf a.act { text-decoration: none; }
+.rf-mine { padding: 8px 0 10px; }
+.rf-list { padding: 4px 18px 8px; margin-bottom: 18px; }
+.rf-list > summary { font: 600 18px/26px var(--sans); padding: 12px 0; cursor: pointer; }
+.rf-here { margin-top: 12px; }
+.rf-here > summary { cursor: pointer; font: 600 14px/20px var(--sans); padding: 10px 0; }
+.rf-here .res { margin-top: 8px; box-shadow: none; }
+@media (max-width: 1100px) { .rf-form { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 640px) { .rf-form { grid-template-columns: minmax(0, 1fr); } }

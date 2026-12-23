@@ -12,7 +12,8 @@
 //                         account's verified name; otherwise, or on an OIG name
 //                         and state match, it waits for review (admin-review).
 //   PUT {id, ...}      -> edit an added NPI's listing (the same fields as
-//                         profile.js) and, with `insurances`, replace its plans
+//                         profile.js) and, with `insurances`, replace its plans;
+//                         a new name waits for an admin (lib/name-review.js)
 //   DELETE ?id=        -> remove an added NPI from the account
 //
 // Signed-in providers only. Every write runs under the service role after the
@@ -24,6 +25,7 @@
 
 const { getUser, isProvider } = require('./lib/auth.js');
 const { validNpi, nppesRecord, describeRecord, namesMatch, isExcluded, exclusionNameHits, npiClaimed, audit, svc } = require('./lib/npi-verify.js');
+const { loadNames, holdName, forgetName, shown } = require('./lib/name-review.js');
 const { httpsUrl } = require('../../assets/enhanced-listing.js');
 const BOOKING_ERROR = 'A booking link must be a full web address that starts with https://';
 
@@ -85,7 +87,7 @@ exports.handler = async (event) => {
   };
   const owned = async id => {
     if (!UUID_RE.test(String(id || ''))) return null;
-    const r = await rest(`provider_npis?id=eq.${id}&account_id=eq.${encodeURIComponent(user.id)}&select=id,npi`);
+    const r = await rest(`provider_npis?id=eq.${id}&account_id=eq.${encodeURIComponent(user.id)}&select=id,npi,org_name,first_name,last_name,entity_type`);
     const rows = r.ok ? await r.json() : null;
     if (!Array.isArray(rows)) throw new Error('lookup failed');
     return rows[0] || null;
@@ -96,13 +98,15 @@ exports.handler = async (event) => {
       const own = await loadOwn();
       const ids = own.rows.map(r => r.id);
       const ins = {};
+      const names = ids.length ? await loadNames(env, user.id).catch(() => null) : { ready: false };
       if (ids.length) {
         const r = await rest(`provider_npi_insurance?npi_id=in.(${ids.join(',')})&select=npi_id,payer_name,plan_type&order=npi_id,payer_name&limit=1000`);
         for (const row of (r.ok ? await r.json() : [])) (ins[row.npi_id] = ins[row.npi_id] || []).push(row.payer_name);
       }
       return reply(200, {
         primary: { npi: primary.npi, name: primary.org_name || [primary.first_name, primary.last_name].filter(Boolean).join(' '), status: statusWords(primary) },
-        npis: own.rows.map(r => ({ ...r, status: statusWords(r), insurance: ins[r.id] || [] })),
+        npis: own.rows.map(r => ({ ...r, status: statusWords(r), insurance: ins[r.id] || [],
+          ...(!names ? { name_change_failed: true } : names.ready ? { name_change: shown(names.by[r.id], r) } : {}) })),
         enabled: !own.missing
       });
     } catch { return reply(503, { error: 'Your NPIs did not load. Try again.' }); }
@@ -174,6 +178,12 @@ exports.handler = async (event) => {
     try { row = await owned(body.id); } catch { return reply(503, { error: 'Your NPIs did not load. Try again.' }); }
     if (!row) return reply(404, { error: 'No such NPI on this account' });
     const updates = pick(body, LISTING_FIELDS);
+    let names = null, nameChange;
+    const typedName = updates.org_name;
+    if ('org_name' in updates) {
+      try { names = await loadNames(env, user.id); } catch { return reply(503, { error: 'The new name did not save. Try again.' }); }
+      if (names.ready) delete updates.org_name; else names = null;
+    }
     // A booking link is sent to patients, so it is https or nothing.
     if ('booking_url' in updates) {
       const typed = String(updates.booking_url == null ? '' : updates.booking_url).trim();
@@ -197,9 +207,14 @@ exports.handler = async (event) => {
         if (!add.ok) return reply(503, { error: 'Insurance did not save. Try again.' });
       }
     }
+    if (names) {
+      const held = await holdName(env, user.id, row, names, typedName);
+      if (held.status !== 200) return reply(held.status, { error: held.error });
+      nameChange = held.change;
+    }
     await audit(env, { actor: user.id, actor_role: 'provider', action: 'provider_npi_updated', target: row.npi, ip,
-      detail: { fields: Object.keys(updates), insurance_replaced: Array.isArray(body.insurances) } });
-    return reply(200, { ok: true });
+      detail: { fields: Object.keys(updates), insurance_replaced: Array.isArray(body.insurances), ...(names ? { name_held: !!nameChange } : {}) } });
+    return reply(200, { ok: true, ...(names ? { name_change: nameChange } : {}) });
   }
 
   if (event.httpMethod === 'DELETE') {
@@ -209,6 +224,7 @@ exports.handler = async (event) => {
     if (!row) return reply(404, { error: 'No such NPI on this account' });
     const r = await rest(`provider_npis?id=eq.${row.id}&account_id=eq.${encodeURIComponent(user.id)}`, { method: 'DELETE' });
     if (!r.ok) return reply(503, { error: 'Could not remove it just now. Try again.' });
+    await forgetName(env, row.id);
     await audit(env, { actor: user.id, actor_role: 'provider', action: 'provider_npi_removed', target: row.npi, ip });
     return reply(200, { ok: true });
   }

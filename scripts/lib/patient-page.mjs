@@ -27,6 +27,7 @@ export class Node_ {
     k.parentNode = this; this.childNodes.push(k); return k;
   }
   removeChild(k) { this.childNodes = this.childNodes.filter(c => c !== k); k.parentNode = null; return k; }
+  replaceChild(k, old) { this.insertBefore(k, old); this.removeChild(old); return old; }
   remove() { if (this.parentNode) this.parentNode.removeChild(this); }
 }
 export class El extends Node_ {
@@ -55,7 +56,8 @@ export class El extends Node_ {
   focus() { let n = this; while (n) { if (n.hidden) return; n = n.parentNode; } this.doc.activeElement = this; } scrollIntoView() {} getContext() { return null; }
   closest(sel) { const m = /^a\[href\^="tel:"\]$/.test(sel); let n = this; while (n && !(m && n.nodeName === 'A' && /^tel:/.test(n.attrs.href || ''))) n = n.parentNode; return n || null; }
   walk() { return this.childNodes.flatMap(c => c.nodeType === 1 ? [c, ...c.walk()] : []); }
-  is(sel) { const m = /^([a-z0-9]*)((?:[.#][\w-]+)*)$/i.exec(sel); if (!m) return false;
+  is(sel) { const d = /^\[([\w-]+)="([^"]*)"\]$/.exec(sel); if (d) return this.attrs[d[1]] === d[2];
+    const m = /^([a-z0-9]*)((?:[.#][\w-]+)*)$/i.exec(sel); if (!m) return false;
     return (!m[1] || this.nodeName === m[1].toUpperCase()) && (m[2].match(/[.#][\w-]+/g) || []).every(x => x[0] === '.' ? this.classList.contains(x.slice(1)) : this.id === x.slice(1)); }
   under(sel) { let n = this.parentNode; while (n && !n.is(sel)) n = n.parentNode; return !!n; }
   all(sel) { return this.walk().filter(n => sel.split(',').some(s => { const p = s.trim().split(/\s+/), last = p.pop(); return n.is(last) && p.every(x => n.under(x)); })); }

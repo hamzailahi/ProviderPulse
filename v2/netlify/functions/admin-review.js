@@ -15,12 +15,16 @@
 // POST {password, npis, action:'clear'} -> bulk approve, at most 50; each row
 //                                  is re-read and one with an OIG name match
 //                                  is refused (its evidence must be opened)
+// POST {password, request_id, action: 'approve_name' | 'reject_name'} -> a new
+//                                  public name (kind 'name', migration 068). The
+//                                  listing itself is never touched but for its name
 // Rows come oldest first, each with reason_codes (assets/review-codes.js,
 // shared with the portal's banner) and waiting_since.
 //
 // Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, ADMIN_PASSWORD
 
 const ReviewCodes = require('../../assets/review-codes.js');
+const { waitingNames, decideName, forgetName } = require('./lib/name-review.js');
 const BULK_MAX = 50;
 
 const CORS = {
@@ -153,9 +157,12 @@ exports.handler = async (event) => {
       p.waiting_since = p.created_at || null;
       delete p.created_at;
     }
+    // New public names wait in the same queue. A failed read is said, never "none".
+    let names_failed = false;
+    try { pending.push(...await waitingNames(env)); } catch { names_failed = true; }
     // Oldest first: the longest wait is the next decision. No date sorts last.
     pending.sort((a, b) => (a.waiting_since ? Date.parse(a.waiting_since) : Infinity) - (b.waiting_since ? Date.parse(b.waiting_since) : Infinity));
-    return { statusCode: 200, headers: CORS, body: JSON.stringify({ pending, reason_labels: ReviewCodes.LABELS }) };
+    return { statusCode: 200, headers: CORS, body: JSON.stringify({ pending, names_failed, reason_labels: ReviewCodes.LABELS }) };
   }
 
   // ----------------------------------------------------------------- POST ---
@@ -164,6 +171,15 @@ exports.handler = async (event) => {
   }
 
   const action = String(body.action || '').trim();
+  if (action === 'approve_name' || action === 'reject_name') {
+    const request = String(body.request_id || '');
+    if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(request)) {
+      return { statusCode: 400, headers: CORS, body: JSON.stringify({ error: 'Valid request required' }) };
+    }
+    const r = await decideName(env, request, action === 'approve_name');
+    if (r.statusCode === 200) await audit(env, { actor_role: 'admin', action: 'provider_name_' + (action === 'approve_name' ? 'approved' : 'rejected'), target: String(r.body.npi).trim(), ip, detail: { listing: r.listing } });
+    return { statusCode: r.statusCode, headers: CORS, body: JSON.stringify(r.body) };
+  }
   if (action !== 'clear' && action !== 'block') {
     return { statusCode: 400, headers: CORS, body: JSON.stringify({ error: "action must be 'clear' or 'block'" }) };
   }
@@ -229,6 +245,7 @@ exports.handler = async (event) => {
           method: 'PATCH', headers: { ...svc, Prefer: 'return=representation' }, body: JSON.stringify(patch) });
     changed = res2.ok ? await res2.json().catch(() => []) : [];
     removed = action === 'block' && Array.isArray(changed) && changed.length > 0;
+    if (removed && changed[0].id) await forgetName(env, changed[0].id);
   }
   if (!Array.isArray(changed) || !changed.length) {
     return { statusCode: 404, body: { error: 'No provider with that NPI' } };

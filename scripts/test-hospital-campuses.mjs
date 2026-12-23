@@ -44,7 +44,7 @@ ok(near.some(r => r.npi === 'campus-bmh-collierville') && !far.length, 'only cam
 const r = near[0];
 ok(r._src === 'campus' && codes.has(r.taxonomy_code) && r.campus.billing_npi === '1578527172' && !/^\d{10}$/.test(r.npi), 'a campus row has its own id, a hospital code and its billing NPI');
 
-const patient = readFileSync('v2/assets/patient.js', 'utf8');
+const patient = readFileSync('v2/assets/patient.js', 'utf8') + readFileSync('v2/assets/care-search.js', 'utf8');
 ok(/HospitalCampuses\.inBox\(box\)/.test(patient) && /regNpi = p\.campus \? p\.campus\.billing_npi/.test(patient), 'patient search adds campuses and the sheet looks up the billing NPI');
 ok(/p\.campus && p\.campus\.eligibility \? Object\.assign/.test(patient), 'a campus eligibility is read like a code\'s (badge, sheet, ranked last)');
 ok(/assets\/hospital-campuses\.js/.test(readFileSync('v2/app.html', 'utf8')), 'app.html loads the campus list');

@@ -229,6 +229,12 @@ jobs:
       - name: Leads per claimed listing
         run: node scripts/test-listing-leads.mjs
 
+      - name: New public names wait for review (invented data)
+        run: node scripts/test-name-review.mjs
+
+      - name: Find a referral and the saved list (invented data)
+        run: node scripts/test-referral-finder.mjs
+
       - name: Confirming listing details (invented data)
         run: node scripts/test-listing-confirm.mjs
 

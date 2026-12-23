@@ -49,6 +49,7 @@ var ICONS = {
   listing: ['M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z', 'M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6'],
   locations: ['M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z', 'M12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z'],
   npis: ['M3 5h18v14H3z', 'M7 10h4', 'M7 14h7'],
+  referrals: ['M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z', 'M16 16l5 5', 'M11 8v6', 'M8 11h6'],
   competition: ['M4 20V10', 'M10 20V4', 'M16 20v-7', 'M22 20H2'],
   market: ['M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z', 'M9 4v14', 'M15 6v14'],
   check: ['M5 12l5 5 9-10']
@@ -285,6 +286,7 @@ var NAV = [
   ['preview', 'Listing preview'],
   ['locations', 'Locations'],
   ['npis', 'My NPIs'],
+  ['referrals', 'Find a referral'],
   ['competition', 'Competition'],
   ['market', 'Market']
 ];
@@ -1215,11 +1217,14 @@ VIEWS.listing = function () {
       btn.disabled = true;
       var req = added ? api('/provider-npis', { method: 'PUT', body: Object.assign({ id: added.id }, body) })
         : api('/profile', { method: 'PUT', body: body });
-      req.then(function () {
-        Object.keys(body).forEach(function (k) { if (k !== 'insurances') p[k] = body[k]; });
+      req.then(function (d) {
+        // A held name (migration 068) is not the listing's name yet.
+        var held = d && d.name_change !== undefined;
+        Object.keys(body).forEach(function (k) { if (k !== 'insurances' && !(held && k === 'org_name')) p[k] = body[k]; });
+        if (held) { p.name_change = d.name_change; p.name_change_failed = false; paintNameWait(); }
         if (body.insurances) { myIns = body.insurances.slice(); if (added) added.insurance = myIns; else S.insurance = myIns; }
         track('step', 'listing_saved');
-        btn.disabled = false; btn.textContent = 'Saved ✓';
+        btn.disabled = false; btn.textContent = held && d.name_change ? 'Sent for review' : 'Saved ✓';
         setTimeout(function () { btn.textContent = 'Save'; }, 1800);
         paintPreview(); paintConfirm(); paintNav('listing');
       }).catch(function (e) { btn.disabled = false; toast(e.message, true); });
@@ -1414,6 +1419,21 @@ VIEWS.listing = function () {
     return { org_name: v || null };
   });
 
+  // The name patients see stays until a person approves the new one.
+  var nameWait = h('div', {}), reviewed = p.name_change !== undefined || !!p.name_change_failed;   // false before migration 068
+  function paintNameWait() {
+    clear(nameWait);
+    var w = p.name_change;
+    if (p.name_change_failed) nameWait.appendChild(h('p', { class: 'muted small nw' }, 'We could not check whether a new name is waiting for review. Reload to try again.'));
+    if (!w) return;
+    var wait = w.status === 'pending';
+    nameWait.appendChild(h('div', { class: 'banner warn nw', role: 'status' }, h('b', {}, wait ? 'Waiting for review' : 'New name not approved'),
+      h('dl', { class: 'kv' }, h('dt', {}, 'Current name'), h('dd', {}, listingName(p)), h('dt', {}, wait ? 'New name' : 'Name you sent'), h('dd', {}, w.name || '')),
+      h('p', { class: 'small' }, wait ? 'Patients keep seeing the current name until we approve the new one. Everything else on this page still saves right away.' : 'Patients keep seeing the current name. You can send a different one.'),
+      wait ? h('button', { class: 'btn sm', type: 'button', onclick: function () { fName.value = p.org_name || ''; saver(this, function () { return { org_name: p.org_name || null }; })(); } }, 'Withdraw new name') : null));
+  }
+  paintNameWait();
+
   // With added NPIs, a switcher picks which listing these sections edit.
   var picker = null;
   if (S.npis && S.npis.length) {
@@ -1428,7 +1448,7 @@ VIEWS.listing = function () {
   }
   var view = h('section', { class: 'view' },
     pageHead('My listing', added ? 'An NPI added to your account. Its listing is separate: these sections save for this NPI only.'
-      : 'What patients see when they search. Each section saves on its own and goes live immediately.', picker),
+      : 'What patients see when they search. Each section saves on its own and goes live immediately' + (!reviewed ? '.' : ', except a new name, which we check first.'), picker),
     added && added.status !== 'live' ? h('div', { class: 'banner warn' }, added.status === 'review'
       ? 'This NPI is held for a short review before patients see it. You can fill in its listing meanwhile.'
       : 'This NPI was not approved, so patients do not see it.') : null,
@@ -1436,7 +1456,7 @@ VIEWS.listing = function () {
     h('div', { class: 'split' },
       h('div', { class: 'secs' },
         !S.confirm || S.confirm.ready === false ? null : section('name', 'Name', regName && Number(p.entity_type) !== 2 ? 'Leave this blank to show ' + titleCase(regName) + '.' : 'The name patients see.',
-          h('div', { class: 'form' }, fName), nameSave),
+          h('div', { class: 'form' }, nameWait, fName, h('p', { class: 'muted small', style: 'margin:0' }, !reviewed ? null : 'We check a new name before patients see it.')), nameSave),
         section('availability', 'Availability', 'The two things patients filter on most.',
           h('div', { class: 'form' }, h('label', {}, 'Accepting new patients'), fAccept, h('label', {}, 'Telehealth'), fTele), availSave),
         section('insurance', 'Insurance accepted', insSub,
@@ -1624,6 +1644,7 @@ VIEWS.npis = function () {
         h('div', {}, h('b', {}, listingName(n)), h('span', { class: 'chip ' + st[1] }, st[0])),
         h('div', { class: 'muted small' }, (n.npi ? 'NPI ' + n.npi : 'No NPI on file') + (n.taxonomy_desc ? ' · ' + n.taxonomy_desc : '') +
           ([n.address_line, n.city, n.state].filter(Boolean).length ? ' · ' + [titleCase(n.address_line || ''), titleCase(n.city || ''), n.state].filter(Boolean).join(', ') : '')),
+        n.name_change && n.name_change.status === 'pending' ? h('div', { class: 'small nw-line' }, 'Waiting for review: new name ' + n.name_change.name) : null,
         !own && n.status === 'review' && n.review_reason ? h('div', { class: 'muted small' }, 'Why: ' + n.review_reason) : null),
       h('div', { class: 'npi-acts' },
         h('button', { class: 'btn sm', type: 'button', onclick: function () { S.editing = own ? null : n; location.hash = '#/listing'; render(); } }, 'Edit listing'),
@@ -1663,7 +1684,7 @@ VIEWS.npis = function () {
     paintTable();
     clear(list);
     list.appendChild(row({ npi: p.npi, org_name: p.org_name, first_name: p.first_name, last_name: p.last_name, taxonomy_desc: p.taxonomy_desc,
-      address_line: p.address_line, city: p.city, state: p.state }, true));
+      address_line: p.address_line, city: p.city, state: p.state, name_change: p.name_change }, true));
     (S.npis || []).forEach(function (n) { list.appendChild(row(n, false)); });
   }
   paint();
@@ -2000,6 +2021,13 @@ VIEWS.competition = function () {
     drawCompMap(mapEl, c, {});
   });
   return view;
+};
+
+/* ======================================================================== */
+/*  FIND A REFERRAL (2026-12-23): assets/referral-finder.js                  */
+/* ======================================================================== */
+VIEWS.referrals = function () {
+  return ReferralFinder.view({ h: h, clear: clear, api: api, toast: toast, head: pageHead, profile: S.profile, demo: S.demo });
 };
 
 /* ---------- boot ---------------------------------------------------------- */
