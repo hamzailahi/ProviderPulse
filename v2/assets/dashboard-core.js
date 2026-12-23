@@ -29,17 +29,14 @@
         if (typeof ResizeObserver === 'function') new ResizeObserver(() => map.invalidateSize({ pan: false })).observe(map.getContainer());
 
         // The part of the map nothing covers, in map pixels (2026-12-23). Each box
-        // over the map is cut off on the side that leaves the most room. The phone
-        // panel counts as its closed handle: open, it hides the map on purpose.
+        // over the map is cut off on the side that leaves the most room.
         function freeMapArea() {
             map.invalidateSize({ pan: false });
             const el = map.getContainer(), m = el.getBoundingClientRect(), size = map.getSize();
-            const phone = window.matchMedia && matchMedia('(max-width: 768px)').matches;
-            const boxes = (phone ? ['#sheet-drag-pill'] : ['#sidebar', '#filter-rail.open']).concat('#filters-toggle', '#map-notes', '#map-legend', '#ai-command', '#map .leaflet-control-zoom')
+            const boxes = ['#filter-rail.open', '#filters-toggle', '#nl-toggle', '#map-notes', '#map-legend', '#map .leaflet-control-zoom']
                 .map(s => {
                     const e = document.querySelector(s), r = e && e.getBoundingClientRect();
                     if (!r || !r.width || !r.height || getComputedStyle(e).display === 'none') return null;
-                    if (s === '#sheet-drag-pill') return { l: 0, t: size.y - r.height, r: size.x, b: size.y };
                     return { l: r.left - m.left, t: r.top - m.top, r: r.right - m.left, b: r.bottom - m.top };
                 });
             return MapFit.free(size.x, size.y, boxes.filter(Boolean));
@@ -466,7 +463,7 @@
                         'Primary Taxonomy': c.primary_taxonomy || '',
                         'Taxonomy Code': c.taxonomy_code || '',
                         'ZIP Code': c.zip || '',
-                        'State': c.state || '',
+                        'State': c.state || '', 'City': c.city || '',
                         'Latitude': c.latitude || '',
                         'Longitude': c.longitude || '',
                         '_src': c._src,
@@ -773,7 +770,7 @@
                     'Primary Practice Address': c.address || '',
                     'Primary Taxonomy': c.primary_taxonomy || '',
                     'Taxonomy Code': c.taxonomy_code || '',
-                    'ZIP Code': c.zip || '', 'State': c.state || '',
+                    'ZIP Code': c.zip || '', 'State': c.state || '', 'City': c.city || '',
                     'Latitude': c.latitude || '', 'Longitude': c.longitude || '', '_src': c._src,
                     ...Object.fromEntries(Object.entries(demByZip[c.zip] || {}).filter(([k]) =>
                         !['zip','state','id','created_at','ZIP Code','State','Latitude','Longitude'].includes(k)))
@@ -837,7 +834,7 @@
                     'Primary Practice Address': c.address || '',
                     'Primary Taxonomy': c.primary_taxonomy || '',
                     'Taxonomy Code': c.taxonomy_code || '',
-                    'ZIP Code': c.zip || '', 'State': c.state || '',
+                    'ZIP Code': c.zip || '', 'State': c.state || '', 'City': c.city || '',
                     'Latitude': c.latitude || '', 'Longitude': c.longitude || '', '_src': c._src,
                     ...Object.fromEntries(Object.entries(demByZip[c.zip] || {}).filter(([k]) =>
                         !['zip','state','id','created_at','ZIP Code','State','Latitude','Longitude'].includes(k)))

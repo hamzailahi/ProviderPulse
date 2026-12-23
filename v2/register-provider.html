@@ -71,7 +71,7 @@
   </div>
   <figure>
     <img src="/assets/img/provider-market.png" width="895" height="885" loading="lazy"
-         alt="The Market page for an invented practice: an opportunity score of 58 out of 100, labelled Balanced, with the reasons for it and the distance to the nearest competitor.">
+         alt="The Market page for an invented practice: an opportunity score of 58 out of 100, labelled Not a clear opening, with the reasons for it and the distance to the nearest competitor.">
     <figcaption>The Market page in your portal. Sample data.</figcaption>
   </figure>
   <div class="zipcheck">
@@ -211,7 +211,7 @@ function specialtyHtml(model, catchment, zip) {
   const rows = all.slice(0, SPECIALTY_ROWS).map(x => '<div class="spec-row"><span class="spec-name">' + esc(x.specialty) +
     (x.tested ? '' : ' <small>(score not yet tested against hospital data)</small>') + '</span>' +
     '<span class="chip ' + (x.score >= 70 ? 'under' : x.score >= 50 ? 'bal' : 'well') + '">' +
-    esc(x.archetype_name) + ' · ' + x.score + '</span></div>').join('');
+    esc(MarketModel.labelFor(x.archetype, x.specialty)) + ' · ' + x.score + '</span></div>').join('');
   return '<div class="specialty-note">Strongest openings' + area +
     ': high modelled need and thin supply. Each specialty is scored from health need, supply against the national rate and payers, not from patient searches.</div>' +
     '<div class="specialty-rows">' + rows + '</div>' + floor + noneLine;

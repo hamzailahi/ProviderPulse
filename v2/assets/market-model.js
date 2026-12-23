@@ -329,6 +329,26 @@
     insufficient:    { name: 'Not enough data', strategy: 'Too little data to classify this area reliably. Treat any score as indicative only.' }
   };
 
+  // What a reader sees for each archetype (2026-12-23, docs/dashboard-rework.md).
+  // Display only: `name` above is what zip_market_scores stores and what the
+  // population dry run compares, so it stays, and so do classify's rules.
+  var LABELS = {
+    unserved: 'None listed nearby', prime: 'Strong opening', safety_net: 'Opening, weaker coverage', latent: 'Few clinicians, less need',
+    crowded_premium: 'Already crowded', saturated: 'Already crowded', balanced: 'Not a clear opening', insufficient: 'Not enough data'
+  };
+  var UNTESTED_LABEL = 'Possible opening, not tested';
+  // An opening is only as good as the back-test behind its specialty: with none
+  // it is a possible one, and where the back-test went against the score it is
+  // not called an opening at all, the same line openings() draws.
+  function labelFor(archetype, specialty) {
+    if (OPENING_LABELS[archetype] && specialty) {
+      var e = EVIDENCE[specialty];
+      if (UNVALIDATED[specialty] || (e && e[3] < 0)) return LABELS.balanced;
+      if (!e) return UNTESTED_LABEL;
+    }
+    return LABELS[archetype] || LABELS.insufficient;
+  }
+
   function clamp(x) { return Math.max(0, Math.min(100, x)); }
 
   // Piecewise-linear percentile through stored anchors {p05,p25,p50,p75,p95}.
@@ -718,7 +738,7 @@
   }
 
   var API = {
-    VERSION: VERSION, WEIGHTS: WEIGHTS, YIELD: YIELD, payerYield: payerYield, payerYieldAge: payerYieldAge, ageTilt: ageTilt, payerMix: payerMix, ACCESS_SHARE: ACCESS_SHARE, TRAVEL_TIERS: TRAVEL_TIERS, NEED_SHARE: NEED_SHARE, PAY_SHARE: PAY_SHARE, UNVALIDATED: UNVALIDATED, EVIDENCE: EVIDENCE, evidenceText: evidenceText, OPENING_LABELS: OPENING_LABELS, openings: openings, weightsFor: weightsFor, PROFILES: PROFILES, ARCHETYPES: ARCHETYPES, SHORTAGE_DISCIPLINE: SHORTAGE_DISCIPLINE,
+    VERSION: VERSION, WEIGHTS: WEIGHTS, YIELD: YIELD, payerYield: payerYield, payerYieldAge: payerYieldAge, ageTilt: ageTilt, payerMix: payerMix, ACCESS_SHARE: ACCESS_SHARE, TRAVEL_TIERS: TRAVEL_TIERS, NEED_SHARE: NEED_SHARE, PAY_SHARE: PAY_SHARE, UNVALIDATED: UNVALIDATED, EVIDENCE: EVIDENCE, evidenceText: evidenceText, OPENING_LABELS: OPENING_LABELS, openings: openings, weightsFor: weightsFor, PROFILES: PROFILES, ARCHETYPES: ARCHETYPES, LABELS: LABELS, labelFor: labelFor, SHORTAGE_DISCIPLINE: SHORTAGE_DISCIPLINE,
     score: score, needVs: needVs, needScope: needScope, classify: classify, pct: pct, rankIn: rankIn, measureIds: measureIds, MEASURE_NAME: MEASURE_NAME,
     FACILITY_TYPES: FACILITY_TYPES, facilities: facilities, facilityCodes: facilityCodes
   };

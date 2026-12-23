@@ -43,7 +43,7 @@ ok(p.need.parts[0].compared_with === 'ZIPs across the US' && p.need.parts[0].per
 // One specialty. Every picker goes through applySpecialty, which tells the rest.
 const own = v3.split('\n').filter(l => /focusSpec = /.test(l) && !/^var /.test(l.trim()));
 ok(own.every(l => /focusSpec = (label \|\| null|null)/.test(l)), 'nothing sets the specialty on its own: ' + own.join(' | '));
-ok(/applySpecialty\(label\)/.test(fnSrc(v3, 'pickInPanel')) && (v3.match(/pickInPanel\(/g) || []).length >= 4, 'the verdict, the no-opening card and the ranked list share the pick');
+ok(/applySpecialty\(label\)/.test(fnSrc(v3, 'pickInPanel')) && (v3.match(/pickInPanel\(/g) || []).length >= 2 && (v3.match(/fold\('others', 'Other specialties here', rankBody\(d, M, /g) || []).length === 2, 'the answer and the no-opening screen share the ranked list and its pick');
 ok(/spec\.addEventListener\('change', function \(\) \{ applySpecialty\(spec\.value\); \}\);/.test(v3) && !/dataset\.touched/.test(v3), 'so does Reports');
 ok(/function currentSpec\(\) \{ return sharedSpec\(\); \}/.test(v3) && /function spec\(\) \{ return sharedSpec\(\); \}/.test(v3), 'Ask AI and Health read it back');
 const ap = fnSrc(v3, 'applySpecialty');
@@ -52,7 +52,7 @@ const shared = (chosen, model, mine) => new Function('focusSpec', '$', 'lastScor
   chosen, () => ({ value: '' }), model && { model: { specialties: [1] } }, () => model, mine && { label: mine });
 ok(shared('Dental', { specialty: 'Eye care' }, 'Urology') === 'Dental' && shared(null, { specialty: 'Eye care' }, null) === 'Eye care' && shared(null, null, 'Urology') === 'Urology' && shared(null, null, null) === null, 'a pick, then what the verdict shows, then their own');
 const uns = (c) => new Function('chosenSpec', fnSrc(v3, 'unscoredNote') + ';return unscoredNote')(() => c)({ specialties: [{ specialty: 'Eye care' }] }, { specialty: 'Eye care' });
-ok(uns('Eye care') === null && /^X is on the map but has no score, so this card shows Eye care/.test(uns('X')), 'a specialty we do not score is explained, not swapped silently');
+ok(uns('Eye care') === null && /^X is on the map but has no score, so this shows Eye care/.test(uns('X')), 'a specialty we do not score is explained, not swapped silently');
 
 // Counts say what they cover.
 ok(!/matching provider type/.test(ui) && /listing\$\{n === 1 \? '' : 's'\} on the map, in \$\{mapPlaceWords\(\)\}/.test(ui), 'the map note counts listings and names the ZIP');

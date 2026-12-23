@@ -1085,7 +1085,7 @@ VIEWS.market = function () {
       h('div', { class: 'mk-top' },
         h('div', {}, h('div', { class: 'mk-score' }, h('b', {}, x.score == null ? '--' : String(x.score)), h('span', {}, ' / 100')),
           h('div', { class: 'muted small' }, 'Opportunity score')),
-        h('div', {}, h('span', { class: 'chip' }, x.archetype_name || x.archetype),
+        h('div', {}, h('span', { class: 'chip' }, MarketModel.labelFor(x.archetype, x.specialty)),
           h('p', { class: 'small', style: 'margin:6px 0 0' }, x.strategy || ''))),
       x.scores ? h('p', { class: 'small' }, 'Patients need care here: ', h('b', {}, x.scores.patient_need == null ? 'n/a' : String(x.scores.patient_need)),
         ' · A practice can make it here: ', h('b', {}, x.scores.viability == null ? 'n/a' : String(x.scores.viability))) : null,
