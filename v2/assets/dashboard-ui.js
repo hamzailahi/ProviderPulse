@@ -24,8 +24,23 @@
             document.querySelectorAll('#places [data-go]').forEach(b => {
                 if (b.dataset.go === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
             });
+            homeMap();
             if (moved && window.ppPlaceOpened) window.ppPlaceOpened(name);
         }
+        // One map, moved between places and never rebuilt (2026-12-23). On a wide
+        // screen it stands beside Answer and Area facts. Everywhere else it waits in
+        // Where, hidden with visibility, so it keeps its size.
+        const WIDE_MAP = window.matchMedia('(min-width: 1200px)');
+        function homeMap() {
+            const dock = document.getElementById('map-dock');
+            if (!dock) return;
+            const host = document.getElementById('place-' + (WIDE_MAP.matches && (curPlace === 'answer' || curPlace === 'facts') ? curPlace : 'where'));
+            if (dock.parentNode === host) return;
+            resizeMapKeepingView(() => { if (host.id === 'place-where') host.insertBefore(dock, host.firstChild); else host.appendChild(dock); });
+        }
+        WIDE_MAP.addEventListener('change', homeMap);
+        // Can the reader see the map now?
+        function mapShowing() { const d = document.getElementById('map-dock'); return !!d && d.parentNode.id === 'place-' + curPlace; }
         function switchTab(tab, fromNav) {
             const place = TAB_PLACE[tab];
             if (!place) return;
@@ -389,7 +404,7 @@
                 if (statusEl) {
                     statusEl.textContent = pins.length
                         ? `Showing the ${pins.length} recommended provider${pins.length === 1 ? '' : 's'} — no other ${wantTax[0] || 'matching'} clinics in this ZIP`
-                        : `No ${wantTax[0] || 'matching'} providers found in this ZIP`;
+                        : `No ${label || wantTax[0] || 'matching'} listings found in ${mapPlaceWords()}`;
                 }
             } else {
                 selectedTaxonomies = matched;
@@ -401,15 +416,14 @@
 
             renderMap();
             if (matched.size && statusEl) {
-                // Listings, not kinds of listing (2026-12-23), and where they are.
-                const n = currentlyVisiblePractices.length, part = (document.getElementById('load-warning') || {}).textContent;
-                statusEl.textContent = `${part ? 'At least ' : ''}${n.toLocaleString()} ${label || 'matching'} listing${n === 1 ? '' : 's'} on the map, in ${mapPlaceWords()}`;
+                // Listings, not kinds of listing (2026-12-23), at how many addresses, and where.
+                sayCount(label, !!(document.getElementById('load-warning') || {}).textContent);
             }
 
             // Frame whatever ended up visible after filtering
             const pts = markers.map(m => m.getLatLng()).map(p => [p.lat, p.lng]);
             pins.forEach(p => pts.push([p.lat, p.lng]));
-            if (pts.length) fitMap(pts, { maxZoom: 13 });
+            if (pts.length) fitMap(withNeighbors(pts), { maxZoom: 13 });
         }
 
         // The navigator's picks come from the national registry, so some have no row
@@ -425,7 +439,7 @@
             pins.forEach(p => {
                 if (p.npi && onMap.has(p.npi)) return;
                 const icon = L.divIcon({
-                    className: 'multi-tax-icon',
+                    className: 'multi-tax-icon pp-pin keep',
                     html: `<div style="width:20px;height:20px;border-radius:50%;background:var(--orange);border:2.5px solid var(--bg-base);box-shadow:0 0 8px 2px rgba(240,136,62,0.75);"></div>`,
                     iconSize: [20, 20], iconAnchor: [10, 10]
                 });
@@ -480,14 +494,14 @@
 
                     const esc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
                     const name = esc(rp.name || 'Claimed listing');
-                    const label = loc.label ? name + ' \u2014 ' + esc(loc.label) : name;
+                    const label = loc.label ? name + ', ' + esc(loc.label) : name;
                     const addr = [loc.address_line, loc.city, loc.state, loc.zip].filter(Boolean).map(esc).join(', ');
                     const badge = verified
                         ? '<div style="display:inline-block;margin-bottom:3px;padding:1px 6px;border-radius:8px;background:var(--accent);color:#0d1117;font-size:9px;font-weight:700;">&#10003; NPPES VERIFIED</div>'
                         : '<div style="display:inline-block;margin-bottom:3px;padding:1px 6px;border-radius:8px;background:var(--text-muted);color:#0d1117;font-size:9px;font-weight:700;">SELF-REPORTED ADDRESS</div>';
 
                     const marker = L.marker([loc.latitude, loc.longitude], {
-                        icon: L.divIcon({ className: 'multi-tax-icon', html: html, iconSize: [size, size], iconAnchor: [size / 2, size / 2] })
+                        icon: L.divIcon({ className: 'multi-tax-icon pp-pin keep', html: html, iconSize: [size, size], iconAnchor: [size / 2, size / 2] })
                     })
                     .bindTooltip(label, { direction: 'top', offset: [0, -9], opacity: 0.9 })
                     .bindPopup('<div class="popup-content" style="min-width:180px;">' + badge +

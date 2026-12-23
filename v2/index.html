@@ -108,66 +108,64 @@
         </section>
 
         <section class="place" id="place-where" data-place="where" aria-label="Where" tabindex="-1">
-            <div id="map-container">
-                <div id="filter-rail">
-                    <h3>Map options</h3>
-
-            <div class="filter-group">
-                <label class="group-label">Filter Taxonomy</label>
-                <div id="tax-dropdown-wrapper">
-                    <button id="tax-dropdown-btn">All Taxonomies</button>
-                    <div id="tax-dropdown-list">
-                        <div id="tax-search-container">
-                            <input type="text" id="taxSearchInput" placeholder="Find taxonomy..." autocomplete="off" />
-                        </div>
-                        <label class="tax-option" id="tax-select-all"><input type="checkbox" id="chk-all" checked /> Select All</label>
-                        <div id="tax-options-container"></div>
+            <!-- The one map. dashboard-ui.js moves this box beside Answer and Area facts
+                 on a wide screen and back here; it is never copied or rebuilt. -->
+            <div id="map-dock"><div id="dock-in">
+                <div id="map-container">
+                    <div id="map" role="application" aria-label="Map of ZIPs. The list under Where gives the same results in words."></div>
+                    <div id="welcome-overlay"></div>
+                    <div id="map-notes">
+                        <span id="zip-loading" class="map-loading" style="display:none;">Loading ZIP outlines…</span>
+                        <span id="county-loading" class="map-loading" style="display:none;">Loading county lines…</span>
+                        <span id="dbStatus"></span>
                     </div>
+                    <div id="map-legend" role="group" aria-label="What the map colors mean"></div> <!-- one line, dashboard-where.js -->
                 </div>
-            </div>
-
-            <div class="filter-group">
-                <label class="group-label">Provider Source</label>
-                <label class="tax-option"><input type="checkbox" class="src-chk" value="clinic" checked /> Clinics &amp; Organizations</label>
-                <label class="tax-option"><input type="checkbox" class="src-chk" value="individual" checked /> Individual Physicians</label>
-                <label class="tax-option"><input type="checkbox" class="src-chk" value="secondary" checked /> Secondary Locations</label>
-            </div>
-
-            <div class="filter-group">
-                <label class="group-label">Catchment Radius</label>
-                <div class="filter-row">
-                    <input type="number" id="radiusInput" placeholder="Miles" min="0.1" step="0.5" />
-                    <button class="filter-rail-btn" id="drawRadiusBtn" style="background:var(--accent);color:#fff;border-color:var(--accent);">Set Center</button>
+                <div id="filter-rail" role="region" aria-label="Map options">
+                    <h3>Map options</h3>
+                    <div class="opt">
+                        <label class="opt-h" for="zip-shade">Color ZIPs by</label>
+                        <select id="zip-shade"></select>
+                    </div>
+                    <fieldset class="opt">
+                        <legend class="opt-h">Show</legend>
+                        <label class="tax-option"><input type="checkbox" class="src-chk" value="clinic" checked /> Practices</label>
+                        <label class="tax-option"><input type="checkbox" class="src-chk" value="individual" checked /> Clinicians</label>
+                        <label class="tax-option"><input type="checkbox" class="src-chk" value="secondary" checked /> Other office addresses</label>
+                    </fieldset>
+                    <div class="opt">
+                        <label class="opt-h" for="circle-size">Draw a circle</label>
+                        <select id="circle-size">
+                            <option value="">None</option><option value="5">5 miles</option><option value="10">10 miles</option><option value="25">25 miles</option><option value="custom">Another distance</option>
+                        </select>
+                        <div id="circle-custom" hidden><label for="radiusInput">Miles</label> <input type="number" id="radiusInput" min="0.1" max="200" step="0.5" /></div>
+                        <p id="circle-where" class="opt-note"></p>
+                        <button type="button" class="filter-rail-btn" id="drawRadiusBtn" aria-pressed="false">Choose a different center</button>
+                        <button type="button" class="filter-rail-btn" id="circleHomeBtn" hidden></button>
+                    </div>
+                    <details class="opt" id="opt-more">
+                        <summary class="opt-h">More options</summary>
+                        <label class="tax-option"><input type="checkbox" id="toggleCountiesBtn" /> County lines</label>
+                        <p class="opt-note" id="county-note-line" role="status">With county lines on, click a county for its shortage score and Medicare use.</p>
+                        <h4>Neighboring ZIPs</h4>
+                        <button type="button" class="filter-rail-btn" id="neighborsBtn" onclick="loadNeighboringZips()" style="display:none;">Add neighboring ZIPs</button>
+                        <button type="button" class="filter-rail-btn" id="clearZipsBtn" onclick="clearNeighbors()" style="display:none;">Remove the added ZIPs</button>
+                        <p class="opt-note">Loads the listings of every ZIP that touches this area.</p>
+                        <h4 id="opt-codes">Exact specialty codes</h4>
+                        <div id="tax-dropdown-wrapper">
+                            <button type="button" id="tax-dropdown-btn" aria-describedby="opt-codes" aria-expanded="false">All of them</button>
+                            <div id="tax-dropdown-list">
+                                <div id="tax-search-container"><input type="text" id="taxSearchInput" placeholder="Find one" aria-label="Find a specialty code by name" autocomplete="off" /></div>
+                                <label class="tax-option" id="tax-select-all"><input type="checkbox" id="chk-all" checked /> Select all</label>
+                                <div id="tax-options-container"></div>
+                            </div>
+                        </div>
+                        <h4>Provider groups</h4>
+                        <div id="opt-groups"></div>
+                        <div id="opt-symbols"></div>
+                    </details>
                 </div>
-                <button class="filter-rail-btn" id="clearRadiusBtn">Clear Radius</button>
-            </div>
-
-            <div class="filter-group">
-                <label class="group-label">Boundaries</label>
-                <button class="filter-rail-btn active" id="toggleCountiesBtn">Counties ON</button>
-            </div>
-
-            <div class="filter-group">
-                <label class="group-label">Neighboring ZIPs</label>
-                <button class="filter-rail-btn" id="neighborsBtn" onclick="loadNeighboringZips()" style="display:none;">+ Add Neighbors</button>
-                <button class="filter-rail-btn" id="clearZipsBtn" onclick="clearNeighbors()" style="color:#f85149;display:none;">✕ Clear Neighbors</button>
-            </div>
-                </div>
-                <div id="welcome-overlay"></div>
-                <div id="map"></div>
-                <div id="map-notes">
-                    <span id="zip-loading" class="map-loading" style="display:none;">Loading ZIP outlines…</span>
-                    <span id="county-loading" class="map-loading" style="display:none;">Loading county lines…</span>
-                    <span id="dbStatus"></span>
-                </div>
-
-                <!-- Compare tray: holds ZIPs for side-by-side territory work -->
-                <div id="compare-tray" hidden>
-                    <span class="ct-label">COMPARE</span>
-                    <span id="compare-chips"></span>
-                    <button type="button" id="compare-add" onclick="armCompareAdd()">+ add</button>
-                </div>
-            </div>
+            </div></div>
             <div id="where-cards"></div> <!-- nearby ZIPs and compare, painted by dashboard-v3.js -->
         </section>
 
@@ -275,13 +273,13 @@
                 <div class="chart-card" style="margin-top:12px;">
                     <h4>CDC PLACES Health Metrics</h4>
                     <div id="placesMetrics" style="font-size: 12px; max-height:none; overflow-y: visible;">
-                        <em style="color: var(--text-muted);">Click a county or ZIP to load health measures from CDC PLACES.</em>
+                        <em style="color: var(--text-muted);">Search an area to load health measures from CDC PLACES.</em>
                     </div>
                 </div>
                 <div class="chart-card" style="margin-top:12px;">
                     <h4>Medicare Utilization (2024)</h4>
                     <div id="cmsMetrics" style="font-size: 12px;">
-                        <em style="color: var(--text-muted);">Click a county to load CMS utilization data.</em>
+                        <em style="color: var(--text-muted);">Medicare use is by county. Turn on county lines under Map options, then click a county.</em>
                     </div>
                 </div>
             </div>
@@ -315,7 +313,7 @@
                     </div>
                 </div>
                 <div id="proceduresContent">
-                    <em style="color:var(--text-muted);font-size:12px;">Click a ZIP boundary or search a ZIP to load Medicare procedure data.</em>
+                    <em style="color:var(--text-muted);font-size:12px;">Search a ZIP to load Medicare procedure data.</em>
                 </div>
             </div>
 
@@ -367,7 +365,9 @@
     <script src="assets/track.js"></script>
     <script src="assets/progress-button.js"></script>
     <script src="assets/data-dates.js"></script>
+    <script src="assets/map-results.js"></script>
     <script src="assets/dashboard-v3.js"></script>
+    <script src="assets/dashboard-where.js"></script> <!-- the map's colors and key, nearby ZIPs, compare -->
 <script src="assets/admin-switch.js"></script>
 </body>
 </html>

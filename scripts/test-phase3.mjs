@@ -216,7 +216,7 @@ ok(Object.keys(JSON.parse(read('v2/data-dates.json')).sources).every(k => status
 // ---- 3.5 the dashboard split ------------------------------------------------
 { const html = read('v2/index.html');
   const srcs = [...html.matchAll(/<script src="assets\/(dashboard-[a-z0-9]+)\.js"><\/script>/g)].map(m => m[1]);
-  ok(srcs.join() === DASH_PARTS.map(n => 'dashboard-' + n).join() + ',dashboard-v3', 'index.html loads the eight parts in order, then dashboard-v3.js');
+  ok(srcs.join() === DASH_PARTS.map(n => 'dashboard-' + n).join() + ',dashboard-v3,dashboard-where', 'index.html loads the eight parts in order, then dashboard-v3.js and dashboard-where.js');
   const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
   ok(inline.length === 1 && inline[0].length < 3000, 'only the small head script stays inline');
   ok(html.split('\n').length < 600, 'index.html is markup now (under 600 lines)');

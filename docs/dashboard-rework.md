@@ -1,9 +1,9 @@
 # Market dashboard rework: plan and two mockups
 
 Written 2026-12-23, with the decisions and live findings added the same day. Steps 1, 2 and
-5 to 7 in section 6 are built: phone width and the five fixes, the population dry run, the new
-labels, the four places and the Answer screen. Where, Area facts, and Ask and reports hold the old
-content until steps 8 to 10.
+5 to 8 in section 6 are built: phone width and the five fixes, the population dry run, the new
+labels, the four places, the Answer screen and Where. Area facts, and Ask and reports hold the old
+content until steps 9 and 10.
 
 - [Mockup A: answer first](mockups/dashboard-a.html)
 - [Mockup B: map first](mockups/dashboard-b.html)
@@ -388,7 +388,7 @@ Each pull request leaves the dashboard working and can be undone alone.
 | 7 | Answer (built) | The new first screen | All five states pass on phone and computer |
 | 3 | Population switch | One population figure | Live figures match the dry run |
 | 4 | Fresh rankings | "Where" shows its run date and checks the openings it names live | Rankings rerun after each drive-time refresh; a stale opening is not named |
-| 8 | Where | Map by result, list, compare; map options closed | Tray gone; every map tool still reachable |
+| 8 | Where, and the map beside Answer and Area facts (built) | Map by result, list, compare; map options closed | Tray gone; every map tool still reachable |
 | 9 | Area facts | Five short sections | Every kept figure found, with its source |
 | 10 | Ask and reports | One page for both | Saved reports still open |
 | 11 | Clean up | Hidden leftovers go | Inventory checked line by line |
@@ -400,8 +400,23 @@ Steps 5, 6 and 7 were built together on 2026-12-23, ahead of 3 and 4. The number
 so the table is in build order rather than number order. Numbers 3 and 4 need a job run by you or
 with your go-ahead.
 
-Left for step 8: coloring the map by result, one list for nearby ZIPs, and saying above that list
-when none of them is an opening.
+Step 8 was built on 2026-12-23, also ahead of 3 and 4, at the owner's request.
+
+### Decided for step 8
+
+- **One map, three places.** From 1,200 px wide the map stands in a right-hand column beside Answer
+  and Area facts. Below that it is only in Where. Ask and reports has none. The centered 1,240 px
+  column is gone, and Area facts has its section buttons above the content again.
+- **Color by result is the default,** in five groups that follow the labels, never the score. "None
+  listed nearby" is grey with "not an opening" and keeps its own words. In Area facts the map colors
+  by residents 65 and over, uninsured or household income while that card is being read.
+- **Stored results show their run date.** The searched ZIP is always scored live. A stored opening is
+  scored again before the list names it, and a different live result replaces it in the list and on
+  the map. A ZIP that has become an opening since the run is not caught until rankings are refreshed.
+- **One "Map options" button** replaces the key and options panels. The key is a line under the map.
+  County lines start off.
+- **A click on a ZIP opens a card,** with a button to its answer. A click no longer changes the page.
+- **Two ZIPs side by side** replaces the tray, which held several.
 
 ## 7. Decisions
 

@@ -300,7 +300,7 @@ if (!ONLY || ONLY === 'report-context') {
   results.push(r);
   await ctx.close();
 }
-// "Shade ZIPs by" (2026-11-24, the user's report that it does not work):
+// "Color ZIPs by" ("Shade ZIPs by" until 2026-12-23; 2026-11-24, the user's report that it does not work):
 // search, pick each mode, record the key's note and scale and how many ZIP
 // outlines carry one of the shade colours.
 if (!ONLY || ONLY === 'zip-shade') {
@@ -312,7 +312,7 @@ if (!ONLY || ONLY === 'zip-shade') {
     document.querySelectorAll('path.leaflet-interactive').forEach(p => { paths++; if (PAL.includes(String(p.getAttribute('fill') || '').toLowerCase())) shaded++; });
     try { zipGeoJSONLayer.eachLayer(l => { layers++; const f = l.options && l.options.fillColor; if (PAL.includes(String(f || '').toLowerCase())) shadedLayers++; if (!sample) sample = { props: Object.keys(l.feature.properties).join(','), z: l.feature.properties.ZCTA5CE10, fill: f, op: l.options && l.options.fillOpacity }; }); } catch (e) { sample = 'err ' + e.message; }
     let fn = typeof window.ppZipShade, wcs = null; try { wcs = [...zipsWithClinics].slice(0, 5).join(','); } catch (e) { wcs = 'err ' + e.message; }
-    return { note: (document.querySelector('.lg-note') || {}).textContent || '', scale: (document.querySelector('.lg-scale') || {}).innerText || '',
+    return { note: (document.querySelector('#map-legend .lg-when') || {}).textContent || '', scale: (document.getElementById('map-legend') || {}).innerText || '',
       paths, shaded, layers, shadedLayers, sample: JSON.stringify(sample), fn, wcs, zip38017: window.ppZipShade ? JSON.stringify(window.ppZipShade('38017')) : 'none' };
   }).catch(e => ({ error: String(e) }));
   try {
@@ -321,6 +321,7 @@ if (!ONLY || ONLY === 'zip-shade') {
     await page.fill('#addressInput', r.q); await page.press('#addressInput', 'Enter');
     r.ms = await settle(page);
     r.after = await snapshot(page);
+    await page.evaluate(() => switchTab('where')); await page.click('#filters-toggle');   // the picker is in Map options
     for (const m of ['p65', 'unins', 'income', 'rich', 'density']) {
       let err = null;
       try { await page.selectOption('#zip-shade', m); await page.waitForTimeout(9000); } catch (e) { err = String(e.message || e).slice(0, 200); }

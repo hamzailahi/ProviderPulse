@@ -167,13 +167,15 @@ running a demo for a prospective client get the same dashboard without the
 personal parts.
 
 Filters stay off the map until asked for, and a specialty picker replaces
-hundreds of raw taxonomy codes (the codes are still there under "Exact
-taxonomies"). Dots are colored by the official NUCC groupings (vivid
+hundreds of raw specialty codes (the codes are still there under "Exact
+specialty codes" in Map options). Dots are colored by the official NUCC groupings (vivid
 colors for individual clinicians, muted ones for organizations), and the
-map key doubles as a filter: each grouping in view has a checkbox and a
-count. A provider's popup shows its full classification and code. The page has four places. **Answer** comes first: the result in plain words,
+"Provider groups" in Map options doubles as a filter: each grouping in view
+has a checkbox and a count. Dots turn grey while ZIPs carry a color. A provider's popup shows its full classification and code. The page has four places. **Answer** comes first: the result in plain words,
 three reasons and how sure we are, from the market opportunity model described
-next. **Where** holds the map, nearby ZIPs and a side by side comparison.
+next. **Where** holds the map, colored by result, the nearby ZIPs with openings
+first, and a side by side comparison of two. On screens 1,200 px and wider the
+same map also stands beside Answer and Area facts.
 **Area facts** holds people and insurance, health, procedures, and supply and
 care. **Ask and reports** holds the assistant and the report builder.
 **Procedures** switches between Medicare clinicians
@@ -456,6 +458,8 @@ v2/assets/                   shared browser modules, several also loaded by func
                                specialties.js     the 44 patient-facing specialties (40 scored by the market model)
                                market-model.js    the market opportunity model
                                answer-words.js    the plain words on the dashboard's Answer screen
+                               map-results.js     the dashboard map's result colors and the nearby ZIP list's order and words
+                               dashboard-where.js the map key, nearby ZIPs, comparing two ZIPs and the circle
                                dashboard-places.css  the four places and the Answer screen
                                track.js           anonymous product counters (the fixed event list), three of them also per claimed listing
                                review-codes.js    review reasons shared by the queue and the portal
@@ -620,6 +624,7 @@ node scripts/test-procedure-search.mjs    # the procedures search: words like "c
 node scripts/test-provider-page.mjs       # the For providers page: links and short address, sign-up opens the provider form, pictures, no unsourced number or promise
 node scripts/test-dashboard-shared.mjs    # one specialty for every picker, need reasons and counts that name what they cover, procedures that survive a redraw, Medicaid first for pediatrics, the phone width on every page
 node scripts/test-dashboard-places.mjs    # the four places, old links, the new labels and the Answer screen's words, missing figures never shown as zero
+node scripts/test-where-map.mjs           # the dashboard's one map, its colors by result, the nearby list (a stale opening is never named), comparing two ZIPs, the first click on a ZIP, and every map tool still reachable
 node scripts/test-dashboard-openings.mjs  # the dashboard\'s "Biggest opening" line, the answer it opens on and the report request: real openings only, the untested note, a plain line when none qualify
 node scripts/test-listing-leads.mjs       # leads per claimed listing: counting, repeats, claimed and cleared only, day and period edges, a missing table, each physician only their own; booking link clicks, and booked counts a practice keeps
 node scripts/test-name-review.mjs         # a new public name waits for an admin: own and added NPIs, direct writes refused, registration, before 068
@@ -701,6 +706,12 @@ browser harness, but don't yet have dedicated scripts in `scripts/`.
 
 ### 2026-12-23
 
+- **The dashboard map shows the answer.** ZIPs are colored by result for the chosen specialty: opening, possible opening not tested, few clinicians with less need, not an opening, and not enough data. The searched ZIP has a dark outline. A line under the map says what the colors mean and when the results were run. On wide screens the map also stands beside Answer and Area facts, where it follows the section being read.
+- **Nearby ZIPs are short rows, openings first.** Each has a distance, a result and one reason, with the figures under Details. A ZIP marked as an opening in the monthly run is scored again before the page calls it one. If none is an opening, the page says so. Two ZIPs can be compared side by side.
+- **One "Map options" button replaces the map key and the options panel.** It is closed to start and never covers the map. Every earlier tool is still there. County lines now start off, and a circle is drawn around the searched ZIP unless another center is chosen.
+- **Clicking a ZIP on the map opens a small card** with its result and a "See this ZIP's answer" button. Before, a click moved the whole page to that ZIP. The first click or tap opens it, and nothing on the map moves under the pointer.
+- **The map note gives listings and addresses.** It reads, for example, "64 dental listings at 28 addresses, in ZIP 38017", because the numbered circles on the map count addresses. The note follows when you hide a kind of listing or draw a circle, and "What the symbols mean" says the same. Two spellings of one address at the same place count once.
+- **The answer appears about 0.3 to 0.5 seconds sooner,** because it no longer waits for the map's listings. If they fail to load, the answer still shows, with a note.
 - **The stored rankings can be refreshed after a scoring change.** The ZIP scores job skips anything scored in the last 20 days, so a run now would have kept the rankings from December 14 and 15. It takes an optional date, `rescore_before`: every ZIP last scored before it is scored again, over as many runs as that needs. The job also says how many ZIPs are due and about how long they will take. Nothing changes when no date is given.
 - **Every ZIP is now scored in the right state.** Our older Census table files 122 populated ZIPs under the wrong state (Virginia Beach's 23454 under Vermont) and 273 under two, and the newer one has no state for 8,152. Ability to pay and age mix are ranked within a state, so those scores were compared with the wrong places or left out the ZIP's own figures. One rule, starting from the county that holds most of a ZIP's homes, now decides the state everywhere. 144 ZIPs change state and 43 that could not be scored now can be. One ZIP, 20317 in Washington, has no state any source settles and is no longer guessed at.
 - **Many specialty scores move because of it.** 7,683 mostly small ZIPs had been scored without their own age and income figures and now have them, so their scores can move a lot. Most other ZIPs shift by a point or two, because each state's comparison list is now complete. No weight, formula, label or opening rule changed. The stored rankings under "Where" keep the old scores until they are refreshed.

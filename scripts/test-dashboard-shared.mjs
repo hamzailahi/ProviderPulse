@@ -55,11 +55,17 @@ const uns = (c) => new Function('chosenSpec', fnSrc(v3, 'unscoredNote') + ';retu
 ok(uns('Eye care') === null && /^X is on the map but has no score, so this shows Eye care/.test(uns('X')), 'a specialty we do not score is explained, not swapped silently');
 
 // Counts say what they cover.
-ok(!/matching provider type/.test(ui) && /listing\$\{n === 1 \? '' : 's'\} on the map, in \$\{mapPlaceWords\(\)\}/.test(ui), 'the map note counts listings and names the ZIP');
-ok(ui.indexOf('renderMap();', ui.indexOf('function applyNavigatorTaxonomyFilter')) < ui.indexOf('on the map, in ${mapPlaceWords()}'), 'and counts after the map is redrawn');
-const cl = new Function('mapListings', '$', 'fmtN', 'mapPlaceWords', 'catchWords', fnSrc(v3, 'countsLine') + ';return countsLine')(() => 1, () => null, String, () => 'ZIP 38017', () => 'this ZIP and its 10 nearest (within 10 mi)');
+ok(!/matching provider type/.test(ui) && ui.indexOf('renderMap();', ui.indexOf('function applyNavigatorTaxonomyFilter')) < ui.indexOf('sayCount(label'), 'the map note is counted after the map is redrawn');
+const mapJs = readFileSync(new URL('../v2/assets/dashboard-map.js', import.meta.url), 'utf8'), note = { textContent: '' };
+const say = (n, a, label, part) => { new Function('currentlyVisiblePractices', 'markers', 'mapPlaceWords', 'document', 'let countNote;' + fnSrc(mapJs, 'sayCount', '\n        }\n') + ';return sayCount')(Array(n).fill(0), Array(a).fill(0), () => 'ZIP 38017', { getElementById: () => note })(label, part); return note.textContent; };
+ok(say(64, 28, 'dental') === '64 dental listings at 28 addresses, in ZIP 38017', 'the map note gives listings, addresses and the ZIP: ' + note.textContent);
+ok(say(1, 1, 'dental') === '1 dental listing at 1 address, in ZIP 38017' && say(1200, 300, 'every', true) === 'At least 1,200 listings of every kind at 300 addresses, in ZIP 38017' && say(0, 2, 'dental') === '0 dental listings on the map, in ZIP 38017', 'one, every kind, at least, and none');
+ok(/countNote && said\.textContent === countNote\.text\) sayCount\(countNote\.label/.test(fnSrc(mapJs, 'renderMap', '\n        }\n')) && /How many addresses are close together, not how many listings/.test(v3), 'it follows a switch or a circle, and the symbols say what a bubble counts');
+const cl = new Function('search', 'mapListings', '$', 'fmtN', 'mapPlaceWords', 'catchWords', fnSrc(v3, 'countsLine') + ';return countsLine')({ state: '' }, () => 1, () => null, String, () => 'ZIP 38017', () => 'this ZIP and its 10 nearest (within 10 mi)');
 t = cl({ catchment: {} }, { specialty: 'Heart / cardiology', clinicians: 104, evidence: { access: { basis: 'e2sfca', catchment_minutes: 60 } } });
 ok(t === 'On the map: 1 listing at addresses in ZIP 38017. Behind the score: 104 listings in this ZIP and its 10 nearest (within 10 mi). Its rate per 1,000 adults covers a wider area, about 60 minutes by car.', 'both numbers and the drive-time rate name their own area: ' + t);
+t = new Function('search', 'mapListings', '$', 'fmtN', 'mapPlaceWords', 'catchWords', fnSrc(v3, 'countsLine') + ';return countsLine')({ state: 'loading' }, () => { throw new Error('old listings counted'); }, () => null, String, () => '', () => 'this ZIP')({ catchment: {} }, { specialty: 'Dental', clinicians: 4 });
+ok(t === null, 'an answer that is in before its listings does not count the old ones: ' + t);
 ok(!/within the catchment/.test(fnSrc(v3, 'evidenceLine')), 'no "within the catchment"');
 
 // Procedures: a redraw must not wipe what loaded, and a late reply for an old area is dropped.

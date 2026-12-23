@@ -33,16 +33,29 @@
         function freeMapArea() {
             map.invalidateSize({ pan: false });
             const el = map.getContainer(), m = el.getBoundingClientRect(), size = map.getSize();
-            const boxes = ['#filter-rail.open', '#filters-toggle', '#nl-toggle', '#map-notes', '#map-legend', '#map .leaflet-control-zoom']
+            const boxes = ['#filters-toggle', '#nl-toggle', '#map-notes', '#map .leaflet-control-zoom']
                 .map(s => {
                     const e = document.querySelector(s), r = e && e.getBoundingClientRect();
                     if (!r || !r.width || !r.height || getComputedStyle(e).display === 'none') return null;
                     return { l: r.left - m.left, t: r.top - m.top, r: r.right - m.left, b: r.bottom - m.top };
                 });
+            // On a short map (a phone) the status line may lie over an edge: keeping
+            // clear of it too would leave a strip and zoom out to half a state.
+            if (size.y < 420) boxes[2] = null;
             return MapFit.free(size.x, size.y, boxes.filter(Boolean));
         }
         // Zoom to points or an area, and to one point, inside that part.
         let lastFit = null;
+        // One searched ZIP is shown with the ZIPs around it, so the colors beside it
+        // can be compared; zooming to its own listings showed that ZIP alone.
+        // Not when a link named the providers to look at.
+        function withNeighbors(pts) {
+            const inp = document.getElementById('dbSearchInput');
+            if (!pts.length || !inp || !/^\d{5}$/.test(inp.value.trim()) || (window._recommendedPins || []).length) return pts;
+            const mid = i => { const v = pts.map(p => p[i]).sort((a, b) => a - b); return v[Math.floor(v.length / 2)]; };
+            const la = mid(0), ln = mid(1), d = 0.12, e = d / Math.cos(la * Math.PI / 180);
+            return pts.concat([[la - d, ln - e], [la + d, ln + e]]);
+        }
         function fitMap(bounds, opts) {
             map.fitBounds(bounds, Object.assign({ maxZoom: 12, animate: false }, opts, MapFit.padding(map.getSize(), freeMapArea())));
             lastFit = { bounds, opts, at: Date.now(), c: map.getCenter(), z: map.getZoom() };
@@ -53,12 +66,18 @@
             if (!f || map.getZoom() !== f.z || !map.getCenter().equals(f.c, 1e-6)) return;
             fitMap(f.bounds, f.opts); lastFit.at = f.at;
         }
-        // The key and the notes fill in just after a zoom and can grow over the results.
+        // The notes fill in just after a zoom and can grow over the results.
         document.addEventListener('DOMContentLoaded', () => {
             if (typeof ResizeObserver !== 'function') return;
             const ro = new ResizeObserver(() => { if (lastFit && Date.now() - lastFit.at < 5000) refitMap(); });
             ['map-legend', 'map-notes'].forEach(id => { const e = document.getElementById(id); if (e) ro.observe(e); });
         });
+        // Change the map's place or size without losing what it was showing.
+        function resizeMapKeepingView(change) {
+            const c = map.getCenter(), z = map.getZoom(), f = lastFit, untouched = f && z === f.z && c.equals(f.c, 1e-6);
+            change();
+            if (untouched) fitMap(f.bounds, f.opts); else { map.invalidateSize({ pan: false }); map.setView(c, z, { animate: false }); }
+        }
         function centerMap(ll, zoom, fly) {
             const a = freeMapArea(), s = map.getSize();
             const p = map.project(ll, zoom).add([s.x / 2 - (a.l + a.r) / 2, s.y / 2 - (a.t + a.b) / 2]), c = map.unproject(p, zoom);
@@ -109,7 +128,7 @@
         // What the Health and Procedures tabs hold: the loaded area's ZIPs, and
         // the ZIP or county they were narrowed to by a click ('' = the area).
         let areaPanelZips = [], panelNarrowed = '';
-        let showCounties = true;
+        let showCounties = false;       // Map options, More options, County lines (2026-12-23: off to start)
         const loadedCountyStates = new Set();
         let activeFetchesCounty = 0;
         // FIPS -> County Name lookup (all 3,143 US counties from us-atlas)
@@ -849,10 +868,34 @@
             }
         }
 
+        // How one ZIP is drawn: its color (assets/dashboard-where.js), then a circle's
+        // or a ring's outline, then the pointer. Every change goes through here, so
+        // an outline never wipes the color under it.
+        let circleZips = new Set(), hotZip = null;
+        function zipLook(zip) {
+            const z = String(zip).padStart(5, '0'), has = zipsWithClinics.has(z) || zipsWithClinics.has(String(zip));
+            const look = has ? { color: '#3b82f6', weight: 1, fillOpacity: 0.04, fillColor: '#3b82f6' } : { color: 'transparent', weight: 0, fillOpacity: 0, fillColor: 'transparent' };
+            const sh = window.ppZipShade ? window.ppZipShade(z) : null;
+            if (sh) Object.assign(look, { color: '#64747B', weight: 0.7, dashArray: null }, sh);
+            if (circleZips.has(z)) Object.assign(look, { color: '#B45309', weight: 1.6 }, sh ? {} : { fillColor: '#f0883e', fillOpacity: 0.15 });
+            if (typeof neighborZipSet !== 'undefined' && neighborZipSet.has(z)) Object.assign(look, { color: '#15803D', weight: 1.6 }, sh ? {} : { fillColor: '#3fb950', fillOpacity: 0.2 });
+            return look;
+        }
+
+        // Draw the ZIPs again, only those in view: a few states are 8,000 outlines, and
+        // redrawing them all froze a phone for ten seconds. The rest are drawn when
+        // the map moves to them (dashboard-where.js).
+        function restyleZips() {
+            if (!zipGeoJSONLayer) return;
+            const b = map.getBounds().pad(0.2);
+            zipGeoJSONLayer.eachLayer(l => { if (b.intersects(l.getBounds())) zipGeoJSONLayer.resetStyle(l); });
+        }
+
         async function processData(data) {
             groupedData = {}; taxonomies.clear(); zipDemographics = {}; zipsWithClinics.clear();
             // A new area starts on the area, not on a ZIP or county clicked in the last one.
             lockedZip = null; lockedLayer = null; lockedCounty = null; lockedCountyLayer = null; panelNarrowed = ''; areaPanelZips = [];
+            if (typeof clearCircle === 'function') clearCircle(true);   // a circle belongs to the area it was drawn on
             activeStatesInCSV = new Set(); // Reset global
             
             if (!data || data.length === 0) return alert("Empty CSV file.");
@@ -940,17 +983,7 @@
                 zipGeoJSONLayer.clearLayers();
             } else {
                 zipGeoJSONLayer = L.geoJSON(null, { 
-                    style: f => {
-                        const z = f.properties.ZCTA5CE10;
-                        const hasData = zipsWithClinics.has(z) || zipsWithClinics.has(String(z).padStart(5,'0'));
-                        const base = hasData
-                            ? { color: '#3b82f6', weight: 1, fillOpacity: 0.04, fillColor: '#3b82f6' }
-                            : { color: 'transparent', weight: 0, fillOpacity: 0, fillColor: 'transparent' };
-                        // "Shade ZIPs by" in the map key (dashboard-v3.js, 2026-11-04).
-                        // Shaded ZIPs get an outline too, searched or not (2026-11-24).
-                        const sh = window.ppZipShade ? window.ppZipShade(String(z).padStart(5, '0')) : null;
-                        return sh ? Object.assign(base, hasData ? {} : { color: '#94a3b8', weight: 0.6 }, sh) : base;
-                    }, 
+                    style: f => zipLook(f.properties.ZCTA5CE10),
                     onEachFeature: attachZipHover 
                 }).addTo(map);
             }
@@ -963,7 +996,8 @@
                 countyGeoJSONLayer = L.geoJSON(null, {
                     style: () => ({ color: '#f0883e', weight: 1.5, fillOpacity: 0, dashArray: '4,4' }),
                     onEachFeature: attachCountyHover
-                }).addTo(map);
+                });
+                if (showCounties) countyGeoJSONLayer.addTo(map);
             }
             loadedCountyStates.clear();
             countyNameMap = {};
@@ -971,13 +1005,13 @@
             // Load strictly what's in the CSV - prevents 50-state download crashes
             activeStatesInCSV.forEach(stateCode => {
                 loadState(stateCode);
-                loadCountyState(stateCode);
+                if (showCounties) loadCountyState(stateCode);
             });
 
             // Auto-zoom map
             const latLngs = Object.values(groupedData).filter(g => g.lat !== null && g.lng !== null).map(g => [g.lat, g.lng]);
             if (latLngs.length > 0) {
-                fitMap(latLngs);
+                fitMap(withNeighbors(latLngs));
             }
 
             renderMap();
@@ -1033,6 +1067,7 @@
                 .catch(() => new Promise(res => setTimeout(res, 1500)).then(getJson))
                 .then(data => { 
                     zipGeoJSONLayer.addData(data); 
+                    if (window.ppOutlines) window.ppOutlines();
                 })
                 .catch(err => console.warn(`Boundary load failed for ${code}`, err))
                 .finally(() => {
@@ -1088,9 +1123,17 @@
                         countyNameMap[id] = `${name}, ${code}`;
                     });
 
-                    if (showCounties) countyGeoJSONLayer.addData(stateCounties);
+                    countyGeoJSONLayer.addData(stateCounties);   // kept when lines are turned off meanwhile
                 })
-                .catch(err => console.warn(`County load failed for ${code}:`, err))
+                .catch(err => {
+                    console.warn(`County load failed for ${code}:`, err);
+                    // Say so where it was asked for, and let the next try load again.
+                    loadedCountyStates.delete(code); usAtlasPromise = null;
+                    showCounties = false;
+                    if (countyGeoJSONLayer) map.removeLayer(countyGeoJSONLayer);
+                    document.getElementById('toggleCountiesBtn').checked = false;
+                    document.getElementById('county-note-line').textContent = 'County lines did not load. Tick the box to try again.';
+                })
                 .finally(() => {
                     activeFetchesCounty--;
                     if (activeFetchesCounty === 0) document.getElementById('county-loading').style.display = 'none';
