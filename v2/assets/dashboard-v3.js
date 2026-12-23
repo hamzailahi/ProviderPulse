@@ -7,18 +7,14 @@
 (function () {
   function init() {
     var st = document.getElementById('dbStatus');
-    var host = document.getElementById('map-container');
+    var host = document.getElementById('map-notes') || document.getElementById('map-container');
     if (!st || !host || document.getElementById('load-progress')) return;
     var box = document.createElement('div');
     box.id = 'load-progress'; box.setAttribute('role', 'status'); box.setAttribute('aria-live', 'polite'); box.hidden = true;
-    box.style.cssText = 'position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:1000;max-width:min(560px,90%);' +
-      'background:#fff;border:1px solid #d0d7de;border-radius:8px;box-shadow:0 2px 10px rgba(15,23,42,.12);padding:8px 14px;' +
-      'font:500 13px/1.4 Inter,system-ui,sans-serif;color:#14232A;text-align:center';
     var line = document.createElement('div'), hint = document.createElement('div');
     hint.style.cssText = 'font-size:12px;color:#4D5D64;margin-top:2px';
     box.appendChild(line); box.appendChild(hint);
-    if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
-    host.appendChild(box);
+    host.insertBefore(box, host.firstChild);
     var started = 0, timer = null;
     function paint() {
       var text = (st.textContent || '').trim();
@@ -160,7 +156,7 @@ var homeBtn = null;
     document.body.classList.toggle('filters-open', open);    // the map key moves aside
     toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
     toggle.classList.toggle('on', open);
-    setTimeout(function () { if (typeof map !== 'undefined') map.invalidateSize(); }, 250);
+    setTimeout(function () { if (typeof refitMap === 'function') refitMap(); }, 250);
   } }, el('span', { 'aria-hidden': 'true' }, '⚙'), ' Filters', el('span', { id: 'filters-count', class: 'fcount', hidden: 'hidden' }));
   mapBox.appendChild(toggle);
   // `map` is a script-level `let` in index.html, so it is not on window.
@@ -186,7 +182,7 @@ var homeBtn = null;
   // The load status ("Loaded 216 clinics") becomes a small notice at the top of
   // the map: visible where the result appears, without crowding the top bar.
   var status = $('dbStatus');
-  if (status) { status.setAttribute('role', 'status'); status.classList.add('omni-status'); mapBox.appendChild(status); }
+  if (status) { status.setAttribute('role', 'status'); status.classList.add('omni-status'); ($('map-notes') || mapBox).appendChild(status); }
 })();
 
 // Every new search rebuilds the map with every taxonomy selected, which left
@@ -2510,7 +2506,7 @@ function authHeadersSync() {
         var t = document.createElement('div'); t.textContent = [r.address, r.city, r.state].filter(Boolean).join(', ');
         label.appendChild(b); label.appendChild(t);
         pin = L.marker(ll).addTo(map).bindPopup(label).openPopup();
-        map.setView(ll, 16);
+        centerMap(ll, 16);
         panel.hidden = true; btn.setAttribute('aria-expanded', 'false');
       },
       onArea: function (zip) {

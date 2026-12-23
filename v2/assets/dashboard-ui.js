@@ -366,7 +366,7 @@
                 const name = decodeURIComponent(parts.slice(2).join(',') || 'Provider');
                 if (isNaN(lat) || isNaN(lng)) { console.warn('[deeplink] bad coords:', h); return; }
                 whenReady(() => {
-                    map.setView([lat, lng], 16);
+                    centerMap([lat, lng], 16);
                     const mk = L.marker([lat, lng]).addTo(map);
                     mk.bindPopup('<b>' + name.replace(/</g, '&lt;') + '</b>').openPopup();
                     console.log('[deeplink] pin placed at', lat, lng, name);
@@ -499,7 +499,7 @@
             // Frame whatever ended up visible after filtering
             const pts = markers.map(m => m.getLatLng()).map(p => [p.lat, p.lng]);
             pins.forEach(p => pts.push([p.lat, p.lng]));
-            if (pts.length) map.fitBounds(pts, { padding: [40, 40], maxZoom: 13 });
+            if (pts.length) fitMap(pts, { maxZoom: 13 });
         }
 
         // The navigator's picks come from the national registry, so some have no row
@@ -658,7 +658,7 @@
                     .bindPopup(`<div style="font-size:11px;max-width:200px;"><strong>Address</strong><br>${escHtml(label)}</div>`)
                     .openPopup();
 
-                map.flyTo([lat, lng], 16, { animate: true, duration: 1.2 });
+                centerMap([lat, lng], 16, { animate: true, duration: 1.2 });
 
                 statusEl.style.color = 'var(--accent)';
                 statusEl.textContent = label;

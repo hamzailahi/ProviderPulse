@@ -351,6 +351,8 @@ insured and uninsured rates.
 
 ### Steps
 
+**Status, 2026-12-23:** the dry run job is written ("Population dry run") and has not been run.
+
 1. **Dry run, writes nothing.** Compute old and new for every ZIP: population, state average,
    listings per 1,000, whole-area score and every specialty score. Report how many ZIPs move by 1,
    3, 5 and 10 points, the 20 largest moves, each state's old and new average, label changes,
@@ -374,7 +376,7 @@ Each pull request leaves the dashboard working and can be undone alone.
 | # | Pull request | What a user notices | Done when |
 |---|---|---|---|
 | 1 | Phone width and the five live fixes (built) | Phones get the phone layout; one specialty everywhere; procedures appear; each figure names its comparison and area | Search, tabs, map and Ask work on an emulated and a real phone; a test keeps the line on every page; 20 ZIPs score the same before and after |
-| 2 | Population dry run | Nothing | The report is in your hands |
+| 2 | Population dry run (job written, not yet run) | Nothing | The report is in your hands |
 | 3 | Population switch | One population figure | Live figures match the dry run |
 | 4 | Fresh rankings | "Where" shows its run date and checks the openings it names live | Rankings rerun after each drive-time refresh; a stale opening is not named |
 | 5 | One name and one area per figure | New labels; each figure names its area; one shortage score | Scores and label rules match before and after |

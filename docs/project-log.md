@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 569 changes over 83 working days, 2026-05-13 to 2026-12-23.
-- 2026-08-19 onward: from the README changelog (395 entries, written for a reader).
+- 572 changes over 83 working days, 2026-05-13 to 2026-12-23.
+- 2026-08-19 onward: from the README changelog (398 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 102 |
+| December 2026 | 105 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -19,6 +19,9 @@ Every change to the product, newest first, with the date it shipped. Generated f
 
 ## 2026-12-23
 
+- **Changing the language keeps the search.** Pressing Español or English on the patient page brings back the same specialty or name, place, distance, insurance, filters and sort, and reopens the listing that was open. It is held in that browser tab, used once and cleared, and never goes in the address bar. After a guided search only the specialty, place and distance return; words typed about symptoms are never kept. A search or profile view brought back this way is not counted twice.
+- **The dashboard map keeps its results in view.** The note above the map no longer covers the Insights tab on tablets and narrow windows. Zooming to results now uses only the part of the map that Filters, the map key and the side panel leave clear. The lower half of the map, which could stay blank after a search, now fills.
+- **A population dry run is ready to start by hand.** "Population dry run" compares today's population count with all residents for every ZIP and marks each of the plan's stop conditions passed, failed or not checked. It only reads. It has not been run, and no score has changed.
 - **The market dashboard now fits a phone.** It lacked the setting that tells a phone to use its own width. Search, Filters, the map key and all six tabs now work at phone size; before, the phone layout would have hidden the search box. On tablets and narrow windows search takes its own row, and the Ask bar gives way to the Ask AI tab. On a computer, that bar no longer covers the side panel.
 - **One specialty across the dashboard.** Changing it in Filters, the verdict, the ranked list, Reports or Ask AI changes it everywhere, with the map and the link. A specialty the site lists but does not score now says so.
 - **Procedures appear right after a search.** The data had loaded, but redrawing the map put the "click a ZIP" message back over it. Clearing a clicked ZIP now brings the searched area's figures back.

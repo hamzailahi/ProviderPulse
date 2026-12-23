@@ -152,7 +152,29 @@ names it.
   `data-no-count`, or the `tel:` listener would count them as calls to a practice.
 - `state.search.guided` is cleared by any search from the form, a tile or the helper.
 
+### Search kept through a language change (`patient.js`, 2026-12-23)
+
+`I18N.setLang` calls `PPKeepSearch()` before it reloads. That writes
+`pp.lang.search` to `sessionStorage` (this tab, 60 seconds); `takeKept` reads it
+once and removes it before anything else runs. Kept: our own specialty, door,
+procedure or place names, a name search that found something, place, distance,
+insurance, filters, sort and the open listing's id. Never kept: guided answers,
+"Describe it" text, and words not yet searched or that found nothing in the name
+box, since they can be symptoms. Guided and helper-chosen searches keep
+specialty, place and distance only. A restored run sets `s.again`, which skips
+the search count and `logSearch`; `sheetSeen` skips the second profile view. New
+search state that a reload should keep goes in both `keepSearch` and `bringBack`.
+
 ### Dashboard (`index.html` + `dashboard-v3.js`)
+
+**Zooming to results (2026-12-23).** Use `fitMap(bounds, {maxZoom})` or
+`centerMap(ll, zoom)`, never Leaflet's `fitBounds` directly: `MapFit`
+(`map-fit.js`) works out the part of the map the panel, Filters, the key, the
+notes and the Ask bar leave clear. The map refits when the key or a note grows
+within 5 seconds, unless the reader has moved it. A `ResizeObserver` calls
+`invalidateSize`, since Leaflet first measured half the real height. Every note
+over the map goes in `#map-notes`, whose sides stay clear of the panel. The key
+hides while Filters is open at 769 to 1100 pixels.
 
 **One dashboard** (the My market / Explore switch and `pp.dash.mode` were
 merged away 2026-10-20, the user's choice). A provider's dashboard opens on

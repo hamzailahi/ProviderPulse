@@ -6,6 +6,8 @@ paths:
   - "scripts/*payer*"
   - "scripts/*procedure*"
   - "scripts/zip-scores*"
+  - "scripts/population-dry-run.mjs"
+  - "scripts/lib/population-dry-run.mjs"
   - "scripts/live/**"
 ---
 
@@ -187,6 +189,17 @@ All in `.github/workflows/`, each with `workflow_dispatch`:
   read-only sizes of every table and index, dead rows, index use, WAL, to
   `supabase/reference/db-size-report.md`. Run it before any disk decision.
 - **TAM counts** (`tam-counts.yml`, manual, read only, `scripts/tam-counts.sh` / `.py`, 2026-11-30): market-sizing counts (clinicians by type, practice size by address and by Medicare group, organization types, multi-site organizations) nationally, for Tennessee and eight Southeast states; `default_transaction_read_only` set inside every psql session (the pooler ignores PGOPTIONS); CMS Doctors and Clinicians fetched with Node (CMS refused curl). Report `supabase/reference/tam/counts.md` and top-50 CSVs.
+- **Population dry run** (`population-dry-run.yml`, manual, read only,
+  `scripts/population-dry-run.mjs`, 2026-12-23; not yet run): steps 1 and 2 of
+  section 5 in `docs/dashboard-rework.md`. Reads the scoring tables once through
+  the public key (GET only), answers `market-score.js` from memory, and scores
+  every ZIP twice: as it is, and with two population lines swapped in memory
+  (`SWAPS`; it stops if they no longer match). Each ZIP counts in the one state
+  `pickDemRow` already gives it. State averages reuse the stored listing counts.
+  Twelve ZIPs are also scored live and must match. Any failed read ends the run
+  with no figures. Exit 0 all passed, 1 a stop condition failed, 2 something was
+  not checked; without `CENSUS_API_KEY` state totals are not checked. Tables are
+  read by key ranges because `zip_geo` pages time out nationally.
 - **Tests** (`tests.yml`): every pull request and push to main.
 
 Shared helpers live in `scripts/lib/bulk.mjs` (`batchWrite` retries a busy database and splits the chunk since 2026-12-17, after the weekly refresh died on one 57014 timeout); `import-leie.mjs` is

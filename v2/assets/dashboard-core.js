@@ -23,6 +23,50 @@
         Chart.defaults.plugins.tooltip.borderWidth = 1;
 
         let map = L.map('map').setView([39.5, -98.35], 4);
+        // Leaflet measures the map once, here, before the page has settled: it kept
+        // half the real height, so results sat in the top half and the rest stayed
+        // blank until the window was resized (2026-12-23).
+        if (typeof ResizeObserver === 'function') new ResizeObserver(() => map.invalidateSize({ pan: false })).observe(map.getContainer());
+
+        // The part of the map nothing covers, in map pixels (2026-12-23). Each box
+        // over the map is cut off on the side that leaves the most room. The phone
+        // panel counts as its closed handle: open, it hides the map on purpose.
+        function freeMapArea() {
+            map.invalidateSize({ pan: false });
+            const el = map.getContainer(), m = el.getBoundingClientRect(), size = map.getSize();
+            const phone = window.matchMedia && matchMedia('(max-width: 768px)').matches;
+            const boxes = (phone ? ['#sheet-drag-pill'] : ['#sidebar', '#filter-rail.open']).concat('#filters-toggle', '#map-notes', '#map-legend', '#ai-command', '#map .leaflet-control-zoom')
+                .map(s => {
+                    const e = document.querySelector(s), r = e && e.getBoundingClientRect();
+                    if (!r || !r.width || !r.height || getComputedStyle(e).display === 'none') return null;
+                    if (s === '#sheet-drag-pill') return { l: 0, t: size.y - r.height, r: size.x, b: size.y };
+                    return { l: r.left - m.left, t: r.top - m.top, r: r.right - m.left, b: r.bottom - m.top };
+                });
+            return MapFit.free(size.x, size.y, boxes.filter(Boolean));
+        }
+        // Zoom to points or an area, and to one point, inside that part.
+        let lastFit = null;
+        function fitMap(bounds, opts) {
+            map.fitBounds(bounds, Object.assign({ maxZoom: 12, animate: false }, opts, MapFit.padding(map.getSize(), freeMapArea())));
+            lastFit = { bounds, opts, at: Date.now(), c: map.getCenter(), z: map.getZoom() };
+        }
+        // Fit the same results again, unless the reader has moved the map since.
+        function refitMap() {
+            const f = lastFit;
+            if (!f || map.getZoom() !== f.z || !map.getCenter().equals(f.c, 1e-6)) return;
+            fitMap(f.bounds, f.opts); lastFit.at = f.at;
+        }
+        // The key and the notes fill in just after a zoom and can grow over the results.
+        document.addEventListener('DOMContentLoaded', () => {
+            if (typeof ResizeObserver !== 'function') return;
+            const ro = new ResizeObserver(() => { if (lastFit && Date.now() - lastFit.at < 5000) refitMap(); });
+            ['map-legend', 'map-notes'].forEach(id => { const e = document.getElementById(id); if (e) ro.observe(e); });
+        });
+        function centerMap(ll, zoom, fly) {
+            const a = freeMapArea(), s = map.getSize();
+            const p = map.project(ll, zoom).add([s.x / 2 - (a.l + a.r) / 2, s.y / 2 - (a.t + a.b) / 2]), c = map.unproject(p, zoom);
+            if (fly) map.flyTo(c, zoom, fly); else map.setView(c, zoom);
+        }
         // Dark tiles under a light UI look broken, so pick the tile set from the
         // active theme — the explicit toggle wins over the OS preference.
         var _t = document.documentElement.getAttribute('data-theme');
@@ -631,8 +675,7 @@
                 w = document.createElement('div');
                 w.id = 'load-warning';
                 w.setAttribute('role', 'status');
-                w.style.cssText = 'position:absolute;top:46px;left:50%;transform:translateX(-50%);z-index:800;max-width:min(580px,92%);background:#fff7ed;border:1px solid #fdba74;color:#9a3412;font:500 12px/1.4 "DM Sans",sans-serif;padding:7px 11px;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.08);';
-                (document.getElementById('map-container') || document.body).appendChild(w);
+                (document.getElementById('map-notes') || document.getElementById('map-container') || document.body).appendChild(w);
             }
             w.textContent = msg || '';
             w.hidden = !msg;
@@ -936,7 +979,7 @@
             // Auto-zoom map
             const latLngs = Object.values(groupedData).filter(g => g.lat !== null && g.lng !== null).map(g => [g.lat, g.lng]);
             if (latLngs.length > 0) {
-                map.fitBounds(latLngs, { padding: [30, 30], maxZoom: 12 });
+                fitMap(latLngs);
             }
 
             renderMap();

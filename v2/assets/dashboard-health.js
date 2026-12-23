@@ -381,7 +381,7 @@
 
                 // Only fetch PLACES data — do NOT filter clinics by county
                 // Pan to county
-                map.fitBounds(layer.getBounds(), { padding: [40, 40] });
+                fitMap(layer.getBounds(), { maxZoom: 19 });
 
                 // Fetch PLACES data + CMS county utilization data
                 const countyBounds = layer.getBounds();
