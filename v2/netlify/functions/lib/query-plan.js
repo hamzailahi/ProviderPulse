@@ -20,6 +20,7 @@
 
 'use strict';
 const ZipState = require('../../../assets/zip-state.js');
+const Population = require('../../../assets/population.js');
 
 // Column-level allowlists. Selecting * is never permitted: a future column on
 // an allowed table would otherwise be published without anyone deciding to.
@@ -33,7 +34,11 @@ const TABLES = {
     aggregatesOnly: false,
     // Its state column files 122 populated ZIPs under another state and 273 under
     // two, so the state is worked out from the ZIP (assets/zip-state.js).
-    stateFromZip: true
+    stateFromZip: true,
+    // With all residents in use (assets/population.js) the same names are read
+    // from the Census table instead, so an answer agrees with every page. The
+    // insured count there is a difference of two columns, so it cannot be filtered on.
+    residents: { table: 'census_acs_zcta', columns: { zip: 'zip', state: 'state', 'Total Population': 'pop_total' }, computed: 'Insured Population' }
   },
   hpsa_designations: {
     columns: ['state', 'county', 'discipline', 'hpsa_score', 'hpsa_type', 'rural_status', 'designation_population'],
@@ -162,9 +167,9 @@ const taxMatches = (stored, term) => (' ' + taxNorm(stored)).includes(' ' + taxN
  * is lost by narrowing with it, and the precise matcher still decides the final
  * answer. This is a prefilter, never a replacement for the rule.
  */
-function buildPath(plan) {
-  const parts = [`select=${encodeURIComponent(plan.select.join(','))}`];
-  const spec = TABLES[plan.table];
+function buildPath(plan, byResidents) {
+  const spec = TABLES[plan.table], R = byResidents && spec.residents, col = c => (R ? R.columns[c] : c);
+  const parts = [`select=${encodeURIComponent(R ? 'zip,state,pop_total,ins_universe,ins_uninsured' : plan.select.join(','))}`];
   for (const f of plan.filters) {
     if (spec.stateFromZip && f.column === 'state') {
       const runs = statesIn(f).flatMap(s => ZipState.ranges(s)).map(([a, b]) => b ? `and(zip.gte.${a},zip.lt.${b})` : `zip.gte.${a}`);
@@ -172,7 +177,7 @@ function buildPath(plan) {
       continue;
     }
     const v = Array.isArray(f.value) ? `(${f.value.map(x => String(x)).join(',')})` : String(f.value);
-    parts.push(`${encodeURIComponent(f.column)}=${f.op}.${encodeURIComponent(v)}`);
+    parts.push(`${encodeURIComponent(col(f.column))}=${f.op}.${encodeURIComponent(v)}`);
   }
   if (plan.taxonomy) {
     // Only the first word: "Primary Care" must still reach
@@ -183,8 +188,27 @@ function buildPath(plan) {
       parts.push(`primary_taxonomy=ilike.${encodeURIComponent('*' + head + '*')}`);
     }
   }
+  // A ZIP with nobody counted has no population data; it is not a ZIP of zero.
+  if (R) parts.push('pop_total=gt.0');
   parts.push(`limit=${plan.limit}`);
-  return `${plan.table}?${parts.join('&')}`;
+  return `${R ? R.table : plan.table}?${parts.join('&')}`;
+}
+
+// Why a valid plan still cannot run on the residents table, or null.
+function residentsRefusal(plan) {
+  const R = TABLES[plan.table].residents;
+  return R && plan.filters.some(f => f.column === R.computed) ? `"${R.computed}" can be selected but not filtered on. Filter on "Total Population" and compare the rows.` : null;
+}
+// Census rows under the names the plan asked for, only those it asked for.
+function fromResidents(plan, rows) {
+  return (Array.isArray(rows) ? rows : []).map(r => {
+    const all = { zip: r.zip, state: r.state, 'Total Population': Population.people(r.pop_total),
+      'Insured Population': r.ins_universe == null || r.ins_uninsured == null ? null : Number(r.ins_universe) - Number(r.ins_uninsured),
+      insured_rate_base: r.ins_universe };
+    const out = {}; plan.select.forEach(c => { out[c] = all[c]; });
+    if (plan.select.includes('Insured Population')) out['People the insurance question covers'] = all.insured_rate_base;
+    return out;
+  });
 }
 
 /**
@@ -234,4 +258,11 @@ function summarise(plan, rows) {
   return { table: plan.table, aggregate: 'none', matched: data.length, rows: data.slice(0, 200) };
 }
 
-module.exports = { validatePlan, buildPath, summarise, TABLES, OPS, AGGREGATES, taxMatches, MAX_LIMIT };
+// ZIPs the plan names that came back with no population: said, not dropped.
+function withoutPeople(plan, rows) {
+  const named = plan.filters.filter(f => f.column === 'zip' && (f.op === 'eq' || f.op === 'in')).flatMap(f => [].concat(f.value)).map(String);
+  const only = plan.filters.every(f => f.column === 'zip' || f.column === 'state');
+  return only && rows.length < plan.limit ? named.filter(z => !rows.some(r => String(r.zip) === z)) : [];
+}
+
+module.exports = { validatePlan, buildPath, withoutPeople, residentsRefusal, fromResidents, summarise, TABLES, OPS, AGGREGATES, taxMatches, MAX_LIMIT };

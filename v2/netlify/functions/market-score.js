@@ -65,6 +65,8 @@ const TaxonomyMap = require('../../assets/taxonomy-map.js');
 
 // The one rule for which state a ZIP is in, shared by every page and job.
 const ZipState = require('../../assets/zip-state.js');
+// Which population count is in use, and the version of the averages that go with it.
+const Population = require('../../assets/population.js');
 
 // Census columns the model reads for age mix and income (demographics_raw).
 const AGE_INCOME_COLS = [
@@ -395,6 +397,9 @@ exports.handler = async (event) => {
     // empty, NJ 25,946), and `limit=1` could pick the empty one.
     const unavailable = detail => ({ statusCode: 200, headers: CORS, body: JSON.stringify({ zip, available: false, reason: 'Scoring is unavailable right now', detail }) });
     const demCols = 'zip,state,%22Total%20Population%22,%22Insured%20Population%22';
+    // Which population is in use: all residents once that version's averages are
+    // stored, else the older count with the older averages (assets/population.js).
+    const markerRead = Population.VERSION ? getStrict(Population.markerPath(), 4000) : [];
     let demRows = await getStrict(`demographics_raw?zip=eq.${zip}&select=${demCols},${DEM_EXTRA}&limit=5`);
     if (!demRows) demRows = await getStrict(`demographics_raw?zip=eq.${zip}&select=${demCols}&limit=5`);
     if (!demRows) return unavailable('demographics_read');
@@ -418,17 +423,22 @@ exports.handler = async (event) => {
     const pick = pickDemRow(demRows, acsMe, ZipState.stateOf(zip, demRows.map(r => r.state).concat(acsMe ? acsMe.state : [])));
     const dem = pick.dem;
     const demHasPop = demRows.some(r => (Number(r && r['Total Population']) || 0) > 0);
-    if (!demHasPop && acsStatus !== 200) {
+    const marker = await markerRead;
+    if (!marker) return unavailable('population_version_read');
+    const byResidents = Population.isLive(marker);
+    if ((byResidents || !demHasPop) && acsStatus !== 200) {
       return unavailable('acs_read_' + acsStatus);
     }
     if (!dem) {
-      return { statusCode: 200, headers: CORS, body: JSON.stringify({ zip, available: false, reason: 'No demographic data for this ZIP' }) };
+      return { statusCode: 200, headers: CORS, body: JSON.stringify({ zip, available: false, reason: 'No population data for this ZIP, so it cannot be scored' }) };
     }
     const state = dem.state;
-    const pop = Number(dem['Total Population']) || 0;
+    // People the insurance question covers: the base of the insured rate, always.
+    const insBase = Number(dem['Total Population']) || 0;
+    const pop = byResidents ? Population.people(acsMe && acsMe.pop_total) || 0 : insBase;
     // A missing insured count is unknown, never zero insured.
     const insured = dem['Insured Population'] == null ? null : (Number(dem['Insured Population']) || 0);
-    const insuredRate = pop && insured != null ? insured / pop : null;
+    const insuredRate = insBase && insured != null ? insured / insBase : null;
     const populationBasis = pick.basis;
 
     // 2,069 of 27,927 ZIPs have a demographics row but a NULL population — PO-box
@@ -533,7 +543,7 @@ exports.handler = async (event) => {
     // skipped) there is no benchmark, the supply term is left out, and the
     // remaining terms are re-weighted. The payload says so.
     const stateBenchRows = await get(
-      `market_benchmarks?kind=eq.state_density&key=eq.${encodeURIComponent(String(state || '').toUpperCase())}&select=data&limit=1`, 4000);
+      `market_benchmarks?kind=eq.state_density&key=eq.${encodeURIComponent(Population.averageKey(state, byResidents))}&select=data&limit=1`, 4000);
     const sb = Array.isArray(stateBenchRows) && stateBenchRows[0] && stateBenchRows[0].data;
     const benchDensity = sb && Number(sb.per_1k) > 0 ? Number(sb.per_1k) : null;
 
@@ -1068,6 +1078,10 @@ exports.handler = async (event) => {
         },
         metrics: {
           population: pop,
+          // The version in use ('' is the older count), and the base the insured
+          // rate is taken from. The two counts differ, so never subtract one from the other.
+          population_version: byResidents ? Population.VERSION : '',
+          insurance_base: insBase,
           // 'census' (demographics_raw) or 'acs' (census_acs_zcta, when the
           // older row has no population; its age mix is then unknown).
           population_basis: populationBasis,

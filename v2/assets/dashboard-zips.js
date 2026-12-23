@@ -252,11 +252,7 @@
                 setLoadWarning(loadWarningFor(clinicData));
 
                 // Fetch demographics for neighbor ZIPs
-                const demRes = await fetch(
-                    `${SUPABASE_URL}/rest/v1/demographics_raw?zip=in.(${zipVariants.join(',')})&select=*`,
-                    { headers: { 'apikey': SUPABASE_KEY, 'Accept': 'application/json' } }
-                );
-                const demData = demRes.ok ? await demRes.json() : [];
+                const demData = await demographicRows(zipVariants) || [];
 
                 // Add demographics to zipDemographics
                 demData.forEach(d => {

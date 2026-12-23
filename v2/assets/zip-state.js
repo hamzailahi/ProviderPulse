@@ -147,6 +147,9 @@
   var live = make(ONE, MIXED);
   // The filter for one run, for a PostgREST query on a `zip` column.
   function rangeFilter(r) { return 'zip=gte.' + r[0] + (r[1] ? '&zip=lt.' + r[1] : ''); }
-  return { stateOf: live.stateOf, ranges: live.ranges, states: live.states, problems: live.problems, rangeFilter: rangeFilter,
+  // A two-letter code someone can search: the 50 states, DC, Puerto Rico and the
+  // island territories, which have listings though the Census ZIP table has none.
+  function isState(code) { var c = String(code || '').trim().toUpperCase(); return live.states().indexOf(c) >= 0 || /^(GU|VI|AS|MP)$/.test(c); }
+  return { isState: isState, stateOf: live.stateOf, ranges: live.ranges, states: live.states, problems: live.problems, rangeFilter: rangeFilter,
     mainCounty: mainCounty, stateFromFips: stateFromFips, withTable: make, AS_OF: AS_OF, ZIPS: ZIPS };
 });

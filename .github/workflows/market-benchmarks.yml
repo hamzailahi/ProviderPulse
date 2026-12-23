@@ -14,6 +14,10 @@ on:
         description: 'Compute and print the benchmarks without writing to Supabase'
         type: boolean
         default: false
+      residents_only:
+        description: 'Write only the all-residents state averages, and leave every other benchmark as it is'
+        type: boolean
+        default: false
 
 concurrency: market-benchmarks
 
@@ -44,15 +48,15 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           IN_DRY_RUN: ${{ inputs.dry_run }}
+          IN_ONLY: ${{ inputs.residents_only }}
         run: |
           set -euo pipefail
-          if [ "${IN_DRY_RUN:-}" = "true" ]; then
-            node scripts/build-market-benchmarks.mjs --dry-run 2>&1 | tee "$RUNNER_TEMP/import.log"
-          else
-            node scripts/build-market-benchmarks.mjs 2>&1 | tee "$RUNNER_TEMP/import.log"
-          fi
+          args=()
+          if [ "${IN_DRY_RUN:-}" = "true" ]; then args+=(--dry-run); fi
+          if [ "${IN_ONLY:-}" = "true" ]; then args+=(--residents-only); fi
+          node scripts/build-market-benchmarks.mjs ${args[@]+"${args[@]}"} 2>&1 | tee "$RUNNER_TEMP/import.log"
 
       # The site's "Data dates" panel reads v2/data-dates.json (UX plan 0.7).
       - name: Record the data date
-        if: success() && inputs.dry_run != true && inputs.discover != true
+        if: success() && inputs.dry_run != true && inputs.discover != true && inputs.residents_only != true
         run: bash scripts/data-dates-commit.sh benchmarks

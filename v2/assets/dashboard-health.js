@@ -452,15 +452,19 @@
                 if(dashCharts.inc) dashCharts.inc.destroy(); 
                 if(dashCharts.race) dashCharts.race.destroy();
                 renderAcsDetail();   // the Census rows do not depend on demographics_raw
+                // A clicked ZIP with no population still gets its own answer, which says so.
+                if (lockedZip) renderVerdict(String(lockedZip).padStart(5, '0'));
                 return;
             }
 
             const getV = (key) => safeParseNum(r[key]);
-            
+            document.getElementById('legacy-charts').hidden = false;   // hidden for a ZIP with no population
             const totalPop = Math.max(getV('Total Population'), 1);
             const totalInsured = getV('Insured Population');
-            const uninsuredPop = totalPop - totalInsured;
-            const insuredRate = ((totalInsured / totalPop) * 100).toFixed(1);
+            // The insured share is of the people the insurance question covers, not of everyone.
+            const insuredBase = Math.max(getV(r[Population.INSURED_BASE] == null ? 'Total Population' : Population.INSURED_BASE), 1);
+            const uninsuredPop = Math.max(insuredBase - totalInsured, 0);
+            const insuredRate = ((totalInsured / insuredBase) * 100).toFixed(1);
             const totalHH = getV('Total: HH Income Pop');
 
             // Numbers first, the share small underneath (the user's call, 2026-10-20).

@@ -15,7 +15,7 @@
 // 1 when one failed and 2 when something could not be checked.
 import { writeFileSync, mkdirSync, appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { reader, loadTables, memory, scorers, assignStates, stateTotals, averages, withAverages, searchPicks, compareZip } from './lib/population-dry-run.mjs';
+import { reader, loadTables, memory, scorers, assignStates, stateTotals, averages, withAverages, withoutVersion, searchPicks, compareZip } from './lib/population-dry-run.mjs';
 
 export const LIVE = { url: 'https://khkmdultmrggpfvkbfzj.supabase.co', key: 'sb_publishable_20jR_VjWJuUyj2_oiaHeZg_8VWHlJbQ' };
 const STEPS = [1, 3, 5, 10], n0 = v => (v == null ? 'none' : Number(v).toLocaleString('en-US'));
@@ -45,7 +45,7 @@ export async function run({ url = LIVE.url, key = LIVE.key, fetchFn = fetch, cen
     if (!(Array.isArray(t[name]) ? t[name].length : t[name].rows)) throw new Error(`The ${name} table came back empty, so nothing can be compared`);
   }
   const places = assignStates(t), totals = stateTotals(places), avg = averages(t, totals.people);
-  const oldDb = memory(t), newDb = memory(withAverages(t, avg));
+  const oldDb = memory(withoutVersion(t)), newDb = memory(withAverages(t, avg)), siteDb = memory(t);
   const years = [...new Set(t.census.map(r => r.acs_year).filter(Boolean))];
   const pub = census || await censusTotals(years.length === 1 ? years[0] : null, censusKey, fetchFn);
 
@@ -53,7 +53,7 @@ export async function run({ url = LIVE.url, key = LIVE.key, fetchFn = fetch, cen
   const live = [];
   for (const z of checkZips) {
     let a = null; try { a = await code.now(z, fetchFn); } catch (e) { /* counted below */ }
-    const b = await code.now(z, oldDb), off = !a || /unavailable right now/.test(a.reason || '') || (a.model && a.model.available === false && /did not answer/.test(a.model.reason || ''));
+    const b = await code.now(z, siteDb), off = !a || /unavailable right now/.test(a.reason || '') || (a.model && a.model.available === false && /did not answer/.test(a.model.reason || ''));
     live.push({ zip: z, result: off ? 'no answer' : same(a, b) ? 'same' : 'different' });
   }
   const rows = [], broken = [];

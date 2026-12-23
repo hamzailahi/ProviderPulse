@@ -67,7 +67,7 @@ ok(pk.basis === 'acs' && pk.dem.state === 'CO', 'an ACS row with no state takes 
 ok(pickDemRow([], { state: 'CO', pop_total: 5000 }, null).dem.state === null, 'no state by the rule: none is borrowed, and the ZIP is refused');
 ok(rowsFrom('20317', res({ available: false, reason: 'No state data for this ZIP, so it cannot be scored' }), meta).outcome === 'unscorable', 'a ZIP with no known state is not retried for ever');
 const ms = readFileSync('v2/netlify/functions/market-score.js', 'utf8');
-ok(/if \(!demHasPop && acsStatus !== 200\)/.test(ms) && /unavailable\('acs_read_' \+ acsStatus\)/.test(ms), 'a failed ACS read is "unavailable" (retried), never "no population"');
+ok(/if \(\(byResidents \|\| !demHasPop\) && acsStatus !== 200\)/.test(ms) && /unavailable\('acs_read_' \+ acsStatus\)/.test(ms), 'a failed ACS read is "unavailable" (retried), never "no population"');
 ok(rowsFrom('1', res({ available: false, reason: 'Scoring is unavailable right now', detail: 'acs_read_503' }), meta).reason.includes('acs_read_503'), 'the job names the failed read');
 
 ok(/populationBasis === 'acs' \? \{ insured: insuredRate \}/.test(ms), 'an ACS stand-in never ranks an age mix it does not have');

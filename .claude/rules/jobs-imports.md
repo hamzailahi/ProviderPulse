@@ -52,7 +52,12 @@ All in `.github/workflows/`, each with `workflow_dispatch`:
   and commit it.
 - **Market benchmarks** (`build-market-benchmarks.mjs`, quarterly 27th):
   measure percentiles, per-specialty national rates, and per-state density
-  (`state_density`). Run it by hand after changing what it computes.
+  (`state_density`). Run it by hand after changing what it computes. It writes two
+  sets of state averages in one request: the older count (`TN`) and all residents
+  (`residents-v1:TN`), with the marker row that lets the site use the second
+  (`assets/population.js`). It writes nothing if a state has no resident average or
+  the residents come to under 320 million. `residents_only` writes just the second
+  set and its marker, so national rates, and specialty scores, cannot move. Run it again after a Census import.
 - **CDC PLACES** (`import-cdc-places.mjs`, yearly Sept 20).
 - **Preventable hospital stays** (`chr-preventable-stays.yml`, manual, `scripts/import-chr.sh` / `import-chr.mjs`; 2026-11-20): `cms_county_utilization`'s 21 `*_admits_*` columns are empty, and CMS's Medicare Geographic Variation file (the layout they were made from) publishes those county rates as "NA" for every county and year 2014 to 2024 (checked 2026-11-20), so a CMS import was built, dry-run and removed. This job instead reads County Health Rankings' analytic CSV (the newest `analytic_data<year>[_vN].csv` that answers; two header rows, columns found by code `fipscode`, `year`, `v005_rawvalue`, else by name), keeps county rows (FIPS not ending 000) with a rate, and loads `county_preventable_stays` (055: fips, rate per 100,000 Medicare enrollees, release year; public read). `dry_run` (default) stages and rolls back; `apply` runs 055 and replaces the table in one transaction, refusing under 2,500 counties. Report `supabase/reference/chr-preventable-stays.md`. The back-test reads it as its strongest outcome.
 - **ZIP market scores** (`zip-scores.yml`, monthly on the 16th as apply, manual `dry_run` / `apply`, `scripts/zip-scores.sh` / `zip-scores.mjs`, loader `scripts/zip-scores-load.sh`, rows from `scripts/lib/zip-scores.mjs`; 2026-12-14, UX plan 1.3, the user's choice of a precomputed table): every ZIP with at least 1,000 adults (`zip_geo`, centre from `zip_pop_centres`), never-scored first then oldest, skipping ZIPs scored in the last 20 days, is scored by calling `market-score.js` in-process through the publishable key (six at a time), so each row is what the live card showed that day. Chunks of 400 ZIPs are written as it goes (one transaction each), so a run that reaches its 320-minute budget keeps its work and dispatches the next run (`actions: write`). Over 10% failed ZIPs fails the run. Every call has its own 60s deadline (`withDeadline`, a ref'd timer; `--zip-timeout-ms`): in the first full run (2026-12-14/15) a few calls never settled, each took a worker out, and when the last did Node exited 13 (unsettled top-level await) about 20,000 ZIPs in, losing the summary and the unsaved chunk; now a hang is a failed ZIP retried next run. `--handler` swaps in a test module. A ZIP market-score refuses for no population (`demographics_raw` population null or 0) is unscorable, not failed: the rerun of 2026-12-15 found 987 of the 1,552 left (e.g. 40517, 42103; 07869 has a second row filed under NC with no population, and `limit=1` can pick it), so the live card could not score them either (fixed the same day: market-score now falls back to the ACS population; a later run scores them). **After a scoring change** (2026-12-23) set the manual run's `rescore_before` (YYYY-MM-DD, today or earlier): it replaces the 20-day rule, so every ZIP last scored before that date is due, and the continuation step passes the same date on. Scored ZIPs get the run's own date, never before it, so nothing is due twice; a run that scores nothing by its budget fails instead of starting another. Each run prints how many ZIPs are due and an estimate at 79 a minute, the pace of the first full run. Apply runs migration 061 first. Loader SQL checked on a local Postgres 16.
@@ -193,11 +198,11 @@ All in `.github/workflows/`, each with `workflow_dispatch`:
   `supabase/reference/db-size-report.md`. Run it before any disk decision.
 - **TAM counts** (`tam-counts.yml`, manual, read only, `scripts/tam-counts.sh` / `.py`, 2026-11-30): market-sizing counts (clinicians by type, practice size by address and by Medicare group, organization types, multi-site organizations) nationally, for Tennessee and eight Southeast states; `default_transaction_read_only` set inside every psql session (the pooler ignores PGOPTIONS); CMS Doctors and Clinicians fetched with Node (CMS refused curl). Report `supabase/reference/tam/counts.md` and top-50 CSVs.
 - **Population dry run** (`population-dry-run.yml`, manual, read only,
-  `scripts/population-dry-run.mjs`, 2026-12-23; not yet run): steps 1 and 2 of
+  `scripts/population-dry-run.mjs`, 2026-12-23; run 2 passed all three stop conditions): steps 1 and 2 of
   section 5 in `docs/dashboard-rework.md`. Reads the scoring tables once through
   the public key (GET only), answers `market-score.js` from memory, and scores
-  every ZIP twice: as it is, and with two population lines swapped in memory
-  (`SWAPS`; it stops if they no longer match). Each ZIP counts in the one state
+  every ZIP twice with the same code: without the versioned averages and with them,
+  which is all that decides the count (`assets/population.js`). Each ZIP counts in the one state
   `pickDemRow` already gives it. State averages reuse the stored listing counts.
   Twelve ZIPs are also scored live and must match. Any failed read ends the run
   with no figures. Exit 0 all passed, 1 a stop condition failed, 2 something was

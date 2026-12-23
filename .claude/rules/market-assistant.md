@@ -239,4 +239,11 @@ Two things that broke it:
   column and pushes an `ilike` prefilter into PostgREST so the filter isn't
   applied after the row limit.
 
-Covered by `scripts/test-query-plan.mjs`.
+**Population questions (2026-12-23)** use the count in use (`assets/population.js`).
+Once its averages are stored, `demographics_raw` plans run on `census_acs_zcta`
+under the same column names (`buildPath(plan, true)`, `fromResidents`), leave out
+ZIPs with nobody counted, and carry the insurance base beside the insured count. A
+filter on the insured count is refused there, because it is worked out, not stored.
+`get_area_profile` leaves those ZIPs out and names them in `notes`.
+
+Covered by `scripts/test-query-plan.mjs` and `scripts/test-population.mjs`.

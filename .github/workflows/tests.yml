@@ -122,6 +122,7 @@ jobs:
         run: |
           node scripts/build-zip-states.mjs --check
           node scripts/test-zip-state.mjs
+          node scripts/test-population.mjs
       - name: A provider count that did not load is not zero
         run: node scripts/test-listing-count.mjs
       - name: Pages of 1,000 rows never lose part of a ZIP

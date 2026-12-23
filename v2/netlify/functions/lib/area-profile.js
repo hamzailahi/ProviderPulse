@@ -131,7 +131,12 @@ async function getAreaProfile(input, opts) {
   ]);
 
   // ---- demographics
-  const rows = acs.rows || [];
+  // The Census lists some ZIPs with nobody in them (2026-12-23): no population
+  // data, so they are named and left out, never counted as zeros.
+  // The same goes for a ZIP with no row, once the whole table has answered.
+  const rows = (acs.rows || []).filter(r => N(r.pop_total) > 0);
+  const nobody = acs.ok ? zips.filter(z => !rows.some(r => r.zip === z)) : [];
+  if (nobody.length) notes.push('No population data for ' + nobody.slice(0, 20).join(', ') + (nobody.length > 20 ? ' and ' + (nobody.length - 20) + ' more' : '') + '. Say so; it is not a population of zero.');
   const sum = k => rows.reduce((a, r) => a + N(r[k]), 0);
   const band = (r, key, from, to) => (Array.isArray(r[key]) ? r[key].slice(from, to + 1).reduce((a, v) => a + N(v), 0) : 0);
   const pop = sum('pop_total'), hh = sum('households');
@@ -185,7 +190,7 @@ async function getAreaProfile(input, opts) {
     population_change: grown && grown.then > 0 && Math.abs((grown.now - grown.then) / grown.then) <= 0.5
       ? { since: grown.from_year, people: grown.now - grown.then, pct: pct(grown.now - grown.then, grown.then) } : null
   } : null;
-  if (!rows.length) notes.push(acs.ok ? 'No Census ACS rows for these ZIPs.' : 'The Census table did not answer; demographics are missing.');
+  if (!rows.length && !nobody.length) notes.push(acs.ok ? 'No Census ACS rows for these ZIPs.' : 'The Census table did not answer; demographics are missing.');
 
   // ---- Medicare by county: the Health tab's utilization and enrollment
   // (2026-10-22). Both are county-wide, so each county carries its share of
@@ -250,6 +255,7 @@ async function getAreaProfile(input, opts) {
     const zpop = a ? N(a.pop_total) : null;
     const z65 = a ? band(a, 'age_male', 13, 17) + band(a, 'age_female', 13, 17) : null;
     const out = { zip: z, miles: dist[z] == null ? null : r1(dist[z]), on_map: onMap.includes(z) || z === zip };
+    if (nobody.includes(z)) out.population = 'no data';
     if (a) Object.assign(out, {
       population: zpop, median_household_income: a.median_hh_income == null ? null : incOf(a),
       median_income_capped: N(a.median_hh_income) > INCOME_CAP ? 'the Census caps this median: $250,000 or more' : undefined,

@@ -101,7 +101,17 @@ ok(row('38402').old != null && row('38402').now === null && row('38402').spec.le
 ok(/Gain: 0\. Lose: 1\./.test(rep.md) && /\| 38402 \| TN \| loses \| 3,000 \| 0 \|/.test(rep.md), 'the report lists it');
 // A big move, its label, and the insured rate's base.
 const big = row('38002'); ok(big.move > 5 && big.newPop === 60000 && /38002/.test(rep.md.split('20 largest whole-area moves')[1].split('###')[0]), 'the largest move is listed', big);
-const { now, next } = scorers(), one = await now('38002', server()), two = await next('38002', server());
+// The same code; only the averages stored under the version name differ.
+const { now, next } = scorers(), stored = T.market_benchmarks.slice();
+const one = await now('38002', server());
+T.market_benchmarks.push({ kind: 'state_density', key: 'residents-v1:TN', data: { per_1k: st.now } });
+const early = await now('38002', server());
+T.market_benchmarks.push({ kind: 'state_density', key: 'residents-v1', data: { complete: true, states: 52 } });
+const two = await next('38002', server());
+ok(early.metrics.population === 20000 && early.metrics.benchmark_per_1k === one.metrics.benchmark_per_1k && early.score === one.score, 'averages without their marker change nothing', early.metrics);
+ok(two.metrics.benchmark_per_1k === Math.round(st.now * 10) / 10 && Math.round(two.score) === big.now, 'with it, the new count meets the new average, as the report said', [two.metrics, big]);
+ok((await run({ ...quiet, wait: 0, fetchFn: server(), census })).live.every(x => x.result === 'same'), 'after the switch the live check still compares like with like');
+T.market_benchmarks = stored;
 ok(one.metrics.insured_rate === two.metrics.insured_rate && one.metrics.population === 20000 && two.metrics.population === 60000, 'the insured rate keeps the older count as its base', [one.metrics, two.metrics]);
 ok(Math.round(one.score) === big.old, 'today\'s score is the site\'s own');
 const line = rep.md.split('\n').find(l => l.startsWith('| Whole-area score')), moved = R.rows.filter(r => r.move).map(r => Math.abs(r.move));

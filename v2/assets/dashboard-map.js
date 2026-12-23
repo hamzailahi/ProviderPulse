@@ -497,17 +497,15 @@
             for (let i = 0; i < zipVariants.length; i += 50) {
                 const batch = zipVariants.slice(i, i + 50);
                 try {
-                    const res = await fetch(
-                        `${SUPABASE_URL}/rest/v1/demographics_raw?zip=in.(${batch.join(',')})&select=*`,
-                        { headers: { 'apikey': SUPABASE_KEY, 'Accept': 'application/json' } }
-                    );
-                    if (!res.ok) continue;
-                    const data = await res.json();
+                    const data = await demographicRows(batch);
+                    if (!data) continue;
                     data.forEach(d => {
                         const z = String(d.zip).padStart(5, '0');
                         zipDemographics[z] = d;
                         zipDemographics[d.zip] = d;
-                        fetchedAny = true;
+                        // A population that did not load is asked for again on the
+                        // next redraw, not in a loop from this one.
+                        if (d['Total Population'] !== undefined) fetchedAny = true;
                     });
                 } catch (e) {
                     console.warn('Demographics fetch failed for batch', batch, e);
