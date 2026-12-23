@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 549 changes over 83 working days, 2026-05-13 to 2026-12-23.
-- 2026-08-19 onward: from the README changelog (375 entries, written for a reader).
+- 554 changes over 83 working days, 2026-05-13 to 2026-12-23.
+- 2026-08-19 onward: from the README changelog (380 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 82 |
+| December 2026 | 87 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -19,6 +19,11 @@ Every change to the product, newest first, with the date it shipped. Generated f
 
 ## 2026-12-23
 
+- **Practices can say "These details are still right", and patients see the date.** My listing in the provider portal opens with what patients see (name, address, phone, hours, insurance, new patients), an Edit link beside each and one button. The listing then reads "Confirmed by the practice on December 23, 2026", in English and Spanish. Each NPI and location is confirmed separately, only by its approved owner, and the server sets the date. Never confirmed shows nothing. After 90 days the date stays and the portal reminds the practice; no email is sent. Saving an edit confirms nothing, and search order never changes. All of it stays hidden until migration 067 is applied.
+- **A practice can change the name patients see** in My listing (also once 067 is applied).
+- **A claimed listing shows the phone number the practice gave.** The registry's number used to win, so a number changed in the portal never reached patients. No listing live on this date changes.
+- **Assistants, technicians and similar roles now come after the lead professionals** in dental, eye care, hearing, podiatry, nutrition, physical and occupational therapy, speech, behavior therapy and mental health searches, and under the Dental, Therapy & rehab and Mental health & addiction tiles. Searching for one by name ("optician", "dental hygienist") lists that group first and names it in the heading. Therapists, counselors and audiologists stay level.
+- **Migration 066 (Medicare's rates) is applied**, and its scratch database test passed outside this repository. The newer Medicare file is not loaded yet, so listings show nothing about rates.
 - **A clinician's listing can say whether they accept Medicare's rates:** "Accepts Medicare's approved amount" or "May charge more than Medicare's approved amount", in English and Spanish, beside the date of the Medicare file. Nothing shows when the file does not say, and it never affects search order. It appears once migration 066 is applied and the "Clinician status load" job has run; until then the page is as before.
 - **The "Clinician status load" dry run now says what it would do to market scores:** how many of 2,000 random ZIPs' scores would change and by how much, after the weekly counts and after the quarterly national rates. It also says what share rests on stored drive-time figures, which the load does not change. An `apply` stops before changing anything if migration 066 is missing.
 - **Lung searches list respiratory therapists after lung doctors, their practices, nurse practitioners, physician assistants and sleep labs.** In 97301 two therapists had come before the first doctor.

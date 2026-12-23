@@ -508,3 +508,22 @@ a:hover { color: var(--pp-text); }
 .booked .booked-say:empty { display: none; }
 .booked-pick { display: block; font-size: 14px; font-weight: 600; }
 .booked-pick select { display: block; width: 100%; max-width: 28em; min-height: 44px; margin-top: 4px; padding: 0 10px; border: 1px solid var(--pp-border-strong); border-radius: var(--pp-radius); background: #fff; font: 500 16px var(--sans); }
+
+/* "These details are still right" (2026-12-23) */
+.cf { margin-bottom: 18px; }
+.cf-unit { padding: 4px 20px 18px; }
+.cf-list { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 0; margin: 0; font-size: 15px; }
+.cf-list dt { color: var(--pp-muted, #475569); padding: 10px 0; border-top: 1px solid var(--pp-border, #D3DCDF); }
+.cf-list dd { margin: 0; padding: 10px 0; border-top: 1px solid var(--pp-border, #D3DCDF); display: flex; justify-content: space-between; gap: 12px; overflow-wrap: anywhere; }
+.cf-list dt:first-child, .cf-list dt:first-child + dd { border-top: 0; }
+.cf-edit { flex: none; font-weight: 600; padding: 10px 8px; margin: -10px -8px; }
+.cf-act { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 14px; }
+.cf-say { margin: 0; flex: 1 1 240px; }
+.cf-unit.due .cf-say { color: var(--pp-warning); }
+.cf details { border-top: 1px solid var(--pp-border, #D3DCDF); }
+.cf summary { padding: 14px 20px; font-weight: 600; cursor: pointer; }
+.cf summary .muted { font-weight: 400; }
+.cf .btn:disabled { cursor: default; }
+.confirm-due ul { margin: 6px 0 0; padding-left: 18px; }
+.confirm-due a { font-weight: 600; color: inherit; text-decoration: underline; }
+@media (max-width: 640px) { .cf-list { grid-template-columns: 112px minmax(0, 1fr); } .cf-act .btn { width: 100%; } }

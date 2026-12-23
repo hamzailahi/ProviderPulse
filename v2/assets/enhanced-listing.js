@@ -100,6 +100,24 @@
     return { hours: own.office_hours || null, note: own.hours_note || null };
   }
 
+  // The day the practice confirmed what it shows at this address, or null. The
+  // listing's own date covers its own address; every other location has its own
+  // date. An address the practice never saw on its confirm card gets none, and of
+  // two entries in one building the older date counts.
+  function confirmedOn(reg, address, zip) {
+    var k = siteKey(address, zip); if (!reg || !k) return null;
+    if (siteKey(reg.address_line, reg.zip) === k) return reg.confirmed_on || null;
+    var days = (reg.locations || []).filter(function (l) { return siteKey(l.address_line, l.zip) === k; }).map(function (l) { return l.confirmed_on || ''; }).sort();
+    return days[0] || null;
+  }
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  // "2026-12-23" -> "December 23, 2026", or null. Read as text: a Date would move
+  // it back a day in every US time zone.
+  function longDate(v) {
+    var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(v || ''));
+    return m && MONTHS[m[2] - 1] ? MONTHS[m[2] - 1] + ' ' + (+m[3]) + ', ' + m[1] : null;
+  }
+
   function phone(v) {
     var d = String(v || '').replace(/\D/g, '');
     if (d.length === 11 && d[0] === '1') d = d.slice(1);
@@ -168,6 +186,7 @@
           return h('li', {},
             l.label ? h('b', { 'data-no-i18n': '' }, l.label) : null,
             h('div', { 'data-no-i18n': '' }, addressOf(l)),
+            l.confirmed ? h('div', { class: 'en-small confirmed' }, l.confirmed) : null,
             l.verified === false ? h('div', { class: 'en-small' }, 'Address added by the practice') : null,
             own ? h('div', { class: 'en-small' }, h('span', {}, 'Hours today'), ': ', h('span', {}, own)) : null,
             acts.length ? h('div', { class: 'en-loc-acts' }, acts) : null);
@@ -179,7 +198,7 @@
     ];
   }
 
-  var api = { parseNpis: parseNpis, httpsUrl: httpsUrl, clock: clock, week: week, weekLine: weekLine, today: today, siteKey: siteKey, hoursAt: hoursAt,
+  var api = { parseNpis: parseNpis, httpsUrl: httpsUrl, clock: clock, week: week, weekLine: weekLine, today: today, siteKey: siteKey, hoursAt: hoursAt, confirmedOn: confirmedOn, longDate: longDate,
     phone: phone, addressOf: addressOf, checklist: checklist, cardParts: cardParts, detailParts: detailParts };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.EnhancedListing = api;

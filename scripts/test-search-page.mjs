@@ -86,6 +86,26 @@ const go = async (what, o = {}) => { const p = await page({ listings: KIDNEY, cl
     // Only lung changed: elsewhere the profession that leads is the one that led.
     same(names(await go('Physical & occupational therapy', { listings: [at('1600000001', 'THERAPIST', '225100000X', 1), at('1600000002', 'DOCTOR', '208100000X', 5)] })), ['Therapist', 'Doctor'], 'physical therapy: therapists stay level with doctors');
     same(names(await go('Mental health & counseling', { listings: [at('1600000001', 'COUNSELOR', '101YM0800X', 1), at('1600000002', 'DOCTOR', '2084P0800X', 5)] })), ['Counselor', 'Doctor'], 'mental health: counselors stay level with doctors'); }
+  // Assistants, technicians and the like after the profession that leads (2026-12-23),
+  // first when asked for by name. The whole list, written out.
+  { const ROLES = { Dental: ['124Q00000X', '125J00000X', '125K00000X', '126800000X', '126900000X', '122400000X'], 'Eye care': ['156F00000X', '156FC0800X', '156FC0801X', '156FX1100X', '156FX1101X', '156FX1201X', '156FX1202X', '156FX1700X', '156FX1800X', '156FX1900X'],
+      'Hearing & audiology': ['235500000X', '2355A2700X', '237700000X'], 'Foot & ankle / podiatry': ['211D00000X'], 'Nutrition & dietitian': ['132700000X', '136A00000X'],
+      'Physical & occupational therapy': ['224Z00000X', '224ZE0001X', '224ZF0002X', '224ZL0004X', '224ZR0403X', '225200000X', '2255A2300X', '225800000X', '226000000X'], 'Speech & language therapy': ['235500000X', '2355S0801X'], 'Behavior therapy (ABA)': ['106E00000X', '106S00000X'], 'Mental health & counseling': ['101200000X', '102X00000X'] };
+    const LEAD = { Dental: '122300000X', 'Eye care': '152W00000X', 'Hearing & audiology': '231H00000X', 'Foot & ankle / podiatry': '213E00000X', 'Nutrition & dietitian': '133V00000X', 'Physical & occupational therapy': '225100000X', 'Speech & language therapy': '235Z00000X', 'Behavior therapy (ABA)': '103K00000X', 'Mental health & counseling': '101YM0800X' };
+    const got = {}; for (const [l] of SPEC) { const c = TM.codesFor(l).filter(c => SPEC.supportRole(c, l)).sort(); if (c.length) got[l] = c; }
+    same(Object.entries(got).sort(), Object.entries(ROLES).map(([l, c]) => [l, c.sort()]).sort(), 'exactly these roles move, in exactly these specialties');
+    for (const c of ['225100000X', '225X00000X', '235Z00000X', '231H00000X', '237600000X', '101YM0800X', '103T00000X', '1041C0700X', '106H00000X', '133V00000X', '225C00000X', '152W00000X']) ok(!SPEC.SUPPORT_ROLES.some(r => r.codes.includes(c)), TM.get(c).displayName + ' stays level');
+    await Promise.all(Object.entries(ROLES).map(async ([l, codes]) => {
+      const rows = codes.map((c, i) => at('17000000' + (10 + i), 'ROLE ' + c, c, 0.5 + i / 10, (20 + i) + ' TEST RD')).concat(at('1700000001', 'LEAD', LEAD[l], 9));
+      same(names(await go(l, { listings: rows }))[0], 'Lead', l + ': the profession leads from 9 miles, assistants half a mile away');
+      same((await go(l, { listings: rows.slice(0, 1) })).$('.results').all('.res').length, 1, l + ': one alone still shows');
+    }));
+    // The front-page tiles rank the same way; typing "Dental" is that tile.
+    for (const [door, lead, role] of [['Dental', '122300000X', '124Q00000X'], ['Therapy & rehab', '225X00000X', '224Z00000X'], ['Mental health & addiction', '101YM0800X', '101200000X']]) {
+      const p = await page({ listings: [at('1700000010', 'ROLE', role, 0.5), at('1700000001', 'LEAD', lead, 9)], claimed: {}, session: true }); await p.form(door, '38017', 10, '');
+      same(names(p), ['Lead', 'Role'], door + ' tile: assistants after the profession'); }
+    for (const r of SPEC.SUPPORT_ROLES) { const p = await go(r.name, { listings: [at('1700000001', 'LEAD', LEAD[r.label], 0.1), ...r.codes.map((c, i) => at('17000000' + (10 + i), 'ROLE', c, 5 + i / 10, (20 + i) + ' TEST RD'))] });
+      ok(names(p)[0] === 'Role' && names(p).at(-1) === 'Lead', r.name + ': asked for by name, they come first'); same(p.$('.rtext').textContent, `${r.name} · ${r.codes.length} within 10 mi of 38017 · 1 related listing`, r.name + ': and head the page'); spanish(r.name); } }
   { const p = await go('Cancer care / oncology'); ok(!p.requests.some(r => /listing_events|product_events|booking_counts/.test(r)), 'a search never reads clicks'); }
   // Nearest first is only about distance.
   const p = await go('Cancer care / oncology', { listings: [at('1600000001', 'SITE NEAR', '261QI0500X', 1), at('1600000002', 'DOCTOR', '207RX0202X', 5)] }); same(names(p), ['Doctor', 'Site Near'], 'best match: the oncologist');

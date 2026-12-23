@@ -130,10 +130,15 @@ Tables:
   `listing-leads.js`. Do not add a policy: whose listings a caller may see is
   decided in that function. `booking_link_open` is taken only once 065 is
   applied; one refused row drops its whole batch, so `track.js` sends it apart.
-- `clinician_status.medicare_assignment` (066, written 2026-12-23, **not yet
-  applied**): CMS `ind_assgn`, `Y`, `M` or null (blank or contradictory rows).
+- `clinician_status.medicare_assignment` (066, applied by 2026-12-23,
+  empty until `dac-load.yml` runs its `apply`): CMS `ind_assgn`, `Y`, `M` or null (blank or contradictory rows).
   Never "does not take Medicare", never read by search order or scores. Until it
   exists `clinicianRow` (patient.js) asks once, then reads without it.
+- `listing_confirmations` (067, written 2026-12-23, **not yet applied**): the date
+  a practice last confirmed a listing, one row per `listing_id`: a
+  `provider_profiles.id`, `provider_npis.id` or `provider_locations.id`. RLS on, no
+  policies, anon/authenticated revoked: written only by `listing-confirm.js`. Not a
+  column on those tables, which their owner can write directly.
 - `listing_booked` (065, written 2026-12-22, **not yet applied**): patients a
   practice says booked, `(npi, day)` primary key and `n` from 0 to 50. Never add
   a column that could hold a patient, a time or who pressed it.

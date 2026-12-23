@@ -181,6 +181,12 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   field is 400, so no patient detail can be sent. Only the account's own cleared
   listing; the admin and viewers are always 403. Today (UTC) only, 0 to 50
   (409 at either end). Never log the body.
+- **listing-confirm.js** (2026-12-23, migration 067): "These details are still
+  right". `POST {id}` and nothing else (a date sent is 400); the server's own date,
+  US Pacific so no patient reads tomorrow's. Only the account's own cleared listing,
+  added NPI or location; viewers 403, and staff lists open nothing. `GET` gives the
+  caller's dates and `due` (over 90 days); `ready: false` before 067 hides the
+  portal's card. Saving an edit never confirms.
 - **job-status.js** (2026-12-15, UX plan 3.3, the user's choices: admin and
   `STAFF_EMAILS`, not viewers; job dates from committed files, no GitHub
   token): staff only (`isAdmin`, or `isStaff` and not `isViewer`). `jobs`:
@@ -201,7 +207,8 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   NPI (`?npis=`) or all (`?all=1`, capped). **`PUBLIC_COLUMNS` is the security
   boundary**: it runs under the service role, so every field it returns is
   published. Never add `id`, email or anything patient-related. `provider_id`
-  is stripped from `locations[]`. Only `review_status=eq.clear` listings are
+  is stripped from `locations[]`, as is a location's `id`. `confirmed_on` comes from
+  its own query (`loadConfirmed`), so a missing 067 never reaches the 400 fallback. Only `review_status=eq.clear` listings are
   returned; it falls back without the filter only on a 400 (column missing),
   never on other errors. `address_line` is published deliberately (it is
   already public in NPPES). Fails soft with `{providers:{}, degraded:true}`.

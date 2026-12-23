@@ -88,13 +88,25 @@ must reset `s.first`, `s.door` and `s.procedure`. Order only: nothing is hidden.
 Such a search is headed with the place, never its specialty (`siteHeading`, the
 loading and empty lines too): "Infusion centers · 7 within 10 mi of 76117 · 151
 related listings"; a part-loaded search never says "none". `DOCTORS_LEAD` (kidney,
-lung) keeps nurses and respiratory therapists out of `leadGrouping`; other
-specialties still rank assistants and technicians level (dental, eye, hearing,
-PT, podiatry, nutrition): the user decides before any changes.
+lung) keeps nurses and respiratory therapists out of `leadGrouping`.
+
 Related care (`relatedFor`) shows after the third result, and never for a
 specialty, care group or procedure name (`isPlainName`). On computers
 (`wideScreen`, 901px) help sits beside the tabs and sort beside the count; phones
 keep both where they were.
+
+**Assistants and technicians** (`SUPPORT_ROLES`, `supportRole`, 2026-12-23, the user's
+list): tier 2 in their nine specialties and under a care-type tile (`s.door`), where
+everything else is level; tier -1 when asked for by name, like a treatment site
+(`namedGroupTyped` checks roles first: a "hearing aid specialist" is not a store).
+Never add therapists, counselors, audiologists or dietitians. Rehabilitation
+counselors, kinesiotherapists, exercise physiologists and other rehabilitation
+practitioners were not on the list and stay level.
+
+**Confirmed dates** (067): `EnhancedListing.confirmedOn` gives the date for the address
+on the page: the listing's own at its own address, a location's own elsewhere, else
+none. The listing page only, never cards or `tierOf`. The phone a practice gave leads
+the registry's, or patients would see a number other than the one confirmed.
 
 Live order: `visibleResults` sorts by `tierOf`, then miles; claiming counts for
 nothing. A trial score sits in `scripts/ranking-trial/` (`docs/ranking-trial.md`)
