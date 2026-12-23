@@ -182,7 +182,7 @@ tab names through `TAB_PLACE`. The link carries `&place=` (none means Answer);
 `linkPlace` sends `#pin=`, `#goto=`, `rec=` and `pins=` to Where. Start on the link's
 place, or the first `openPlace` rewrites it. The line above the places (`paintCtx`,
 `#ctx`) is the only place and specialty control: `#specialty-select` and `#home-switch`
-live in its form, which folds after a search. Layout is in `dashboard-places.css`, loaded last.
+live in its form, which folds after a search. Layout is in `dashboard-places.css`, loaded last. From 1,201px the bars and every place but Where share one centered 1,240px column (`--frame`), and Area facts lists its sections down the left.
 
 **The Answer screen.** `paintAnswer` picks the state (nothing chosen, loading, failed, no
 data, answered) and `paintModel` draws `AnswerWords.build(d, h)` from `answer-words.js`,

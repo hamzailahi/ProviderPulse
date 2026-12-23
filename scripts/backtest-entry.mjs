@@ -13,6 +13,7 @@ import { pSpearman, ciSpearman, bootDiff, partialSpearman, half, shareOf } from 
 const require = createRequire(import.meta.url);
 const MarketModel = require('../v2/assets/market-model.js');
 const TaxonomyMap = require('../v2/assets/taxonomy-map.js');
+const ZipState = require('../v2/assets/zip-state.js');   // which state a ZIP is in, as the site ranks it
 const { SCORED } = require('../v2/assets/specialties.js');
 
 const arg = k => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : null; };
@@ -297,7 +298,7 @@ if (process.argv[1] && process.argv[1].endsWith('backtest-entry.mjs')) {
     bench: read('bench').map(([kind, key, data]) => ({ kind, key, data: JSON.parse(data) })),
     hpsa: read('hpsa').map(([state, county, discipline, score]) => ({ state, county, discipline, score: num(score) || 0 })),
     zipcounty: read('zipcounty').map(([zip, fips, county, state]) => ({ zip, fips, county, state })),
-    acs: read('acs').map(([zip, state, uni, unins, inc, mcr, mcd, emp, dir, tri, cov, am, af]) => ({ zip, state, insured: num(uni) > 0 && num(unins) != null ? 1 - num(unins) / num(uni) : null, income: num(inc),
+    acs: read('acs').map(([zip, state, uni, unins, inc, mcr, mcd, emp, dir, tri, cov, am, af]) => ({ zip, state: ZipState.stateOf(zip, state), insured: num(uni) > 0 && num(unins) != null ? 1 - num(unins) / num(uni) : null, income: num(inc),
       medicare: num(mcr), medicaid: num(mcd), employer: num(emp), direct: num(dir), tricare: num(tri), covAge: cov ? JSON.parse(cov) : null, s65: share65(am, af) }))
   };
   // util: fips, er_per_1000, readmission_rate, then the 7 PQI columns for ages 65 to 74

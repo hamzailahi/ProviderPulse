@@ -19,6 +19,7 @@
 // ---------------------------------------------------------------------------
 
 'use strict';
+const ZipState = require('../../../assets/zip-state.js');
 
 // Column-level allowlists. Selecting * is never permitted: a future column on
 // an allowed table would otherwise be published without anyone deciding to.
@@ -29,7 +30,10 @@ const TABLES = {
   },
   demographics_raw: {
     columns: ['zip', 'state', 'Total Population', 'Insured Population'],
-    aggregatesOnly: false
+    aggregatesOnly: false,
+    // Its state column files 122 populated ZIPs under another state and 273 under
+    // two, so the state is worked out from the ZIP (assets/zip-state.js).
+    stateFromZip: true
   },
   hpsa_designations: {
     columns: ['state', 'county', 'discipline', 'hpsa_score', 'hpsa_type', 'rural_status', 'designation_population'],
@@ -43,6 +47,7 @@ const TABLES = {
   }
 };
 
+const statesIn = f => [].concat(f.value).map(s => String(s).trim().toUpperCase());
 const OPS = ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'in', 'like', 'ilike', 'is', 'not.is'];
 const AGGREGATES = ['none', 'count', 'count_by'];
 const MAX_LIMIT = 2000;
@@ -95,6 +100,12 @@ function validatePlan(raw) {
     if (f.value === undefined || f.value === null) {
       return { ok: false, error: `Filter on "${col}" has no value.` };
     }
+    if (spec.stateFromZip && col === 'state' && !(f.op === 'eq' || (f.op === 'in' && Array.isArray(f.value)))) {
+      return { ok: false, error: `On ${table}, filter state with eq (one two-letter state) or in (a list).` };
+    }
+    if (spec.stateFromZip && col === 'state' && !statesIn(f).every(s => ZipState.ranges(s).length)) {
+      return { ok: false, error: `State on ${table} is a two-letter code, for example TN.` };
+    }
   }
 
   let groupBy = raw.group_by == null ? null : String(raw.group_by);
@@ -120,6 +131,8 @@ function validatePlan(raw) {
   // zip legitimately selects only zip, so this is not the planner's mistake to
   // avoid -- same reason group_by is force-added above.
   if (taxonomy && !select.includes('primary_taxonomy')) select.push('primary_taxonomy');
+
+  if (spec.stateFromZip) ['zip', 'state', 'Total Population'].forEach(c => { if (!select.includes(c)) select.push(c); });
 
   let limit = Number(raw.limit);
   if (!Number.isFinite(limit) || limit <= 0) limit = DEFAULT_LIMIT;
@@ -151,7 +164,13 @@ const taxMatches = (stored, term) => (' ' + taxNorm(stored)).includes(' ' + taxN
  */
 function buildPath(plan) {
   const parts = [`select=${encodeURIComponent(plan.select.join(','))}`];
+  const spec = TABLES[plan.table];
   for (const f of plan.filters) {
+    if (spec.stateFromZip && f.column === 'state') {
+      const runs = statesIn(f).flatMap(s => ZipState.ranges(s)).map(([a, b]) => b ? `and(zip.gte.${a},zip.lt.${b})` : `zip.gte.${a}`);
+      parts.push('or=' + encodeURIComponent('(' + [...new Set(runs)].join(',') + ')'));
+      continue;
+    }
     const v = Array.isArray(f.value) ? `(${f.value.map(x => String(x)).join(',')})` : String(f.value);
     parts.push(`${encodeURIComponent(f.column)}=${f.op}.${encodeURIComponent(v)}`);
   }
@@ -175,6 +194,17 @@ function buildPath(plan) {
 function summarise(plan, rows) {
   const spec = TABLES[plan.table];
   let data = Array.isArray(rows) ? rows : [];
+
+  if (spec.stateFromZip) {
+    // Each ZIP once, in its own state: the row with the most people stands.
+    const by = new Map();
+    for (const r of data) {
+      const had = by.get(r.zip), more = !had || (Number(r['Total Population']) || 0) > (Number(had['Total Population']) || 0);
+      if (more) by.set(r.zip, { ...r, state: ZipState.stateOf(r.zip, r.state) });
+    }
+    const wanted = plan.filters.filter(f => f.column === 'state').map(statesIn);
+    data = [...by.values()].filter(r => wanted.every(w => w.includes(r.state)));
+  }
 
   if (plan.taxonomy) {
     data = data.filter(r => taxMatches(r.primary_taxonomy, plan.taxonomy));

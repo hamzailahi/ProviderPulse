@@ -43,10 +43,12 @@ ok(!/innerHTML/.test(dash.slice(dash.indexOf('function whereCard'), dash.indexOf
 // ACS row stands in when none has a population, and neither means refuse.
 const { createRequire } = await import('node:module');
 const { pickDemRow } = createRequire(import.meta.url)('../v2/netlify/functions/market-score.js');
-let pk = pickDemRow([{ state: 'NC', 'Total Population': null }, { state: 'NJ', 'Total Population': 25946 }], { state: 'NJ', pop_total: 26000 });
+let pk = pickDemRow([{ state: 'NC', 'Total Population': null }, { state: 'NJ', 'Total Population': 25946 }], { state: 'NJ', pop_total: 26000 }, 'NJ');
 ok(pk.basis === 'census' && pk.dem.state === 'NJ', 'a second, empty row in another state is never picked');
-pk = pickDemRow([{ state: 'TX', 'Total Population': 100 }, { state: 'OK', 'Total Population': 900 }], { state: 'TX' });
-ok(pk.dem.state === 'TX', 'with two populated rows, the one in the ACS state wins');
+pk = pickDemRow([{ state: 'TX', 'Total Population': 100 }, { state: 'OK', 'Total Population': 900 }], { state: 'OK' }, 'TX');
+ok(pk.dem.state === 'TX' && pk.dem['Total Population'] === 100, 'with two populated rows, the one in the ZIP\'s own state wins, whatever the ACS row says');
+pk = pickDemRow([{ state: 'VT', 'Total Population': 500 }], { state: 'VT' }, 'VA');
+ok(pk.dem.state === 'VA' && pk.dem['Total Population'] === 500, 'a row filed under the wrong state keeps its figures and loses its state');
 pk = pickDemRow([{ state: 'KY', 'Total Population': null }], { state: 'KY', pop_total: 31000, ins_universe: 30000, ins_uninsured: 1500 });
 ok(pk.basis === 'acs' && pk.dem['Total Population'] === 31000 && pk.dem['Insured Population'] === 29450, 'no population: the ACS population and insured share stand in');
 pk = pickDemRow([{ state: 'KY', 'Total Population': null }], { state: 'KY', pop_total: 31000, ins_universe: null, ins_uninsured: null });
@@ -59,13 +61,12 @@ const flat = Array(18).fill(50);
 const sh = acsAgeShares({ age_male: flat, age_female: flat });
 ok(Math.abs(sh.under18 - 3.6 / 18) < 1e-9 && Math.abs(sh.over65 - 5 / 18) < 1e-9 && Math.abs(sh.age19to44 - 5.2 / 18) < 1e-9, 'ACS age shares from the five-year bands');
 ok(acsAgeShares({ age_male: flat, age_female: flat.slice(0, 17) }) === null && acsAgeShares({ age_male: flat.map((x, i) => i === 4 ? null : x), age_female: flat }) === null, 'a missing band means no age mix, never a guess');
-const { stateFromFips } = createRequire(import.meta.url)('../v2/netlify/functions/market-score.js');
-ok(stateFromFips('08013') === 'CO' && stateFromFips('6037') === 'CA' && stateFromFips('99001') === null, 'county FIPS to state, leading zero restored, unknown is null');
 pk = pickDemRow([], { state: null, pop_total: 5000, ins_universe: 4000, ins_uninsured: 400 }, 'CO');
-ok(pk.basis === 'acs' && pk.dem.state === 'CO', 'an ACS row with no state takes it from the crosswalk');
-ok(pickDemRow([], { state: null, pop_total: 5000 }, null).dem === null, 'no state anywhere: refused');
+ok(pk.basis === 'acs' && pk.dem.state === 'CO', 'an ACS row with no state takes the shared rule\'s');
+ok(pickDemRow([], { state: 'CO', pop_total: 5000 }, null).dem.state === null, 'no state by the rule: none is borrowed, and the ZIP is refused');
+ok(rowsFrom('20317', res({ available: false, reason: 'No state data for this ZIP, so it cannot be scored' }), meta).outcome === 'unscorable', 'a ZIP with no known state is not retried for ever');
 const ms = readFileSync('v2/netlify/functions/market-score.js', 'utf8');
-ok(/if \(!demHasPop && acsStatus !== 200\)/.test(ms) && /'Scoring is unavailable right now', detail: 'acs_read_'/.test(ms), 'a failed ACS read is "unavailable" (retried), never "no population"');
+ok(/if \(!demHasPop && acsStatus !== 200\)/.test(ms) && /unavailable\('acs_read_' \+ acsStatus\)/.test(ms), 'a failed ACS read is "unavailable" (retried), never "no population"');
 ok(rowsFrom('1', res({ available: false, reason: 'Scoring is unavailable right now', detail: 'acs_read_503' }), meta).reason.includes('acs_read_503'), 'the job names the failed read');
 
 ok(/populationBasis === 'acs' \? \{ insured: insuredRate \}/.test(ms), 'an ACS stand-in never ranks an age mix it does not have');

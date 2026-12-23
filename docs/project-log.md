@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 578 changes over 83 working days, 2026-05-13 to 2026-12-23.
-- 2026-08-19 onward: from the README changelog (404 entries, written for a reader).
+- 583 changes over 83 working days, 2026-05-13 to 2026-12-23.
+- 2026-08-19 onward: from the README changelog (409 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 111 |
+| December 2026 | 116 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -19,6 +19,11 @@ Every change to the product, newest first, with the date it shipped. Generated f
 
 ## 2026-12-23
 
+- **Every ZIP is now scored in the right state.** Our older Census table files 122 populated ZIPs under the wrong state (Virginia Beach's 23454 under Vermont) and 273 under two, and the newer one has no state for 8,152. Ability to pay and age mix are ranked within a state, so those scores were compared with the wrong places or left out the ZIP's own figures. One rule, starting from the county that holds most of a ZIP's homes, now decides the state everywhere. 144 ZIPs change state and 43 that could not be scored now can be. One ZIP, 20317 in Washington, has no state any source settles and is no longer guessed at.
+- **Many specialty scores move because of it.** 7,683 mostly small ZIPs had been scored without their own age and income figures and now have them, so their scores can move a lot. Most other ZIPs shift by a point or two, because each state's comparison list is now complete. No weight, formula, label or opening rule changed. The stored rankings under "Where" keep the old scores until they are refreshed.
+- **A provider count that does not load no longer reads as zero.** 10016 in Manhattan showed 1,394 organizations and 0 clinicians because the clinician lookup timed out. The dashboard, registration page, Ask AI and reports now say the count could not load, and supply is left out of the score then. The lookup is also fast enough to finish: 10016 has 10,773 clinicians. Counts no longer stop at 6,000, which had cut short 34 busy ZIPs.
+- **Health measures are no longer lost in dense areas.** Where an area covers more than 30 ZIPs, some measures of one or two ZIPs were skipped between pages of results. All are read now, and if they do not load the score says so.
+- **The market dashboard uses a wide screen.** From about 1,200 pixels the bars and content share one centered column, and Area facts lists its sections down the left. The band behind "See nearby ZIPs" and "Ask why" is gone, the line beside the score is reworded, and "Data as of" is now "Data dates".
 - **The market dashboard opens on an answer.** After a search it says in plain words whether the area looks like an opening for the specialty, gives three reasons, and says how complete the data is and how the score did against hospital data. The score is smaller, with a line explaining why a higher number can be a weaker result. Everything else on that screen stays closed until opened. No score or opening rule changed: 20 ZIPs and 40 specialties match before and after.
 - **Four places replace the six tabs.** Answer, Where (the map, nearby ZIPs and compare), Area facts (people, health, procedures, supply and care), and Ask and reports. On a phone they sit at the bottom. One line at the top names the specialty and place, with Change beside it. Old links still open the right area, specialty and place.
 - **New names for results.** "Prime expansion" is now "Strong opening", or "Possible opening, not tested" where no hospital data exists to check it. "Unserved" is "None listed nearby", "Balanced" is "Not a clear opening", and both crowded types are "Already crowded". A specialty whose scores did not hold up is never called an opening. The dashboard, portal, provider page, Ask AI and reports all use them.

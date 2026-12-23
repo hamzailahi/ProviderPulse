@@ -732,7 +732,11 @@ function paintCare(p) {
   }
   var m = d.metrics || {}, F = [], zip = 'ZIP ' + d.zip, keys = [];
   var use = function () { Array.prototype.forEach.call(arguments, function (k) { if (keys.indexOf(k) < 0) keys.push(k); }); };
-  if (m.providers_per_1k != null) {
+  // A count that did not load says so. Only a count that did can be zero.
+  if (m.listings_status && m.listings_status !== 'ok') {
+    use('nppes');
+    F.push(['neutral', 'Providers listed in ' + zip, 'The count could not load, so it is not shown or compared. Try again in a moment.']);
+  } else if (m.providers_per_1k != null) {
     var r = m.benchmark_per_1k ? m.providers_per_1k / m.benchmark_per_1k : null, st = m.benchmark_state || d.state || 'state';
     use('nppes', 'census_acs');
     F.push([r == null ? 'neutral' : r < 0.9 ? 'good' : r > 1.1 ? 'bad' : 'neutral', 'Providers listed in ' + zip,

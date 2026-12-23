@@ -524,8 +524,8 @@
     'Accepts Medicare\'s approved amount': 'Acepta el monto aprobado por Medicare',
     'May charge more than Medicare\'s approved amount': 'Puede cobrar más que el monto aprobado por Medicare',
 
-    // Data as of panel and the language switch itself
-    'Data as of': 'Datos al',
+    // Data dates panel and the language switch itself
+    'Data dates': 'Fechas de los datos',
     'Español': 'Español',
     'Names, addresses and registry specialties stay in English, as the government publishes them.': 'Los nombres, las direcciones y las especialidades del registro aparecen en inglés, como los publica el gobierno.'
   };

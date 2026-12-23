@@ -28,7 +28,7 @@ globalThis.fetch = async (url) => {
   if (u.includes('cdc_places?zip=eq.')) return J([home]);
   if (u.includes('cdc_places?measureid=eq.DENTAL&lat=gte')) return J([home].concat(box));
   if (u.includes('cdc_places?zip=in.(')) return J([{ zip: '38017', measureid: 'CHD', value: 8.5, pop_18plus: 30000, data_year: 2023 }]);
-  if (u.includes('demographics_raw?zip=eq') || u.includes('demographics_raw?state')) return J([dem]);
+  if (u.includes('demographics_raw?zip=eq') || u.includes('demographics_raw?zip=gte')) return J([dem]);
   if (/(clinics|provider_individuals(_weighted)?)\?zip=in\.\(/.test(u)) {
     listingCalls.push(u);
     if (u.includes('provider_individuals') && listingFails > 0) { listingFails--; return { ok: false, status: 500, json: async () => ({ code: '57014' }) }; }
@@ -46,7 +46,7 @@ listingCalls = [];
 let d = await run();
 check('all 30 ZIPs within 10 miles are in, none past it', d.catchment.zip_count === 31 && d.catchment.furthest_miles <= 10, JSON.stringify([d.catchment.zip_count, d.catchment.furthest_miles]));
 check('the response names the rule', d.catchment.core_miles === 10 && d.catchment.min_neighbors === 10 && d.catchment.max_zips === 60);
-const clinicCalls = listingCalls.filter(u => u.includes('/clinics?'));
+const clinicCalls = listingCalls.filter(u => u.includes('/clinics?') && u.includes('primary_taxonomy'));   // not the ZIP's own count
 check('listings load in ZIP groups (4 ZIPs, both padded forms)', clinicCalls.length === 8 && clinicCalls.every(u => (u.match(/zip=in\.\(([^)]*)\)/)[1].split(',').length) <= 8), clinicCalls.length);
 check('the model scored', d.model && Array.isArray(d.model.specialties));
 

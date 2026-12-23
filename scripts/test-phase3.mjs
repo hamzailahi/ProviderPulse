@@ -195,7 +195,7 @@ ok(status._stateFor('2026-01-01', 40, '2026-12-15') === 'late' && status._stateF
 ok(Object.keys(JSON.parse(read('v2/data-dates.json')).sources).every(k => status.JOBS.some(j => j[0] === k)), 'every dated source has a row on the status page');
 { const m = read('v2/assets/data-dates.js').match(/var SOURCES = \[([\s\S]*?)\];/);
   const keys = [...m[1].matchAll(/\['([a-z_]+)'/g)].map(x => x[1]);
-  ok(keys.length === 12 && keys.every(k => status.JOBS.some(j => j[0] === k)), 'and every source the Data as of panel names'); }
+  ok(keys.length === 12 && keys.every(k => status.JOBS.some(j => j[0] === k)), 'and every source the Data dates panel names'); }
 { const page = read('v2/status.html');
   ok(!/innerHTML/.test(page) && /job-status/.test(page), 'the status page builds no HTML from strings');
   const sw = read('v2/assets/admin-switch.js');

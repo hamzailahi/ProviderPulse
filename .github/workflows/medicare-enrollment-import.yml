@@ -70,7 +70,7 @@ jobs:
           echo "running: node scripts/import-medicare-enrollment.mjs ${ARGS[*]-}"
           node --max-old-space-size=4096 scripts/import-medicare-enrollment.mjs ${ARGS[@]+"${ARGS[@]}"} 2>&1 | tee "$RUNNER_TEMP/import.log"
 
-      # The site's "Data as of" panel reads v2/data-dates.json (UX plan 0.7).
+      # The site's "Data dates" panel reads v2/data-dates.json (UX plan 0.7).
       - name: Record the data date
         if: success() && inputs.dry_run != true && inputs.discover != true
         run: |

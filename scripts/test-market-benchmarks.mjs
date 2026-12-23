@@ -32,7 +32,7 @@ globalThis.fetch = async url => {
   if (u.includes('cdc_places')) return J(u.includes('measureid=eq.DENTAL') && !u.includes('zip=gt.')
     ? [{ zip: '38017', value: 60, pop_18plus: 100000000 }, { zip: '72201', value: 60, pop_18plus: 100000000 }] : []);
   if (u.includes('clinician_weight')) return J(u.includes('npi=gt.') ? [] : [{ npi: '1000000001', w: 0.6 }]);
-  if (u.includes('demographics_raw')) return J(u.includes('zip=gt.') ? [] : [
+  if (u.includes('demographics_raw')) return J(u.includes('id=gt.') ? [] : [
     { zip: '38017', state: 'TN', 'Total Population': 200000000 }, { zip: '72201', state: 'AR', 'Total Population': 100000000 }]);
   const table = u.includes('provider_individuals') ? IND : u.includes('clinics') ? ORG : null;
   if (table) {

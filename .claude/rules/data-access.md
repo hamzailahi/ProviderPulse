@@ -21,6 +21,13 @@ carries it, and patient search and Competition say "could not load" or
 `public-query-check.yml` runs one query as the browser does and prints status,
 time and rows: use it before trusting an empty page.
 
+**Paging on a key that repeats (2026-12-23).** "Rows after the last key" loses
+the rest of a key when a page ends inside it: `cdc_places` has 33 rows per ZIP,
+so every catchment over 30 ZIPs lost some health measures. `pagedGet`
+(`market-score.js`) and `pagedAll` (`providers-public.js`) now drop the last
+key of a full page and read it whole on the next one. Page any new query on a
+unique key, or do the same.
+
 The dashboard has its own loader (`fetchProviderRows` in `index.html`, not
 `directory.js`), and **the live audit of 2026-10-20**
 (`live-dashboard-audit.yml`, `scripts/live/dashboard-audit.mjs`: Playwright

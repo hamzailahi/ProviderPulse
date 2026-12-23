@@ -291,10 +291,14 @@ $('formZip').onsubmit = async e => {
     const unclaimed = (total != null && claimed != null) ? Math.max(0, total - claimed) : null;
 
     let html = demandHtml(demand) + '<div class="verdict">' +
-      '<span class="chip ' + verdictClass(scoreRes.label) + '">' + esc(scoreRes.label) + '</span>' +
+      (m.listings_status && m.listings_status !== 'ok' ? '' : '<span class="chip ' + verdictClass(scoreRes.label) + '">' + esc(scoreRes.label) + '</span>') +
       '<span class="zip">' + esc(zip) + (scoreRes.state ? ' · ' + esc(scoreRes.state) : '') + '</span>' +
       '</div><div class="figs">';
 
+    // A count that did not load is said to be missing, never shown as 0.
+    if (m.listings_status && m.listings_status !== 'ok') {
+      html += '<div class="fig"><b>Not available</b><span>providers listed here: the count could not load. Try again in a moment.</span></div>';
+    }
     if (m.providers_per_1k != null) {
       html += '<div class="fig"><b>' + m.providers_per_1k.toFixed(1) + '</b>' +
         '<span>providers per 1,000 residents' +
@@ -317,7 +321,7 @@ $('formZip').onsubmit = async e => {
     // metrics.hpsa_score is a STATE median, so it is not shown as this area's.
     html += '</div>';
 
-    if (scoreRes.finding) html += '<div class="note">' + esc(scoreRes.finding) + '</div>';
+    if (scoreRes.finding && !(m.listings_status && m.listings_status !== 'ok')) html += '<div class="note">' + esc(scoreRes.finding) + '</div>';
     // Medicare Advantage share of the ZIP's county or counties
     // (scoreRes.medicare.level === 'county'), else of the state. Never a ZIP
     // figure, so the place is named -- see market-score.js. Absent (not zero,

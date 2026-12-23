@@ -16,7 +16,7 @@ export function rowsFrom(zip, res, meta = {}) {
   // ("No population data", "No demographic data"): the live card cannot score
   // it either, so it is unscorable, not a failure to retry (2026-12-15: 987
   // ZIPs, e.g. 40517 and 42103, whose demographics_raw population is null).
-  if (!M && d.available === false && /no (population|demographic) data/i.test(d.reason || '')) return { outcome: 'unscorable', reason: d.reason };
+  if (!M && d.available === false && /no (population|demographic|state) data/i.test(d.reason || '')) return { outcome: 'unscorable', reason: d.reason };
   if (!M) return { outcome: 'failed', reason: (d.reason || 'no model') + (d.detail ? ' (' + d.detail + ')' : '') };
   if (M.available === false || !Array.isArray(M.specialties)) {
     // A directory or data outage is worth a retry; a ZIP with no data is not.
@@ -25,7 +25,8 @@ export function rowsFrom(zip, res, meta = {}) {
   const rows = M.specialties.map(s => {
     const ev = s.evidence || {}, a = ev.access || {}, comp = ev.competition || {}, pay = ev.pay || {}, sc = s.scores || {}, f = s.factors || {};
     return {
-      zip, specialty: s.specialty, state: meta.state || d.state || null,
+      // The state the score was ranked in, never the ZIP list's own column.
+      zip, specialty: s.specialty, state: d.state || meta.state || null,
       lat: num(meta.lat), lng: num(meta.lng), adults: int(meta.adults),
       score: int(s.score), archetype: s.archetype || null, archetype_name: s.archetype_name || null, confidence: s.confidence || null,
       patient_need: int(sc.patient_need), viability: int(sc.viability), access: int(f.access),

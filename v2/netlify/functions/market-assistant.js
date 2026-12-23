@@ -422,7 +422,9 @@ async function scoreFor(zip, specialty, npi, add) {
   if (add) q.add = String(add);
   const res = await marketScore.handler({ httpMethod: 'GET', queryStringParameters: q, headers: {} });
   const data = JSON.parse(res.body || '{}');
-  if (res.statusCode === 200 && data.available !== false) {
+  // A count that did not load is asked for again, not kept.
+  const whole = !data.metrics || !data.metrics.listings_status || data.metrics.listings_status === 'ok';
+  if (res.statusCode === 200 && data.available !== false && whole) {
     scoreCache.set(key, { at: Date.now(), data });
     if (scoreCache.size > 200) scoreCache.delete(scoreCache.keys().next().value);
   }
@@ -543,8 +545,11 @@ async function getMarketInsights({ zip, specialty }, ctx) {
   return {
     zip: d.zip, state: d.state,
     population: m.population, insured_rate: m.insured_rate, state_insured_rate: m.state_insured_rate,
-    listings_per_1k_residents: m.providers_per_1k, state_average_listings_per_1k: m.benchmark_per_1k,
-    listings_rate_basis: 'Every listing at an address in this ZIP, organizations and clinicians of every specialty, per 1,000 residents of the ZIP.',
+    // A count that did not load is null in market-score and says so here: the
+    // model must not read a gap as none.
+    listings_in_zip: m.listings_status && m.listings_status !== 'ok' ? 'could not load' : m.total_listings ?? null,
+    listings_per_1k_residents: m.listings_status && m.listings_status !== 'ok' ? 'could not load' : m.providers_per_1k, state_average_listings_per_1k: m.benchmark_per_1k,
+    listings_rate_basis: m.listings_status && m.listings_status !== 'ok' ? 'The count of listings in this ZIP could not load. Say so; it is not zero, and nothing about supply in the ZIP follows from it.' : 'Every listing at an address in this ZIP, organizations and clinicians of every specialty, per 1,000 residents of the ZIP.',
     // The count is this ZIP's (Census estimate); the share is its county's or
     // state's (CMS), so each carries its own place and source.
     medicare: d.medicare && (d.medicare.available || d.medicare.zip_beneficiaries_status) ? {

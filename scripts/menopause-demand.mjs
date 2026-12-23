@@ -1,11 +1,13 @@
 // Menopause care demand dry run (read only). See scripts/lib/menopause.mjs.
 import { readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { CORE, BROAD, womenInAge, perClinician } from './lib/menopause.mjs';
 const arg = n => { const i = process.argv.indexOf('--' + n); return i > 0 ? process.argv[i + 1] : null; };
 const rows = p => { const L = readFileSync(p, 'utf8').trim().split('\n'); return L.slice(1).map(l => { const o = []; let c = '', q = false; for (const ch of l) { if (ch === '"') q = !q; else if (ch === ',' && !q) { o.push(c); c = ''; } else c += ch; } o.push(c); return o; }); };
 const ST = arg('state');
+const ZipState = createRequire(import.meta.url)('../v2/assets/zip-state.js');
 const women = new Map(), stateOf = new Map();
-for (const [z, st, a] of rows(arg('women'))) { let b; try { b = JSON.parse(a); } catch { continue; } const v = womenInAge(b); if (v != null) women.set(z, v); stateOf.set(z, st); }
+for (const [z, st, a] of rows(arg('women'))) { let b; try { b = JSON.parse(a); } catch { continue; } const v = womenInAge(b); if (v != null) women.set(z, v); stateOf.set(z, ZipState.stateOf(z, st)); }
 const zips = new Map();
 for (const [z, lat, lon] of rows(arg('geo'))) if (Number.isFinite(+lat) && Number.isFinite(+lon)) zips.set(z, { lat: +lat, lon: +lon });
 const core = new Map(), broad = new Map();

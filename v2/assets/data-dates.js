@@ -1,4 +1,4 @@
-/* "Data as of" panel (UX plan 0.7, 2026-12-14).
+/* "Data dates" panel (UX plan 0.7, 2026-12-14).
 
    One list of the public sources behind ProviderPulse, each with the date we
    last loaded it and, where the job knows it, the publisher's own release
@@ -6,7 +6,7 @@
    written only by the scheduled import jobs (scripts/data-dates-commit.sh),
    never by hand, so they cannot drift from what was actually loaded.
 
-   Placement: any element with [data-dates-link] gets a "Data as of" button;
+   Placement: any element with [data-dates-link] gets a "Data dates" button;
    a page with none gets a small footer at the end of <body>, unless
    <body data-dates="inline"> says its own script places the links. Anything with
    [data-dates-open] opens the panel on click (for links built later by page
@@ -90,7 +90,7 @@
     var close = el('button', { type: 'button', class: 'pp-dates-x', 'aria-label': 'Close' }, '×');
     close.addEventListener('click', function () { dlg.close(); });
     var body = el('div', { class: 'pp-dates-body' }, el('p', { class: 'pp-dates-note' }, 'Loading…'));
-    dlg.appendChild(el('div', { class: 'pp-dates-head' }, [el('h2', { id: 'pp-dates-h' }, 'Data as of'), close]));
+    dlg.appendChild(el('div', { class: 'pp-dates-head' }, [el('h2', { id: 'pp-dates-h' }, 'Data dates'), close]));
     dlg.appendChild(body);
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
     load().then(function (doc) { paint(body, doc); }, function () {
@@ -116,7 +116,7 @@
   }
 
   function button(cls) {
-    var b = el('button', { type: 'button', class: cls || 'pp-dates-link', 'data-dates-open': '' }, 'Data as of');
+    var b = el('button', { type: 'button', class: cls || 'pp-dates-link', 'data-dates-open': '' }, 'Data dates');
     return b;
   }
 

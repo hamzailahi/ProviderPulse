@@ -61,7 +61,13 @@ jobs:
           echo "running: node scripts/import-zip-county-crosswalk.mjs ${ARGS[*]-}"
           node scripts/import-zip-county-crosswalk.mjs ${ARGS[@]+"${ARGS[@]}"} 2>&1 | tee "$RUNNER_TEMP/import.log"
 
-      # The site's "Data as of" panel reads v2/data-dates.json (UX plan 0.7).
+      # Every page reads a ZIP's state from v2/assets/zip-state.js, built from this
+      # table. Lists what changed; the file is rebuilt and committed by hand.
+      - name: Compare the site's ZIP states with the new file
+        if: success() && inputs.dry_run != true && !inputs.state
+        run: node scripts/build-zip-states.mjs --compare
+
+      # The site's "Data dates" panel reads v2/data-dates.json (UX plan 0.7).
       - name: Record the data date
         if: success() && inputs.dry_run != true && inputs.discover != true && !inputs.state
         run: bash scripts/data-dates-commit.sh zip_county

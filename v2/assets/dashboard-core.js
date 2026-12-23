@@ -578,17 +578,18 @@
             return all;
         }
 
-        // The state's ZIPs, from census_acs_zcta (two-letter state codes), with
-        // the leading-zero-stripped form beside each (some rows store "2114"),
-        // or null when the lookup fails. Cached per state; a failure is not kept.
+        // The state's ZIPs: every ZIP in census_acs_zcta that the shared rule
+        // (assets/zip-state.js) puts in the state, with the leading-zero-stripped
+        // form beside each (some rows store "2114"), or null when the lookup fails.
+        // Cached per state; a failure is not kept.
         const stateZipCache = {};
         function stateZips(state) {
             if (stateZipCache[state]) return stateZipCache[state];
             const job = (async () => {
-                const out = new Set();
-                for (let offset = 0, pages = 0; pages < 6; offset += 1000, pages++) {
+                const out = new Set(), st = String(state).toUpperCase();
+                for (const run of ZipState.ranges(st)) for (let offset = 0, pages = 0; pages < 6; offset += 1000, pages++) {
                     let res;
-                    try { res = await fetch(`${SUPABASE_URL}/rest/v1/census_acs_zcta?state=eq.${encodeURIComponent(state)}&select=zip&order=zip&limit=1000&offset=${offset}`,
+                    try { res = await fetch(`${SUPABASE_URL}/rest/v1/census_acs_zcta?${ZipState.rangeFilter(run)}&select=zip&order=zip&limit=1000&offset=${offset}`,
                         { headers: { 'apikey': SUPABASE_KEY, 'Accept': 'application/json' } }); }
                     catch (e) { return null; }
                     if (!res.ok) return null;
@@ -596,7 +597,7 @@
                     if (!Array.isArray(batch)) return null;
                     batch.forEach(r => {
                         const z = String(r.zip || '').padStart(5, '0');
-                        if (!/^\d{5}$/.test(z)) return;
+                        if (ZipState.stateOf(z) !== st) return;
                         out.add(z);
                         const bare = String(parseInt(z, 10));
                         if (bare !== z) out.add(bare);
