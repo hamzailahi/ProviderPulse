@@ -1,40 +1,40 @@
-# Unmapped listings, 2026-12-17
+# Unmapped listings, 2026-12-24
 
 Listings with no coordinates are never drawn on a map. This pass places them only by a Census match of the same house number and street in the same ZIP: exact, or written another way (a direction word, an ordinal, a state route, a space).
 
 | Table | Without coordinates | With an address to try |
 |---|---|---|
-| clinics | 7913 | 7913 |
-| provider_individuals | 68200 | 68200 |
-| clinic_secondary_locations | 3654 | 3654 |
+| clinics | 8831 | 8831 |
+| provider_individuals | 71970 | 71970 |
+| clinic_secondary_locations | 5713 | 5713 |
 
 ## Geocoding
 
 | Table | Tried | Placed | Left unplaced | Geocoder failed |
 |---|---|---|---|---|
-| clinic_secondary_locations | 2,736 | 0 | 2,736 | 0 |
-| provider_individuals | 51,301 | 2 | 51,299 | 0 |
-| clinics | 5,963 | 0 | 5,963 | 0 |
+| provider_individuals | 49,947 | 3 | 49,944 | 0 |
+| clinic_secondary_locations | 3,973 | 0 | 3,973 | 0 |
+| clinics | 6,080 | 1 | 6,079 | 0 |
 
-Census exact 2, Census same address written another way 0 (one direction word, an ordinal, a state route's spelling or a space; same house number and ZIP), Google 0 (off unless a key is passed); anything else keeps no coordinates.
+Census exact 4, Census same address written another way 0 (one direction word, an ordinal, a state route's spelling or a space; same house number and ZIP), Google 0 (off unless a key is passed); anything else keeps no coordinates.
 
-Why the rest were not placed: no match 42,651, a fuzzy (non-exact) match 15,844, matched in another ZIP 0, several equal matches 1,503.
+Why the rest were not placed: no match 42,457, a fuzzy (non-exact) match 15,950, matched in another ZIP 0, several equal matches 1,589.
 
 Examples (public listing addresses):
 
 | Why | Listed | Census matched |
 |---|---|---|
-| non_exact | 12221 NORTH MOPAC EXPWY, AUSTIN, TX 78704 | 12221 N MOPAC EXPY, AUSTIN, TX, 78758 |
-| non_exact | 2205 W 5TH STREET, GREENVILLE, NC 27858 | 2205 W 5TH ST, GREENVILLE, NC, 27834 |
-| non_exact | 1 CRYSTAL LAKE RD, GROTON, CT 06349 | 1 CRYSTAL LAKE RD, GROTON, CT, 06340 |
-| non_exact | 601 ELMWOOD AVE, ROCHESTER, NY 14642 | 601 ELMWOOD AVE, ROCHESTER, NY, 14620 |
-| non_exact | 1 EMBARCADERO CTR, SAN FRANCISCO, CA 94111 | 1 THE EMBARCADERO, SAN FRANCISCO, CA, 94107 |
-| non_exact | 2141 PALOMAR AIRPT RD STE 350, CARLSBAD, CA 92011 | 2141 PALOMAR AIRPORT RD, CARLSBAD, CA, 92011 |
-| non_exact | 200 GRIFFIN ROAD SUITE 8, PORTSMOUTH, NH 03803 | 200 GRIFFIN RD, PORTSMOUTH, NH, 03801 |
-| non_exact | ONE WORLD TRADE CENTER, 121 SOUTHWEST SALMON STREET, PORTLAND, OR 97204 | 121 SW SALMON ST, PORTLAND, OR, 97204 |
-| non_exact | 278 SOUTH MARINE CORP DRIVE, TAMUNING, GU 96931 | 278 MARINE CORPS DR, TAMUNING, GU, 96913 |
-| non_exact | 41 MALL RD, BURLINGTON, MA 01805 | 41 MALLARD WAY, BURLINGTON, MA, 01803 |
-| non_exact | 575 N RIVER ST, WILKES BARRE, PA 18764 | 575 N RIVER ST, WILKES BARRE, PA, 18702 |
-| non_exact | 101 PAGE ST, NEW BEDFORD, MA 02740 | 101 PAGE RD, BEDFORD, MA, 01730 |
+| non_exact | 5423 VALLEY SORGE RD, CHARLOTTE, NC 28210 | 5423 VALLEY FORGE RD, CHARLOTTE, NC, 28210 |
+| non_exact | 3398 E 143RD ST LOWR, CLEVELAND, OH 44120 | 3398 E 143RD ST, CLEVELAND, OH, 44120 |
+| non_exact | 2500 RIKE DR, PINE BLUFF, AR 71603 | 2500 RIKE AVE, PINE BLUFF, AR, 71603 |
+| non_exact | 370 S State Highway 121 N Ste 100, Coppell, TX 75019 | 370 N HWY 121, COPPELL, TX, 75019 |
+| non_exact | 530 NE GLEN OAK AVE, PEORIA, IL 61637 | 530 NE GLEN OAK AVE, PEORIA, IL, 61603 |
+| non_exact | 700 SOUTH MASON STREET, FORT COLLINS, CO 80523 | 700 S MASON ST, FORT COLLINS, CO, 80524 |
+| non_exact | 11234 ANDERSON ST, LOMA LINDA, CA 92350 | 11234 ANDERSON ST, LOMA LINDA, CA, 92354 |
+| non_exact | 101 Page St, New Bedford, MA 02740 | 101 PAGE RD, BEDFORD, MA, 01730 |
+| non_exact | 2121 E COAST HWY STE 140, CORONA DEL MAR, CA 92625 | 2121 COAST BLVD, DEL MAR, CA, 92014 |
+| non_exact | 1140 ABBOT RD UNIT 1042, EAST LANSING, MI 48826 | 1140 ABBOT RD, EAST LANSING, MI, 48823 |
+| non_exact | 795 E SECOND STREET, POMONA, CA 91776 | 795 E 2ND ST, POMONA, CA, 91766 |
+| non_exact | 61 CAMPUS DR, MARTINSBURG, WV 25404 | 61 CAMPUS RD, MARTINSBURG, WV, 25404 |
 
-Written: clinics=0 provider_individuals=2 clinic_secondary_locations=0 
+Written: clinics=1 provider_individuals=3 clinic_secondary_locations=0 
