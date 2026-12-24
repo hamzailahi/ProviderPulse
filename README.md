@@ -12,7 +12,7 @@
 
 Live at **https://providerpulse-v2.netlify.app**
 
-*Last updated 2026-12-23. See the [Changelog](#changelog) for what changed and when.*
+*Last updated 2026-12-24. See the [Changelog](#changelog) for what changed and when.*
 
 ## Contents
 
@@ -704,6 +704,12 @@ The appointment and briefing flows are verified by hand and in the
 browser harness, but don't yet have dedicated scripts in `scripts/`.
 
 ## Changelog
+
+### 2026-12-24
+
+- **Nothing changes on the site: these are working tools for the people who run it.**
+- **Three pages now say how ProviderPulse decides:** `docs/PRODUCT.md` (who it serves and what wins when goals collide), `docs/DESIGN.md` (look, words and behavior) and `docs/SECURITY.md` (what is protected, from whom, and where not to be over-cautious). They are first drafts, taken from rules already in force, for the owner to correct.
+- **Three repeatable routines for Claude.** `verify` opens nine pages on a desktop and a phone in about 20 seconds and reports script errors, missing files, blank pages and sideways scrolling, with screenshots. `ship` takes a change live in a fixed order, with a code review, and asks before it merges. `weekly-jobs` lists the scheduled data jobs that missed their slot, without starting any.
 
 ### 2026-12-23
 

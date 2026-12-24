@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 596 changes over 83 working days, 2026-05-13 to 2026-12-23.
-- 2026-08-19 onward: from the README changelog (422 entries, written for a reader).
+- 599 changes over 84 working days, 2026-05-13 to 2026-12-24.
+- 2026-08-19 onward: from the README changelog (425 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 129 |
+| December 2026 | 132 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -16,6 +16,12 @@ Every change to the product, newest first, with the date it shipped. Generated f
 | July 2026 | 37 |
 | June 2026 | 22 |
 | May 2026 | 31 |
+
+## 2026-12-24
+
+- **Nothing changes on the site: these are working tools for the people who run it.**
+- **Three pages now say how ProviderPulse decides:** `docs/PRODUCT.md` (who it serves and what wins when goals collide), `docs/DESIGN.md` (look, words and behavior) and `docs/SECURITY.md` (what is protected, from whom, and where not to be over-cautious). They are first drafts, taken from rules already in force, for the owner to correct.
+- **Three repeatable routines for Claude.** `verify` opens nine pages on a desktop and a phone in about 20 seconds and reports script errors, missing files, blank pages and sideways scrolling, with screenshots. `ship` takes a change live in a fixed order, with a code review, and asks before it merges. `weekly-jobs` lists the scheduled data jobs that missed their slot, without starting any.
 
 ## 2026-12-23
 

@@ -1,7 +1,7 @@
 // CLAUDE.md stays short, and every topic file in .claude/rules can load.
 // Claude Code's own guidance: under 200 lines for CLAUDE.md, and a path-scoped
 // rule over 40,000 characters is cut off in a 200K-context session.
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 
@@ -30,6 +30,33 @@ for (const f of rules) {
   }
 }
 for (const [, f] of main.matchAll(/\| `([\w-]+\.md)` \|/g)) ok(`${f} exists`, rules.includes(f));
+
+// Principle pages are listed, and every skill can be found and points at real files.
+for (const f of ['PRODUCT', 'DESIGN', 'SECURITY']) ok(`docs/${f}.md exists and is listed`, read(`docs/${f}.md`) && main.includes(`docs/${f}.md`));
+for (const s of readdirSync(path.join(root, '.claude/skills'))) {
+  const text = read(`.claude/skills/${s}/SKILL.md`);
+  const front = text.match(/^---\nname: (.+)\ndescription: (.+)\n---\n/);
+  ok(`skill ${s} has its own name and a description under 1,024 characters`, front?.[1] === s && front[2].length < 1024);
+  ok(`skill ${s} is listed in CLAUDE.md`, main.includes('`' + s + '`'));
+  for (const [f] of text.matchAll(/(?:\.claude|docs|scripts|supabase)\/[\w./-]+\.(?:mjs|md|json)/g)) ok(`skill ${s}: ${f} exists`, existsSync(path.join(root, f)));
+  for (const [f] of text.matchAll(/[\w-]+\.yml/g)) ok(`skill ${s}: workflow ${f} exists`, existsSync(path.join(root, '.github/workflows', f)));
+}
+// The weekly-jobs checker: which slot was last, and what a set of runs means.
+const { lastSlot, verdict } = await import('../.claude/skills/weekly-jobs/due.mjs');
+const at = s => Date.parse(s + 'Z'), now = at('2026-12-24T08:00');
+const slot = (cron, want) => ok(`last slot of ${cron}`, lastSlot(cron, now) === at(want));
+slot('23 9 * * 3', '2026-12-23T09:23');
+slot('47 8 * * 4', '2026-12-17T08:47');
+slot('0 7 25 1,4,7,10 *', '2026-10-25T07:00');
+slot('0 10 15 1 *', '2026-01-15T10:00');
+slot('15 * * * *', '2026-12-24T07:15');
+const ran = (created_at, conclusion, status = 'completed') => ({ created_at: created_at + 'Z', conclusion, status });
+const due = at('2026-12-23T09:23');
+ok('a success since the slot is done', verdict(due, [ran('2026-12-23T16:45', 'success')], now) === 'done');
+ok('an older success does not count', verdict(due, [ran('2026-12-22T16:45', 'success')], now) === 'missed');
+ok('a failure since the slot is missed', verdict(at('2026-12-24T07:00'), [ran('2026-12-24T07:10', 'failure')], now) === 'missed');
+ok('a run on its way is running', verdict(due, [ran('2026-12-24T07:50', null, 'in_progress')], now) === 'running');
+ok('no run within 12 hours is only late', verdict(at('2026-12-24T07:00'), [], now) === 'late');
 
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

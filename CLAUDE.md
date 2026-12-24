@@ -23,6 +23,16 @@ one topic per file, and load when you open a matching file.
 - No em dashes, in chat, docs, code comments or user-facing text. Vary sentence
   structure.
 
+## Principles and skills
+
+Read the matching page before designing or judging a change, not only when editing it:
+`docs/PRODUCT.md` (who it serves, what wins when goals collide), `docs/DESIGN.md` (look,
+words, behavior) and `docs/SECURITY.md` (threat model, and where not to be over-cautious).
+
+Skills in `.claude/skills/`: `verify` (open the pages and check a change really works;
+use it before calling work finished), `ship` (branch to live site) and `weekly-jobs`
+(scheduled jobs that missed their slot).
+
 ## Pilot
 
 - We are preparing a pilot with about 50 physicians. Each must see what leads the

@@ -39,7 +39,7 @@ node scripts/test-hhi.mjs               # 8: HHI, bands, a hospital system over 
 node scripts/test-backtest.mjs            # 20: payer yield by age band (pediatrics under 19 only, 65+ tilt, a missing band gives none); today's access from the stored drive-time figure (never in the 2020 run); payer yield (commercial over Medicaid, uninsured scales down, missing counts give none); the back-test scorer on synthetic ZIPs: catchments, entry per 1,000 adults, HPSA by county name, unknown need never filled, pay and competition as viability, today's supply, too few counties gives no correlation
 node scripts/test-dac.mjs                 # 24: Medicare's rates (contradictory is unknown), migration 066 only adds a column, what a load does to market scores (one read, never a write), CMS Doctors and Clinicians rows fold per NPI, the main-site weight
 node scripts/test-azure-geocode.mjs       # 12: Azure Maps acceptance (rooftop or parcel, high confidence, same house number and ZIP; another ZIP reported), the lookup cap, retries, an outage is not a miss
-node scripts/test-claude-docs.mjs         # CLAUDE.md under 200 lines; every topic file listed, under 40,000 characters, its paths matching real files
+node scripts/test-claude-docs.mjs         # CLAUDE.md under 200 lines; every topic file listed, under 40,000 characters, its paths matching real files; every skill named, listed and pointing at real files; which scheduled job slots count as missed
 node scripts/test-e2sfca.mjs              # 37: tiered_apply's live rows (the six on urban and rural cut-offs, the rest on today's single one and equal to today's method, the model's TRAVEL_TIERS in step); two cut-offs (the typed version matches multi-mode exactly with one edge, a longer rural edge reaches more, supply still shared in full, unknown never zero, every specialty has urban and rural edges, the tiers report end to end on a made-up region); multi-mode (car and no-car groups, supply shared in full, walking and slowdown); E2SFCA access: Gaussian weight, supply conserved, past the catchment gets nothing, no road link is unknown, the crude ratio's widening rule
 node scripts/test-fax-via-org.mjs         # 8: fax via organization: Medicare reassignment AND the same address, ambiguous faxes skipped
 node scripts/test-provider-npis.mjs       # 39: one account, many NPIs: the registry and OIG checks, live only when the registry's person is the account's, caller never sets npi/review_status/account_id, own rows only, published once cleared, bookable through the account, registration refuses an added NPI, admin reject removes an added NPI (logged, claimable again) while approve publishes and an account's own NPI is still only blocked
@@ -98,7 +98,9 @@ node scripts/test-phase3.mjs              # 91: UX plan Phase 3: the dashboard s
 
 Frontends are verified in headless Chromium (Playwright) against mocked
 Supabase and function responses before shipping; those harnesses are not in
-the repo yet.
+the repo. `.claude/skills/verify/page-check.mjs` is (2026-12-24): it opens nine pages
+at two sizes with every data call failing, and reports script errors, missing files,
+blank pages and sideways scrolling. It is not in CI.
 
 **Green tests are not sufficient here.** The `Number(null)` bug and both
 verdict-override bugs were green throughout. When changing scoring or matching,
