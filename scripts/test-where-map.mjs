@@ -97,6 +97,7 @@ ok(/min-width: 1200px/.test(ui) && /@media \(min-width: 1200px\) \{[\s\S]{0,400}
 ok(!/Awaiting data|MARKET OVERVIEW|>--</.test(html), 'no placeholder dashes on the page');
 { const f = html.slice(html.indexOf('id="dm-more"'), html.indexOf('id="acs-note"')), l = html.slice(html.indexOf('id="legacy-charts"'), html.indexOf('id="health-panel"'));
   ok(['dm-cov"', 'dm-econ"', 'acsRaceChart', 'acsEduChart'].every(i => f.includes('id="' + i.replace(/"?$/, '"'))) && ['ageChart', 'incomeChart', 'raceChart'].every(i => l.includes('id="' + i + '"')), 'every Census card is still there, folded'); }
+ok(/!c\.closest\('details:not\(\[open\]\)'\)/.test(fnSrc(where, 'readSection')), 'a folded card never colors the map');
 ok(/show\(openFolds\.why === r\.key \? null : r\.key\)/.test(v3) && /tip\('the score', a\.scoreLine\)/.test(v3), 'one reason opens at a time, and what the score counts is one tap away');
 
 // ---- the first click on a ZIP: hovering never moves the ZIP's own shape --------

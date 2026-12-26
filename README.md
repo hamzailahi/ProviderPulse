@@ -713,6 +713,7 @@ browser harness, but don't yet have dedicated scripts in `scripts/`.
 - **Ask and reports starts with the question box,** then examples. The report form fits a laptop screen, with specialty, codes and comparison ZIPs under "More choices". Saved reports appear once there are some.
 - **Map options is shorter.** The circle tool moved under "More options".
 - No score, label or figure changed.
+- **The weekly jobs routine asks first.** It lists the missed jobs and what each would change in the live database, and starts none until the owner says yes. It also starts five jobs in the mode that saves their work; by hand they default to a trial run.
 
 ### 2026-12-24
 

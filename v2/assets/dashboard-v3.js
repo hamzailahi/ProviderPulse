@@ -1446,7 +1446,7 @@ if (isProviderAcct) {
 
   while (panel.firstChild) panel.removeChild(panel.firstChild);
   var list = el('div', { class: 'as-list', id: 'ai-messages', role: 'log', 'aria-live': 'polite' });
-  var input = el('textarea', { id: 'ai-input', class: 'as-input', rows: '1', placeholder: 'e.g. Which nearby ZIPs are also underserved?', 'aria-label': 'Your question' });
+  var input = el('textarea', { id: 'ai-input', class: 'as-input', rows: '1', placeholder: 'Your question', 'aria-label': 'Your question' });
   var send = el('button', { type: 'button', class: 'as-send', onclick: function () { ask(input.value); } }, 'Ask');
   panel.appendChild(el('div', { class: 'as-head' },
     el('div', {}, el('b', {}, 'Ask a question'), tip('the answers', 'Answers use the same data as the rest of this dashboard: the market model, federal provider listings, Medicare and Medicaid billing, Census and CDC data. Every figure is checked against that data before you see it. Treat answers as a starting point, not advice.'), el('span', { class: 'as-sub', id: 'as-sub' })),

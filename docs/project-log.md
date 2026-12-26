@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 605 changes over 85 working days, 2026-05-13 to 2026-12-26.
-- 2026-08-19 onward: from the README changelog (431 entries, written for a reader).
+- 606 changes over 85 working days, 2026-05-13 to 2026-12-26.
+- 2026-08-19 onward: from the README changelog (432 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 138 |
+| December 2026 | 139 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -25,6 +25,7 @@ Every change to the product, newest first, with the date it shipped. Generated f
 - **Ask and reports starts with the question box,** then examples. The report form fits a laptop screen, with specialty, codes and comparison ZIPs under "More choices". Saved reports appear once there are some.
 - **Map options is shorter.** The circle tool moved under "More options".
 - No score, label or figure changed.
+- **The weekly jobs routine asks first.** It lists the missed jobs and what each would change in the live database, and starts none until the owner says yes. It also starts five jobs in the mode that saves their work; by hand they default to a trial run.
 
 ## 2026-12-24
 

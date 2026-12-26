@@ -132,13 +132,16 @@ function readSection() {
     var r = box.getBoundingClientRect(), line = r.top + r.height * 0.45;
     PARTS.forEach(function (p) {
       var c = $(p[0]); c = c && (c.closest('.dm-card') || c);
-      if (c && c.offsetParent && c.getBoundingClientRect().top <= line) section = p[1];
+      if (c && c.offsetParent && !c.closest('details:not([open])') && c.getBoundingClientRect().top <= line) section = p[1];
     });
   }
   if (section !== was) { if (picked) picked = null; refresh(); }
 }
 var scrollT = null;
 $('place-facts').addEventListener('scroll', function () { if (scrollT) return; scrollT = setTimeout(function () { scrollT = null; if (curPlace === 'facts') readSection(); }, 150); }, { passive: true });
+
+// Opening a fold brings its cards into view without a scroll. toggle does not bubble.
+$('place-facts').addEventListener('toggle', function () { if (curPlace === 'facts') readSection(); }, true);
 
 var figures = { mode: '', values: {}, cuts: [], bands: [], note: '', seq: 0 };
 function loadFigures(m) {

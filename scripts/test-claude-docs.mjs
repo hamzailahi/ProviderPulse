@@ -41,6 +41,21 @@ for (const s of readdirSync(path.join(root, '.claude/skills'))) {
   for (const [f] of text.matchAll(/(?:\.claude|docs|scripts|supabase)\/[\w./-]+\.(?:mjs|md|json)/g)) ok(`skill ${s}: ${f} exists`, existsSync(path.join(root, f)));
   for (const [f] of text.matchAll(/[\w-]+\.yml/g)) ok(`skill ${s}: workflow ${f} exists`, existsSync(path.join(root, '.github/workflows', f)));
 }
+// Weekly jobs: nothing starts without the user's yes, and every scheduled job says what it changes.
+{
+  const w = read('.claude/skills/weekly-jobs/SKILL.md'), dir = path.join(root, '.github/workflows');
+  const list = w.indexOf('**List the missed jobs for the user.**'), wait = w.indexOf('**Ask which to start, and stop there.**'), start = w.indexOf('Start each approved job');
+  ok('weekly-jobs lists the jobs, waits for a yes, and only then starts them', list > 0 && wait > list && start > wait && w.indexOf('/dispatches') > wait);
+  ok('and it lists what each will change in the live database', w.slice(list, wait).includes('what it will change in the live database'));
+  for (const f of readdirSync(dir)) {
+    const y = readFileSync(path.join(dir, f), 'utf8');
+    if (!/^\s*- cron:/m.test(y)) continue;
+    const row = w.split('\n').find(l => l.startsWith('| `' + f + '` |')) || '';
+    ok(`${f} says what it changes`, row.split('|')[2]?.trim().length > 10);
+    // Some jobs only try things out unless told to apply: the row must say how.
+    if (/^      mode:[\s\S]*?default: '?dry_run/m.test(y)) ok(`${f} is started with mode=apply`, row.includes('inputs[mode]=apply'));
+  }
+}
 // The weekly-jobs checker: which slot was last, and what a set of runs means.
 const { lastSlot, verdict } = await import('../.claude/skills/weekly-jobs/due.mjs');
 const at = s => Date.parse(s + 'Z'), now = at('2026-12-24T08:00');
