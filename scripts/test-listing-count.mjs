@@ -57,7 +57,7 @@ const care = data => {
   const text = x => (Array.isArray(x) ? x.map(text).join(' ') : x == null ? '' : String(x.t === undefined ? x : x.t));
   const el = (t, p, ...k) => ({ t: k.map(text).join(' ') }), root = { t: '', appendChild(c) { this.t += ' ' + text(c); } };
   const node = (t, p, ...k) => { const n = el(t, p, ...k); n.appendChild = c => { n.t += ' ' + text(c); }; return n; };
-  new Function('lastScore', 'search', 'el', 'fmtN', 'AnswerWords', 'tone', 'visibleCount', 'mapPlaceWords', 'sourceLine', src.slice(a, b + 2) + ';return paintCare')(data, { state: '' }, node, n => Number(n).toLocaleString('en-US'), require('../v2/assets/answer-words.js'), t => t, () => 0, () => '', () => '')(root);
+  new Function('lastScore', 'search', 'el', 'fmtN', 'AnswerWords', 'tone', 'visibleCount', 'mapPlaceWords', 'sourceLine', 'fold', src.slice(a, b + 2) + ';return paintCare')(data, { state: '' }, node, n => Number(n).toLocaleString('en-US'), require('../v2/assets/answer-words.js'), t => t, () => 0, () => '', () => '', (k, t, b) => node('details', {}, t, b))(root);
   return root.t;
 };
 let words = ''; try { words = care(failed); } catch (e) { words = 'threw ' + e.message; }

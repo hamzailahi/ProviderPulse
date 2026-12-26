@@ -63,6 +63,42 @@ wide.matches = false; w.go('answer'); ok(w.dock.parentNode.id === 'place-where',
 ok(!/processData|fetchProviderRows|loadState\(/.test(fnSrc(ui, 'openPlace') + fnSrc(core, 'resizeMapKeepingView')) && !/processData|fetchProviderRows|omniSearch/.test(where.slice(where.indexOf('placeOpened:'), where.indexOf('var drawnLive'))), 'changing place loads no listings');
 ok(/min-width: 1200px/.test(ui) && /@media \(min-width: 1200px\) \{[\s\S]{0,400}#place-answer\.on, #place-facts\.on/.test(css), 'the script and the layout switch at the same width');
 
+// ---- the divider: drag, keyboard, reset, remembered, and each place its own size ----
+{
+  const run = (place, stored) => {
+    const on = {}, vars = {}, attrs = {}, store = { 'pp.dash.map.v1': stored }, W = 1000, usual = { where: 560, side: 420 };
+    const key = () => (place === 'where' ? 'where' : 'side');
+    // The page's limits: the map keeps 300 and the words 400 (340 beside Where).
+    const mapW = () => key() === 'where' ? (vars['--cards'] ? W - Math.min(Math.max(parseFloat(vars['--cards']) * 10, 340), W - 300) : usual.where)
+      : (vars['--map-side'] ? Math.min(Math.max(parseFloat(vars['--map-side']) * 10, 300), W - 400) : usual.side);
+    const at = () => (key() === 'where' ? mapW() : W - mapW());
+    const split = { addEventListener: (e, f) => { on[e] = f; }, setAttribute: (k, v) => { attrs[k] = v; }, focus() {}, setPointerCapture() {}, getBoundingClientRect: () => ({ left: at() - 8, width: 16 }) };
+    const body = { clientWidth: W, style: { setProperty: (k, v) => { vars[k] = v; }, removeProperty: k => { delete vars[k]; } }, getBoundingClientRect: () => ({ left: 0, width: W }) };
+    const src = ui.slice(ui.indexOf('(function mapSize()'), ui.indexOf('})();', ui.indexOf('(function mapSize()')) + 5), log = { held: 0, settled: 0 };
+    const hold = () => { log.held++; return () => { log.settled++; }; };
+    new Function('document', 'window', 'localStorage', 'curPlace', 'holdMapView', 'resizeMapKeepingView', src)(
+      { getElementById: i => ({ 'map-split': split, 'app-body-v2': body, 'map-dock': { getBoundingClientRect: () => ({ width: mapW() }) } })[i], body: { classList: { add() {}, remove() {} } } },
+      { addEventListener() {} }, { getItem: k => store[k] || null, setItem: (k, v) => { store[k] = v; } }, place, hold, f => { const d = hold(); f(); d(); });
+    const ev = o => Object.assign({ preventDefault() {}, pointerId: 1, button: 0 }, o);
+    return { mapW, attrs, log, saved: () => JSON.parse(store['pp.dash.map.v1'] || '{}'), key: k => on.keydown(ev({ key: k })), reset: () => on.dblclick(),
+      drag: to => { on.pointerdown(ev({ clientX: at() })); on.pointermove(ev({ clientX: to })); on.pointerup(ev({})); } };
+  };
+  const a = run('answer'); ok(a.mapW() === 420 && !Object.keys(a.saved()).length, 'the usual size until it is moved');
+  a.drag(450); ok(a.mapW() === 550 && a.saved().side === 0.55 && a.log.held === a.log.settled, 'dragging left makes the map beside the answer bigger, and it is kept', a.saved());
+  a.drag(50); ok(a.mapW() === 600 && a.saved().side === 0.6, 'the words keep their room, and the real size is what is kept', a.saved());
+  a.drag(990); ok(a.mapW() === 300, 'the map keeps its smallest size'); a.reset(); ok(a.mapW() === 420 && a.saved().side === undefined, 'double-click goes back to the usual size');
+  a.key('ArrowLeft'); ok(a.mapW() === 450 && a.attrs['aria-valuetext'] === 'Map uses 45% of the width', 'the left arrow moves the divider left, and the size is said', a.attrs); a.key('Enter'); ok(a.mapW() === 420, 'Enter resets');
+  const w = run('where', '{"side":0.55}'); ok(w.mapW() === 560, 'Where keeps its own size'); w.drag(400); ok(w.mapW() === 400 && w.saved().where === 0.4 && w.saved().side === 0.55, 'in Where the map is on the left', w.saved()); w.key('ArrowRight'); ok(w.mapW() === 430, 'and the right arrow makes it bigger');
+  ok(run('answer', 'broken{').mapW() === 420 && run('answer', '{"side":7}').mapW() === 420, 'a damaged saved size is ignored');
+  ok(/--side-w: clamp\(300px, var\(--map-side,[\s\S]{0,60}calc\(100% - 400px\)\)/.test(css) && /#place-answer\.on, #place-facts\.on \{ display: block; right: var\(--side-w\)/.test(css) && /role="separator" tabindex="0"/.test(html), 'the map and the words share one width, and the divider takes the keyboard');
+}
+
+// ---- Area facts and the answer: secondary parts fold, nothing is lost or shown as dashes ----
+ok(!/Awaiting data|MARKET OVERVIEW|>--</.test(html), 'no placeholder dashes on the page');
+{ const f = html.slice(html.indexOf('id="dm-more"'), html.indexOf('id="acs-note"')), l = html.slice(html.indexOf('id="legacy-charts"'), html.indexOf('id="health-panel"'));
+  ok(['dm-cov"', 'dm-econ"', 'acsRaceChart', 'acsEduChart'].every(i => f.includes('id="' + i.replace(/"?$/, '"'))) && ['ageChart', 'incomeChart', 'raceChart'].every(i => l.includes('id="' + i + '"')), 'every Census card is still there, folded'); }
+ok(/show\(openFolds\.why === r\.key \? null : r\.key\)/.test(v3) && /tip\('the score', a\.scoreLine\)/.test(v3), 'one reason opens at a time, and what the score counts is one tap away');
+
 // ---- the first click on a ZIP: hovering never moves the ZIP's own shape --------
 {
   const log = [], own = { feature: {}, resetStyle: () => log.push('restyled'), bringToFront: () => log.push('moved') };
@@ -84,7 +120,8 @@ ok(/if \(finger\) return;/.test(where) && /if \(finger\) heat\(zip\)/.test(where
 
 // ---- every old map tool, in Map options or on the map ------------------------
 const rail = html.slice(html.indexOf('id="filter-rail"'), html.indexOf('id="where-cards"')), more = rail.slice(rail.indexOf('id="opt-more"'));
-for (const id of ['zip-shade', 'circle-size', 'radiusInput', 'drawRadiusBtn', 'circleHomeBtn']) ok(rail.slice(0, rail.indexOf('id="opt-more"')).includes(`id="${id}"`), 'in Map options: ' + id);
+ok(rail.slice(0, rail.indexOf('id="opt-more"')).includes('id="zip-shade"'), 'in Map options: zip-shade');
+for (const id of ['circle-size', 'radiusInput', 'drawRadiusBtn', 'circleHomeBtn']) ok(more.includes(`id="${id}"`), 'under More options: ' + id);
 for (const v of ['clinic', 'individual', 'secondary']) ok(rail.includes(`class="src-chk" value="${v}"`), 'Show: ' + v);
 for (const id of ['toggleCountiesBtn', 'neighborsBtn', 'clearZipsBtn', 'tax-dropdown-btn', 'taxSearchInput', 'chk-all', 'opt-groups', 'opt-symbols']) ok(more.includes(`id="${id}"`), 'under More options: ' + id);
 ok(['None', '5 miles', '10 miles', '25 miles', 'Another distance'].every(t => rail.includes('>' + t + '</option>')), 'the circle sizes');

@@ -301,8 +301,7 @@
                 tile('Medicare', fmtCount(insMc), dmPct(insMc / insU * 100) + ' of civilian residents');
                 tile('Medicaid', fmtCount(insMd), dmPct(insMd / insU * 100) + ' of civilian residents');
                 const ov = dmEl('p', 'dm-overlap');
-                ov.appendChild(dmEl('span', 'dm-brace', null, { 'aria-hidden': 'true' }));
-                ov.appendChild(dmEl('span', null, 'Medicare and Medicaid overlap. Some people have both, so don\'t add these two.'));
+                ov.appendChild(dmEl('span', null, 'Some people have both Medicare and Medicaid, so don\'t add these two.'));
                 tiles.appendChild(ov);
             }
 

@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 599 changes over 84 working days, 2026-05-13 to 2026-12-24.
-- 2026-08-19 onward: from the README changelog (425 entries, written for a reader).
+- 605 changes over 85 working days, 2026-05-13 to 2026-12-26.
+- 2026-08-19 onward: from the README changelog (431 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 132 |
+| December 2026 | 138 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -16,6 +16,15 @@ Every change to the product, newest first, with the date it shipped. Generated f
 | July 2026 | 37 |
 | June 2026 | 22 |
 | May 2026 | 31 |
+
+## 2026-12-26
+
+- **You can now resize the dashboard's map.** Drag the divider between the map and the words, or use the arrow keys. Double-click it to go back to the usual size. The size is remembered in your browser, with one for Where and one for Answer and Area facts. Tablets and phones, where the map sits above or apart, have no divider.
+- **Opening a reason no longer stretches the other two.** The explanation opens under all three, one at a time. What the score counts moved into the "i" beside it.
+- **Area facts is much shorter.** People and insurance now shows six counts, age and income, about a third of the old length. Coverage, education, race and the insurance charts are folded below, all still there. Supply and care starts with supply. Nothing shows "--" while it waits.
+- **Ask and reports starts with the question box,** then examples. The report form fits a laptop screen, with specialty, codes and comparison ZIPs under "More choices". Saved reports appear once there are some.
+- **Map options is shorter.** The circle tool moved under "More options".
+- No score, label or figure changed.
 
 ## 2026-12-24
 

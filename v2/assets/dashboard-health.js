@@ -442,12 +442,9 @@
 
         function renderDashboard(r) {
             if (!r || Object.keys(r).length === 0 || (r['Total Population'] || 0) === 0) {
-                document.getElementById('kpi-pop').textContent = '--'; 
-                document.getElementById('kpi-rate').textContent = '--'; 
-                document.getElementById('kpi-uninsured').textContent = '--';
-                document.getElementById('kpi-hh').textContent = '--';
-                document.getElementById('kpi-rate-sub').textContent = '';
-                document.getElementById('kpi-uninsured-sub').textContent = '';
+                // No figures: the boxes and charts leave, instead of showing dashes.
+                document.getElementById('legacy-kpis').hidden = true;
+                document.getElementById('legacy-charts').hidden = true;
                 if(dashCharts.age) dashCharts.age.destroy(); 
                 if(dashCharts.inc) dashCharts.inc.destroy(); 
                 if(dashCharts.race) dashCharts.race.destroy();
@@ -458,6 +455,7 @@
             }
 
             const getV = (key) => safeParseNum(r[key]);
+            document.getElementById('legacy-kpis').hidden = false;
             document.getElementById('legacy-charts').hidden = false;   // hidden for a ZIP with no population
             const totalPop = Math.max(getV('Total Population'), 1);
             const totalInsured = getV('Insured Population');

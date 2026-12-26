@@ -327,7 +327,7 @@
                     }
                 });
 
-                document.getElementById('dashboard-title').textContent = `${allZips.length} ZIP CODES`;
+                document.getElementById('dashboard-title').textContent = `${allZips.length} ZIPs`;
                 document.getElementById('dashboard-context').innerHTML = `
                     <span style="color:var(--accent);font-weight:600;font-size:12px;">${ringBaseZips ? ringBaseZips.size + ' searched ZIPs' : neighborSeedZip} + ${neighborZipSet.size} neighbors</span>
                     <button onclick="clearNeighbors()" style="margin-left:8px;padding:3px 8px;font-size:11px;background:var(--bg-elevated);border:1px solid #da3633;color:#f85149;border-radius:4px;cursor:pointer;font-family:'DM Sans',sans-serif;">✕ Clear</button>

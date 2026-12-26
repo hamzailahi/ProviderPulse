@@ -2,8 +2,9 @@
 
 Written 2026-12-23, with the decisions and live findings added the same day. Steps 1, 2, 3 and
 5 to 8 in section 6 are built (3 waits for its averages): phone width and the five fixes, the
-population dry run, the new labels, the four places, the Answer screen and Where. Area facts, and
-Ask and reports hold the old content until steps 9 and 10.
+population dry run, the new labels, the four places, the Answer screen and Where. Steps 9
+and 10 were built on 2026-12-26 in a lighter form: Area facts keeps its four sections and folds the
+secondary cards, and Ask starts with the question box. The map can be resized with a divider.
 
 - [Mockup A: answer first](mockups/dashboard-a.html)
 - [Mockup B: map first](mockups/dashboard-b.html)
@@ -402,8 +403,8 @@ Each pull request leaves the dashboard working and can be undone alone.
 | 3 | Population switch (built; starts when the new averages are written) | One population figure | Live figures match the dry run |
 | 4 | Fresh rankings | "Where" shows its run date and checks the openings it names live | Rankings rerun after each drive-time refresh; a stale opening is not named |
 | 8 | Where, and the map beside Answer and Area facts (built) | Map by result, list, compare; map options closed | Tray gone; every map tool still reachable |
-| 9 | Area facts | Five short sections | Every kept figure found, with its source |
-| 10 | Ask and reports | One page for both | Saved reports still open |
+| 9 | Area facts (built, four sections) | Five short sections | Every kept figure found, with its source |
+| 10 | Ask and reports (built) | One page for both | Saved reports still open |
 | 11 | Clean up | Hidden leftovers go | Inventory checked line by line |
 
 After 7, ask three people who have never seen the site to say what the answer is and what they

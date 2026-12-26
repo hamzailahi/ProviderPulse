@@ -597,6 +597,26 @@ function fold(key, title, body) {
   d.addEventListener('toggle', function () { openFolds[key] = d.open; });
   return d;
 }
+// A small "i" button holding a secondary explanation. It opens on hover, keyboard
+// focus or a tap; Escape or a tap elsewhere closes it.
+var tipId = 0;
+function tip(about, text) {
+  var id = 'pp-tip-' + (++tipId), box = el('span', { class: 'pp-pop', role: 'tooltip', id: id }, text);
+  var b = el('button', { type: 'button', class: 'pp-i', 'aria-label': 'About ' + about, 'aria-describedby': id }, el('i', { 'aria-hidden': 'true' }, 'i'));
+  var wrap = el('span', { class: 'pp-tip' }, b, box), set = function (on) {
+    wrap.classList.toggle('on', on);
+    if (!on) return;
+    // Keep it inside the column it belongs to, whatever the divider leaves.
+    box.style.marginLeft = '';
+    var host = (wrap.closest('.place') || document.body).getBoundingClientRect(), r = box.getBoundingClientRect(), over = r.right - (host.right - 12), under = host.left + 12 - r.left;
+    if (over > 0) box.style.marginLeft = -over + 'px'; else if (under > 0) box.style.marginLeft = under + 'px';
+  };
+  b.addEventListener('focus', function () { set(true); }); b.addEventListener('blur', function () { set(false); });
+  b.addEventListener('click', function () { b.focus(); set(true); });
+  wrap.addEventListener('mouseenter', function () { set(true); }); wrap.addEventListener('mouseleave', function () { if (document.activeElement !== b) set(false); });
+  b.addEventListener('keydown', function (e) { if (e.key === 'Escape' && wrap.classList.contains('on')) { e.stopPropagation(); set(false); } });
+  return wrap;
+}
 function modelOf(d) { return d && d !== 'loading' && d.available && d.model && d.model.specialties && d.model.specialties.length ? d.model : null; }
 
 /* The line every place shares: "Heart / cardiology in Collierville, TN 38017". */
@@ -752,7 +772,7 @@ function paintCare(p) {
       : search.state === 'failed' || (d && !AnswerWords.notScorable(d.reason)) ? 'These figures did not load.' : d ? d.reason || 'No figures for this ZIP.' : 'Choose a place to see its figures.')));
     return;
   }
-  var m = d.metrics || {}, F = [], zip = 'ZIP ' + d.zip, keys = [];
+  var m = d.metrics || {}, F = [], C = [], zip = 'ZIP ' + d.zip, keys = [];
   var use = function () { Array.prototype.forEach.call(arguments, function (k) { if (keys.indexOf(k) < 0) keys.push(k); }); };
   // A count that did not load says so. Only a count that did can be zero.
   if (m.listings_status && m.listings_status !== 'ok') {
@@ -769,7 +789,7 @@ function paintCare(p) {
   if (m.insured_rate != null && m.state_insured_rate != null) {
     var dpts = (m.insured_rate - m.state_insured_rate) * 100;
     use('census_acs');
-    F.push([dpts > 1 ? 'good' : dpts < -1 ? 'bad' : 'neutral', 'Insurance in ' + zip,
+    C.push([dpts > 1 ? 'good' : dpts < -1 ? 'bad' : 'neutral', 'Insurance in ' + zip,
       (m.insured_rate * 100).toFixed(1) + '% insured, ' + (dpts >= 0 ? '+' : '') + dpts.toFixed(1) + ' points vs the ' + d.state + ' median. ' +
       (m.insurance_base > 0 && m.insured_population != null ? fmtN(Math.max(0, m.insurance_base - m.insured_population)) + ' residents uninsured.' : '')]);
   }
@@ -777,25 +797,24 @@ function paintCare(p) {
   // Medicare Advantage share is its county's or state's (CMS).
   if (d.medicare) {
     var med = d.medicare;
-    if (med.zip_beneficiaries != null) { use('census_acs'); F.push(['neutral', 'People with Medicare in ' + zip, 'About ' + fmtN(med.zip_beneficiaries) + ' residents (Census estimate' + (med.zip_beneficiaries_period ? ', ' + med.zip_beneficiaries_period : '') + ').']); }
-    else if (med.zip_beneficiaries_status === 'failed') F.push(['neutral', 'People with Medicare in ' + zip, 'The number of residents with Medicare could not be loaded.']);
-    if (med.available) { use('medicare_enrollment'); F.push(['neutral', 'Medicare Advantage in ' + med.area, med.medicare_advantage_pct + '% of Medicare beneficiaries there are on Medicare Advantage (' +
+    if (med.zip_beneficiaries != null) { use('census_acs'); C.push(['neutral', 'People with Medicare in ' + zip, 'About ' + fmtN(med.zip_beneficiaries) + ' residents (Census estimate' + (med.zip_beneficiaries_period ? ', ' + med.zip_beneficiaries_period : '') + ').']); }
+    else if (med.zip_beneficiaries_status === 'failed') C.push(['neutral', 'People with Medicare in ' + zip, 'The number of residents with Medicare could not be loaded.']);
+    if (med.available) { use('medicare_enrollment'); C.push(['neutral', 'Medicare Advantage in ' + med.area, med.medicare_advantage_pct + '% of Medicare beneficiaries there are on Medicare Advantage (' +
       (med.level === 'county' ? 'whole county' : 'whole state') + ', ' + med.as_of + '). A high share means network contracts matter.']); }
   }
   if (d.sahie && d.sahie.available) {
     var s = d.sahie;
     use('sahie');
-    F.push(['neutral', 'Uninsured under 65 in ' + (s.county || 'this county'),
+    C.push(['neutral', 'Uninsured under 65 in ' + (s.county || 'this county'),
       s.uninsured_pct.toFixed(1) + '%' + (s.moe != null ? ' (\u00b1' + s.moe.toFixed(1) + ')' : '') + ' of the whole county' +
       (s.uninsured != null ? ', about ' + fmtN(s.uninsured) + ' people' : '') + '. Census SAHIE ' + s.year +
       ', a model-based estimate steadier than survey data for small areas' + (s.share_of_zip && s.share_of_zip < 100 ? '; ' + s.share_of_zip + '% of this ZIP\u2019s homes are in this county' : '') + '.']);
   }
-  p.appendChild(el('div', { class: 'ins-card' },
-    el('div', { class: 'ins-eyebrow' }, 'What stands out'),
-    el('ul', { class: 'ins-findings' }, F.map(function (f) {
-      return el('li', { class: tone(f[0]) }, el('i', { 'aria-hidden': 'true' }), el('div', {}, el('b', {}, f[1]), el('p', {}, f[2])));
-    })),
-    el('p', { class: 'ins-src' }, visibleCount() ? fmtN(visibleCount()) + ' listings visible on the map, in ' + mapPlaceWords() + '. ' : '', sourceLine(keys))));
+  // Supply first. Insurance leads the People tab, so its comparisons fold away here.
+  var list = function (rows) { return el('ul', { class: 'ins-findings' }, rows.map(function (f) { return el('li', {}, el('b', {}, f[1]), el('p', {}, f[2])); })); };
+  p.appendChild(el('div', { class: 'ins-card' }, F.length ? list(F) : null,
+    C.length ? fold('coverage', 'Insurance and Medicare compared', list(C)) : null,
+    el('p', { class: 'ins-src' }, sourceLine(keys))));
 }
 
 /* One federal shortage score (2026-12-23). It used to appear three times: the
@@ -807,7 +826,7 @@ function paintShortage(p) {
     : e ? 'State median ' + e.hpsa + ' of 25 for ' + e.discipline + ' care. No county figure was found for ZIP ' + d.zip + '.'
     : m.hpsa_score != null ? 'State median ' + Math.round(m.hpsa_score) + ' of 25. No county figure was found for ZIP ' + d.zip + '.' : null;
   p.appendChild(el('p', {}, t ? el('b', {}, t) : 'No shortage score is loaded for this area.'));
-  p.appendChild(el('p', { class: 'ins-help' }, 'Higher means a more severe designated shortage, which can bring bonus Medicare payments and loan repayment. It is shown for comparison and is not part of our score. Source: HRSA. For every designation in a county, open Where and click the county.'));
+  p.appendChild(el('p', { class: 'ins-help' }, 'Higher means a more severe shortage, which can bring bonus Medicare payments and loan repayment. It is not part of our score. Source: HRSA.'));
 }
 window.ppCountyLoaded = function (label) {
   var host = $('map-notes'), old = $('county-note');
@@ -882,7 +901,7 @@ function procCard(M) {
   var sel = $('specialty-select');
   var head = M && pickHeadline(M);   // the verdict card's pick, so the two agree
   var label = (head && head.specialty) || focusSpec || (sel && sel.value) || (mySpec && mySpec.label) || null;
-  var card = el('div', { class: 'ins-card', id: 'ins-proc' }, el('div', { class: 'ins-eyebrow' }, 'Procedures and reimbursement' + (label ? ' · ' + label : '')));
+  var card = el('div', { class: 'ins-card', id: 'ins-proc' }, el('div', { class: 'ins-eyebrow' }, 'Procedures and reimbursement' + (label ? ': ' + label : '')));
   var canLoad = typeof procLoad === 'function' && typeof procZips !== 'undefined';
   if (!label || !canLoad || !window.TaxonomyMap) {
     card.appendChild(el('p', {}, label ? 'Procedure data loads with the map. Search an area first.' : 'Pick a specialty to see what it bills Medicare and Medicaid here.'));
@@ -1000,12 +1019,12 @@ function facilitiesCard(d) {
   if (!f || !f.length) return null;
   var gaps = f.filter(function (x) { return x.verdict === 'none' || x.verdict === 'thin'; });
   return el('div', { class: 'ins-card' },
-    el('div', { class: 'ins-eyebrow' }, 'Places patients go · ' + catchWords(d)),
+    el('div', { class: 'ins-eyebrow' }, 'Places patients go in ' + catchWords(d)),
     el('p', {}, gaps.length
-      ? 'Thin or missing here: ' + gaps.map(function (x) { return x.type.toLowerCase(); }).join(', ') + '. Patients in ' + catchWords(d) + ' travel further for these.'
+      ? 'Thin or missing here: ' + gaps.map(function (x) { return x.type.toLowerCase(); }).join(', ') + '. Patients here travel further for these.'
       : 'Every kind of place is at least half the national rate here.'),
     facBar(f),
-    el('div', { class: 'fac-wrap' }, el('table', { class: 'fac-table' },
+    fold('places', 'All ' + f.length + ' kinds of place', el('div', { class: 'fac-wrap' }, el('table', { class: 'fac-table' },
       el('thead', {}, el('tr', {}, el('th', {}, 'Kind of place'), el('th', {}, 'Sites'), el('th', {}, 'Per 10k adults'), el('th', {}, 'US'), el('th', {}, ''), el('th', {}, 'Nearest'))),
       el('tbody', {}, f.map(function (x) {
         var w = FAC_WORDS[x.verdict];
@@ -1016,7 +1035,7 @@ function facilitiesCard(d) {
           el('td', { class: 'n' }, x.national_per_10k == null ? '--' : String(x.national_per_10k)),
           el('td', {}, w ? el('span', { class: 'fac-chip ' + w[1] }, w[0]) : el('span', { class: 'fac-chip muted' }, x.floor ? 'At least' : 'No US rate')),
           el('td', { class: 'n' }, x.nearest_miles == null ? '--' : x.nearest_miles + ' mi'));
-      })))),
+      }))))),
     el('p', { class: 'ins-src' }, 'Organizations listed in NPPES by their own specialty code, against all US listings per 10,000 adults. A listing is not opening hours: call before relying on one.'));
 }
 
@@ -1038,7 +1057,7 @@ function facBar(f) {
 // nearest, out to 25), described by its real reach; "within 25 miles" was
 // wrong for the old 10-nearest catchment in a city (2026-10-22).
 // Plain-language meanings for the model's words (UX plan 0.2, 2026-12-14).
-// Shown in the last fold; the result lines reuse the model's own labels and
+// Shown under "Sources and definitions"; the result lines reuse the model's own labels and
 // strategy text so they never disagree.
 var GLOSSARY = [
   ['Opportunity score', 'A 0 to 100 summary of how promising this area is for the specialty: higher means more unmet need, harder-to-reach care and patients who can pay. It is a ranking aid, not a forecast of revenue.'],
@@ -1183,6 +1202,26 @@ function rankSpecs(M) {
   });
 }
 
+// The three reasons. One explanation opens at a time, across the full width under
+// them (or straight under its own reason where they stack), so opening one never
+// stretches the other two.
+function whyRow(reasons) {
+  var row = el('div', { class: 'an-why' }), items = [];
+  var show = function (key) {
+    openFolds.why = key;
+    items.forEach(function (x) { var on = x.key === key; x.btn.setAttribute('aria-expanded', String(on)); x.body.hidden = !on; });
+  };
+  reasons.forEach(function (r) {
+    var m = MARKS[r.mark], id = 'an-why-' + r.key;
+    var btn = el('button', { type: 'button', class: 'an-reason m-' + r.mark, 'aria-controls': id, onclick: function () { show(openFolds.why === r.key ? null : r.key); } },
+      el('i', { 'aria-hidden': 'true' }, m[0]), el('span', {}, el('b', {}, el('span', { class: 'sr-only' }, m[1]), r.title), el('span', { class: 'an-short' }, r.short)));
+    var body = el('div', { class: 'an-body an-whybody', id: id }, r.full.map(function (t) { return el('p', {}, t); }), r.sources.length ? el('p', { class: 'ins-src' }, sourceLine(r.sources)) : null);
+    items.push({ key: r.key, btn: btn, body: body });
+    row.appendChild(btn); row.appendChild(body);
+  });
+  show(openFolds.why || null);
+  return row;
+}
 var MARKS = { up: ['✓', 'Helps: '], down: ['−', 'Hurts: '], flat: ['•', 'Neutral: '], unknown: ['?', 'Not measured: '] };
 function paintModel(p, d, M) {
   var h = pickHeadline(M);
@@ -1193,16 +1232,8 @@ function paintModel(p, d, M) {
     el('div', { class: 'an-top' },
       el('div', { class: 'an-res' }, el('h2', { id: 'an-head', tabindex: '-1' }, a.head), el('p', { class: 'an-sub' }, a.sub),
         notes.map(function (n) { return el('p', { class: 'an-small ins-auto' }, n); })),
-      el('div', { class: 'an-score' }, el('p', { class: 'an-num' }, el('b', {}, a.score == null ? '--' : String(a.score)), el('span', {}, 'of 100')), el('p', { class: 'an-small' }, a.scoreLine))),
-    el('div', { class: 'an-why' }, a.reasons.map(function (r) {
-      var m = MARKS[r.mark], k = 'why-' + r.key;
-      var x = el('details', { class: 'an-reason m-' + r.mark },
-        el('summary', {}, el('i', { 'aria-hidden': 'true' }, m[0]), el('span', {}, el('b', {}, el('span', { class: 'sr-only' }, m[1]), r.title), el('span', { class: 'an-short' }, r.short))),
-        el('div', { class: 'an-body' }, r.full.map(function (t) { return el('p', {}, t); }), r.sources.length ? el('p', { class: 'ins-src' }, sourceLine(r.sources)) : null));
-      if (openFolds[k]) x.open = true;
-      x.addEventListener('toggle', function () { openFolds[k] = x.open; });
-      return x;
-    })),
+      el('div', { class: 'an-score' }, el('p', { class: 'an-num' }, el('b', {}, a.score == null ? '--' : String(a.score)), el('span', {}, 'of 100'), tip('the score', a.scoreLine)))),
+    whyRow(a.reasons),
     (function () {
       var s = el('details', { class: 'an-sure' }, el('summary', {}, el('span', { class: 'an-sureh' }, 'How sure are we?'),
           el('span', {}, el('b', {}, 'Local data: ' + a.sure.data[0]), ', ' + a.sure.data[1]), el('span', {}, el('b', {}, 'Track record: ' + a.sure.record[0]), ', ' + a.sure.record[1])),
@@ -1225,8 +1256,7 @@ function paintModel(p, d, M) {
     fold('others', 'Other specialties here', rankBody(d, M, h)),
     fold('whatif', 'What if more clinicians opened here?', whatIfCard(d, h)),
     profile ? fold('mine', 'Where my practice stands', standBody(d)) : null,
-    fold('sources', 'Sources and dates', sourcesBody(d)),
-    fold('words', 'What these words mean', glossaryBody())));
+    fold('sources', 'Sources and definitions', [sourcesBody(d), el('h3', {}, 'What these words mean'), glossaryBody()])));
 }
 
 // Nothing chosen and nothing qualifies: say so and let the user pick. The
@@ -1243,7 +1273,7 @@ function paintNoOpening(p, d, M) {
     el('button', { type: 'button', class: 'an-btn', onclick: function () { switchTab('where'); } }, 'See the map')));
   p.appendChild(el('div', { class: 'an-folds' }, fold('others', 'Other specialties here', rankBody(d, M, null)),
     profile ? fold('mine', 'Where my practice stands', standBody(d)) : null,
-    fold('sources', 'Sources and dates', sourcesBody(d)), fold('words', 'What these words mean', glossaryBody())));
+    fold('sources', 'Sources and definitions', [sourcesBody(d), el('h3', {}, 'What these words mean'), glossaryBody()])));
 }
 
 // Every input, its weight and the evidence behind it.
@@ -1419,8 +1449,8 @@ if (isProviderAcct) {
   var input = el('textarea', { id: 'ai-input', class: 'as-input', rows: '1', placeholder: 'e.g. Which nearby ZIPs are also underserved?', 'aria-label': 'Your question' });
   var send = el('button', { type: 'button', class: 'as-send', onclick: function () { ask(input.value); } }, 'Ask');
   panel.appendChild(el('div', { class: 'as-head' },
-    el('div', {}, el('b', {}, 'Market assistant'), el('span', { class: 'as-sub', id: 'as-sub' })),
-    el('button', { type: 'button', class: 'as-new', onclick: function () { if (busy) return; chat = { api: [], ui: [] }; save(); draw(); } }, 'New chat')));
+    el('div', {}, el('b', {}, 'Ask a question'), tip('the answers', 'Answers use the same data as the rest of this dashboard: the market model, federal provider listings, Medicare and Medicaid billing, Census and CDC data. Every figure is checked against that data before you see it. Treat answers as a starting point, not advice.'), el('span', { class: 'as-sub', id: 'as-sub' })),
+    el('button', { type: 'button', class: 'as-new', id: 'as-new', onclick: function () { if (busy) return; chat = { api: [], ui: [] }; save(); draw(); } }, 'New chat')));
   panel.appendChild(list);
   panel.appendChild(el('div', { class: 'as-compose' }, input, send));
   input.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(input.value); } });
@@ -1478,15 +1508,19 @@ if (isProviderAcct) {
   // ---- drawing --------------------------------------------------------------
   function updateSub() {
     var sub = $('as-sub');
-    if (sub) sub.textContent = lastZip ? 'Looking at ' + lastZip + (currentSpec() ? ' · ' + currentSpec() : '') : 'Search a market to ground answers';
+    // The line above the places already names the place and specialty.
+    if (sub) sub.textContent = lastZip ? '' : 'Choose a place first for answers about it.';
   }
   function draw() {
     while (list.firstChild) list.removeChild(list.firstChild);
     updateSub();
+    // Before the first question the box comes first, with examples under it. After
+    // that it sits below the conversation, as in any chat.
+    panel.classList.toggle('fresh', !chat.ui.length);
+    $('as-new').hidden = !chat.ui.length;
     if (!chat.ui.length) {
       list.appendChild(el('div', { class: 'as-empty' },
-        el('h3', {}, 'Ask about this market'),
-        el('p', {}, 'Answers come from the same data as the rest of this dashboard: the market model, federal provider listings, Medicare and Medicaid billing, Census and CDC data. Every figure is checked against that data before you see it. Treat answers as a starting point, not advice.'),
+        el('p', {}, 'Examples'),
         el('div', { class: 'as-chips' }, suggestions().map(function (q) {
           return el('button', { type: 'button', class: 'as-chip', onclick: function () { ask(q); } }, q);
         }))));
@@ -1859,12 +1893,12 @@ if (isProviderAcct) {
   // 2,000 characters, counted as you type (2026-10-22: a 400-character cut
   // silently dropped half a request, including its code list).
   var FOCUS_MAX = 2000;
-  var focus = el('textarea', { class: 'rp-input rp-ta', id: 'rp-focus', rows: '5', maxlength: String(FOCUS_MAX), 'aria-describedby': 'rp-focus-hint rp-focus-count',
+  var focus = el('textarea', { class: 'rp-input rp-ta', id: 'rp-focus', rows: '3', maxlength: String(FOCUS_MAX), 'aria-describedby': 'rp-focus-count',
     placeholder: 'e.g. Is there room for a second location here? I care most about Medicare volume and who already does these procedures.' });
-  var focusCount = el('p', { class: 'rp-count', id: 'rp-focus-count' }, '0 / ' + FOCUS_MAX.toLocaleString());
+  var focusCount = el('p', { class: 'rp-count', id: 'rp-focus-count' });   // appears near the limit
   focus.addEventListener('input', function () {
     var n = focus.value.length;
-    focusCount.textContent = n.toLocaleString() + ' / ' + FOCUS_MAX.toLocaleString() + (n >= FOCUS_MAX ? ' (limit reached)' : '');
+    focusCount.textContent = n < FOCUS_MAX * 0.75 ? '' : n.toLocaleString() + ' / ' + FOCUS_MAX.toLocaleString() + (n >= FOCUS_MAX ? ' (limit reached)' : '');
     focusCount.classList.toggle('rp-near', n >= FOCUS_MAX * 0.9);
   });
   var codes = el('textarea', { class: 'rp-input rp-ta rp-codes', id: 'rp-codes', rows: '2', placeholder: '11102, 17311, 99213', 'aria-describedby': 'rp-codes-note' });
@@ -1882,24 +1916,23 @@ if (isProviderAcct) {
   var note = el('p', { class: 'rp-note', role: 'status' });
   var go = el('button', { type: 'button', class: 'rp-go', onclick: generate }, 'Write the report');
   var library = el('div', { class: 'rp-library' });
-  var savedLib = el('div', { class: 'rp-library' });
+  var savedLib = el('div', { class: 'rp-library' }), savedCard, docsCard;   // each card shows once it holds something
 
   panel.appendChild(el('div', { class: 'rp-wrap dm' },
     el('article', { class: 'dm-card rp-card', 'aria-labelledby': 'rp-build' },
-      el('div', {}, el('h3', { class: 'dm-h', id: 'rp-build' }, 'Write a report'),
-        el('p', { class: 'pp-help' }, 'Written by the market assistant from the data on this dashboard. Every figure is checked against it before you see it.')),
-      typeRow,
-      el('div', { class: 'rp-field' }, el('label', { class: 'rp-label', for: 'rp-spec' }, 'Specialty'), spec, specNote),
-      el('div', { class: 'rp-field' }, el('label', { class: 'rp-label', for: 'rp-focus' }, 'What should it focus on?'), focus,
-        el('div', { class: 'rp-under' }, el('p', { class: 'pp-help', id: 'rp-focus-hint' }, 'Name the decision it should help with.'), focusCount)),
+      el('div', { class: 'rp-title' }, el('h3', { class: 'dm-h', id: 'rp-build' }, 'Write a report'),
+        tip('reports', 'Written by the market assistant from the data on this dashboard. Every figure is checked against it before you see it.')),
+      typeRow, forWho,
+      el('div', { class: 'rp-field' }, el('label', { class: 'rp-label', for: 'rp-focus' }, 'What should it focus on? ', el('span', { class: 'rp-opt' }, '(optional)')), focus, focusCount),
+      specNote, go, note,
+      el('details', { class: 'rp-more' }, el('summary', {}, 'More choices'),
+      el('div', { class: 'rp-field' }, el('label', { class: 'rp-label', for: 'rp-spec' }, 'Specialty'), spec),
       el('div', { class: 'rp-field' }, el('label', { class: 'rp-label', for: 'rp-codes' }, 'Codes to include ', el('span', { class: 'rp-opt' }, '(optional)')), codes, codesNote),
       el('div', { class: 'rp-field' }, el('label', { class: 'rp-label', for: 'rp-compare' }, 'Compare with ', el('span', { class: 'rp-opt' }, '(optional ZIPs)')), compare),
-      forWho,
-      el('div', { class: 'rp-area' }, pinIcon(), market, areaLink),
-      go, note),
-    el('article', { class: 'dm-card' }, el('h3', { class: 'dm-h' }, 'Saved reports'),
+      el('div', { class: 'rp-area' }, pinIcon(), market, areaLink))),
+    savedCard = el('article', { class: 'dm-card' }, el('h3', { class: 'dm-h' }, 'Saved reports'),
       el('p', { class: 'pp-help' }, 'Kept in this browser only, so they stay after you sign out but do not follow you to another device. Print / PDF makes a copy to keep or share.'), savedLib),
-    el('article', { class: 'dm-card' }, el('h3', { class: 'dm-h' }, 'Documents this session'), library)));
+    docsCard = el('article', { class: 'dm-card' }, el('h3', { class: 'dm-h' }, 'Written this session'), library)));
   drawTypes();
   function pinIcon() {
     var NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
@@ -1926,11 +1959,11 @@ if (isProviderAcct) {
     go.disabled = !z || A.isBusy();
     while (library.firstChild) library.removeChild(library.firstChild);
     var docs = A.documents();
-    if (!docs.length) library.appendChild(el('p', { class: 'rp-empty' }, 'Reports you create, here or in Ask AI, collect here for copying, downloading or printing.'));
+    docsCard.hidden = !docs.length;
     docs.forEach(function (d) { library.appendChild(A.docCard(d)); });
     while (savedLib.firstChild) savedLib.removeChild(savedLib.firstChild);
     var saved = A.saved ? A.saved() : [];
-    if (!saved.length) savedLib.appendChild(el('p', { class: 'rp-empty' }, 'Press Save on a report to keep it here.'));
+    savedCard.hidden = !saved.length;
     saved.forEach(function (d) { savedLib.appendChild(A.docCard(d, { saved: true })); });
   }
   spec.addEventListener('change', function () { applySpecialty(spec.value); });
@@ -2135,14 +2168,15 @@ if (isProviderAcct) {
       if (sp) {
         var note = !ids.length ? 'CDC PLACES has no measure tied to ' + sp.toLowerCase() + ', so the market model scores its need on age alone, or not at all.'
           : 'The measures the market model uses for this specialty\'s need.' + (missing.length ? ' Not published for these ZIPs: ' + missing.join(', ') + '.' : '');
-        root.appendChild(group('hl-lead', 'Most relevant to ' + sp.toLowerCase(), note, lead));
+        // With no measure to show, the note is one line, not a box of its own.
+        root.appendChild(lead.length ? group('hl-lead', 'Most relevant to ' + sp.toLowerCase(), note, lead) : el('p', { class: 'pp-help' }, note));
       } else root.appendChild(el('p', { class: 'pp-help' }, 'Pick a specialty to see the measures that matter for it.'));
       var chronic = CHRONIC.filter(function (id) { return ids.indexOf(id) < 0; }).map(function (id) { return state.meas[id]; }).filter(Boolean);
-      if (chronic.length) root.appendChild(group('hl-chronic', 'Chronic conditions', 'Common conditions that shape visit volume and complexity.', chronic));
+      if (chronic.length) root.appendChild(group('hl-chronic', 'Chronic conditions', '', chronic));
     }
     root.appendChild(countyCard());
     var yr = state.meas && Object.keys(state.meas).length ? state.meas[Object.keys(state.meas)[0]].year : null;
-    root.appendChild(el('p', { class: 'pp-help dm-note' }, 'Sources: CDC PLACES' + (yr ? ' (' + yr + ' estimates)' : '') + ', model-based rates for adults, weighted here by each ZIP\'s adults; the US figure is the median across US ZIPs (ZCTAs), not a national rate, and only the measures the market model uses carry one. CMS Medicare Geographic Variation (Original Medicare only) and CMS Medicare enrollment, by county.'));
+    root.appendChild(el('details', { class: 'facts-more' }, el('summary', {}, 'Sources'), el('p', { class: 'pp-help dm-note' }, 'CDC PLACES' + (yr ? ' (' + yr + ' estimates)' : '') + ', model-based rates for adults, weighted here by each ZIP\'s adults; the US figure is the median across US ZIPs (ZCTAs), not a national rate, and only the measures the market model uses carry one. CMS Medicare Geographic Variation (Original Medicare only) and CMS Medicare enrollment, by county.')));
   }
 
   // ---- county Medicare card
