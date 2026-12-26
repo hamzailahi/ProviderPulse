@@ -409,13 +409,20 @@ function extraPinWords(n) {
 
 /* ---------- 4. the map before a search ------------------------------------ */
 // Painted again once a provider's profile has loaded: if it gives no ZIP to
-// open (or the profile is missing), the prompt replaces "Loading".
+// open (or the profile is missing), the prompt replaces "Loading". Also while a
+// search runs: the answer can be on screen before the map is, so the map says that
+// it is still loading, or why it is empty (2026-12-26).
 function paintWelcome() {
   var w = $('welcome-overlay');
   if (!w) return;
   while (w.firstChild) w.removeChild(w.firstChild);
-  w.appendChild(el('h2', {}, homePending ? 'Loading your market…' : 'Choose a place to see its map'));
-  w.appendChild(el('p', {}, homePending ? 'We are opening your practice ZIP.' : 'Search a ZIP, city, state or address above. The map shows every provider listed there.'));
+  var t = search && search.state === 'loading' ? ['Loading the map…', 'Finding the providers listed in ' + search.q + '.']
+    : search && search.state === 'none' ? ['Nothing to show on the map', 'We found no listings for ' + search.q + '.']
+    : search && search.state === 'failed' ? ['The map did not load', 'We could not load the listings for ' + search.q + '. Try the search again.']
+    : homePending ? ['Loading your market…', 'We are opening your practice ZIP.']
+    : ['Choose a place to see its map', 'Search a ZIP, city, state or address above. The map shows every provider listed there.'];
+  w.appendChild(el('h2', {}, t[0]));
+  w.appendChild(el('p', {}, t[1]));
 }
 paintWelcome();
 
@@ -435,7 +442,7 @@ function searchDone() { scoredThis = false; areaHome = null; search.state = ''; 
     var q = String($('dbSearchInput').value || '').trim();
     if (!q) return;
     search = { q: q, state: 'loading', msg: '' };
-    formOpen = false; homePending = false;
+    formOpen = false; homePending = false; paintWelcome();
     // A ZIP is scored at once. Until 2026-12-23 the answer waited for the map's
     // listings to load first, which it does not use.
     if (/^\d{5}$/.test(q)) { anchorNote = ''; scoreZip(q); } else paintInsights();
@@ -447,6 +454,7 @@ function searchDone() { scoredThis = false; areaHome = null; search.state = ''; 
     if (!t || /^(Loaded|Partly loaded)/.test(t)) return;
     search.msg = t; search.state = /^(No providers found|Enter )|is not a US state/.test(t) ? 'none' : 'failed';
     formOpen = true;
+    paintWelcome();
     paintInsights();
   }).observe(st, { childList: true, characterData: true, subtree: true });
 })();
@@ -719,7 +727,7 @@ function paintAnswer(p) {
     say('Loading the answer');
     p.appendChild(el('div', { class: 'an-plain' }, el('h2', { id: 'an-head', tabindex: '-1' }, 'Working out the answer…'),
       el('p', {}, el('span', { class: 'ins-spin' }), ' ', el('span', { id: 'an-load' }, d === 'loading' && !search.state ? 'Scoring ZIP ' + lastZip + '…' : homePending && !search.state ? 'Opening your practice ZIP…' : 'Loading ' + search.q + '…')),
-      el('p', { class: 'an-small' }, 'A ZIP takes a few seconds. A large city or a whole state can take up to a minute.')));
+      el('p', { class: 'an-small' }, /^\d{5}$/.test(search.q || lastZip || '') ? 'A ZIP usually takes a few seconds.' : 'A city is scored on its largest ZIP, which we know once its listings have loaded. A large city or a whole state can take up to a minute.')));
     return;
   }
   if (!d && !loadedQ) { paintFirst(p); return; }
@@ -767,7 +775,7 @@ function chooseSpec() { window.ppCtx.open(); $('specialty-select').focus(); }
    specialty. Each names the area it covers. */
 function paintCare(p) {
   var d = lastScore;
-  if (search.state || !d || d === 'loading' || !d.available) {
+  if ((search.state && !early()) || !d || d === 'loading' || !d.available) {
     p.appendChild(el('div', { class: 'ins-card' }, el('p', { style: 'margin:0' }, search.state === 'loading' || d === 'loading' ? 'Loading…'
       : search.state === 'failed' || (d && !AnswerWords.notScorable(d.reason)) ? 'These figures did not load.' : d ? d.reason || 'No figures for this ZIP.' : 'Choose a place to see its figures.')));
     return;

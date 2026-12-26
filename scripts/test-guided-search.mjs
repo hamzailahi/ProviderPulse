@@ -106,9 +106,11 @@ for (const [g, n] of [['Emergency rooms & hospitals', '911'], ['Rides & transpor
   await p.tap('Call ' + n); ok(!p.counts().some(c => /call_tap/.test(c)), 'a call to ' + n + ' is never counted'); }
 
 // ---- privacy ----------------------------------------------------------------------
-{ const p = await page(); await p.tap('Help me search'); await p.tap('Mental health & addiction'); await p.tap('Continue my search'); await p.tap('Mental health & counseling');
+// The page asks for the list of claimed practices as it opens, the same for everyone.
+{ const p = await page(), atOpen = p.requests.length; ok(p.requests.every(r => /\/payers|\/track|providers-public\?all=1$|callback-request\?open=1$/.test(r)), 'opening the page asks for public lists only: ' + p.requests.join(' '));
+  await p.tap('Help me search'); await p.tap('Mental health & addiction'); await p.tap('Continue my search'); await p.tap('Mental health & counseling');
   p.$('#gdZip').value = '38017'; await p.tap('Next'); p.$('#gdPlan').value = 'TennCare'; await p.tap('Next');
-  ok(p.requests.filter(r => !/\/payers\?zip=38017$|\/payers$|callback-request/.test(r)).length === 0, 'answering sends nothing but the plan list request the form also makes');
+  ok(p.requests.slice(atOpen).filter(r => !/\/payers\?zip=38017$|\/payers$|callback-request/.test(r)).length === 0, 'answering sends nothing but the plan list request the form also makes');
   same(p.stored, {}, 'nothing is stored in the browser');
   ok(p.urls.every(u => /^#\/guide\/[1-4]$|^\{"guide":\d+,"run":\d+\}$/.test(u)), 'the address bar and history hold only step numbers');
   await p.tap('Within 10 miles');

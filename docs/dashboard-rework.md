@@ -1,9 +1,10 @@
 # Market dashboard rework: plan and two mockups
 
 Written 2026-12-23, with the decisions and live findings added the same day. Steps 1, 2, 3 and
-5 to 8 in section 6 are built (3 waits for its averages): phone width and the five fixes, the
-population dry run, the new labels, the four places, the Answer screen and Where. Steps 9
-and 10 were built on 2026-12-26 in a lighter form: Area facts keeps its four sections and folds the
+5 to 10 in section 6 are live: phone width and the five fixes, the population dry run and the
+switch to one population count (on since 2026-12-24 UTC), the new labels, the four places, the
+Answer screen, Where, Area facts, and Ask and reports. Steps 4 and 11 are left. Steps 9
+and 10 went live on 2026-12-26 in a lighter form: Area facts keeps its four sections and folds the
 secondary cards, and Ask starts with the question box. The map can be resized with a divider.
 
 - [Mockup A: answer first](mockups/dashboard-a.html)
@@ -331,8 +332,8 @@ things go but do nothing. They know 18 nearby ZIPs, and "Failed to load" is stag
 
 ### What changes
 
-Scoring uses the count of people the insurance question covers. The switch moves population to
-all residents: 56,456 to 56,826 for 38017. The insurance-question count stays as the base for the
+Until 2026-12-24 scoring used the count of people the insurance question covers. The switch moved
+population to all residents: 56,456 to 56,826 for 38017. The insurance-question count stays as the base for the
 insured and uninsured rates.
 
 **The bigger effect is a repair to the state averages.** Checked read only on 2026-12-23:
@@ -347,29 +348,31 @@ insured and uninsured rates.
 
 ### Which scores move
 
-- **Specialty scores should not.** They use adults, age and coverage shares, not this count. ZIPs
-  that fall back to Census figures are the exception to check. The dry run has to prove it.
-- **The whole-area score does**, through listings per 1,000 residents. A rough estimate: at average
+- **Specialty scores did not.** They use adults, age and coverage shares, not this count. The dry
+  run compared 1,324,303 of them and none changed.
+- **The whole-area score did**, through listings per 1,000 residents. A rough estimate: at average
   supply, 6,895 of 25,274 ZIPs move by at least 1 point, 1,568 by at least 3 and 534 by at least 5.
 - A city search may pick a different ZIP to score, because it picks the most populous one.
 
 ### Steps
 
-**Status, 2026-12-23:** steps 1 and 2 are done and step 4 is built, waiting for the averages.
+**Status, 2026-12-26:** steps 1 to 4 are done. The site has used the single count since the new
+averages were written on 2026-12-24 (04:52 UTC). 38017 shows 56,826 and 24751, one of the 19 below,
+says there is no population data. Step 5 is left.
 
 - **Dry run 1 stopped on the second condition.** 11 states were more than 3% off, because 122
   populated ZIPs sat in the wrong state, 273 in two and 44 in none. One rule now decides every ZIP's
   state (`v2/assets/zip-state.js`).
 - **Dry run 2 passed all three conditions.** 1,324,303 specialty scores compared and none changed;
   all 52 state totals within 3% of the Census; every ZIP counted in one state.
-- **The switch is built and off by itself.** The new averages go in under the version name
-  `residents-v1`, beside the old ones. Until they are there, the site keeps the old count with the
-  old averages.
+- **The switch is on.** The new averages are stored under the version name `residents-v1`, beside
+  the old ones. If they were ever missing, the site would use the old count with the old averages,
+  never a mix.
 - **19 West Virginia ZIPs lose their score.** The Census lists nobody living in them, so their pages
   say there is no population data. None of them is in the stored rankings.
 
-**What is left, each with your go-ahead:** merge, run "Build market benchmarks" with `residents_only`
-ticked, as a dry run and then for real (the scheduled run of 27 January would also do it), check 38017 shows 56,826, then step 5.
+**What is left:** step 5. The stored rankings are from 2026-12-23, the day before the switch. The dry
+run changed no specialty score, so they should still match; rerunning them needs your go-ahead.
 
 **Going back:** in `v2/assets/population.js`, change `VERSION = 'residents-v1'` to `VERSION = ''` and
 publish. Nothing in the database has to change.
@@ -400,19 +403,19 @@ Each pull request leaves the dashboard working and can be undone alone.
 | 5 | One name and one area per figure (built) | New labels; each figure names its area; one shortage score | Scores and label rules match before and after |
 | 6 | Four places (built) | Four places hold today's content; one "Change" line | Every old link opens the right place |
 | 7 | Answer (built) | The new first screen | All five states pass on phone and computer |
-| 3 | Population switch (built; starts when the new averages are written) | One population figure | Live figures match the dry run |
-| 4 | Fresh rankings | "Where" shows its run date and checks the openings it names live | Rankings rerun after each drive-time refresh; a stale opening is not named |
+| 3 | Population switch (live since 2026-12-24) | One population figure | Live figures match the dry run |
+| 4 | Fresh rankings (not rerun since the switch) | "Where" shows its run date and checks the openings it names live | Rankings rerun after each drive-time refresh; a stale opening is not named |
 | 8 | Where, and the map beside Answer and Area facts (built) | Map by result, list, compare; map options closed | Tray gone; every map tool still reachable |
-| 9 | Area facts (built, four sections) | Five short sections | Every kept figure found, with its source |
-| 10 | Ask and reports (built) | One page for both | Saved reports still open |
-| 11 | Clean up | Hidden leftovers go | Inventory checked line by line |
+| 9 | Area facts (live, four sections) | Five short sections | Every kept figure found, with its source |
+| 10 | Ask and reports (live) | One page for both | Saved reports still open |
+| 11 | Clean up (not started) | Hidden leftovers go | Inventory checked line by line |
 
 After 7, ask three people who have never seen the site to say what the answer is and what they
 would do next. If they cannot do it without help, fix that before 8.
 
 Steps 5, 6 and 7 were built together on 2026-12-23, ahead of 3 and 4. The numbers stay as they were,
-so the table is in build order rather than number order. Numbers 3 and 4 need a job run by you or
-with your go-ahead.
+so the table is in build order rather than number order. Number 3 followed on 2026-12-24. Number 4
+needs a job run by you or with your go-ahead.
 
 Step 8 was built on 2026-12-23, also ahead of 3 and 4, at the owner's request.
 

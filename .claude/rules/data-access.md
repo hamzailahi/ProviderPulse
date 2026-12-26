@@ -61,6 +61,18 @@ flight, and reports failed groups. Do not page the
 provider tables with `order=npi`: the planner can walk the npi index and
 filter, which is slow for a rare city.
 
+## Asking for less, at the same time (2026-12-26)
+
+`market-score` runs independent reads together and keeps whole-state and
+national figures in the instance's memory through `lib/reuse.js`: only a whole
+read, only once its newest row is an hour old, for ten minutes at most, and
+every request checks for newer data first. Use it for anything shared by a whole
+state; never keep a listing count or a read that failed. In the browser,
+`tableQuery` asks for the first page alone and then three at a time, joined in page order.
+Before changing any of this run `node scripts/live/speed-compare.mjs`
+(read only: `scores`, `searches` or `map`, `--part 1/8`, `--before <commit>`),
+which runs the old and new code on the live data and reports every difference.
+
 ## PostgREST returns at most 1,000 rows
 
 Every response is capped at 1,000 rows no matter what `limit` says. Any query

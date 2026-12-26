@@ -50,6 +50,15 @@ AI tab in `dashboard-v3.js`.
   prefix (tools + system) never changes. Tools read the newest block back
   from `ctx.messages` (`mapZips()` in `lib/area-profile.js`), so
   continuation steps see it too.
+- **Answer first, load less (2026-12-26, the user's choice).** The prompt asks
+  for the answer in two or three sentences, tables and billing codes only when
+  the question needs them, and `get_area_profile` only for reports and questions
+  about people. The score for the ZIP and specialty on screen rides in the
+  question turn as a `<market_data>` block (`aheadBlock`): the exact
+  `get_market_insights` result, once per place per chat, dropped if it fails or
+  takes over 4 seconds. The figure check counts it as a tool result, by its
+  place in the turn, never as the user's words (`isAhead`). A reply is still
+  shown whole, after its figures are checked, so nothing is streamed.
 - **Openings come from a list, never from the ranking (2026-12-22, the user's
   choice).** `get_market_insights` returns `openings` (`openingsFor`, from
   `MarketModel.openings`, each with `tested_against_hospital_data`) and
