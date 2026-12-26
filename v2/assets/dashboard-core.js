@@ -411,6 +411,27 @@
             });
         }
 
+        // {ZIP as stored: its row} for a whole area: batches of 50, four at a time,
+        // merged in batch order so the answer never depends on which came first.
+        // `ahead`: a promise for one ZIP asked for before the listings were in.
+        async function demographicsByZip(zips, ahead) {
+            const batches = [], got = [], by = {};
+            for (let i = 0; i < zips.length; i += 50) batches.push(zips.slice(i, i + 50));
+            let next = 0;
+            const worker = async () => {
+                while (next < batches.length) {
+                    const i = next++, b = batches[i];
+                    got[i] = await (ahead && b.length === 1 && b[0] === ahead.zip ? ahead.rows : demographicRows(b));
+                }
+            };
+            await Promise.all(Array.from({ length: 4 }, worker));
+            got.forEach(rows => (rows || []).forEach(d => {
+                if (!by[d.zip]) by[d.zip] = { 'ZIP Code': d.zip, 'State': d.state };
+                Object.keys(d).forEach(k => { if (k !== 'id' && k !== 'created_at') by[d.zip][k] = d[k]; });
+            }));
+            return by;
+        }
+
         document.getElementById('dbSearchBtn').addEventListener('click', async () => {
             const searchTerm = document.getElementById('dbSearchInput').value.trim();
             const searchUpper = searchTerm.toUpperCase();
@@ -453,6 +474,9 @@
                     filter = 'or=(' + cityEqOr(searchTerm) + ')';
                 }
 
+                // One ZIP: its Census row does not depend on the listings, so ask now.
+                const ahead = /^\d{5}$/.test(searchTerm) ? { zip: searchTerm, rows: demographicRows([searchTerm]).catch(() => null) } : null;
+
                 // Fetch clinics + physicians (provider_individuals) + secondary
                 // locations (clinic_secondary_locations), paginated per table.
                 let clinicData = await fetchProviderRows(
@@ -473,19 +497,7 @@
                 const zips = [...new Set(clinicData.map(c => c.zip).filter(z => z && !strayAreaZips.has(String(z).split('-')[0].trim())))];
                 statusEl.textContent = 'Loading demographics for ' + zips.length + ' ZIPs...';
 
-                const demByZip = {};
-                const ZIP_BATCH_SIZE = 50;
-                for (let i = 0; i < zips.length; i += ZIP_BATCH_SIZE) {
-                    const zipBatch = zips.slice(i, i + ZIP_BATCH_SIZE);
-                    const demData = await demographicRows(zipBatch);
-                    if (!demData) continue;
-                    demData.forEach(d => {
-                        if (!demByZip[d.zip]) demByZip[d.zip] = { 'ZIP Code': d.zip, 'State': d.state };
-                        Object.keys(d).forEach(key => {
-                            if (key !== 'id' && key !== 'created_at') demByZip[d.zip][key] = d[key];
-                        });
-                    });
-                }
+                const demByZip = await demographicsByZip(zips, ahead);
 
                 // Convert clinic rows to format processData() expects, merged with demographics
                 const converted = clinicData.map(c => {
@@ -557,9 +569,10 @@
             // back to back even though none of them depends on the others' results.
             // Now that provider_individuals routinely outnumbers clinics 5-10x, that
             // serial wait was the main cause of the map "hanging" on multi-ZIP loads.
-            // Each source still paginates sequentially within itself (that part is a
-            // real dependency, page 2 needs page 1's offset), but the three sources run
-            // concurrently.
+            // The three sources run concurrently. Within one, a full first page means
+            // more, so the next three are asked for together and read in order
+            // (2026-12-26). A state search still goes page by page: each deep page
+            // re-reads every row before it, and three at once would time out sooner.
             //
             // A failed page (the public role's 3-second statement timeout answers
             // 500 / 57014) is recorded in .failed, never read as "no more rows":
@@ -579,14 +592,14 @@
             const perSource = await Promise.all(PROVIDER_SOURCES.map(async (src) => {
                 const rows = [];
                 let offset = 0, pageFailed = false;
+                const asked = {};
+                // The page at `at`, or null when it did not load.
+                const page = at => asked[at] || (asked[at] = fetch(`${SUPABASE_URL}/rest/v1/${src.table}?${filterFn()}&select=${src.select}&limit=1000&offset=${at}`,
+                    { headers: { 'apikey': SUPABASE_KEY, 'Accept': 'application/json' } }).then(r => r.ok ? r.json() : null).then(b => Array.isArray(b) ? b : null).catch(() => null));
                 while (true) {
-                    const url = `${SUPABASE_URL}/rest/v1/${src.table}?${filterFn()}&select=${src.select}&limit=1000&offset=${offset}`;
-                    let res;
-                    try { res = await fetch(url, { headers: { 'apikey': SUPABASE_KEY, 'Accept': 'application/json' } }); }
-                    catch (e) { pageFailed = true; break; }
-                    if (!res.ok) { pageFailed = true; break; }
-                    const batch = await res.json();
-                    if (!Array.isArray(batch)) { pageFailed = true; break; }
+                    if (offset && !(opts && opts.state)) for (let k = 1; k <= 2 && offset + k * 1000 < PROVIDER_SOURCE_CAP; k++) page(offset + k * 1000);
+                    const batch = await page(offset);
+                    if (!batch) { pageFailed = true; break; }
                     if (batch.length === 0) break;
                     // _src tags where a row came from -- no stored affiliation link exists
                     // yet (migration 015's coordinate-match stage hasn't been uploaded), so
@@ -739,14 +752,16 @@
             const zipOf = r => String(r.zip || '').split('-')[0].trim();
             const zips = [...new Set(rows.map(zipOf).filter(z => /^\d{5}$/.test(z)))];
             const centroids = {};
-            for (let i = 0; i < zips.length; i += 100) {
+            const groups = [];
+            for (let i = 0; i < zips.length; i += 100) groups.push(zips.slice(i, i + 100));
+            await Promise.all(groups.map(async group => {
                 try {
-                    const res = await fetch(`${SUPABASE_URL}/rest/v1/cdc_places?measureid=eq.DENTAL&zip=in.(${zips.slice(i, i + 100).join(',')})&select=zip,lat,lon&limit=1000`,
+                    const res = await fetch(`${SUPABASE_URL}/rest/v1/cdc_places?measureid=eq.DENTAL&zip=in.(${group.join(',')})&select=zip,lat,lon&limit=1000`,
                         { headers: { 'apikey': SUPABASE_KEY, 'Accept': 'application/json' }, signal: AbortSignal.timeout(6000) });
                     const b = res.ok ? await res.json() : null;
                     if (Array.isArray(b)) b.forEach(c => { if (c.lat != null && c.lon != null) centroids[c.zip] = [+c.lat, +c.lon]; });
                 } catch (e) { /* listings' own positions decide */ }
-            }
+            }));
             const { stray, pinsFar } = AreaZips.strayZips(rows, { centroids });
             strayAreaZips = new Set(stray);
             if (!stray.length) return { rows, note: '' };
@@ -780,21 +795,8 @@
                 if (!clinicData.length) { statusEl.textContent = clinicData.failed.length ? 'The directory did not answer in time. Try again.' : 'No providers found'; return; }
                 setLoadWarning(loadWarningFor(clinicData));
 
-                // Fetch demographics in batches of 50, all batches in flight together --
-                // same reasoning as fetchProviderRows: nothing here depends on another
-                // batch's result, so there is no reason to make one wait for the last.
                 const allZips = [...new Set(clinicData.map(c => c.zip).filter(z => z && !strayAreaZips.has(String(z).split('-')[0].trim())))];
-                const demByZip = {};
-                const demBatches = [];
-                for (let i = 0; i < allZips.length; i += 50) demBatches.push(allZips.slice(i, i + 50));
-                await Promise.all(demBatches.map(async (batch) => {
-                    const data = await demographicRows(batch);
-                    if (!data) return;
-                    data.forEach(d => {
-                        if (!demByZip[d.zip]) demByZip[d.zip] = { 'ZIP Code': d.zip, 'State': d.state };
-                        Object.keys(d).forEach(k => { if (k !== 'id' && k !== 'created_at') demByZip[d.zip][k] = d[k]; });
-                    });
-                }));
+                const demByZip = await demographicsByZip(allZips);
 
                 const converted = clinicData.map(c => ({
                     'NPI': c.npi || '', 'Name': c.name || '',
@@ -847,17 +849,7 @@
                 setLoadWarning([loadWarningFor(clinicData), trimmed.note].filter(Boolean).join(' '));
 
                 const allZips = [...new Set(clinicData.map(c => c.zip).filter(z => z && !strayAreaZips.has(String(z).split('-')[0].trim())))];
-                const demByZip = {};
-                const demBatches = [];
-                for (let i = 0; i < allZips.length; i += 50) demBatches.push(allZips.slice(i, i + 50));
-                await Promise.all(demBatches.map(async (batch) => {
-                    const data = await demographicRows(batch);
-                    if (!data) return;
-                    data.forEach(d => {
-                        if (!demByZip[d.zip]) demByZip[d.zip] = { 'ZIP Code': d.zip, 'State': d.state };
-                        Object.keys(d).forEach(k => { if (k !== 'id' && k !== 'created_at') demByZip[d.zip][k] = d[k]; });
-                    });
-                }));
+                const demByZip = await demographicsByZip(allZips);
                 const converted = clinicData.map(c => ({
                     'NPI': c.npi || '', 'Name': c.name || '',
                     'Primary Practice Address': c.address || '',

@@ -94,6 +94,17 @@ main { min-height: 0; }
 .rhead b { color: #0f172a; }
 .rtext { display: contents; }   /* phones: its parts wrap in the row as before */
 .muted { color: #64748b; }
+/* Claimed details that arrived while the list was in use. It floats over the page so
+   nothing moves, and takes no tap for its first moments, when one could be meant for
+   the card beneath it. */
+.held-more {
+  position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 30; max-width: calc(100vw - 32px);
+  min-height: 44px; padding: 10px 20px; border: 0; border-radius: 999px; background: var(--pp-teal); color: #fff;
+  font: 600 14px/1.3 var(--sans); cursor: pointer; box-shadow: 0 6px 24px rgba(15,23,42,.28); animation: held-in .8s step-end;
+}
+@keyframes held-in { from { pointer-events: none; } to { pointer-events: auto; } }
+@media (min-width: 901px) { .held-more { left: 240px; } }
+.find-body.show-map ~ .held-more { bottom: 76px; }   /* above the List button on a phone */
 .note {
   font-size: 13px; color: #92400e; background: #fffbeb; border: 1px solid #fde68a;
   border-radius: 10px; padding: 8px 12px; margin-bottom: 12px;

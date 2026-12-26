@@ -67,6 +67,12 @@ const TaxonomyMap = require('../../assets/taxonomy-map.js');
 const ZipState = require('../../assets/zip-state.js');
 // Which population count is in use, and the version of the averages that go with it.
 const Population = require('../../assets/population.js');
+// Whole-state and national figures, kept between requests (2026-12-26).
+const { reuse, settled } = require('./lib/reuse.js');
+
+// Every NUCC code of a person's discipline, and every code of a place.
+const PERSON_CODES = [], PLACE_CODES = [];
+TaxonomyMap.codes().forEach(code => { (TaxonomyMap.get(code).individual ? PERSON_CODES : PLACE_CODES).push(code); });
 
 // Census columns the model reads for age mix and income (demographics_raw).
 const AGE_INCOME_COLS = [
@@ -186,7 +192,11 @@ function onePerZip(rows, state) {
   for (const r of rows) { if (!by.has(r.zip)) by.set(r.zip, []); by.get(r.zip).push(r); }
   return [...by.values()].map(l => (l.length === 1 ? l[0] : pickDemRow(l, null, state).dem));
 }
-const ACS_COLS = 'zip,households,median_hh_income,poverty_universe,poverty_below,income_bands,ins_universe,ins_uninsured,ins_medicare,ins_medicaid,signals';
+// Three counts out of `signals`, not the whole of it: a state's rows shrink by more than half.
+const ACS_COLS = 'zip,households,median_hh_income,poverty_universe,poverty_below,income_bands,ins_universe,ins_uninsured,ins_medicare,ins_medicaid,refreshed_at,' +
+  'employer_n:signals->employer->n,direct_n:signals->direct->n,tricare_n:signals->tricare->n';
+// The same data, whatever order the columns came in.
+const sameRow = (a, b) => { const k = Object.keys(a); return k.length === Object.keys(b).length && k.every(x => JSON.stringify(a[x]) === JSON.stringify(b[x])); };
 function acsShares(r) {
   if (!r) return null;
   const hh = Number(r.households) || 0;
@@ -259,6 +269,8 @@ const CATCHMENT_MAX_ADULTS = 1000000;
 const CATCHMENT_MAX_CLINIC_ROWS = 60000;
 const CATCHMENT_ZIP_GROUP = 4;
 const CATCHMENT_PARALLEL = 8;
+// listing_counts_zip: about 700 rows for five dense ZIPs, so one page each, all at once.
+const COUNTS_ZIP_GROUP = 5;
 // The ZIP's own listings. The largest, Houston's 77030, holds about 20,400; the old
 // cap of 6,000 a table cut 10016 short and called it a count.
 const LOCAL_MAX_ROWS = 40000;
@@ -301,6 +313,14 @@ const median = (xs) => {
   return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
 };
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+// A clinician's code ('I'), a place's ('O'), or neither for a missing or unknown one.
+const sectionOf = c => (c && TaxonomyMap.has(c) ? (TaxonomyMap.get(c).individual ? 'I' : 'O') : null);
+// A run of ZIPs [from, to) as pieces of 20 first-three-digit groups, about 700 ZIPs each.
+const splitRange = run => {
+  const out = [], lo = Number(run[0]), hi = run[1] == null ? 100000 : Number(run[1]);
+  for (let a = lo; a < hi; a += 2000) out.push([String(a).padStart(5, '0'), a + 2000 < hi ? String(a + 2000).padStart(5, '0') : run[1]]);
+  return out;
+};
 const taxNorm = s => String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
 
 exports.handler = async (event) => {
@@ -355,24 +375,24 @@ exports.handler = async (event) => {
   // strict: a failed page is retried once, then reported as `failed` instead
   // of read as the end of the data (`get` turns a failure into []).
   // The last failure's status and database code only, for the response.
-  let lastListingError = null;
-  const getStrict = async (path, ms) => {
+  // `why` belongs to one read: many run at once.
+  const getStrict = async (path, ms, why = {}) => {
     for (let i = 0; i < 2; i++) {
       try {
         const r = await fetch(`${env.SUPABASE_URL}/rest/v1/${path}`, { headers: anon, signal: AbortSignal.timeout(ms || 6000) });
-        if (r.ok) { const b = await r.json(); if (Array.isArray(b)) return b; lastListingError = 'not a list'; }
-        else { let code = ''; try { code = (await r.json()).code || ''; } catch (e) {} lastListingError = 'HTTP ' + r.status + (code ? ' ' + code : ''); }
-      } catch (e) { lastListingError = e && e.name === 'TimeoutError' ? 'timed out' : 'network error'; }
+        if (r.ok) { const b = await r.json(); if (Array.isArray(b)) return b; why.error = 'not a list'; }
+        else { let code = ''; try { code = (await r.json()).code || ''; } catch (e) {} why.error = 'HTTP ' + r.status + (code ? ' ' + code : ''); }
+      } catch (e) { why.error = e && e.name === 'TimeoutError' ? 'timed out' : 'network error'; }
     }
     return null;
   };
   const pagedGet = async (path, key, { cap = 6000, ms = 8000, strict = false } = {}) => {
-    const rows = [];
+    const rows = [], why = {};
     let cursor = null;
     while (rows.length < cap) {
       const seek = cursor === null ? '' : `&${key}=gt.${encodeURIComponent(cursor)}`;
-      const batch = strict ? await getStrict(`${path}${seek}&order=${key}&limit=1000`, ms) : await get(`${path}${seek}&order=${key}&limit=1000`, ms);
-      if (batch === null) return { rows, truncated: false, failed: true };
+      const batch = strict ? await getStrict(`${path}${seek}&order=${key}&limit=1000`, ms, why) : await get(`${path}${seek}&order=${key}&limit=1000`, ms);
+      if (batch === null) return { rows, truncated: false, failed: true, error: why.error };
       if (batch.length < 1000) { rows.push(...batch); return { rows, truncated: false }; }
       const last = batch[batch.length - 1][key];
       let keep = batch.length;
@@ -387,6 +407,299 @@ exports.handler = async (event) => {
     return { rows, truncated: true };
   };
 
+  // The ZIP's own listings in one table: how many, how many are people and how
+  // many are places. A thousand or fewer are read and counted here. More are
+  // counted by the database: 77030 holds about 20,400, read until 2026-12-26 as 20
+  // pages one after another. Any count that does not come back is read the long way.
+  const tally = rows => ({ n: rows.length, people: rows.filter(r => sectionOf(r.taxonomy_code) === 'I').length, places: rows.filter(r => sectionOf(r.taxonomy_code) === 'O').length });
+  const exactCount = async (path, ms) => {
+    try {
+      const r = await fetch(`${env.SUPABASE_URL}/rest/v1/${path}`, { headers: { ...anon, Prefer: 'count=exact' }, signal: AbortSignal.timeout(ms) });
+      if (!r.ok) return null;
+      const m = /\/(\d+)$/.exec((r.headers && r.headers.get && r.headers.get('content-range')) || '');
+      return { rows: await r.json(), total: m ? Number(m[1]) : null };
+    } catch (e) { return null; }
+  };
+  const listingsIn = async table => {
+    const base = `${table}?zip=in.(${zipForms})`;
+    const first = await exactCount(`${base}&select=npi,taxonomy_code&order=npi&limit=1000`, 8000);
+    if (first && Array.isArray(first.rows) && first.rows.length < 1000) return tally(first.rows);
+    if (first && Array.isArray(first.rows) && first.total != null) {
+      const [people, places] = await Promise.all([PERSON_CODES, PLACE_CODES].map(codes =>
+        exactCount(`${base}&taxonomy_code=in.(${codes.join(',')})&select=npi&limit=1`, 8000)));
+      if (people && places && people.total != null && places.total != null) return { n: first.total, people: people.total, places: places.total };
+    }
+    const page = await pagedGet(`${base}&select=npi,taxonomy_code`, 'npi', { cap: LOCAL_MAX_ROWS, strict: true });
+    return page.failed ? { failed: true } : page.truncated ? { partial: true } : tally(page.rows);
+  };
+
+  // Both spellings go in one `in` list, each once (2026-12-23). Asked as
+  // or=(zip.eq.10016,zip.eq.10016), the same ZIP twice for any ZIP without a
+  // leading zero, Postgres walked the whole npi index and hit the 3-second
+  // limit in dense ZIPs (77030, 10016); as a list it uses the zip index: 0.2s.
+  const stripped = String(parseInt(zip, 10));
+  const zipForms = [...new Set([zip, stripped])].join(',');
+
+  // Every ZIP of the state by the shared rule, not by the stored column. The
+  // state's ZIP range is cut into pieces of about 900 ZIPs, read together.
+  const stateRows = async (state, table, select, opts) => {
+    const runs = ZipState.ranges(state).flatMap(splitRange);
+    const parts = await Promise.all((runs.length ? runs.map(ZipState.rangeFilter) : [`state=eq.${encodeURIComponent(state)}`])
+      .map(f => pagedGet(`${table}?${f}&select=${select}`, 'zip', { strict: true, ...opts })));
+    if (parts.some(p => p.failed)) return { rows: [], failed: true };
+    const rows = parts.flatMap(p => p.rows);
+    return { rows: runs.length ? rows.filter(r => ZipState.stateOf(r.zip) === state) : rows, truncated: parts.some(p => p.truncated) };
+  };
+  // Kept between requests only when whole; what failed or was cut short is handed
+  // back through `short` and read again next time.
+  const shared = async (key, rule) => {
+    let short = null;
+    const value = await reuse(key, { ...rule, read: async () => {
+      const page = await rule.read();
+      if (!page.failed && !page.truncated) return page;
+      short = page;
+      return null;
+    } });
+    // A request that shared someone else's failed read asks for itself.
+    return value || short || rule.read();
+  };
+
+  // ---------------------------------------------------------------------------
+  // EVERY READ THAT NEEDS ONLY THE ZIP STARTS NOW, TOGETHER (2026-12-26)
+  //
+  // They used to run one after another, about 20 deep. `started` below holds them;
+  // each is awaited where its figure is used, so what is done with a failed or
+  // empty answer has not changed. None of them can throw: they answer [] or null.
+  // ---------------------------------------------------------------------------
+  const q = event.queryStringParameters || {};
+  const selfNpiQ = /^\d{10}$/.test(String(q.npi || '')) ? String(q.npi) : '';
+  const demCols = 'zip,state,%22Total%20Population%22,%22Insured%20Population%22';
+  const demRead = (async () => await getStrict(`demographics_raw?zip=eq.${zip}&select=${demCols},${DEM_EXTRA}&limit=5`)
+    || getStrict(`demographics_raw?zip=eq.${zip}&select=${demCols}&limit=5`))();
+  const acsRead = (async () => {
+    let status = 0, row = null;
+    for (let attempt = 0; attempt < 2 && status !== 200; attempt++) {
+      try {
+        const r = await fetch(`${env.SUPABASE_URL}/rest/v1/census_acs_zcta?zip=eq.${zip}&select=state,acs_year,pop_total,ins_universe,ins_uninsured,ins_medicare,refreshed_at&limit=1`, { headers: anon, signal: AbortSignal.timeout(5000) });
+        status = r.status;
+        if (r.ok) { const j = await r.json(); row = Array.isArray(j) ? j[0] || null : null; }
+      } catch (_) { status = -1; }
+    }
+    return { status, row };
+  })();
+  // What a whole state needs. Its state is known from the ZIP for all but a few.
+  const stateReads = {};
+  const startState = state => stateReads[state] || (stateReads[state] = {
+    dem: shared('dem|' + state, {
+      read: () => stateRows(state, 'demographics_raw', `${demCols},${DEM_EXTRA}`),
+      // Kept while this ZIP's own rows, read fresh, are the ones it holds.
+      current: async page => {
+        const now = await demRead, was = page.rows.filter(r => String(r.zip).padStart(5, '0') === zip);
+        return !!now && !!now.length && was.length === now.length && now.every(a => was.some(b => sameRow(a, b)));
+      }
+    }),
+    acs: shared('acs|' + state, {
+      read: () => stateRows(state, 'census_acs_zcta', ACS_COLS),
+      settled: page => settled(page.rows, 'refreshed_at'),
+      current: async page => {
+        const now = await acsRead, was = page.rows.find(r => String(r.zip).padStart(5, '0') === zip);
+        return !!(now.status === 200 && now.row && was) && !!was.refreshed_at && now.row.refreshed_at === was.refreshed_at;
+      }
+    }),
+    // Was limit=200 against a table holding 4,031 rows for California and 2,460
+    // for Texas, with no ORDER BY -- so the median came from an arbitrary 5% of the
+    // state. Paged on `id` because hpsa_score is not unique and a non-unique
+    // cursor skips rows.
+    hpsa: shared('hpsa|' + state, {
+      read: () => pagedGet(`hpsa_designations?state=eq.${encodeURIComponent(STATE_NAMES[String(state || '').toUpperCase()] || state)}&select=id,hpsa_score,hpsa_type,discipline,county,created_at`,
+        'id', { cap: 8000, strict: true }).then(async p => Object.assign(p, { newest: await hpsaNewest })),
+      settled: page => !!page.newest && settled(page.newest, 'created_at') && settled(page.rows, 'created_at'),
+      current: async page => { const now = await hpsaNewest; return !!now && JSON.stringify(now) === JSON.stringify(page.newest); }
+    })
+  });
+  const hpsaNewest = getStrict('hpsa_designations?select=id,created_at&order=id.desc&limit=1', 4000);
+  const benchNewest = getStrict('market_benchmarks?select=refreshed_at&order=refreshed_at.desc&limit=1', 4000);
+  const early = ZipState.stateOf(zip);
+  const started = {
+    // Which population is in use: all residents once that version's averages are
+    // stored, else the older count with the older averages (assets/population.js).
+    marker: Population.VERSION ? getStrict(Population.markerPath(), 4000) : [],
+    // zip_geo (migration 054) = PLACES centres plus Census Gazetteer centres
+    // for ZIPs PLACES lacks (Puerto Rico). Before 054 exists, PLACES alone.
+    home: get(`zip_geo?zip=eq.${zip}&select=zip,lat,lon,pop_18plus,source&limit=1`, 5000),
+    // Population-weighted centres (migration 059, 2026-11-23): where each
+    // ZIP's residents live. The shape's middle can sit hundreds of miles off
+    // (Anchorage 99503's PLACES centre was in western Alaska), so distances
+    // use these where present and the old centre otherwise. A failed or
+    // missing table leaves the old centres (get() returns []).
+    popHome: get(`zip_pop_centres?zip=eq.${zip}&select=zip,lat,lon&limit=1`, 5000),
+    clinics: listingsIn('clinics'),
+    people: listingsIn('provider_individuals'),
+    // zip_county_crosswalk (migration 020): which county(ies) this ZIP
+    // falls in, weighted by HUD's residential-address ratio. A handful of
+    // rows per ZIP at most, so a small cap is plenty.
+    crosswalk: pagedGet(`zip_county_crosswalk?or=(zip.eq.${zip},zip.eq.${stripped})&select=fips,res_ratio`, 'id', { cap: 50 }),
+    // National benchmarks (scripts/build-market-benchmarks.mjs). Absent
+    // until that job has run; the model then falls back and says so.
+    bench: reuse('benchmarks', {
+      read: async () => { const newest = await benchNewest, rows = await getStrict('market_benchmarks?select=kind,key,data&limit=500', 4000); return rows && rows.length && newest ? { rows, newest } : null; },
+      settled: b => settled(b.newest, 'refreshed_at'),
+      current: async b => { const now = await benchNewest; return !!now && JSON.stringify(now) === JSON.stringify(b.newest); }
+    }).then(b => (b ? b.rows : get('market_benchmarks?select=kind,key,data&limit=500', 4000))),
+    // Drive-time access for this ZIP where a state run has stored it (049).
+    // A failed or empty read keeps the 10-mile ratio; evidence says which.
+    e2: get(`access_e2sfca?zip=eq.${zip}&select=specialty,per_1k,catchment_minutes&limit=100`, 4000),
+    concentration: get(`market_concentration?zip3=eq.${zip.slice(0, 3)}&select=specialty,clinicians,groups,hhi,top_group,top_share,release_date`, 4000),
+    // ?npi= is the viewer: their own listing leaves its ZIP's total.
+    own: !selfNpiQ ? [] : Promise.all([
+      get(`clinics?npi=eq.${selfNpiQ}&select=zip,taxonomy_code&limit=1`, 4000).then(r => (r || []).map(x => ({ ...x, src: 'c', w: 1 }))),
+      get(`${weighted ? 'provider_individuals_weighted' : 'provider_individuals'}?npi=eq.${selfNpiQ}&select=zip,taxonomy_code${weighted ? ',w' : ''}&limit=1`, 4000)
+        .then(r => (r || []).map(x => ({ ...x, src: 'i' })))
+    ]).then(x => x.flat())
+  };
+  if (early) startState(early);
+
+  // The catchment and what is counted in it: the longest chain of reads, each step
+  // needing the one before, so it runs beside everything else. Started once the
+  // ZIP is known to be scorable.
+  let catchmentRead = null;
+  const startCatchment = () => catchmentRead || (catchmentRead = ((async () => {
+        let [home, popHome] = await Promise.all([started.home, started.popHome]);
+        const geoView = Array.isArray(home) && home.length > 0;
+        if (!geoView) home = await get(
+          `cdc_places?zip=eq.${zip}&measureid=eq.${GEO_MEASURE}&select=zip,lat,lon,pop_18plus&limit=1`, 5000);
+        const popCentres = Array.isArray(popHome) && popHome.length > 0;
+        const origin = home[0] && popCentres ? { ...home[0], lat: popHome[0].lat, lon: popHome[0].lon } : home[0];
+        const noPlaces = !!(origin && origin.source && origin.source !== 'cdc_places');
+        if (!origin || origin.lat === null || origin.lon === null) return { origin: null };
+        const oLat = Number(origin.lat), oLon = Number(origin.lon);
+        // Bounding box first so Postgres can use the lat/lon index, then an
+        // exact haversine filter -- a box is a square and a radius is a circle.
+        const dLat = CATCHMENT_MAX_MILES / 69;
+        const dLon = CATCHMENT_MAX_MILES / Math.max(1, 69 * Math.cos(oLat * Math.PI / 180));
+        // Both boxes at once.
+        const boxRead = pagedGet(
+          (geoView ? 'zip_geo?source=neq.none' : `cdc_places?measureid=eq.${GEO_MEASURE}`) +
+          `&lat=gte.${(oLat - dLat).toFixed(4)}&lat=lte.${(oLat + dLat).toFixed(4)}` +
+          `&lon=gte.${(oLon - dLon).toFixed(4)}&lon=lte.${(oLon + dLon).toFixed(4)}` +
+          `&select=zip,lat,lon,pop_18plus`, 'zip', { cap: 4000, ms: 7000, strict: true });
+        const boxQ = `&lat=gte.${(oLat - dLat).toFixed(4)}&lat=lte.${(oLat + dLat).toFixed(4)}` +
+          `&lon=gte.${(oLon - dLon).toFixed(4)}&lon=lte.${(oLon + dLon).toFixed(4)}`;
+        const popRead = popCentres ? pagedGet(`zip_pop_centres?select=zip,lat,lon${boxQ}`, 'zip', { cap: 4000, ms: 7000, strict: true }) : null;
+        const boxPage = await boxRead;
+        let geoRows = boxPage.rows;
+        if (popCentres) {
+          const popBox = await popRead;
+          if (!popBox.failed) {
+            const pop = new Map(boxPage.rows.map(r => [r.zip, r.pop_18plus]));
+            const miss = popBox.rows.map(r => r.zip).filter(z => !pop.has(z));
+            const asks = [];
+            for (let i = 0; i < miss.length; i += 100) {
+              asks.push(get(`${geoView ? 'zip_geo?source=neq.none' : `cdc_places?measureid=eq.${GEO_MEASURE}`}&zip=in.(${miss.slice(i, i + 100).join(',')})&select=zip,pop_18plus`, 5000));
+            }
+            (await Promise.all(asks)).forEach(g => (Array.isArray(g) ? g : []).forEach(r => pop.set(r.zip, r.pop_18plus)));
+            // Every zip_geo ZIP has a population centre (the 2026-11-23 load
+            // found none without), so the population box replaces the old one;
+            // a ZIP whose residents sit outside it is not really that close.
+            // ZIPs with no adults figure are left out, as before.
+            geoRows = popBox.rows.filter(r => pop.has(r.zip))
+              .map(r => ({ zip: r.zip, lat: r.lat, lon: r.lon, pop_18plus: pop.get(r.zip) }));
+          }
+        }
+
+        const inRange = geoRows
+          .map(r => ({
+            zip: r.zip,
+            pop: Number(r.pop_18plus) || 0,
+            miles: milesBetween(oLat, oLon, Number(r.lat), Number(r.lon))
+          }))
+          .filter(r => r.zip !== zip && r.miles <= CATCHMENT_MAX_MILES)
+          .sort((a, b) => a.miles - b.miles);
+        let near = inRange.filter(r => r.miles <= CATCHMENT_CORE_MILES);
+        if (near.length < CATCHMENT_MIN_NEIGHBORS) near = inRange.slice(0, CATCHMENT_MIN_NEIGHBORS);
+        near = near.slice(0, CATCHMENT_MAX_ZIPS - 1);
+        let adultsSoFar = Number(origin.pop_18plus) || 0;
+        near = near.filter((r, i) => { const keep = i < CATCHMENT_MIN_NEIGHBORS || adultsSoFar < CATCHMENT_MAX_ADULTS; if (keep) adultsSoFar += r.pop; return keep; });
+
+        const members = [{ zip, pop: Number(origin.pop_18plus) || 0, miles: 0 }, ...near];
+        const memberZips = members.map(m => m.zip);
+        const catchmentAdults = members.reduce((s, m) => s + m.pop, 0);
+
+        // clinics.zip is not consistently padded, which is why the single-ZIP
+        // query above already asks for both forms. Same problem across a list.
+        const variantsOf = zs => [...new Set(zs.flatMap(z => [z, String(parseInt(z, 10))]))];
+        // Listings in ZIP groups, several at a time: one keyset walk over a
+        // 10-mile city catchment would take longer than the function may run.
+        const loadListings = async table => {
+          const groups = [];
+          for (let i = 0; i < memberZips.length; i += CATCHMENT_ZIP_GROUP) groups.push(memberZips.slice(i, i + CATCHMENT_ZIP_GROUP));
+          const out = { rows: [], truncated: false, failed: false, error: null };
+          for (let i = 0; i < groups.length; i += CATCHMENT_PARALLEL) {
+            // Weighted (the default since 2026-11-23; ?weighted=0 turns it off):
+            // clinicians come from the view carrying each one's site weight
+            // (migration 052).
+            const src = table === 'provider_individuals' && weighted ? 'provider_individuals_weighted' : table;
+            const one = g => pagedGet(`${src}?zip=in.(${variantsOf(g).join(',')})&select=npi,primary_taxonomy,taxonomy_code,latitude,longitude${src !== table ? ',w' : ''}`,
+              'npi', { cap: CATCHMENT_MAX_CLINIC_ROWS, ms: 8000, strict: true });
+            // A dense group can hit the 3s statement timeout (57014; four
+            // Manhattan ZIPs, 2026-10-22): load its ZIPs one at a time instead.
+            const parts = await Promise.all(groups.slice(i, i + CATCHMENT_PARALLEL).map(async g => {
+              const r = await one(g);
+              if (!r.failed || g.length === 1) return r;
+              const each = await Promise.all(g.map(z => one([z])));
+              return { rows: each.flatMap(x => x.rows), truncated: each.some(x => x.truncated), failed: each.some(x => x.failed), error: (each.find(x => x.failed) || {}).error };
+            }));
+            parts.forEach(p => { out.rows.push(...p.rows); if (p.truncated) out.truncated = true; if (p.failed) { out.failed = true; out.error = p.error; } });
+            if (out.rows.length >= CATCHMENT_MAX_CLINIC_ROWS) { out.truncated = true; break; }
+          }
+          return out;
+        };
+
+        // ZIP totals first (listing_counts_zip, migration 053, 2026-11-19): one
+        // row per ZIP, code and table, so a dense city catchment is a few
+        // thousand rows and never capped. Each row stands for n listings at
+        // their middle point. An empty or failed read falls back to the rows.
+        const loadCounts = async () => {
+          const groups = [];
+          for (let i = 0; i < memberZips.length; i += COUNTS_ZIP_GROUP) groups.push(memberZips.slice(i, i + COUNTS_ZIP_GROUP));
+          const parts = await Promise.all(groups.map(g => pagedGet(`listing_counts_zip?zip=in.(${g.join(',')})&select=k,zip,taxonomy_code,src,n,w,sites,lat,lng`,
+            'k', { cap: 60000, ms: 8000, strict: true })));
+          if (parts.some(p => p.failed || p.truncated)) return null;
+          // In the order one read of 20 ZIPs at a time gives (k starts with the ZIP),
+          // so sums and ties come out the same however the reads are cut.
+          const at = new Map(memberZips.map((z, i) => [z, Math.floor(i / 20)]));
+          const byZip = new Map();
+          parts.forEach(p => p.rows.forEach(r => { if (!byZip.has(r.zip)) byZip.set(r.zip, []); byZip.get(r.zip).push(r); }));
+          const all = [...byZip.keys()].sort((a, b) => at.get(a) - at.get(b) || (a < b ? -1 : a > b ? 1 : 0)).flatMap(z => byZip.get(z));
+          if (!all.length) return null;
+          // ?npi= is the viewer: take their own listing out of its ZIP total.
+          if (selfNpiQ) {
+            const own = await started.own;
+            own.forEach(o => {
+              const z = String(o.zip || '').replace(/\D.*$/, '').slice(0, 5).padStart(5, '0');
+              const row = all.find(r => r.zip === z && r.src === o.src && r.taxonomy_code === (o.taxonomy_code || ''));
+              if (row) { row.n -= 1; row.w -= Number(o.w) || 1; row.sites = Math.max(0, row.sites - 1); }
+            });
+          }
+          const pick = src => all.filter(r => r.src === src && r.n > 0).map(r => ({
+            npi: 'zip:' + r.k, taxonomy_code: r.taxonomy_code || null, latitude: r.lat, longitude: r.lng,
+            n: r.n, w: weighted ? Math.max(0, Number(r.w)) : r.n, sites: r.sites
+          }));
+          return [{ rows: pick('c'), truncated: false, failed: false }, { rows: pick('i'), truncated: false, failed: false }];
+        };
+        const placesRead = pagedGet(`cdc_places?zip=in.(${memberZips.join(',')})` +
+            `&measureid=in.(${MarketModel.measureIds().join(',')})` +
+            `&select=zip,measureid,value,pop_18plus,data_year`, 'zip', { cap: 4000, ms: 7000, strict: true });
+        const counted = await loadCounts().catch(() => null);
+        const [clinicPage, individualPage, placesPage] = await Promise.all([
+          counted ? counted[0] : loadListings('clinics'),
+          counted ? counted[1] : loadListings('provider_individuals'),
+          placesRead
+        ]);
+
+        return { origin, popCentres, noPlaces, members, memberZips, catchmentAdults, boxPage, counted, clinicPage, individualPage, placesPage };
+  })()).catch(() => ({ broke: true })));
+
   try {
     // 1. This ZIP's demographics
     // The age/income columns only feed the model; if they ever fail to
@@ -396,12 +709,7 @@ exports.handler = async (event) => {
     // second row filed under another state with no population (07869: NC
     // empty, NJ 25,946), and `limit=1` could pick the empty one.
     const unavailable = detail => ({ statusCode: 200, headers: CORS, body: JSON.stringify({ zip, available: false, reason: 'Scoring is unavailable right now', detail }) });
-    const demCols = 'zip,state,%22Total%20Population%22,%22Insured%20Population%22';
-    // Which population is in use: all residents once that version's averages are
-    // stored, else the older count with the older averages (assets/population.js).
-    const markerRead = Population.VERSION ? getStrict(Population.markerPath(), 4000) : [];
-    let demRows = await getStrict(`demographics_raw?zip=eq.${zip}&select=${demCols},${DEM_EXTRA}&limit=5`);
-    if (!demRows) demRows = await getStrict(`demographics_raw?zip=eq.${zip}&select=${demCols}&limit=5`);
+    const demRows = await demRead;
     if (!demRows) return unavailable('demographics_read');
     // The ACS row is the fallback for a ZIP whose older Census row has no
     // population (987 ZIPs with 1,000+ adults, e.g. 40517, 42103; found by
@@ -410,20 +718,13 @@ exports.handler = async (event) => {
     // ZIPs at a time, had this read fail and the ZIP was refused as having
     // no population). It is read strictly, once retried, and a failure that
     // matters answers "unavailable", which the job retries.
-    let acsStatus = 0, acsMe = null;
-    for (let attempt = 0; attempt < 2 && acsStatus !== 200; attempt++) {
-      try {
-        const r = await fetch(`${env.SUPABASE_URL}/rest/v1/census_acs_zcta?zip=eq.${zip}&select=state,acs_year,pop_total,ins_universe,ins_uninsured,ins_medicare&limit=1`, { headers: anon, signal: AbortSignal.timeout(5000) });
-        acsStatus = r.status;
-        if (r.ok) { const j = await r.json(); acsMe = Array.isArray(j) ? j[0] || null : null; }
-      } catch (_) { acsStatus = -1; }
-    }
+    const { status: acsStatus, row: acsMe } = await acsRead;
     // The ZIP's state: its main county's, by the shared rule. Our own tables'
     // states only settle a ZIP the county file does not cover.
     const pick = pickDemRow(demRows, acsMe, ZipState.stateOf(zip, demRows.map(r => r.state).concat(acsMe ? acsMe.state : [])));
     const dem = pick.dem;
     const demHasPop = demRows.some(r => (Number(r && r['Total Population']) || 0) > 0);
-    const marker = await markerRead;
+    const marker = await started.marker;
     if (!marker) return unavailable('population_version_read');
     const byResidents = Population.isLive(marker);
     if ((byResidents || !demHasPop) && acsStatus !== 200) {
@@ -472,35 +773,15 @@ exports.handler = async (event) => {
     // spaces (see "NPI-1 vs NPI-2" in CLAUDE.md), so concatenating the two
     // row sets is safe -- no NPI can appear in both.
     //
-    // Both spellings go in one `in` list, each once (2026-12-23). Asked as
-    // or=(zip.eq.10016,zip.eq.10016), the same ZIP twice for any ZIP without a
-    // leading zero, Postgres walked the whole npi index and hit the 3-second
-    // limit in dense ZIPs (77030, 10016); as a list it uses the zip index: 0.2s.
-    // Read strictly: a failed or cut-off read is a count we do not have, never 0.
-    const stripped = String(parseInt(zip, 10));
-    const zipForms = [...new Set([zip, stripped])].join(',');
-    // Every ZIP of the state by the same rule, not by the stored column.
-    const stateRows = async (table, select, opts) => {
-      const runs = ZipState.ranges(state);
-      const parts = await Promise.all((runs.length ? runs.map(ZipState.rangeFilter) : [`state=eq.${encodeURIComponent(state)}`])
-        .map(f => pagedGet(`${table}?${f}&select=${select}`, 'zip', { strict: true, ...opts })));
-      if (parts.some(p => p.failed)) return { rows: [], failed: true };
-      const rows = parts.flatMap(p => p.rows);
-      return { rows: runs.length ? rows.filter(r => ZipState.stateOf(r.zip) === state) : rows, truncated: parts.some(p => p.truncated) };
-    };
-    const [clinicPage, individualPage, stateDemPage, acsPage] = await Promise.all([
-      pagedGet(`clinics?zip=in.(${zipForms})&select=npi,taxonomy_code`, 'npi', { cap: LOCAL_MAX_ROWS, strict: true }),
-      pagedGet(`provider_individuals?zip=in.(${zipForms})&select=npi,taxonomy_code`, 'npi', { cap: LOCAL_MAX_ROWS, strict: true }),
-      stateRows('demographics_raw', `zip,state,%22Total%20Population%22,%22Insured%20Population%22,${DEM_EXTRA}`),
-      // Optional: a missing table or a failed read means "no ACS detail", never an
-      // error, and never a rank among the part of the state that did load.
-      stateRows('census_acs_zcta', ACS_COLS)
-    ]);
+    // Counted strictly: a failed or cut-off read is a count we do not have, never 0.
+    // The ACS detail is optional: a missing table or a failed read means "no ACS
+    // detail", never an error, and never a rank among the part that did load.
+    startCatchment();
+    const whole = startState(state);
+    const [clinicCount, peopleCount, stateDemPage, acsPage] = await Promise.all([started.clinics, started.people, whole.dem, whole.acs]);
     if (stateDemPage.failed) return unavailable('state_read');
-    const clinicRows = clinicPage.rows;
-    const individualRows = individualPage.rows;
     const stateDem = onePerZip(stateDemPage.rows, state);
-    const orgsKnown = !clinicPage.failed && !clinicPage.truncated, peopleKnown = !individualPage.failed && !individualPage.truncated;
+    const orgsKnown = clinicCount.n != null, peopleKnown = peopleCount.n != null;
     const counted = orgsKnown && peopleKnown;
     // Count ALL listings, both sources. A clinic, hospital or surgical center
     // is somewhere care is delivered and doctors practise out of, so it is
@@ -509,16 +790,14 @@ exports.handler = async (event) => {
     // in most ZIPs. The org/individual split is reported below so the total
     // is checkable rather than a single opaque number.
     // A count that did not load is null all the way out: a zero says "none here".
-    const allRows = clinicRows.concat(individualRows);
-    const listings = counted ? allRows.length : null;
-    const organizations = orgsKnown ? clinicRows.length : null;
-    const individuals = peopleKnown ? individualRows.length : null;
+    const listings = counted ? clinicCount.n + peopleCount.n : null;
+    const organizations = orgsKnown ? clinicCount.n : null;
+    const individuals = peopleKnown ? peopleCount.n : null;
     // A clinician is a listing whose NUCC code sits in the official Individual
     // section (a person's discipline), whichever table it came from; a missing
-    // or unknown code counts as neither clinician nor facility.
-    const sectionOf = c => (c && TaxonomyMap.has(c) ? (TaxonomyMap.get(c).individual ? 'I' : 'O') : null);
-    const clinicians = counted ? allRows.filter(r => sectionOf(r.taxonomy_code) === 'I').length : null;
-    const facilities = counted ? allRows.filter(r => sectionOf(r.taxonomy_code) === 'O').length : null;
+    // or unknown code counts as neither clinician nor facility (sectionOf).
+    const clinicians = counted ? clinicCount.people + peopleCount.people : null;
+    const facilities = counted ? clinicCount.places + peopleCount.places : null;
     const providers = listings;
     const per1k = pop && counted ? (listings / pop) * 1000 : null;
 
@@ -542,30 +821,17 @@ exports.handler = async (event) => {
     // Unknown is never average: until the builder has run (or for a state it
     // skipped) there is no benchmark, the supply term is left out, and the
     // remaining terms are re-weighted. The payload says so.
-    const stateBenchRows = await get(
+    // Off the critical path: it needs only the state and the marker.
+    const stateBenchRead = get(
       `market_benchmarks?kind=eq.state_density&key=eq.${encodeURIComponent(Population.averageKey(state, byResidents))}&select=data&limit=1`, 4000);
+    const stateBenchRows = await stateBenchRead;
     const sb = Array.isArray(stateBenchRows) && stateBenchRows[0] && stateBenchRows[0].data;
     const benchDensity = sb && Number(sb.per_1k) > 0 ? Number(sb.per_1k) : null;
 
     // 4. Designated shortage: HPSA is county-level, so match on state and take
     //    the strongest primary-care designation available.
     const stateName = STATE_NAMES[String(state || '').toUpperCase()] || state;
-    // Was limit=200 against a table holding 4,031 rows for California and 2,460
-    // for Texas, with no ORDER BY -- so the median driving 30% of the score came
-    // from an arbitrary 5% of the state. Paged on `id` because hpsa_score is not
-    // unique and a non-unique cursor skips rows.
-    const [hpsaPage, medicarePage, crosswalkPage] = await Promise.all([
-      pagedGet(
-        `hpsa_designations?state=eq.${encodeURIComponent(stateName)}&select=id,hpsa_score,hpsa_type,discipline,county`,
-        'id', { cap: 8000 }),
-      pagedGet(
-        `medicare_county_enrollment?state=eq.${encodeURIComponent(state)}&select=fips,total_benes,original_medicare_benes,ma_and_other_benes,data_month,data_year`,
-        'fips', { cap: 500, ms: 5000 }),
-      // zip_county_crosswalk (migration 020): which county(ies) this ZIP
-      // falls in, weighted by HUD's residential-address ratio. A handful of
-      // rows per ZIP at most, so a small cap is plenty.
-      pagedGet(`zip_county_crosswalk?or=(zip.eq.${zip},zip.eq.${stripped})&select=fips,res_ratio`, 'id', { cap: 50 })
-    ]);
+    const [hpsaPage, crosswalkPage] = await Promise.all([whole.hpsa, started.crosswalk]);
 
     // Medicare Advantage share of the ZIP's county or counties (see the header
     // comment and countyMedicareMix). Falls back to the state-level aggregate
@@ -573,9 +839,12 @@ exports.handler = async (event) => {
     // territory outside the 50 states + DC it covers) or when none of the
     // matched counties have usable data.
     let medicareMix = { available: false, reason: 'No Medicare enrollment data imported yet for this state' };
+    let sahieRead = null;
     const countyNames = [];   // this ZIP's county(ies), for the local HPSA match
     if (crosswalkPage.rows.length) {
       const fipsList = [...new Set(crosswalkPage.rows.map(r => r.fips))];
+      const main = crosswalkPage.rows.slice().sort((a, b) => (Number(b.res_ratio) || 0) - (Number(a.res_ratio) || 0))[0];
+      sahieRead = get(`sahie_county?fips=eq.${encodeURIComponent(main.fips)}&select=fips,county,year,uninsured_pct,uninsured_pct_moe,uninsured,under65&limit=1`, 4000);
       const zipCountyPage = await pagedGet(
         `medicare_county_enrollment?fips=in.(${fipsList.join(',')})&select=fips,state,county,total_benes,original_medicare_benes,ma_and_other_benes,data_month,data_year`,
         'fips', { cap: 50 });
@@ -588,6 +857,10 @@ exports.handler = async (event) => {
     // percentages, so a large county isn't weighted the same as a tiny one.
     // null fields (CMS privacy suppression, see import-medicare-enrollment.mjs)
     // are skipped rather than treated as zero.
+    // Read only when it is needed.
+    const medicarePage = medicareMix.available ? { rows: [] } : await pagedGet(
+      `medicare_county_enrollment?state=eq.${encodeURIComponent(state)}&select=fips,total_benes,original_medicare_benes,ma_and_other_benes,data_month,data_year`,
+      'fips', { cap: 500, ms: 5000 });
     if (!medicareMix.available && medicarePage.rows.length) {
       let total = 0, original = 0, ma = 0;
       for (const r of medicarePage.rows) {
@@ -615,7 +888,7 @@ exports.handler = async (event) => {
     let sahie = { available: false };
     if (crosswalkPage.rows.length) {
       const main = crosswalkPage.rows.slice().sort((a, b) => (Number(b.res_ratio) || 0) - (Number(a.res_ratio) || 0))[0];
-      const sr = await get(`sahie_county?fips=eq.${encodeURIComponent(main.fips)}&select=fips,county,year,uninsured_pct,uninsured_pct_moe,uninsured,under65&limit=1`, 4000).catch(() => []);
+      const sr = await sahieRead;
       const r = Array.isArray(sr) && sr[0];
       if (r && r.uninsured_pct != null) {
         sahie = { available: true, fips: r.fips, county: r.county, year: r.year, uninsured_pct: Number(r.uninsured_pct),
@@ -681,23 +954,9 @@ exports.handler = async (event) => {
     let catchment = null, model = null;
 
     try {
-      // zip_geo (migration 054) = PLACES centres plus Census Gazetteer centres
-      // for ZIPs PLACES lacks (Puerto Rico). Before 054 exists, PLACES alone.
-      let home = await get(`zip_geo?zip=eq.${zip}&select=zip,lat,lon,pop_18plus,source&limit=1`, 5000);
-      const geoView = Array.isArray(home) && home.length > 0;
-      if (!geoView) home = await get(
-        `cdc_places?zip=eq.${zip}&measureid=eq.${GEO_MEASURE}&select=zip,lat,lon,pop_18plus&limit=1`, 5000);
-      // Population-weighted centres (migration 059, 2026-11-23): where each
-      // ZIP's residents live. The shape's middle can sit hundreds of miles off
-      // (Anchorage 99503's PLACES centre was in western Alaska), so distances
-      // use these where present and the old centre otherwise. A failed or
-      // missing table leaves the old centres (get() returns []).
-      const popHome = await get(`zip_pop_centres?zip=eq.${zip}&select=zip,lat,lon&limit=1`, 5000);
-      const popCentres = Array.isArray(popHome) && popHome.length > 0;
-      const origin = home[0] && popCentres ? { ...home[0], lat: popHome[0].lat, lon: popHome[0].lon } : home[0];
-      const noPlaces = !!(origin && origin.source && origin.source !== 'cdc_places');
-
-      if (!origin || origin.lat === null || origin.lon === null) {
+      const { origin, popCentres, noPlaces, members, memberZips, catchmentAdults, boxPage, counted, clinicPage, individualPage, placesPage, broke } = await startCatchment();
+      if (broke) throw new Error('catchment');
+      if (!origin) {
         // Puerto Rico is the expected case: PLACES publishes 32,520 ZCTAs and
         // not one begins with "00", while PR ZIPs are a real share of clinics.
         // Refusing is the point -- a neutral midpoint would rate every Puerto
@@ -705,125 +964,6 @@ exports.handler = async (event) => {
         model = { available: false, reason: 'No ZIP centre is on file for this ZIP, so its catchment cannot be drawn' };
       } else {
         const oLat = Number(origin.lat), oLon = Number(origin.lon);
-        // Bounding box first so Postgres can use the lat/lon index, then an
-        // exact haversine filter -- a box is a square and a radius is a circle.
-        const dLat = CATCHMENT_MAX_MILES / 69;
-        const dLon = CATCHMENT_MAX_MILES / Math.max(1, 69 * Math.cos(oLat * Math.PI / 180));
-        const boxPage = await pagedGet(
-          (geoView ? 'zip_geo?source=neq.none' : `cdc_places?measureid=eq.${GEO_MEASURE}`) +
-          `&lat=gte.${(oLat - dLat).toFixed(4)}&lat=lte.${(oLat + dLat).toFixed(4)}` +
-          `&lon=gte.${(oLon - dLon).toFixed(4)}&lon=lte.${(oLon + dLon).toFixed(4)}` +
-          `&select=zip,lat,lon,pop_18plus`, 'zip', { cap: 4000, ms: 7000, strict: true });
-        let geoRows = boxPage.rows;
-        if (popCentres) {
-          const boxQ = `&lat=gte.${(oLat - dLat).toFixed(4)}&lat=lte.${(oLat + dLat).toFixed(4)}` +
-            `&lon=gte.${(oLon - dLon).toFixed(4)}&lon=lte.${(oLon + dLon).toFixed(4)}`;
-          const popBox = await pagedGet(`zip_pop_centres?select=zip,lat,lon${boxQ}`, 'zip', { cap: 4000, ms: 7000, strict: true });
-          if (!popBox.failed) {
-            const pop = new Map(boxPage.rows.map(r => [r.zip, r.pop_18plus]));
-            const miss = popBox.rows.map(r => r.zip).filter(z => !pop.has(z));
-            for (let i = 0; i < miss.length; i += 100) {
-              const g = await get(`${geoView ? 'zip_geo?source=neq.none' : `cdc_places?measureid=eq.${GEO_MEASURE}`}&zip=in.(${miss.slice(i, i + 100).join(',')})&select=zip,pop_18plus`, 5000);
-              (Array.isArray(g) ? g : []).forEach(r => pop.set(r.zip, r.pop_18plus));
-            }
-            // Every zip_geo ZIP has a population centre (the 2026-11-23 load
-            // found none without), so the population box replaces the old one;
-            // a ZIP whose residents sit outside it is not really that close.
-            // ZIPs with no adults figure are left out, as before.
-            geoRows = popBox.rows.filter(r => pop.has(r.zip))
-              .map(r => ({ zip: r.zip, lat: r.lat, lon: r.lon, pop_18plus: pop.get(r.zip) }));
-          }
-        }
-
-        const inRange = geoRows
-          .map(r => ({
-            zip: r.zip,
-            pop: Number(r.pop_18plus) || 0,
-            miles: milesBetween(oLat, oLon, Number(r.lat), Number(r.lon))
-          }))
-          .filter(r => r.zip !== zip && r.miles <= CATCHMENT_MAX_MILES)
-          .sort((a, b) => a.miles - b.miles);
-        let near = inRange.filter(r => r.miles <= CATCHMENT_CORE_MILES);
-        if (near.length < CATCHMENT_MIN_NEIGHBORS) near = inRange.slice(0, CATCHMENT_MIN_NEIGHBORS);
-        near = near.slice(0, CATCHMENT_MAX_ZIPS - 1);
-        let adultsSoFar = Number(origin.pop_18plus) || 0;
-        near = near.filter((r, i) => { const keep = i < CATCHMENT_MIN_NEIGHBORS || adultsSoFar < CATCHMENT_MAX_ADULTS; if (keep) adultsSoFar += r.pop; return keep; });
-
-        const members = [{ zip, pop: Number(origin.pop_18plus) || 0, miles: 0 }, ...near];
-        const memberZips = members.map(m => m.zip);
-        const catchmentAdults = members.reduce((s, m) => s + m.pop, 0);
-
-        // clinics.zip is not consistently padded, which is why the single-ZIP
-        // query above already asks for both forms. Same problem across a list.
-        const variantsOf = zs => [...new Set(zs.flatMap(z => [z, String(parseInt(z, 10))]))];
-        // Listings in ZIP groups, several at a time: one keyset walk over a
-        // 10-mile city catchment would take longer than the function may run.
-        const loadListings = async table => {
-          const groups = [];
-          for (let i = 0; i < memberZips.length; i += CATCHMENT_ZIP_GROUP) groups.push(memberZips.slice(i, i + CATCHMENT_ZIP_GROUP));
-          const out = { rows: [], truncated: false, failed: false };
-          for (let i = 0; i < groups.length; i += CATCHMENT_PARALLEL) {
-            // Weighted (the default since 2026-11-23; ?weighted=0 turns it off):
-            // clinicians come from the view carrying each one's site weight
-            // (migration 052).
-            const src = table === 'provider_individuals' && weighted ? 'provider_individuals_weighted' : table;
-            const one = g => pagedGet(`${src}?zip=in.(${variantsOf(g).join(',')})&select=npi,primary_taxonomy,taxonomy_code,latitude,longitude${src !== table ? ',w' : ''}`,
-              'npi', { cap: CATCHMENT_MAX_CLINIC_ROWS, ms: 8000, strict: true });
-            // A dense group can hit the 3s statement timeout (57014; four
-            // Manhattan ZIPs, 2026-10-22): load its ZIPs one at a time instead.
-            const parts = await Promise.all(groups.slice(i, i + CATCHMENT_PARALLEL).map(async g => {
-              const r = await one(g);
-              if (!r.failed || g.length === 1) return r;
-              const each = await Promise.all(g.map(z => one([z])));
-              return { rows: each.flatMap(x => x.rows), truncated: each.some(x => x.truncated), failed: each.some(x => x.failed) };
-            }));
-            parts.forEach(p => { out.rows.push(...p.rows); if (p.truncated) out.truncated = true; if (p.failed) out.failed = true; });
-            if (out.rows.length >= CATCHMENT_MAX_CLINIC_ROWS) { out.truncated = true; break; }
-          }
-          return out;
-        };
-
-        // ZIP totals first (listing_counts_zip, migration 053, 2026-11-19): one
-        // row per ZIP, code and table, so a dense city catchment is a few
-        // thousand rows and never capped. Each row stands for n listings at
-        // their middle point. An empty or failed read falls back to the rows.
-        const selfNpiQ = /^\d{10}$/.test(String((event.queryStringParameters || {}).npi || '')) ? String(event.queryStringParameters.npi) : '';
-        const loadCounts = async () => {
-          const groups = [];
-          for (let i = 0; i < memberZips.length; i += 20) groups.push(memberZips.slice(i, i + 20));
-          const parts = await Promise.all(groups.map(g => pagedGet(`listing_counts_zip?zip=in.(${g.join(',')})&select=k,zip,taxonomy_code,src,n,w,sites,lat,lng`,
-            'k', { cap: 60000, ms: 8000, strict: true })));
-          if (parts.some(p => p.failed || p.truncated)) return null;
-          const all = parts.flatMap(p => p.rows);
-          if (!all.length) return null;
-          // ?npi= is the viewer: take their own listing out of its ZIP total.
-          if (selfNpiQ) {
-            const own = (await Promise.all([
-              get(`clinics?npi=eq.${selfNpiQ}&select=zip,taxonomy_code&limit=1`, 4000).then(r => (r || []).map(x => ({ ...x, src: 'c', w: 1 }))),
-              get(`${weighted ? 'provider_individuals_weighted' : 'provider_individuals'}?npi=eq.${selfNpiQ}&select=zip,taxonomy_code${weighted ? ',w' : ''}&limit=1`, 4000)
-                .then(r => (r || []).map(x => ({ ...x, src: 'i' })))
-            ])).flat();
-            own.forEach(o => {
-              const z = String(o.zip || '').replace(/\D.*$/, '').slice(0, 5).padStart(5, '0');
-              const row = all.find(r => r.zip === z && r.src === o.src && r.taxonomy_code === (o.taxonomy_code || ''));
-              if (row) { row.n -= 1; row.w -= Number(o.w) || 1; row.sites = Math.max(0, row.sites - 1); }
-            });
-          }
-          const pick = src => all.filter(r => r.src === src && r.n > 0).map(r => ({
-            npi: 'zip:' + r.k, taxonomy_code: r.taxonomy_code || null, latitude: r.lat, longitude: r.lng,
-            n: r.n, w: weighted ? Math.max(0, Number(r.w)) : r.n, sites: r.sites
-          }));
-          return [{ rows: pick('c'), truncated: false, failed: false }, { rows: pick('i'), truncated: false, failed: false }];
-        };
-        const counted = await loadCounts().catch(() => null);
-        const [clinicPage, individualPage, placesPage] = await Promise.all([
-          counted ? counted[0] : loadListings('clinics'),
-          counted ? counted[1] : loadListings('provider_individuals'),
-          pagedGet(`cdc_places?zip=in.(${memberZips.join(',')})` +
-            `&measureid=in.(${MarketModel.measureIds().join(',')})` +
-            `&select=zip,measureid,value,pop_18plus,data_year`, 'zip', { cap: 4000, ms: 7000, strict: true })
-        ]);
-
         catchment = {
           zips: memberZips,
           zip_count: memberZips.length,
@@ -834,7 +974,7 @@ exports.handler = async (event) => {
           max_zips: CATCHMENT_MAX_ZIPS,
           max_adults: CATCHMENT_MAX_ADULTS,
           listings_failed: !!(clinicPage.failed || individualPage.failed),
-          listings_error: clinicPage.failed || individualPage.failed ? lastListingError : undefined,
+          listings_error: clinicPage.failed || individualPage.failed ? clinicPage.error || individualPage.error || null : undefined,
           furthest_miles: members.length > 1 ? Number(members[members.length - 1].miles.toFixed(1)) : 0,
           counts_basis: counted ? 'zip_totals' : 'listings',
           clinic_rows: clinicPage.rows.length,
@@ -880,7 +1020,7 @@ exports.handler = async (event) => {
           if (populationBasis === 'acs') {
             demo = { over65: null, under18: null, age19to44: null };
             try {
-              const ageRows = await stateRows('census_acs_zcta', 'zip,age_male,age_female', { ms: 6000 });
+              const ageRows = await stateRows(state, 'census_acs_zcta', 'zip,age_male,age_female', { ms: 6000 });
               const me = (ageRows.rows || []).find(r => String(r.zip).padStart(5, '0') === zip);
               const mineA = acsAgeShares(me);
               const sampleA = (ageRows.rows || []).map(acsAgeShares).filter(Boolean);
@@ -920,7 +1060,7 @@ exports.handler = async (event) => {
           // when this ZIP and 30+ ZIPs in its state have coverage counts.
           const coverage = r => {
             if (!r) return null;
-            const u = Number(r.ins_universe), sig = r.signals || {}, n = k => (sig[k] && sig[k].n != null ? Number(sig[k].n) : null);
+            const u = Number(r.ins_universe), n = k => (r[k + '_n'] == null ? null : Number(r[k + '_n']));
             return {
               insured: u > 0 && r.ins_uninsured != null ? 1 - Number(r.ins_uninsured) / u : null,
               medicare: r.ins_medicare == null ? null : Number(r.ins_medicare), medicaid: r.ins_medicaid == null ? null : Number(r.ins_medicaid),
@@ -950,9 +1090,7 @@ exports.handler = async (event) => {
             }
           });
 
-          // National benchmarks (scripts/build-market-benchmarks.mjs). Absent
-          // until that job has run; the model then falls back and says so.
-          const bmRows = await get('market_benchmarks?select=kind,key,data&limit=500', 4000);
+          const [bmRows, e2Rows] = await Promise.all([started.bench, started.e2]);
           const benchmarks = { measures: {}, specialties: {} }, careRates = {};
           (Array.isArray(bmRows) ? bmRows : []).forEach(r => {
             if (r.kind === 'measure') benchmarks.measures[r.key] = r.data;
@@ -963,17 +1101,13 @@ exports.handler = async (event) => {
             if (r.kind === 'care_type' && r.data && r.data.rate_per_10k != null) careRates[r.key] = r.data.rate_per_10k;
           });
 
-          // Drive-time access for this ZIP where a state run has stored it (049).
-          // A failed or empty read keeps the 10-mile ratio; evidence says which.
-          const e2Rows = await get(`access_e2sfca?zip=eq.${zip}&select=specialty,per_1k,catchment_minutes&limit=100`, 4000);
           const accessE2sfca = {};
           (Array.isArray(e2Rows) ? e2Rows : []).forEach(r => { if (r && r.per_1k != null) accessE2sfca[r.specialty] = r; });
 
-          const selfNpi = /^\d{10}$/.test(String((event.queryStringParameters || {}).npi || '')) ? String(event.queryStringParameters.npi) : '';
           const baseInput = {
             specialties: SPECIALTIES,
             // ?npi= is the viewing provider: their own listing is not a competitor.
-            rows: clinicPage.rows.concat(individualPage.rows).filter(r => counted || !selfNpi || String(r.npi) !== selfNpi),
+            rows: clinicPage.rows.concat(individualPage.rows).filter(r => counted || !selfNpiQ || String(r.npi) !== selfNpiQ),
             codesFor: label => TaxonomyMap.codesFor(label),
             taxMatches: (stored, terms) => terms.some(t => (' ' + taxNorm(stored)).includes(' ' + taxNorm(t))),
             milesBetween, center: { lat: oLat, lng: oLon }, adults: catchmentAdults,
@@ -998,7 +1132,7 @@ exports.handler = async (event) => {
           // billing group in this ZIP's ZIP3. A fact, never scored; a missing
           // table, row or failed read means no line.
           try {
-            const mc = await get(`market_concentration?zip3=eq.${zip.slice(0, 3)}&select=specialty,clinicians,groups,hhi,top_group,top_share,release_date`, 4000);
+            const mc = await started.concentration;
             const byS = new Map((Array.isArray(mc) ? mc : []).map(r => [r.specialty, r]));
             scored.specialties.forEach(x => {
               const r = byS.get(x.specialty); if (!r) return;
@@ -1099,7 +1233,7 @@ exports.handler = async (event) => {
           individual_physicians: individuals,
           // 'failed' or 'partial': the counts above that did not load are null,
           // and supply is left out of the score.
-          listings_status: counted ? 'ok' : clinicPage.failed || individualPage.failed ? 'failed' : 'partial',
+          listings_status: counted ? 'ok' : clinicCount.failed || peopleCount.failed ? 'failed' : 'partial',
           providers_per_1k: per1k,
           // This state's density (see the benchmark note above), or null when
           // it has not been built. `benchmark_scope` says what it is a

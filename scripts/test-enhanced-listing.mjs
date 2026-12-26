@@ -222,7 +222,7 @@ vm.runInContext(`var h = function (tag, attrs) { return { tag: tag, attrs: attrs
   ok(near.address === '200 Sample Street' && near.miles < 0.5, 'the nearest site is still the one shown'); }
 
 // ---- the standard card in Spanish, and its buttons -----------------------------------------------
-{ vm.runInContext(`${['resultCard', 'addrLine'].map(lift).join('\n')}
+{ vm.runInContext(`${['resultCard', 'addrLine', 'maybeNpi'].map(lift).join('\n')}
   function plainType() { return 'Family Medicine'; } function canAsk() { return false; } function practicePhone(p) { return p.phone; } function fmtMiles(m) { return m + ' mi'; } function driveFor() { return null; }`, ctx);
   const draw = (o) => { ctx.registeredNpis = {}; vm.runInContext(`state.search = { suggested: {}, expanded: {}, active: null, zip: '38017' };`, ctx);
     return vm.runInContext(`resultCard(${JSON.stringify({ npi: A, name: 'Sample', address: '100 Example Pkwy', city: 'Collierville', miles: 1, phone: '(901) 555-0104', registered: true, src: 'clinic', ...o })}, 1)`, ctx); };

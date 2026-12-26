@@ -59,7 +59,8 @@ coordinates, which ZIP-centroid geocodes share) fold into the first card
 (`visibleResults().listings`). Results come
 straight from the directory tables through the publishable key, so search
 never waits on the AI and still works if functions are down. Claimed listings
-are overlaid from `providers-public`; the accepting / insurance / telehealth / verified chips read only claimed listings, so they appear only when a search found some, each with its count, and a count from a failed or capped search reads "At least N" (2026-10-24). The results on screen get numbered pins matching their cards (teal = a place, indigo = a clinician, by the code's NUCC section via `kindOf`), the rest small dots, with a map key (2026-10-24); before, one circle marker per listed result
+are overlaid from `providers-public` after the results show (`fillResults`, 2026-12-26: the same rows are built again with the list,
+so the end is what waiting gave; if the list is in use, `.held-more` offers it and nothing moves; a filter or sort that needs the list, and an empty answer, still wait); the accepting / insurance / telehealth / verified chips read only claimed listings, so they appear only when a search found some, each with its count, and a count from a failed or capped search reads "At least N" (2026-10-24). The results on screen get numbered pins matching their cards (teal = a place, indigo = a clinician, by the code's NUCC section via `kindOf`), the rest small dots, with a map key (2026-10-24); before, one circle marker per listed result
 (results are paged, so density stays bounded). The AI navigator is an optional
 helper that only fills in the search. **Drive time** (2026-12-15, UX plan 2.1):
 after painting the cards, `loadDrive` asks `zip_drive_minutes` for the origin
@@ -226,7 +227,8 @@ keep short lines under about 55 characters. A failed read says so and shows no n
 `notScorable` tells "no figures here" apart. Folds keep their state in `openFolds`.
 `paintInsights` redraws Where's cards, the procedures card, Supply and care and the
 shortage score too. A five-digit search is scored at once, without waiting for the map's listings;
-if they fail, the answer stays with a note (`early()`). `renderVerdict` never runs for an area with no population row, so the
+if they fail, the answer stays with a note (`early()`). Supply and care needs only the score, so it shows then too. The map's
+welcome panel (`paintWelcome`) says it is loading, found nothing or failed (2026-12-26). `renderVerdict` never runs for an area with no population row, so the
 `#dbStatus` watcher scores a single ZIP itself.
 
 **Never move or replace a ZIP's own path on hover.** `bringToFront()` re-inserts it, and a press at

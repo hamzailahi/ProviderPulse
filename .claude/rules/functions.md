@@ -295,6 +295,10 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   that specialty at the ZIP centre and returns `model.scenario` with before,
   after and assumptions; supply only, need, payers and shortage are held fixed). Returns
   `available:false` with a reason rather than a synthesized score.
+  **Speed (2026-12-26):** reads that do not need each other run together, a
+  catchment's listings are read in parallel boxes and put back in the old order,
+  and state and national figures come through `lib/reuse.js` (see the data access
+  rules). Keep the order of rows: ties are broken by it.
   **Which count (2026-12-23):** `assets/population.js` names one version,
   `residents-v1`: all residents (`census_acs_zcta.pop_total`). Its state averages
   are `state_density` rows keyed `residents-v1:TN`, and the row keyed

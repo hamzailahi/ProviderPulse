@@ -28,6 +28,10 @@ Applied as of 2026-09-30: `001`, `003` through `015`, `017` through `022`. `023`
 public reads of v1's `access_requests` / `access_codes`) applied 2026-10-06,
 confirmed by the next snapshot (policies and anon/authenticated grants gone). Held back: `002`
 (patient documents) pending a Supabase BAA, so briefings are profile-only.
+`070` (`(taxonomy_code, latitude, longitude)` indexes on the three listing
+tables, 2026-12-26) is written and **not yet applied**; 038's stay, for map
+searches with no specialty. On 2.5 million invented rows it cut the pages read
+about 7 to 150 times.
 Migrations use `drop policy if exists` before `create policy` so a re-run is
 safe.
 

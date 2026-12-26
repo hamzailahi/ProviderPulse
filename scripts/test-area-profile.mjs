@@ -189,7 +189,7 @@ const dash = (zips, spec) => [{ role: 'user', content: [{ type: 'text', text: _i
   const gp = _internals.TOOLS.find(x => x.name === 'get_procedures');
   check('get_procedures requires use_map_area', gp.input_schema.required.includes('use_map_area') && gp.input_schema.properties.use_map_area.type === 'boolean');
   check('reports get a "Health of the area" section from the key measures', /"Health of the area" section listing get_area_profile's health.key_measures/.test(_internals.SYSTEM));
-  check('the system prompt sends market questions and reports to get_area_profile', /get_area_profile with area "map"/.test(_internals.SYSTEM) && /always including get_area_profile/.test(_internals.SYSTEM));
+  check('the system prompt sends reports and questions about people to get_area_profile, and no others', /Call get_area_profile only for a report or memo, or when the question is about the people/.test(_internals.SYSTEM) && /Use area "map"/.test(_internals.SYSTEM) && /always including get_area_profile/.test(_internals.SYSTEM));
   check('the step label says what is being read', /every ZIP on the map/.test(_internals.stepLabel('get_area_profile', { zip: '76104', area: 'map' })));
 }
 

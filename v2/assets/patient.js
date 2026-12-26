@@ -63,7 +63,7 @@ var state = {
 
 // A result by NPI, from the current search. Detail and booking sheets read it.
 function findResult(npi) {
-  var all = (state.search && state.search.all) || [];
+  var s = state.search, all = (s && s.held && s.held.all) || (s && s.all) || [];   // held: claimed details not on the list yet
   for (var i = 0; i < all.length; i++) if (String(all[i].npi) === String(npi)) return all[i];
   return null;
 }
@@ -220,14 +220,16 @@ function api(path, opts) {
 /* Directory queries, map loading and formatting helpers live in
    assets/directory.js, shared with the provider portal. */
 
-// NPI -> registered listing, loaded once when the map first opens
+// NPI -> registered listing, asked for as the page opens (2026-12-26). A search does
+// not wait for it: see withClaimed.
 var registeredLoading = null;
 var registeredFailed = false;
+var registeredDone = false;   // it has answered or failed, so nothing more is coming
 function loadRegistered() {
   if (!registeredLoading) {
     registeredLoading = api('/providers-public?all=1', { auth: false })
-      .then(function (d) { registeredNpis = (d && d.providers) || {}; registeredFailed = false; })
-      .catch(function () { registeredLoading = null; registeredFailed = true; });
+      .then(function (d) { registeredNpis = (d && d.providers) || {}; registeredFailed = false; registeredDone = true; })
+      .catch(function () { registeredLoading = null; registeredFailed = true; registeredDone = true; });
   }
   return registeredLoading;
 }
@@ -644,10 +646,12 @@ function runNameSearch() {
   s.loading = true; s.error = ''; s.ran = true; s.shown = RESULTS_PAGE; s.active = null; s.expanded = {}; s.all = [];
   s.partial = false; s.truncated = false; s.dense = false; s.related = null; s.procedure = null; s.door = null; s.first = '';
   paintFind();
+  s.held = null; s.waiting = false; listTouched = false; paintHeld(s);
+  var claimed = claimedFor(s);
   var from = !hasPlace(s) ? Promise.resolve(null) : s.origin ? Promise.resolve({ lat: s.origin.lat, lng: s.origin.lng }) : locateZip(s.zip);
-  Promise.all([from, loadRegistered(), q.npi || !hasPlace(s) ? null : zipState(s.zip)]).then(function (res) {
+  Promise.all([from, q.npi || !hasPlace(s) ? null : zipState(s.zip)]).then(function (res) {
     if (seq !== s.seq) return;
-    var c = res[0], st = res[2], f = NameSearch.filter(q), tables = ['provider_individuals', 'clinics'];
+    var c = res[0], st = res[1], f = NameSearch.filter(q), tables = ['provider_individuals', 'clinics'];
     s.center = c;
     var asks = [];
     tables.forEach(function (t) {
@@ -672,22 +676,84 @@ function runNameSearch() {
           if (!cur || (p.miles != null && (cur.miles == null || p.miles < cur.miles))) byNpi[p.npi] = p;
         });
       });
-      s.all = Object.keys(byNpi).map(function (npi) {
-        var p = byNpi[npi], reg = registeredNpis[npi];
+      s.partial = failed; s.truncated = capped;
+      var build = function (known) { return Object.keys(byNpi).map(function (npi) {
+        var p = Object.assign({}, byNpi[npi]), reg = known[npi];
         if (reg) { p.registered = true; p.name = reg.name || p.name; p.phone = fmtPhone(reg.phone) || p.phone; p.accepting_new_patients = reg.accepting_new_patients;
           p.telehealth = reg.telehealth; p.payers = reg.payers || []; p.office_hours = reg.office_hours; p.bio = reg.bio; }
         return p;
-      });
-      s.partial = failed; s.truncated = capped;
-      s.loading = false;
-      if (failed && !s.all.length) { s.error = 'Name search is unavailable right now. Please try again.'; paintFind(); return; }
-      foldSearch();
-      paintFind(true);
+      }); };
+      return fillResults(s, seq, claimed, build, function () {
+        s.loading = false;
+        if (failed && !s.all.length) { s.error = 'Name search is unavailable right now. Please try again.'; paintFind(); return; }
+        foldSearch();
+        paintFind(true);
+      }, function () {});
     });
   }).catch(function () {
     if (seq !== s.seq) return;
     s.loading = false; s.error = 'Name search is unavailable right now. Please try again.'; paintFind();
   });
+}
+
+/* ---------- claimed details after the results (2026-12-26) ------------------ */
+// The list of claimed practices took 1.4 to 1.8 seconds and every first search
+// waited for it, though most searches have none in them. Results now show without
+// it; when it arrives the same rows are built again with it, so the final list is
+// exactly the one that waiting gave. If it changes something while the person is
+// pointing at, reading or using the list, a button offers it and nothing moves.
+
+// Resolves once the claimed list, and the registry rows a care search needs for
+// it, are in (or have failed). `.done` says so without waiting.
+function claimedFor(s) {
+  var job = Promise.resolve(loadRegistered()).then(function () { return s.mode === 'name' || s.procedure ? null : loadClaimedRegistry(s); }).then(function () { job.done = true; });
+  return job;
+}
+// What cannot be answered without the claimed list: its own filters and sort.
+function needsClaimed(s) {
+  var f = s.filters || {};
+  return !!(f.verified || f.accepting || f.insurance || f.telehealth || s.sort === 'verified');
+}
+// Fills s.all from build(claimed listings), then calls show(). Later, if the claimed
+// list changes the answer, puts that in place or holds it. settled() runs last, once.
+// An empty first answer waits: "none here" may not be true yet.
+function fillResults(s, seq, claimed, build, show, settled) {
+  function full() { s.waiting = false; s.all = build(registeredNpis); show(); settled(); }
+  if (claimed.done) { full(); return; }
+  var first = build({});
+  if (needsClaimed(s) || !first.length) return claimed.then(function () { if (seq === s.seq) full(); });
+  s.waiting = true; s.all = first;
+  var before = resultsKey(first);
+  show();
+  return claimed.then(function () {
+    if (seq !== s.seq) return;
+    s.waiting = false;
+    var all = build(registeredNpis);
+    if (resultsKey(all) === before) paintPlanNote(s);
+    else if (listInUse()) { s.held = { all: all }; paintHeld(s); paintPlanNote(s); }
+    else { s.all = all; paintFind(); }
+    settled(all.length);
+  });
+}
+// Everything a card, its place in the list or its pin is made from.
+var RESULT_KEYS = ['npi', 'name', 'specialty', 'code', 'phone', 'address', 'city', 'state', 'zip', 'lat', 'lng', 'miles', 'src', 'sites', 'registered', 'own', 'given'];
+function resultsKey(all) { return JSON.stringify(all, RESULT_KEYS); }
+var listTouched = false;   // since the last search was painted
+function listInUse() {
+  if (!findEls) return false;
+  if (listTouched || /^(p|book|callback)$/.test(route().name)) return true;
+  return [findEls.results, findEls.filters, findEls.map].some(function (el) { return el.matches(':hover') || el.contains(document.activeElement); });
+}
+// Put held details in place. Only ever on the person's own action.
+function takeHeld(s) { if (s.held) { s.all = s.held.all; s.held = null; } paintHeld(s); }
+function paintHeld(s) {
+  if (!findEls) return;
+  var old = findEls.view.querySelector('.held-more');
+  if (old) old.parentNode.removeChild(old);
+  if (!s.held) return;
+  var n = s.held.all.filter(function (p) { return p.registered; }).length;
+  findEls.view.appendChild(h('button', { class: 'held-more', type: 'button', onclick: function () { takeHeld(s); paintFind(); } },
+    !n ? 'Show updated results' : 'Show details ' + n + (n === 1 ? ' practice' : ' practices') + ' here added'));
 }
 
 function runProviderSearch() {
@@ -703,19 +769,21 @@ function runProviderSearch() {
   // The previous answer goes now: a procedure list and a specialty list rank
   // by different fields, and the old rows were painted under the new kind.
   s.loading = true; s.error = ''; s.ran = true; s.shown = RESULTS_PAGE; s.active = null; s.expanded = {}; s.all = [];
-  paintFind();
+  s.held = null; s.waiting = false; listTouched = false;
+  paintFind(); paintHeld(s);
+  loadRegistered();
 
   var from = s.origin ? Promise.resolve({ lat: s.origin.lat, lng: s.origin.lng }) : locateZip(s.zip);
-  Promise.all([from, loadRegistered()]).then(function (res) {
+  from.then(function (c) {
     if (seq !== s.seq) return;
-    var c = res[0];
     if (!c) { s.loading = false; s.all = []; s.center = null; s.error = 'We couldn\'t find ZIP ' + s.zip + '. Check it and try again.'; paintFind(); return; }
     s.center = c;
-    if (s.procedure) return runProcedureSearch(s, seq);
+    var claimed = claimedFor(s);
+    if (s.procedure) return runProcedureSearch(s, seq, claimed);
     return listingsNear(s).then(function (rows) {
       if (seq !== s.seq) return;
       s.truncated = !!rows.truncated;
-      s.all = buildResults(rows, s);
+      return fillResults(s, seq, claimed, function (known) { return buildResults(rows, s, known); }, function () {
       // Part of the directory did not answer: never present that as "none here".
       if (rows.failed && !s.all.length) { track('error', 'search_failed'); s.loading = false; s.error = 'Search is unavailable right now. Please try again, or try a smaller distance.'; paintFind(); return; }
       s.partial = !!rows.failed;
@@ -724,7 +792,7 @@ function runProviderSearch() {
       s.loading = false;
       foldSearch();
       paintFind(true);
-      logSearch(s);
+      }, function (n) { if (!s.error) logSearch(s, n); });
     });
   }).catch(function () {
     if (seq !== s.seq) return;
@@ -740,7 +808,7 @@ function runProviderSearch() {
 // listing (else its ZIP's centre). A failed request marks the list partial,
 // never short.
 var PROC_SELECT = 'npi,entity_code,provider_name,first_name,credentials,specialty,address1,city,state,zip,hcpcs_cd,tot_benes,tot_srvcs';
-function runProcedureSearch(s, seq) {
+function runProcedureSearch(s, seq, claimed) {
   var proc = s.procedure, c = s.center;
   return zipsNear(c, s.miles).then(function (zips) {
     if (seq !== s.seq) return;
@@ -763,7 +831,7 @@ function runProcedureSearch(s, seq) {
         if (seq !== s.seq) return;
         var at = {};
         tagSrc(dir[0], 'individual').concat(tagSrc(dir[1], 'clinic')).forEach(function (r) { if (!at[r.npi] && r.latitude && r.longitude) at[r.npi] = r; });
-        s.all = who.map(function (w) {
+        var build = function (known) { return who.map(function (w) {
           var d = at[w.npi], z = zips[w.zip] || c;
           var lat = d ? +d.latitude : z.lat, lng = d ? +d.longitude : z.lng;
           var p = { npi: w.npi, name: displayName((d && d.name) || w.name) + (!d && !w.org && w.credentials ? ', ' + w.credentials : ''),
@@ -772,18 +840,19 @@ function runProcedureSearch(s, seq) {
             state: (d && d.state) || w.state, zip: (d && d.zip) || w.zip, lat: lat, lng: lng, src: d ? d._src : (w.org ? 'clinic' : 'individual'),
             miles: milesBetween(c.lat, c.lng, lat, lng), sites: 1,
             volume: { services: w.services, patients: w.patients, codes: w.codes, specialty: titleCase(w.specialty) } };
-          var reg = registeredNpis[w.npi];
+          var reg = known[w.npi];
           if (reg) { p.registered = true; p.name = reg.name || p.name; p.accepting_new_patients = reg.accepting_new_patients; p.telehealth = reg.telehealth; p.payers = reg.payers || []; }
           return p;
-        });
+        }); };
         s.truncated = false;
         s.partial = !!(rows.failed || dir[0].failed || dir[1].failed);
         s.dense = false;
+        return fillResults(s, seq, claimed, build, function () {
         if (rows.failed && !s.all.length) { track('error', 'search_failed'); s.loading = false; s.error = 'Medicare\'s procedure records did not load. Please try again, or try a smaller distance.'; paintFind(); return; }
         s.loading = false;
         foldSearch();
         paintFind(true);
-        logSearch(s);
+        }, function (n) { if (!s.error) logSearch(s, n); });
       });
     });
   });
@@ -816,13 +885,14 @@ function visibleResults() {
 
 // Aggregate demand (migration 008) plus the ZIP backfill queue. Fire and forget:
 // neither may slow or break a search.
-function logSearch(s) {
+// `n`: the full count, when claimed details joined after the first paint.
+function logSearch(s, n) {
   if (s.again) return;
   // demand_log is written by patient-match, which needs an account; a guest's
   // search is not counted (the ZIP backfill below is public and still runs).
   // Only the ZIP ever leaves the browser: never the address or coordinates.
   if (!/^\d{5}$/.test(String(s.zip || ''))) return;
-  if (state.session) api('/patient-match', { method: 'POST', body: { mode: 'log', zip: s.zip, taxonomies: [s.label], matched: s.all.length } }).catch(function () {});
+  if (state.session) api('/patient-match', { method: 'POST', body: { mode: 'log', zip: s.zip, taxonomies: [s.label], matched: n == null ? s.all.length : n } }).catch(function () {});
   fetch(FN + '/zip-enrich-request', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ zip: s.zip }) }).catch(function () {});
 }
 
@@ -975,7 +1045,7 @@ function findView() {
   fMiles.addEventListener('change', function () { if (s.terms.length) submit(); });
   fPayer.addEventListener('change', function () {
     s.payer = fPayer.value;
-    if (s.all.length) { rescorePayer(); paintFind(); }
+    if (s.all.length) { takeHeld(s); rescorePayer(); paintFind(); }
   });
 
   var form = h('form', { class: 'sbar', onsubmit: submit },
@@ -1104,8 +1174,8 @@ function paintFind(refit) {
 
   // filters
   clear(findEls.filters);
-  function toggle(k) { return function () { f[k] = !f[k]; s.shown = RESULTS_PAGE; paintFind(); }; }
-  var sort = h('select', { class: 'fsort', 'aria-label': 'Sort results', onchange: function (e) { s.sort = e.target.value; paintFind(); } },
+  function toggle(k) { return function () { takeHeld(s); f[k] = !f[k]; s.shown = RESULTS_PAGE; paintFind(); }; }
+  var sort = h('select', { class: 'fsort', 'aria-label': 'Sort results', onchange: function (e) { takeHeld(s); s.sort = e.target.value; paintFind(); } },
     h('option', { value: 'best', selected: s.sort === 'best' }, s.procedure ? 'Most procedures' : 'Best match'),
     h('option', { value: 'near', selected: s.sort === 'near' }, 'Nearest first'),
     s.all.some(function (p) { return p.registered; }) ? h('option', { value: 'verified', selected: s.sort === 'verified' }, 'Verified first') : null);
@@ -1134,9 +1204,7 @@ function paintFind(refit) {
   var told = claimed.filter(function (p) { return (p.payers || []).length; }).length;
   if (s.payer && s.all.length && !s.loading && !told && !f.insurance) {
     // Said only when the claimed listings did load: a failed read is not "none".
-    findEls.filters.appendChild(h('p', { class: 'ins-note' }, registeredFailed
-      ? 'We could not load which plans practices take. Call to confirm they ' + planWords(s.payer).may + '.'
-      : 'No practice in these results has told us its plans. Call to confirm they ' + planWords(s.payer).may + '.'));
+    findEls.filters.appendChild(h('p', { class: 'ins-note' }, planNote(s)));
   } else if (s.payer && (claimed.length || f.insurance)) {
     findEls.filters.appendChild(h('p', { class: 'ins-note' },
       (f.insurance ? 'Showing only' : '"' + planWords(s.payer).takes + '" covers only') + ' practices that told us their plans (' + told + ' of ' +
@@ -1216,11 +1284,24 @@ function paintFind(refit) {
     if (Math.min(list.length, s.shown) < RELATED_AFTER) addRelated();
     loadDrive(list.slice(0, s.shown), s.zip, function () { if (state.search === s) paintFind(); });
     if (list.length > s.shown) {
-      r.appendChild(h('button', { class: 'more', type: 'button', onclick: function () { s.shown += RESULTS_PAGE; paintFind(); } },
+      r.appendChild(h('button', { class: 'more', type: 'button', onclick: function () { takeHeld(s); s.shown += RESULTS_PAGE; paintFind(); } },
         'Show ' + Math.min(RESULTS_PAGE, list.length - s.shown) + ' more of ' + (list.length - s.shown).toLocaleString()));
     }
   }
   paintMarkers(list, refit);
+}
+
+// What we can say about plans when no claimed practice is on the list. Every version
+// is about as long, so the one that replaces "Checking" moves nothing.
+function planNote(s) {
+  return (s.waiting ? 'Checking which of these practices told us their plans.'
+    : s.held ? 'Some practices here added details. Show them to see any plans.'
+    : registeredFailed ? 'We could not load which plans practices take.'
+    : 'No practice in these results has told us its plans.') + ' Call to confirm they ' + planWords(s.payer).may + '.';
+}
+function paintPlanNote(s) {
+  var note = findEls && findEls.filters.querySelector('.ins-note');
+  if (note && s.payer) note.textContent = planNote(s);
 }
 
 var REVEAL_CARDS = 6;
@@ -1394,6 +1475,14 @@ function pickDoor(door, keepRelated) {
 // Leads per listing (2026-12-22): a phone link carries its claimed listing's
 // NPI, which the page's one call counter reads. Null for any other listing.
 function leadNpi(p) { return p && p.registered ? p.npi : null; }
+// A listing shown before the claimed list was in, or while its details are held: whose
+// lead it is gets settled when it is tapped.
+function maybeNpi(p) { var s = state.search; return p && !p.registered && p.src !== 'secondary' && s && (s.waiting || s.held) ? p.npi : null; }
+function trackLead(name, p) {
+  var npi = leadNpi(p), maybe = maybeNpi(p);
+  if (npi || !maybe) track('step', name, npi);
+  else loadRegistered().then(function () { track('step', name, registeredNpis[maybe] ? maybe : null); });
+}
 function telHref(v) { return 'tel:' + String(v || '').replace(/[^\d+]/g, ''); }
 function fmtMiles(m) { return m < 0.1 ? '< 0.1 mi' : (m < 10 ? m.toFixed(1) : Math.round(m)) + ' mi'; }
 
@@ -1528,7 +1617,7 @@ function resultCard(p, n) {
   var online = p.registered && canAsk();
   if (online) acts.push(h('button', { class: 'act primary', type: 'button', onclick: function (e) { e.stopPropagation(); location.hash = bookHash(p); } }, bookLabel()));
   if (p.registered && !online) { if (practicePhone(p)) acts.push(callLink(practicePhone(p), 'act primary', p, function (e) { e.stopPropagation(); })); }
-  else if (p.phone) acts.push(h('a', { class: 'act call', href: telHref(p.phone), 'data-lead-npi': leadNpi(p), onclick: function (e) { e.stopPropagation(); } }, 'Call'));
+  else if (p.phone) acts.push(h('a', { class: 'act call', href: telHref(p.phone), 'data-lead-npi': leadNpi(p), 'data-maybe-npi': maybeNpi(p), onclick: function (e) { e.stopPropagation(); } }, 'Call'));
   acts.push(h('button', { class: 'act', type: 'button', onclick: function (e) { e.stopPropagation(); location.hash = '#/p/' + p.npi; } }, 'Details'));
 
   // Compact (2026-10-24): about twice as many results per screen. No
@@ -1548,7 +1637,7 @@ function resultCard(p, n) {
       h('div', { class: 'res-spec' }, plainType(p)),
       h('div', { class: 'res-addr' }, addrLine(p),
         p.sites > 1 ? h('span', { class: 'muted' }, ' · ', h('span', {}, (p.sites - 1) + ' more location' + (p.sites > 2 ? 's' : ''))) : null,   // a node of its own, so it translates
-        p.phone ? h('span', { class: 'res-phone' }, ' · ', h('a', { href: telHref(p.phone), 'data-lead-npi': leadNpi(p), onclick: function (e) { e.stopPropagation(); } }, p.phone)) : null),
+        p.phone ? h('span', { class: 'res-phone' }, ' · ', h('a', { href: telHref(p.phone), 'data-lead-npi': leadNpi(p), 'data-maybe-npi': maybeNpi(p), onclick: function (e) { e.stopPropagation(); } }, p.phone)) : null),
       p.volume ? h('div', { class: 'res-vol' }, 'Billed Medicare ' + p.volume.services.toLocaleString() + ' time' + (p.volume.services === 1 ? '' : 's') +
         ' in 2024' + (p.volume.patients ? ' · at least ' + p.volume.patients.toLocaleString() + ' patients' : '')) : null,
       info.patientNote || info.safetyNet ? h('div', { class: 'res-note' }, info.safetyNet || info.patientNote) : null,
@@ -1589,7 +1678,7 @@ function hereGroup(p) {
     return h('li', { class: kindOf(x) },
       h('button', { class: 'here-name linkbtn', type: 'button', onclick: function (e) { e.stopPropagation(); location.hash = '#/p/' + x.npi; } }, x.name || 'Provider'),
       h('span', { class: 'here-type' }, plainType(x)),
-      x.phone ? h('a', { href: telHref(x.phone), 'data-lead-npi': leadNpi(x), onclick: function (e) { e.stopPropagation(); } }, x.phone) : null);
+      x.phone ? h('a', { href: telHref(x.phone), 'data-lead-npi': leadNpi(x), 'data-maybe-npi': maybeNpi(x), onclick: function (e) { e.stopPropagation(); } }, x.phone) : null);
   })) : null);
 }
 
@@ -2119,7 +2208,7 @@ function clinicianRow(npi) {
 var sheetSeen = null;
 function detailSheet(npi) {
   var p = findResult(npi);
-  if (p && sheetSeen !== npi) { sheetSeen = npi; track('step', 'sheet_open', leadNpi(p)); }
+  if (p && sheetSeen !== npi) { sheetSeen = npi; trackLead('sheet_open', p); }
   if (!p && bringingBack) return comingBack();
   if (!p && state.search && state.search.error) return sheet('Provider', [h('p', { class: 'muted' }, 'This listing did not load. Close this and press Search to try again.')]);
   if (!p) return sheet('Provider', [h('p', { style: 'color:var(--muted)' }, 'That provider is no longer in your results.')]);
@@ -2251,7 +2340,7 @@ function detailSheet(npi) {
       here.appendChild(h('ul', { class: 'here-list' }, list.slice(0, 12).map(function (x) {
         return h('li', { class: kindOf(x) },
           h('span', { class: 'here-name' }, x.name || 'Provider'), h('span', { class: 'here-type' }, plainType(x)),
-          x.phone ? h('a', { href: telHref(x.phone), 'data-lead-npi': leadNpi(x) }, x.phone) : null);
+          x.phone ? h('a', { href: telHref(x.phone), 'data-lead-npi': leadNpi(x), 'data-maybe-npi': maybeNpi(x) }, x.phone) : null);
       })));
       if (list.length > 12) here.appendChild(h('p', { class: 'muted' }, 'and ' + (list.length - 12) + ' more.'));
     });
@@ -2305,7 +2394,7 @@ function detailSheet(npi) {
       online ? h('button', { class: 'act primary', type: 'button',
         onclick: function () { location.hash = bookHash(p); } }, bookLabel()) : null,
       callSlot,
-      directionsHref(p) ? h('a', { class: 'act', href: directionsHref(p), target: '_blank', rel: 'noopener', onclick: function () { track('step', 'directions_open', leadNpi(p)); } }, 'Directions') : null,
+      directionsHref(p) ? h('a', { class: 'act', href: directionsHref(p), target: '_blank', rel: 'noopener', onclick: function () { trackLead('directions_open', p); } }, 'Directions') : null,
       showOnMap)],
     info.safetyNet || info.eligibility || info.patientNote ? h('div', { class: 'note', style: 'margin-top:12px' },
       // One element per part, so each is translated whole.
@@ -2745,15 +2834,31 @@ window.addEventListener('popstate', function () { if (route().name === 'guide' &
 document.addEventListener('keydown', function (e) {
   if (e.key === 'Escape' && location.hash && route().name !== 'guide') closeSheet();
 });
+// The list is in use once it is tapped, typed in or scrolled, until the next search.
+['pointerdown', 'keydown', 'scroll'].forEach(function (ev) {
+  document.addEventListener(ev, function (e) {
+    if (!findEls || !state.search || state.search.loading) return;
+    var t = e.target;
+    if (!t) return;
+    if (ev === 'scroll' && !((t === document ? window.scrollY : t.scrollTop) > 4)) return;
+    if (t === document || findEls.body.contains(t) || findEls.filters.contains(t)) listTouched = true;
+  }, { capture: true, passive: true });
+});
 // Counters (UX plan 3.1): one page view, and every tap on a phone number.
 track('view');
 document.addEventListener('click', function (e) {
   var a = e.target && e.target.closest ? e.target.closest('a[href^="tel:"]') : null;
-  if (a && !a.hasAttribute('data-no-count')) track('step', 'call_tap', a.getAttribute('data-lead-npi'));
+  if (a && !a.hasAttribute('data-no-count')) {
+    // Tapped before the claimed list arrived: count it once we know whose lead it is.
+    var mine = a.getAttribute('data-lead-npi'), maybe = a.getAttribute('data-maybe-npi');
+    if (mine || !maybe) track('step', 'call_tap', mine);
+    else loadRegistered().then(function () { track('step', 'call_tap', registeredNpis[maybe] ? maybe : null); });
+  }
 }, true);
 $('#acctBtn').addEventListener('click', function () { location.hash = '#/account'; });
 $('#apptBtn').addEventListener('click', function () { location.hash = '#/appointments'; });
 
+loadRegistered();
 state.session = loadSession();
 loadCallbacksOpen();
 if (state.session) {

@@ -13,6 +13,7 @@ export const settle = async () => { for (let i = 0; i < 12; i++) await tick(); }
 export class Node_ {
   constructor(name, text) { this.nodeName = name; this.nodeType = name === '#text' ? 3 : 1; this.data = text || ''; this.childNodes = []; this.parentNode = null; }
   get firstChild() { return this.childNodes[0] || null; }
+  contains(n) { while (n && n !== this) n = n.parentNode; return !!n; }
   get isConnected() { let n = this; while (n.parentNode) n = n.parentNode; return n.root === true; }
   get textContent() { return this.nodeType === 3 ? this.data : this.childNodes.map(c => c.textContent).join(''); }
   set textContent(v) { this.childNodes = []; if (v !== '') this.appendChild(new Node_('#text', String(v))); }
@@ -55,6 +56,7 @@ export class El extends Node_ {
     this.fire('click'); if (this.attrs.type === 'submit') { let n = this; while (n && n.nodeName !== 'FORM') n = n.parentNode; if (n) n.fire('submit'); } }
   focus() { let n = this; while (n) { if (n.hidden) return; n = n.parentNode; } this.doc.activeElement = this; } scrollIntoView() {} getContext() { return null; }
   closest(sel) { const m = /^a\[href\^="tel:"\]$/.test(sel); let n = this; while (n && !(m && n.nodeName === 'A' && /^tel:/.test(n.attrs.href || ''))) n = n.parentNode; return n || null; }
+  matches(sel) { return sel === ':hover' ? !!this.hovered : this.is(sel); }
   walk() { return this.childNodes.flatMap(c => c.nodeType === 1 ? [c, ...c.walk()] : []); }
   is(sel) { const d = /^\[([\w-]+)="([^"]*)"\]$/.exec(sel); if (d) return this.attrs[d[1]] === d[2];
     const m = /^([a-z0-9]*)((?:[.#][\w-]+)*)$/i.exec(sel); if (!m) return false;
