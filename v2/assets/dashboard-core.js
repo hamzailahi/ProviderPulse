@@ -73,11 +73,12 @@
             ['map-legend', 'map-notes'].forEach(id => { const e = document.getElementById(id); if (e) ro.observe(e); });
         });
         // Change the map's place or size without losing what it was showing.
-        function resizeMapKeepingView(change) {
+        // Call it before the change and the function it returns after; a drag has time between.
+        function holdMapView() {
             const c = map.getCenter(), z = map.getZoom(), f = lastFit, untouched = f && z === f.z && c.equals(f.c, 1e-6);
-            change();
-            if (untouched) fitMap(f.bounds, f.opts); else { map.invalidateSize({ pan: false }); map.setView(c, z, { animate: false }); }
+            return () => { if (untouched) fitMap(f.bounds, f.opts); else { map.invalidateSize({ pan: false }); map.setView(c, z, { animate: false }); } };
         }
+        function resizeMapKeepingView(change) { const settle = holdMapView(); change(); settle(); }
         function centerMap(ll, zoom, fly) {
             const a = freeMapArea(), s = map.getSize();
             const p = map.project(ll, zoom).add([s.x / 2 - (a.l + a.r) / 2, s.y / 2 - (a.t + a.b) / 2]), c = map.unproject(p, zoom);

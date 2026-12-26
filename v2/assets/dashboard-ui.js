@@ -25,6 +25,7 @@
                 if (b.dataset.go === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
             });
             homeMap();
+            if (window.ppMapSize) window.ppMapSize();
             if (moved && window.ppPlaceOpened) window.ppPlaceOpened(name);
         }
         // One map, moved between places and never rebuilt (2026-12-23). On a wide
@@ -39,6 +40,58 @@
             resizeMapKeepingView(() => { if (host.id === 'place-where') host.insertBefore(dock, host.firstChild); else host.appendChild(dock); });
         }
         WIDE_MAP.addEventListener('change', homeMap);
+        // --- THE MAP'S SIZE (2026-12-26, the owner's request) ---
+        // A divider between the map and the words: drag it, or use the arrow keys;
+        // double-click or Enter goes back to the usual size. The width is kept in this
+        // browser as a share of the screen, one for Where (map on the left) and one for
+        // Answer and Area facts (map on the right). dashboard-places.css holds the limits.
+        (function mapSize() {
+            const split = document.getElementById('map-split'), body = document.getElementById('app-body-v2'), KEY = 'pp.dash.map.v1';
+            if (!split || !body) return;
+            let share = {};
+            try { const s = JSON.parse(localStorage.getItem(KEY)) || {}; ['side', 'where'].forEach(k => { if (s[k] > 0 && s[k] < 1) share[k] = s[k]; }); } catch (e) { /* the usual size */ }
+            const which = () => curPlace === 'where' ? 'where' : 'side';
+            const width = () => document.getElementById('map-dock').getBoundingClientRect().width / (body.clientWidth || 1);
+            function apply() {
+                if (share.side) body.style.setProperty('--map-side', (share.side * 100).toFixed(2) + '%'); else body.style.removeProperty('--map-side');
+                if (share.where) body.style.setProperty('--cards', ((1 - share.where) * 100).toFixed(2) + '%'); else body.style.removeProperty('--cards');
+                tell();
+            }
+            function tell() {
+                const n = Math.round(width() * 100);
+                split.setAttribute('aria-valuemin', '20'); split.setAttribute('aria-valuemax', '80'); split.setAttribute('aria-valuenow', String(n));
+                split.setAttribute('aria-valuetext', 'Map uses ' + n + '% of the width');
+            }
+            // The page's own limits decide the real width, so keep that, not the pointer's.
+            function save() { if (share[which()]) share[which()] = width(); try { localStorage.setItem(KEY, JSON.stringify(share)); } catch (e) { /* lasts until reload */ } }
+            function set(v) { share[which()] = Math.min(0.9, Math.max(0.1, v)); apply(); }
+            function change(f) { resizeMapKeepingView(f); save(); tell(); }
+            const reset = () => change(() => { delete share[which()]; apply(); });
+            let settle = null, grab = 0;
+            split.addEventListener('pointerdown', e => {
+                if (e.button) return;
+                e.preventDefault(); split.focus({ preventScroll: true }); split.setPointerCapture(e.pointerId);
+                const r = split.getBoundingClientRect(); grab = e.clientX - (r.left + r.width / 2);
+                settle = holdMapView(); document.body.classList.add('sizing');
+            });
+            split.addEventListener('pointermove', e => {
+                if (!settle) return;
+                const r = body.getBoundingClientRect(), x = (e.clientX - grab - r.left) / r.width;
+                set(which() === 'where' ? x : 1 - x);
+            });
+            const end = () => { if (!settle) return; const done = settle; settle = null; document.body.classList.remove('sizing'); done(); save(); tell(); };
+            split.addEventListener('pointerup', end); split.addEventListener('pointercancel', end); split.addEventListener('lostpointercapture', end);
+            split.addEventListener('dblclick', reset);
+            split.addEventListener('keydown', e => {
+                const right = which() === 'where' ? 1 : -1, v = { ArrowRight: right * 0.03, ArrowLeft: -right * 0.03, Home: -1, End: 1 }[e.key];
+                if (e.key === 'Enter') { e.preventDefault(); reset(); return; }
+                if (v === undefined) return;
+                e.preventDefault(); change(() => set(width() + v));
+            });
+            window.addEventListener('resize', tell);
+            window.ppMapSize = tell;
+            apply();
+        })();
         // Can the reader see the map now?
         function mapShowing() { const d = document.getElementById('map-dock'); return !!d && d.parentNode.id === 'place-' + curPlace; }
         function switchTab(tab, fromNav) {

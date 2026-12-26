@@ -12,7 +12,7 @@
 
 Live at **https://providerpulse-v2.netlify.app**
 
-*Last updated 2026-12-23. See the [Changelog](#changelog) for what changed and when.*
+*Last updated 2026-12-26. See the [Changelog](#changelog) for what changed and when.*
 
 ## Contents
 
@@ -704,6 +704,22 @@ The appointment and briefing flows are verified by hand and in the
 browser harness, but don't yet have dedicated scripts in `scripts/`.
 
 ## Changelog
+
+### 2026-12-26
+
+- **You can now resize the dashboard's map.** Drag the divider between the map and the words, or use the arrow keys. Double-click it to go back to the usual size. The size is remembered in your browser, with one for Where and one for Answer and Area facts. Tablets and phones, where the map sits above or apart, have no divider.
+- **Opening a reason no longer stretches the other two.** The explanation opens under all three, one at a time. What the score counts moved into the "i" beside it.
+- **Area facts is much shorter.** People and insurance now shows six counts, age and income, about a third of the old length. Coverage, education, race and the insurance charts are folded below, all still there. Supply and care starts with supply. Nothing shows "--" while it waits.
+- **Ask and reports starts with the question box,** then examples. The report form fits a laptop screen, with specialty, codes and comparison ZIPs under "More choices". Saved reports appear once there are some.
+- **Map options is shorter.** The circle tool moved under "More options".
+- No score, label or figure changed.
+- **The weekly jobs routine asks first.** It lists the missed jobs and what each would change in the live database, and starts none until the owner says yes. It also starts five jobs in the mode that saves their work; by hand they default to a trial run.
+
+### 2026-12-24
+
+- **Nothing changes on the site: these are working tools for the people who run it.**
+- **Three pages now say how ProviderPulse decides:** `docs/PRODUCT.md` (who it serves and what wins when goals collide), `docs/DESIGN.md` (look, words and behavior) and `docs/SECURITY.md` (what is protected, from whom, and where not to be over-cautious). They are first drafts, taken from rules already in force, for the owner to correct.
+- **Three repeatable routines for Claude.** `verify` opens nine pages on a desktop and a phone in about 20 seconds and reports script errors, missing files, blank pages and sideways scrolling, with screenshots. `ship` takes a change live in a fixed order, with a code review, and asks before it merges. `weekly-jobs` lists the scheduled data jobs that missed their slot, without starting any.
 
 ### 2026-12-23
 

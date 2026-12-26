@@ -538,8 +538,8 @@
                 const inNeighbors = neighborZipSet.size > 0;
                 const backLabel = inCircle ? 'Back to your circle' : (inNeighbors ? 'Back to the whole area' : 'Clear ZIP');
 
-                document.getElementById('dashboard-title').textContent = `ZIP CODE ${lockedZip}`;
-                document.getElementById('dashboard-context').textContent = "Isolated Demographic View";
+                document.getElementById('dashboard-title').textContent = `ZIP ${lockedZip}`;
+                document.getElementById('dashboard-context').textContent = "Figures for this ZIP alone.";
                 document.getElementById('closePanelBtn').style.display = 'block';
                 document.getElementById('closePanelBtn').textContent = backLabel + ' ✕';
                 let r = zipDemographics[lockedZip] || zipDemographics[String(lockedZip).padStart(5,'0')] || null;
@@ -612,7 +612,7 @@
 
                 const agg = aggregateZips(capturedZips);
 
-                document.getElementById('dashboard-title').textContent = "INSIDE YOUR CIRCLE";
+                document.getElementById('dashboard-title').textContent = "Inside your circle";
                 document.getElementById('dashboard-context').innerHTML = `<span style="color:var(--accent);font-weight:600;font-size:13px;">${currentlyVisiblePractices.length.toLocaleString()} loaded listing${currentlyVisiblePractices.length === 1 ? '' : 's'}</span> inside it. Figures cover the ${capturedZips.size} ZIPs it touches.`;
                 acsView = [...capturedZips].map(z => String(z).padStart(5, '0'));
                 renderDashboard(agg);
@@ -630,7 +630,7 @@
                 if (neighborSeedZip) allZips.add(String(neighborSeedZip).padStart(5, '0'));
                 const agg = aggregateZips(allZips);
 
-                document.getElementById('dashboard-title').textContent = "YOUR AREA AND ITS NEIGHBORS";
+                document.getElementById('dashboard-title').textContent = "Your area and its neighbors";
                 document.getElementById('dashboard-context').innerHTML = `<span style="color:var(--accent);font-weight:600;font-size:13px;">${currentlyVisiblePractices.length.toLocaleString()} listings</span> across ${allZips.size} ZIPs, neighbors included.`;
                 acsView = [...allZips];
                 renderDashboard(agg);
@@ -649,8 +649,9 @@
                 const agg = aggregateZips(uniqueZips);
 
                 acsView = uniqueZips.slice();
-                document.getElementById('dashboard-title').textContent = "MARKET OVERVIEW";
-                document.getElementById('dashboard-context').innerHTML = `<span style="color:var(--accent);font-weight:600;font-size:13px;">${currentlyVisiblePractices.length.toLocaleString()} listing${currentlyVisiblePractices.length === 1 ? '' : 's'}</span> on the map, at addresses in ${escHtml(mapPlaceWords())}.`;
+                // The map's own note counts the listings, so this heading stays empty.
+                document.getElementById('dashboard-title').textContent = '';
+                document.getElementById('dashboard-context').textContent = '';
                 renderDashboard(agg);
             }
         }

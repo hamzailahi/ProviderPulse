@@ -103,6 +103,8 @@
     <p id="an-live" class="sr-only" role="status"></p>
 
     <main id="app-body-v2">
+        <!-- Drag to resize the map (2026-12-26); dashboard-ui.js, "THE MAP'S SIZE". -->
+        <div id="map-split" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Map width" title="Drag to resize the map. Double-click to reset."></div>
         <section class="place" id="place-answer" data-place="answer" aria-label="Answer" tabindex="-1">
             <div id="insights-panel"></div> <!-- painted by dashboard-v3.js -->
         </section>
@@ -133,18 +135,18 @@
                         <label class="tax-option"><input type="checkbox" class="src-chk" value="individual" checked /> Clinicians</label>
                         <label class="tax-option"><input type="checkbox" class="src-chk" value="secondary" checked /> Other office addresses</label>
                     </fieldset>
-                    <div class="opt">
-                        <label class="opt-h" for="circle-size">Draw a circle</label>
-                        <select id="circle-size">
-                            <option value="">None</option><option value="5">5 miles</option><option value="10">10 miles</option><option value="25">25 miles</option><option value="custom">Another distance</option>
-                        </select>
-                        <div id="circle-custom" hidden><label for="radiusInput">Miles</label> <input type="number" id="radiusInput" min="0.1" max="200" step="0.5" /></div>
-                        <p id="circle-where" class="opt-note"></p>
-                        <button type="button" class="filter-rail-btn" id="drawRadiusBtn" aria-pressed="false">Choose a different center</button>
-                        <button type="button" class="filter-rail-btn" id="circleHomeBtn" hidden></button>
-                    </div>
                     <details class="opt" id="opt-more">
                         <summary class="opt-h">More options</summary>
+                        <div class="opt-circle">
+                            <label class="opt-h4" for="circle-size">Draw a circle</label>
+                            <select id="circle-size">
+                                <option value="">None</option><option value="5">5 miles</option><option value="10">10 miles</option><option value="25">25 miles</option><option value="custom">Another distance</option>
+                            </select>
+                            <div id="circle-custom" hidden><label for="radiusInput">Miles</label> <input type="number" id="radiusInput" min="0.1" max="200" step="0.5" /></div>
+                            <p id="circle-where" class="opt-note"></p>
+                            <button type="button" class="filter-rail-btn" id="drawRadiusBtn" aria-pressed="false">Choose a different center</button>
+                            <button type="button" class="filter-rail-btn" id="circleHomeBtn" hidden></button>
+                        </div>
                         <label class="tax-option"><input type="checkbox" id="toggleCountiesBtn" /> County lines</label>
                         <p class="opt-note" id="county-note-line" role="status">With county lines on, click a county for its shortage score and Medicare use.</p>
                         <h4>Neighboring ZIPs</h4>
@@ -179,29 +181,29 @@
                     <div id="dashboard-panel">
                 <div class="dashboard-header">
                     <div class="dashboard-header-text">
-                        <h3 id="dashboard-title">MARKET OVERVIEW</h3>
-                        <div id="dashboard-context">Awaiting data...</div>
+                        <h3 id="dashboard-title"></h3>
+                        <div id="dashboard-context">Choose a place to see its figures.</div>
                     </div>
                     <button class="zip-close-btn" id="closePanelBtn" style="display:none;">Clear ZIP ✕</button>
                 </div>
 
-                <div class="kpi-grid" id="legacy-kpis">
+                <div class="kpi-grid" id="legacy-kpis" hidden>
                     <div class="kpi-box">
-                        <div class="kpi-val" id="kpi-pop">--</div>
+                        <div class="kpi-val" id="kpi-pop"></div>
                         <div class="kpi-label">Population</div>
                     </div>
                     <div class="kpi-box">
-                        <div class="kpi-val" id="kpi-rate" style="color:var(--green)">--</div>
+                        <div class="kpi-val" id="kpi-rate" style="color:var(--green)"></div>
                         <div class="kpi-label">Insured</div>
                         <div class="kpi-sub" id="kpi-rate-sub"></div>
                     </div>
                     <div class="kpi-box">
-                        <div class="kpi-val" id="kpi-uninsured" style="color:var(--red)">--</div>
+                        <div class="kpi-val" id="kpi-uninsured" style="color:var(--red)"></div>
                         <div class="kpi-label">Uninsured</div>
                         <div class="kpi-sub" id="kpi-uninsured-sub"></div>
                     </div>
                     <div class="kpi-box">
-                        <div class="kpi-val" id="kpi-hh" style="color:var(--cyan)">--</div>
+                        <div class="kpi-val" id="kpi-hh" style="color:var(--cyan)"></div>
                         <div class="kpi-label">Households</div>
                     </div>
                 </div>
@@ -214,24 +216,16 @@
                     </div>
                     <div id="acs-body">
                         <article class="dm-card" aria-label="Key counts"><div class="dm-tiles" id="dm-tiles"></div></article>
-                        <article class="dm-card" aria-labelledby="dm-pyr-h">
-                            <div><h4 class="dm-h" id="dm-pyr-h">Age by sex</h4><p class="pp-help">Share of all residents in each 5-year band</p></div>
+                        <article class="dm-card half" aria-labelledby="dm-pyr-h">
+                            <div><h4 class="dm-h" id="dm-pyr-h">Age by sex</h4><p class="pp-help">Share of all residents</p></div>
                             <div class="dm-legend" aria-hidden="true"><span><span class="dm-sw" style="background:#115E59"></span>Men</span><span><span class="dm-sw" style="background:#8FCFC6"></span>Women</span></div>
                             <ul class="dm-pyr" id="dm-pyr"></ul>
                             <div class="dm-axis" id="dm-axis" aria-hidden="true"></div>
                         </article>
-                        <article class="dm-card" aria-labelledby="dm-cov-h" id="dm-cov-card">
-                            <div><h4 class="dm-h" id="dm-cov-h">Coverage signals</h4><p class="pp-help">Who might need specific billing or access</p></div>
-                            <ul class="dm-cov" id="dm-cov"></ul>
-                        </article>
-                        <article class="dm-card" aria-labelledby="dm-inc-h">
-                            <div class="dm-split"><div><h4 class="dm-h" id="dm-inc-h">Household income</h4><p class="pp-help">Share of households in each of the 16 Census bands</p></div><p class="dm-median" id="dm-median"></p></div>
+                        <article class="dm-card half" aria-labelledby="dm-inc-h">
+                            <div class="dm-split"><div><h4 class="dm-h" id="dm-inc-h">Household income</h4><p class="pp-help">Share of households</p></div><p class="dm-median" id="dm-median"></p></div>
                             <ol class="dm-inc" id="dm-inc"></ol>
-                            <p class="pp-help">Thousands of dollars, lower bound of each band. Bands widen at higher incomes, so the right side looks taller. The dark bar holds the median.</p>
-                        </article>
-                        <article class="dm-card" aria-labelledby="dm-econ-h">
-                            <div><h4 class="dm-h" id="dm-econ-h">Income and education</h4></div>
-                            <ul class="dm-cov" id="dm-econ"></ul>
+                            <p class="pp-help">Thousands of dollars. The dark bar holds the median.</p>
                         </article>
                         <article class="dm-card" aria-labelledby="dm-zip-h" id="dm-zip-card">
                             <div class="dm-split"><h4 class="dm-h" id="dm-zip-h">By ZIP</h4><p class="pp-help" role="status" id="dm-zip-count"></p></div>
@@ -239,45 +233,61 @@
                             <div class="dm-split"><button class="dm-btn dm-btn--quiet" type="button" id="dm-zip-all" aria-expanded="false"></button>
                                 <p class="pp-help" id="dm-zip-note">Select a row to see that ZIP alone. $250,000+ means the Census caps that median at its top value.</p></div>
                         </article>
+                        <details class="facts-more" id="dm-more">
+                            <summary>More on coverage, income and education</summary>
+                            <div class="facts-body">
+                        <article class="dm-card" aria-labelledby="dm-cov-h" id="dm-cov-card">
+                            <div><h4 class="dm-h" id="dm-cov-h">Coverage signals</h4></div>
+                            <ul class="dm-cov" id="dm-cov"></ul>
+                        </article>
+                        <article class="dm-card" aria-labelledby="dm-econ-h">
+                            <div><h4 class="dm-h" id="dm-econ-h">Income and education</h4></div>
+                            <ul class="dm-cov" id="dm-econ"></ul>
+                        </article>
                         <div class="chart-card">
-                            <h4>Race and Ethnicity (people)</h4>
+                            <h4>Race and ethnicity</h4>
                             <div class="chart-wrapper" style="height: 200px;"><canvas id="acsRaceChart"></canvas></div>
                         </div>
                         <div class="chart-card">
-                            <h4>Education, Adults 25 and Over (people)</h4>
+                            <h4>Education, adults 25 and over</h4>
                             <div class="chart-wrapper" style="height: 170px;"><canvas id="acsEduChart"></canvas></div>
                         </div>
+                            </div>
+                        </details>
                         <p class="pp-help dm-note" id="acs-note"></p>
                     </div>
                 </div>
 
-                <div id="legacy-charts">
+                <details class="facts-more" id="legacy-charts" hidden>
+                <summary>Insurance by age, income and race</summary>
+                <div class="facts-body">
                 <div class="chart-card">
-                    <h4>Insured and Uninsured People by Age</h4>
+                    <h4>Insured and uninsured people by age</h4>
                     <div class="chart-wrapper"><canvas id="ageChart"></canvas></div>
                 </div>
 
                 <div class="chart-card">
-                    <h4>Insured and Uninsured People by Household Income</h4>
+                    <h4>Insured and uninsured people by household income</h4>
                     <div class="chart-wrapper"><canvas id="incomeChart"></canvas></div>
                 </div>
 
                 <div class="chart-card">
-                    <h4>Total vs Insured by Race / Ethnicity</h4>
+                    <h4>All residents and insured residents by race and ethnicity</h4>
                     <div class="chart-wrapper" style="height: 220px;"><canvas id="raceChart"></canvas></div>
                 </div>
                 </div>
+                </details>
             </div>
 
             <div id="health-panel" style="display:none;">
                 <div class="chart-card" style="margin-top:12px;">
-                    <h4>CDC PLACES Health Metrics</h4>
+                    <h4>CDC PLACES health measures</h4>
                     <div id="placesMetrics" style="font-size: 12px; max-height:none; overflow-y: visible;">
                         <em style="color: var(--text-muted);">Search an area to load health measures from CDC PLACES.</em>
                     </div>
                 </div>
                 <div class="chart-card" style="margin-top:12px;">
-                    <h4>Medicare Utilization (2024)</h4>
+                    <h4>Medicare use (2024)</h4>
                     <div id="cmsMetrics" style="font-size: 12px;">
                         <em style="color: var(--text-muted);">Medicare use is by county. Turn on county lines under Map options, then click a county.</em>
                     </div>
