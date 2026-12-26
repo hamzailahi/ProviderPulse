@@ -524,6 +524,7 @@
     'Accepts Medicare\'s approved amount': 'Acepta el monto aprobado por Medicare',
     'May charge more than Medicare\'s approved amount': 'Puede cobrar más que el monto aprobado por Medicare',
 
+    'Show updated results': 'Ver los resultados actualizados',
     // Data dates panel and the language switch itself
     'Data dates': 'Fechas de los datos',
     'Español': 'Español',
@@ -548,8 +549,9 @@
     [/^Within (\d+) miles$/, function (m) { return 'Hasta ' + m[1] + ' millas'; }],
     [/^Step (\d) of 4$/, function (m) { return 'Paso ' + m[1] + ' de 4'; }],
     [/^Also for (.+):$/, function (m) { return ES[m[1]] ? 'También para ' + ES[m[1]] + ':' : null; }],
-    [/^(No practice in these results has told us its plans|We could not load which plans practices take)\. Call to confirm they (?:take (.+)|see patients without insurance)\.$/,
-      function (m) { return (m[1][0] === 'N' ? 'Ninguna consulta en estos resultados nos ha dicho sus planes' : 'No pudimos cargar qué planes aceptan las consultas') + '. Llame para confirmar que ' + (m[2] ? 'aceptan ' + m[2] : 'atienden a pacientes sin seguro') + '.'; }],
+    [/^Show details ([\d,]+) practices? here added$/, function (m) { return m[1] === '1' ? 'Ver los datos que agregó 1 consulta de aquí' : 'Ver los datos que agregaron ' + m[1] + ' consultas de aquí'; }],
+    [/^(No practice in these results has told us its plans|We could not load which plans practices take|Checking which of these practices told us their plans|Some practices here added details\. Show them to see any plans)\. Call to confirm they (?:take (.+)|see patients without insurance)\.$/,
+      function (m) { return ({ N: 'Ninguna consulta en estos resultados nos ha dicho sus planes', W: 'No pudimos cargar qué planes aceptan las consultas', C: 'Estamos revisando cuáles de estas consultas nos dijeron sus planes', S: 'Algunas consultas de aquí agregaron datos. Muéstrelos para ver si indican planes' }[m[1][0]]) + '. Llame para confirmar que ' + (m[2] ? 'aceptan ' + m[2] : 'atienden a pacientes sin seguro') + '.'; }],
     // The listing page: Medicare lines, who a place is for, other listings
     [/^✓ Billed Medicare in (\d{4})(?: \(([\d,]+) services\))?\.$/, function (m) { return '✓ Facturó a Medicare en ' + m[1] + (m[2] ? ' (' + m[2] + ' servicios)' : '') + '.'; }],
     [/^Last billed Medicare in (\d{4})\. They may have retired, moved or stopped seeing Medicare patients, so call to check\.$/,

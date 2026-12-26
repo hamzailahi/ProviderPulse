@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 606 changes over 85 working days, 2026-05-13 to 2026-12-26.
-- 2026-08-19 onward: from the README changelog (432 entries, written for a reader).
+- 611 changes over 85 working days, 2026-05-13 to 2026-12-26.
+- 2026-08-19 onward: from the README changelog (437 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 139 |
+| December 2026 | 144 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -19,6 +19,11 @@ Every change to the product, newest first, with the date it shipped. Generated f
 
 ## 2026-12-26
 
+- **Searches and the market dashboard load faster.** Patient results show as soon as the listings are in, instead of waiting for the list of claimed practices. Those details are added after; if you are already using the list, a button offers them and nothing moves. The answer for a ZIP no longer waits on readings that can run together, and figures for a whole state or the country are reused for up to ten minutes unless the data changes. On a search the map says it is loading, and Supply and care no longer waits for the map.
+- **Ask answers first.** Two or three sentences, with a table or billing codes only when the question needs them. The score for the place on screen now travels with the question, which saves a round trip for most questions. Every figure is still checked against the data.
+- **On phones, the counts at the top of Area facts stand two across.**
+- No score, label, order or search result changed: `scripts/live/speed-compare.mjs` compares the old and new code on the live data.
+- **An index for faster searches is written, not applied** (migration 070). The site works without it, but the first search in a busy area nobody has looked at lately can still take 5 to 8 seconds until it is applied.
 - **You can now resize the dashboard's map.** Drag the divider between the map and the words, or use the arrow keys. Double-click it to go back to the usual size. The size is remembered in your browser, with one for Where and one for Answer and Area facts. Tablets and phones, where the map sits above or apart, have no divider.
 - **Opening a reason no longer stretches the other two.** The explanation opens under all three, one at a time. What the score counts moved into the "i" beside it.
 - **Area facts is much shorter.** People and insurance now shows six counts, age and income, about a third of the old length. Coverage, education, race and the insurance charts are folded below, all still there. Supply and care starts with supply. Nothing shows "--" while it waits.
@@ -35,7 +40,7 @@ Every change to the product, newest first, with the date it shipped. Generated f
 
 ## 2026-12-23
 
-- **One population figure everywhere, once its averages are written.** Scores, Area facts, Ask AI and reports will all use every resident the Census counts: 56,826 for 38017 instead of 56,456 in some places. Insured and uninsured rates keep their own base, the people the insurance question covers. The change waits for new state averages, built by "Build market benchmarks" and stored beside the old ones; until then nothing moves. Specialty scores and labels do not change.
+- **One population figure everywhere.** On since December 24 (UTC), when its state averages were written. Scores, Area facts, Ask AI and reports all use every resident the Census counts: 56,826 for 38017 instead of 56,456 in some places. Insured and uninsured rates keep their own base, the people the insurance question covers. Specialty scores and labels did not change.
 - **A ZIP the Census counts nobody in says there is no population data.** 19 West Virginia ZIPs lose a score that rested on a wrong count. Their pages never show a zero.
 - **A city search can open on another ZIP,** because it takes the one with the most residents. If some counts did not load, the page says a larger ZIP may have been missed.
 - **A code that is not a US state says so.** "ZA" used to load a few stray listings and answer for whichever ZIP they named.

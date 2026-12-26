@@ -41,7 +41,10 @@ function listingsNear(s) {
 }
 
 // Rows -> one result per NPI (its nearest site), with claimed-listing detail.
-function buildResults(rows, s) {
+// `claimed`: the claimed listings to use, all that are loaded unless given. Patient
+// search passes {} while they are on their way, then builds the same rows again.
+function buildResults(rows, s, claimed) {
+  claimed = claimed || registeredNpis;
   var c = s.center, byNpi = {}, places = {};
   function consider(r) {
     if (!r.lat || !r.lng) return;
@@ -73,8 +76,8 @@ function buildResults(rows, s) {
   // and at the registry's spot when it is the same building (two geocoders put
   // one address 0.15 miles apart). Until then it had no code, so tierOf sent a
   // claimed family practice behind the nurse practitioners.
-  Object.keys(registeredNpis).forEach(function (npi) {
-    var r = registeredNpis[npi] || {};
+  Object.keys(claimed).forEach(function (npi) {
+    var r = claimed[npi] || {};
     var known = (found[npi] || []).concat(registryRows[npi] || []);
     var main = known.filter(function (x) { return s.codeSet && s.codeSet[x.taxonomy_code]; })[0] || known.filter(function (x) { return x.taxonomy_code; })[0] || known[0] || {};
     // No code anywhere: never guessed from the specialty's name. The address then
@@ -95,7 +98,7 @@ function buildResults(rows, s) {
 
   var want = String(s.payer || '').trim().toLowerCase();
   return Object.keys(byNpi).map(function (npi) {
-    var p = byNpi[npi], reg = registeredNpis[npi];
+    var p = byNpi[npi], reg = claimed[npi];
     p.sites = Math.max(1, Object.keys(places[npi]).length);
     // A bulk secondary-location row is aliased to its parent's NPI (migration
     // 014): it must not wear the parent's verified badge.
@@ -121,7 +124,7 @@ function buildResults(rows, s) {
 // specialty. Asked beside the search, so it adds no wait, and kept for the page.
 // A failed read is not kept; buildResults then has the code the registry gave
 // when the practice signed up (providers-public's taxonomy_code).
-var registryRows = {};
+var registryRows = {}, registryAsked = {};   // asked: npi -> the read it is part of
 function loadClaimedRegistry(s) {
   var c = s.center;
   var npis = Object.keys(registeredNpis).filter(function (npi) {
@@ -129,14 +132,19 @@ function loadClaimedRegistry(s) {
       return l.latitude && l.longitude && milesBetween(c.lat, c.lng, +l.latitude, +l.longitude) <= s.miles;
     });
   });
-  if (!npis.length) return Promise.resolve();
-  return Promise.all(['clinics', 'provider_individuals'].map(function (t) {
+  // One already on its way is waited for, not asked for twice.
+  var going = npis.map(function (npi) { return registryAsked[npi]; }).filter(Boolean);
+  npis = npis.filter(function (npi) { return !registryAsked[npi]; });
+  if (!npis.length) return Promise.all(going);
+  var job = Promise.all(['clinics', 'provider_individuals'].map(function (t) {
     return inBatches(npis, 80, 2, function (g) { return tableQuery(t, PROVIDER_ROW_SELECT, 'npi=in.(' + g.join(',') + ')'); });
   })).then(function (sets) {
     var ok = !sets[0].failed && !sets[1].failed, by = {};
     sets[0].concat(sets[1]).forEach(function (row) { (by[row.npi] = by[row.npi] || []).push(row); });
     npis.forEach(function (npi) { if (by[npi] || ok) registryRows[npi] = by[npi] || []; });
-  }).catch(function () {});
+  }).catch(function () {}).then(function () { npis.forEach(function (npi) { delete registryAsked[npi]; }); });
+  npis.forEach(function (npi) { registryAsked[npi] = job; });
+  return Promise.all(going.concat(job));
 }
 
 // The care-type facts of a listing's own code (taxonomy-map.js), or {}.

@@ -95,7 +95,7 @@ l = await page(true, /^market/).rows(); ok(l.every(r => r['Total Population'] ==
 ok(await page(true, /^demographics/).rows() === null, 'the older table did not load: a failure, not an empty area');
 ok(P.people(0) === null && P.people(null) === null && P.people('') === null && P.people('12') === 12, 'zero people is no data');
 const files = ['core', 'map', 'zips', 'health', 'acs', 'v3', 'where'].map(f => read('assets/dashboard-' + f + '.js')).join('\n');
-ok(!/rest\/v1\/demographics_raw/.test(files) && (files.match(/demographicRows\(/g) || []).length === 6, 'every page read goes through the one loader', (files.match(/demographicRows\(/g) || []).length);
+ok(!/rest\/v1\/demographics_raw/.test(files) && (files.match(/demographicRows\(/g) || []).length === 5, 'every page read goes through the one loader', (files.match(/demographicRows\(/g) || []).length);
 ok(/m\.insurance_base - m\.insured_population/.test(files) && !/m\.population \|\| 0\) - /.test(files), 'the uninsured are counted from the insurance base');
 ok(read('index.html').indexOf('assets/population.js') < read('index.html').indexOf('assets/dashboard-core.js'), 'the switch loads before the pages use it');
 

@@ -63,27 +63,39 @@ function zipOr(zips) {
 // real, but it lives in market-score.js's scan of the whole `clinics` table,
 // not here).
 var CLINICS_PAGE_CAP = 6000;
+// The first page is asked alone: most searches fit in it. A full one means more,
+// so the rest are asked together and joined in page order, stopping where asking
+// one by one would have stopped: after a short page, a failed one, or the cap.
 // A failed page (a statement timeout, 57014, is a 500) is NOT an empty
 // answer: the result carries .failed so callers can say "couldn't load"
 // instead of "none found". Until 2026-10-13 a timeout read as zero providers.
 function tableQuery(table, select, filter) {
   var base = SB_URL + '/rest/v1/' + table + '?' + filter + '&select=' + select;
-  function page(offset, acc) {
+  function page(offset) {
     return fetch(base + '&limit=1000&offset=' + offset, { headers: { apikey: SB_KEY, Accept: 'application/json' } })
-      .then(function (r) {
-        if (!r.ok) { acc.failed = true; return null; }
-        return r.json();
-      })
-      .then(function (rows) {
-        if (rows === null) return acc;
-        var next = acc.concat(rows || []);
-        next.failed = acc.failed;
-        if (!rows || rows.length < 1000 || next.length >= CLINICS_PAGE_CAP) return next;
-        return page(offset + 1000, next);
-      })
-      .catch(function () { acc.failed = true; return acc; });
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; });
   }
-  return page(0, []);
+  return page(0).then(function (first) {
+    var out = [];
+    if (first === null) { out.failed = true; return out; }
+    out = out.concat(first || []);
+    if (out.length < 1000) return out;
+    var rest = [];
+    for (var at = 1000; at < CLINICS_PAGE_CAP; at += 1000) rest.push(at);
+    return inBatches(rest, 1, 3, function (g) {
+      return page(g[0]).then(function (rows) { return [{ at: g[0], rows: rows }]; });
+    }, function (got) { return !got[0].rows || got[0].rows.length < 1000; }).then(function (pages) {
+      pages.sort(function (a, b) { return a.at - b.at; });
+      for (var i = 0; i < pages.length; i++) {
+        if (pages[i].rows === null) { out.failed = true; break; }
+        var n = pages[i].rows.length;
+        out = out.concat(pages[i].rows);
+        if (n < 1000) break;
+      }
+      return out;
+    });
+  });
 }
 
 var PROVIDER_ROW_SELECT = 'npi,name,address,city,state,zip,primary_taxonomy,taxonomy_code,latitude,longitude';
@@ -244,14 +256,15 @@ function zipsNear(c, miles) {
     })
     .catch(function () { return null; });
 }
-function inBatches(items, size, parallel, fn) {
+// `last` (optional): a reply after which no further batch is started.
+function inBatches(items, size, parallel, fn, last) {
   var groups = [];
   for (var i = 0; i < items.length; i += size) groups.push(items.slice(i, i + size));
   var out = [], next = 0, failed = false;
   function worker() {
     if (next >= groups.length) return Promise.resolve();
     var g = groups[next++];
-    return fn(g).then(function (rows) { if (rows.failed) failed = true; out = out.concat(rows); return worker(); });
+    return fn(g).then(function (rows) { if (last && last(rows)) next = groups.length; if (rows.failed) failed = true; out = out.concat(rows); return worker(); });
   }
   var ws = [];
   for (var w = 0; w < Math.min(parallel, groups.length); w++) ws.push(worker());

@@ -15,8 +15,8 @@ const patient = readFileSync('v2/assets/patient.js', 'utf8');
 const cut = (from, to) => { const a = patient.indexOf(from), b = patient.indexOf(to, a); if (a < 0 || b < 0) throw new Error('patient.js moved: ' + from); return patient.slice(a, b); };
 const src = readFileSync('v2/assets/directory.js', 'utf8') + '\n' + readFileSync('v2/assets/care-search.js', 'utf8') + cut('function plainType(', '// Street and city') +
   cut('var NAME_LIMIT', '// The two-letter state of a ZIP') + cut('function runNameSearch()', '// Aggregate demand (migration 008)') + cut('function takeRestored(', 'function comingBack(') +
-  `var RESULTS_PAGE = 25, state = { search: s }; registeredNpis = claimed;
-   function track() {} function paintFind() {} function foldSearch() {} function logSearch() {} function zipState() { return Promise.resolve(null); }
+  `var RESULTS_PAGE = 25, findEls = null, registeredFailed = false, registeredDone = true, state = { search: s }; registeredNpis = claimed;
+   function track() {} function paintFind() {} function paintPlanNote() {} function foldSearch() {} function logSearch() {} function zipState() { return Promise.resolve(null); }
    function hasPlace() { return true; } function loadRegistered() { return Promise.resolve(); }
    return { run: function () { return new Promise(function (done) { logSearch = done; runProviderSearch(); setTimeout(done, 60); }); }, visible: visibleResults, kindOf: kindOf, plainType: plainType, isLowCost: isLowCost, codeInfo: codeInfo };`;
 const live = new Function('window', 'document', 'fetch', 'TaxonomyMap', 'EnhancedListing', 'HospitalCampuses', 'ProcedureFinder', 'NameSearch', 's', 'claimed', 'treatmentSite', 'supportRole', 'inNamedGroup', src);
