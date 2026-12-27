@@ -78,11 +78,13 @@ globalThis.setUp = "taxonomies.add('a').add('b'); selectedTaxonomies.add('a');";
   const words = new Function(fnSrc(v3, 'extraPinWords') + ';return extraPinWords')();
   ok(/^1 extra pin is on the map now: .*It is not counted/.test(words(1)) && /^3 extra pins are .*They are not counted/.test(words(3)) && /row\.hidden = !n/.test(v3) && /onExtraPins\(markers\.filter\(m => m\.extraPin\)\.length\)/.test(mapJs), 'the symbols say so when there are any');
 }
-ok(/countNote && said\.textContent === countNote\.text\) sayCount\(countNote\.label/.test(fnSrc(mapJs, 'renderMap', '\n        }\n')) && /How many addresses are close together, not how many listings/.test(v3), 'it follows a switch or a circle, and the symbols say what a bubble counts');
-const cl = new Function('search', 'mapListings', '$', 'fmtN', 'mapPlaceWords', 'catchWords', fnSrc(v3, 'countsLine') + ';return countsLine')({ state: '' }, () => 1, () => null, String, () => 'ZIP 38017', () => 'this ZIP and its 10 nearest (within 10 mi)');
+ok(/countNote && !pinsWait && said\.textContent === countNote\.text\) sayCount\(countNote\.label/.test(fnSrc(mapJs, 'renderMap', '\n        }\n')) && /How many addresses are close together, not how many listings/.test(v3), 'it follows a switch or a circle, and the symbols say what a bubble counts');
+const cl = new Function('search', 'mapListings', 'partLoaded', 'fmtN', 'mapPlaceWords', 'catchWords', fnSrc(v3, 'countsLine') + ';return countsLine')({ state: '' }, () => 1, false, String, () => 'ZIP 38017', () => 'this ZIP and its 10 nearest (within 10 mi)');
 t = cl({ catchment: {} }, { specialty: 'Heart / cardiology', clinicians: 104, evidence: { access: { basis: 'e2sfca', catchment_minutes: 60 } } });
 ok(t === 'On the map: 1 listing at addresses in ZIP 38017. Behind the score: 104 listings in this ZIP and its 10 nearest (within 10 mi). Its rate per 1,000 adults covers a wider area, about 60 minutes by car.', 'both numbers and the drive-time rate name their own area: ' + t);
-t = new Function('search', 'mapListings', '$', 'fmtN', 'mapPlaceWords', 'catchWords', fnSrc(v3, 'countsLine') + ';return countsLine')({ state: 'loading' }, () => { throw new Error('old listings counted'); }, () => null, String, () => '', () => 'this ZIP')({ catchment: {} }, { specialty: 'Dental', clinicians: 4 });
+t = new Function('search', 'mapListings', 'partLoaded', 'fmtN', 'mapPlaceWords', 'catchWords', fnSrc(v3, 'countsLine') + ';return countsLine')({ state: 'loading' }, () => { throw new Error('old listings counted'); }, false, String, () => '', () => 'this ZIP')({ catchment: {} }, { specialty: 'Dental', clinicians: 4 });
+const some = new Function('search', 'mapListings', 'partLoaded', 'fmtN', 'mapPlaceWords', 'catchWords', fnSrc(v3, 'countsLine') + ';return countsLine')({ state: '' }, () => 9, true, String, () => 'Houston', () => 'this ZIP')({ catchment: {} }, { specialty: 'Dental', clinicians: 4 });
+ok(/^On the map: at least 9 listings/.test(some), 'a partly loaded area says at least: ' + some);
 ok(t === null, 'an answer that is in before its listings does not count the old ones: ' + t);
 ok(!/within the catchment/.test(fnSrc(v3, 'evidenceLine')), 'no "within the catchment"');
 

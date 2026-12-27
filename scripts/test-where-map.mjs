@@ -182,5 +182,25 @@ const cl = css.match(/^\.pp-cluster \{[^}]*\}/m)[0], bg = cl.match(/background: 
 const lum = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(c => c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4).reduce((a, c, i) => a + c * [0.2126, 0.7152, 0.0722][i], 0);
 ok(fg && 1.05 / (lum(bg) + 0.05) >= 4.5 && Number(cl.match(/(\d+)px\/1/)[1]) >= 13, 'cluster numbers are readable', 1.05 / (lum(bg) + 0.05));
 
+const ico = n => new Function('window', 'L', fnSrc(parts[7], 'shortCount') + fnSrc(parts[7], 'clusterIcon') + 'return clusterIcon({ getChildCount: () => ' + n + ', getAllChildMarkers: () => [] }).html')({}, { divIcon: o => o });
+ok(/>20k</.test(ico(20456)) && /title="20,456 addresses/.test(ico(20456)) && />9,999</.test(ico(9999)), 'five digits are short in the circle and whole in the tooltip', ico(20456));
+
+// ---- pins: grouped before they are drawn, and each address counted once -------
+{
+  const made = [], group = o => { const g = { o, _topClusterLevel: { _recursivelyAddChildrenToMap: 1 }, clearLayers() { this.cleared = 1; }, addTo() { o.chunkProgress(0, 0); return this; }, _addLayer: 1 }; made.push(g); return g; };
+  const win = { L: {} }, gone = [], src = mp.slice(mp.indexOf('let pinsWait = false'), mp.indexOf('        function renderMap() {'));
+  const api = new Function('window', 'L', 'map', 'clusterIcon', src + 'return { clusterReady, clearPins, start() { pinsGoingIn = true; } }')(win, { markerClusterGroup: group }, { removeLayer: g => gone.push(g) }, () => {});
+  api.clusterReady(); api.start(); made[0].o.chunkProgress(200, 900); api.clearPins();
+  ok(gone[0] === made[0] && !win.clusterLayer && made[0]._addLayer !== 1 && made[0]._topClusterLevel._recursivelyAddChildrenToMap !== 1, 'a layer still being filled is dropped, so no address is counted twice');
+  api.clusterReady(); api.start(); made[1].o.chunkProgress(900, 900); api.clearPins();
+  ok(made[1].cleared && win.clusterLayer === made[1], 'a finished layer is emptied and used again');
+  ok(/if \(!clusterReady\(\)\) \{\s*coordGroups = \{\};/.test(mp), 'no pin is drawn before the grouping library is in');
+}
+// ---- Sign out stays on the right with or without the portal link --------------
+{
+  const look = readLook();
+  ok(/#topbar-v2 \.brand-link \{ margin-right: auto; \}/.test(look) && !/#back-portal[^{]*\{[^}]*margin-left: auto/.test(look), 'the account links are pushed right by the name, not by a link that can be hidden');
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

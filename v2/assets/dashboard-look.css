@@ -19,8 +19,10 @@ body { background: #fff; color: var(--text); }
 #topbar-v2 .logo-text { font: 700 19px/24px var(--sans); letter-spacing: -.02em; }
 #topbar-v2 .logo-mark { background: var(--sun) !important; color: var(--navy) !important; }
 .brand-tag { display: none !important; }
-#back-portal { margin-left: auto; }
-#topbar-v2 .right { margin-left: 0; }
+/* The name takes the free room, so the account links stay on the right whichever of them show:
+   an admin or a viewer with no portal has no "Back to my portal" to push Sign out over. */
+#topbar-v2 .brand-link { margin-right: auto; }
+#back-portal, #topbar-v2 .right { margin-left: 0; }
 #back-portal, #topbar-v2 .right a, #topbar-v2 .pp-dates-link, #sign-out { color: #D5DAF2 !important; font: 500 15px/22px var(--sans) !important; text-decoration: none; background: none; border: 0; min-height: 44px; display: inline-flex; align-items: center; padding: 0 4px; cursor: pointer; }
 #back-portal:hover, #topbar-v2 .right a:hover, #sign-out:hover { color: #fff !important; text-decoration: underline; text-underline-offset: 4px; }
 #topbar-v2 :focus-visible, #places :focus-visible { outline-color: var(--sun); }

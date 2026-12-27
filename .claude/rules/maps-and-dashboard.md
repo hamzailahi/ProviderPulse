@@ -180,6 +180,20 @@ search is fitted with about 8 miles around it (`withNeighbors`). On a wide scree
 the open key lie over the map, so `freeMapArea` counts both, and `popupRoom` pans a popup clear
 of them (it sets Leaflet's popup padding for every popup: do not pass `autoPanPadding...`). Narrower, the
 key hides while a popup is open.
+A one-city search is zoomed with `areaPoints`, which skips pins `MapFit.near` calls far from the
+city's middle (two Houston listings sit in the Northeast). They stay on the map, in the lists and in
+the counts, and `farPinNote` says so. "At least" follows `partLoaded`, never the note's text.
+
+**A big city must not freeze the page (2026-12-27).** Houston is 61,515 listings at 12,929 addresses.
+- No pin is drawn before the grouping library is in: `clusterReady` waits, then `renderMap` runs
+  again. If the library fails, over 1,000 addresses become light dots on one canvas.
+- `clearPins` drops a layer that is still being filled. markercluster goes on adding its batch after
+  `clearLayers`, which counted thousands of addresses twice in the circles.
+- ZIP outlines come from `assets/outlines.js`, a background worker: thinned to about 10 meters, sent 80
+  at a time, nearest first, and kept for the next search. `loadState` draws one part at a time.
+- `listingRows` puts a ZIP's Census figures on its first listing only; the Procedures list goes in a
+  few specialties at a time.
+- Circles shorten five digits ("20k", `shortCount`) and keep the full number in the tooltip.
 
 **One map (2026-12-23; full screen since 2026-12-27, the owner's request).** `#map-dock` holds the
 only map. From 1,000px `homeMap()` in `dashboard-ui.js` puts it in `#app-body-v2`, where it fills

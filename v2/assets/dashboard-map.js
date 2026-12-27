@@ -180,9 +180,14 @@
                 const res = await fetch('/.netlify/functions/providers-public?all=1');
                 if (!res.ok) return;
                 const data = await res.json();
+                const was = JSON.stringify(registeredProviders);
                 registeredProviders = data.providers || {};
                 const n = Object.keys(registeredProviders).length;
-                if (n) { console.log(`[providers] ${n} registered listing(s) loaded`); renderMap(); }
+                if (!n) return;
+                console.log(`[providers] ${n} registered listing(s) loaded`);
+                // Drawing Houston again takes a while: only when a claimed listing is on this map.
+                const same = JSON.stringify(registeredProviders) === was;
+                if (!same && Object.values(groupedData).some(g => g.practices.some(p => registeredProviders[p['NPI']]))) renderMap();
             } catch (e) {
                 console.warn('[providers] enrichment unavailable', e);
             }
@@ -285,11 +290,37 @@
             taxonomies.forEach(t => { if (!taxonomyColors[t]) taxonomyColors[t] = '#9ca3af'; });
         }
 
+        // The layer that groups nearby pins, made once its library is in.
+        // provider_individuals outnumbers clinics 5-10x in most areas, so chunkedLoading
+        // adds the pins across frames instead of all at once. Clustering stays on at every
+        // zoom: a tight pile fans out (spiderfy) when it cannot be split any further.
+        let pinsWait = false, noClusters = false, pinCanvas = null, pinsGoingIn = false;
+        function clusterReady() {
+            if (window.clusterLayer) return true;
+            if (!window.L || !L.markerClusterGroup) return noClusters;
+            const layer = L.markerClusterGroup({ iconCreateFunction: clusterIcon, showCoverageOnHover: false, maxClusterRadius: 55, spiderfyDistanceMultiplier: 1.5, chunkedLoading: true,
+                chunkProgress: (done, all) => { if (done === all && window.clusterLayer === layer) pinsGoingIn = false; } });
+            window.clusterLayer = layer.addTo(map);
+            return true;
+        }
+        // The library goes on adding a batch after its layer is cleared, so a redraw part way
+        // through (a specialty applied as Houston loads) counted thousands of addresses twice
+        // in the circles (2026-12-27). A layer still being filled is dropped for a new one.
+        function clearPins() {
+            const old = window.clusterLayer;
+            if (!old) return;
+            if (!pinsGoingIn) { old.clearLayers(); return; }
+            // The rest of its batch goes nowhere, and nothing is drawn when it ends.
+            old._addLayer = old._topClusterLevel._recursivelyAddChildrenToMap = () => {};
+            map.removeLayer(old);
+            window.clusterLayer = null; pinsGoingIn = false;
+        }
+
         function renderMap() {
             // Markers live in a cluster layer when markercluster is available.
             // 1,500 individually-placed pins stacked into an unreadable column;
             // clustering is the single biggest legibility win on this screen.
-            if (window.clusterLayer) { clusterLayer.clearLayers(); }
+            clearPins();
             markers.forEach(m => { try { map.removeLayer(m); } catch (e) {} }); markers = []; currentlyVisiblePractices = [];
             const searchTerm = document.getElementById('searchInput').value.toLowerCase();
 
@@ -363,6 +394,19 @@
             // rendered nothing. Markers are collected here and added in one addLayers() call
             // after the loop instead.
             const newMarkers = [];
+            // No pin goes on the page before the grouping layer is there. Houston used to put
+            // 12,929 of them on it one by one, then take them all off again, and the page
+            // stopped answering for most of a minute (2026-12-27).
+            if (!clusterReady()) {
+                coordGroups = {};
+                if (!pinsWait) {
+                    pinsWait = true;
+                    ensureClusterLib().then(ok => { pinsWait = false; noClusters = !ok; renderMap(); });
+                }
+            }
+            // Without the library, a big area gets light dots drawn on one canvas.
+            const light = !window.clusterLayer && Object.keys(coordGroups).length > 1000;
+            if (light && !pinCanvas) pinCanvas = L.canvas({ padding: 0.3 });
 
             for (let key in coordGroups) {
                 const group = coordGroups[key], items = group.items;
@@ -439,9 +483,9 @@
                     ? `<div style="width:17px; height:17px; border-radius:50%; background:${gradientStr}; border: 2px solid var(--accent); box-shadow: 0 0 6px 1px rgba(45,212,191,0.6);"></div>`
                     : `<div style="width:14px; height:14px; border-radius:50%; background:${gradientStr}; border: 1.5px solid var(--bg-base); box-shadow: 0 0 4px rgba(0,0,0,0.4);"></div>`;
 
-                const marker = L.marker([group.lat, group.lng], {
+                const marker = (light ? L.circleMarker([group.lat, group.lng], { renderer: pinCanvas, radius: 6, color: '#fff', weight: 1.5, fillColor: uniqueColors[0], fillOpacity: 1 }) : L.marker([group.lat, group.lng], {
                     icon: L.divIcon({ className: 'multi-tax-icon pp-pin' + (isRecommended || isRegistered ? ' keep' : ''), html: iconHtml, iconSize: [dotSize, dotSize], iconAnchor: [dotSize / 2, dotSize / 2] })
-                })
+                }))
                 .bindTooltip(items.length === 1
                     ? (() => { const e = taxEntry(items[0].practice);
                         return escHtml(items[0].practice['Name'] || '') + (e ? `<br/><span style="font-size:10px;">${escHtml(hierarchyText(e))} · ${escHtml(e.code)}</span>` : ''); })()
@@ -467,7 +511,7 @@
                 markers.push(marker);
             }
 
-            if (window.clusterLayer) clusterLayer.addLayers(newMarkers);
+            if (window.clusterLayer) { pinsGoingIn = true; clusterLayer.addLayers(newMarkers); }
             else newMarkers.forEach(m => m.addTo(map));
 
             // Re-added on every render because renderMap clears the marker list, and
@@ -481,7 +525,7 @@
             // A switch or a circle changes the counts, so the note that states them follows.
             if (typeof window.onExtraPins === 'function') window.onExtraPins(markers.filter(m => m.extraPin).length);
             const said = document.getElementById('dbStatus');
-            if (said && countNote && said.textContent === countNote.text) sayCount(countNote.label, countNote.atLeast);
+            if (said && countNote && !pinsWait && said.textContent === countNote.text) sayCount(countNote.label, countNote.atLeast);
             updateDemographics();
             // The map key (dashboard-v3.js) lists each grouping with its count and
             // reports listings hidden for a missing or unknown code.
@@ -527,13 +571,14 @@
         // "64 dental listings at 28 addresses, in ZIP 38017" (2026-12-23). The bubbles on
         // the map count addresses, so the note gives both numbers. An address is one
         // listing pin (extra pins are left out): "Ln N" and "LANE NORTH" at the same place are one address, not two.
-        let countNote = null;
+        let countNote = null, partLoaded = false;     // partLoaded: some listings of this area are missing
         // A finished search does not say how many rows it read: a few have no spot on the map or
         // are of a kind it does not show, so that number never matched the key's (2026-12-27).
         // renderMap puts the real count in place of this line as it draws.
         function countWhenDrawn(rows) {
             const text = 'Putting the providers on the map...';
-            countNote = { label: 'every', atLeast: !!((rows.failed || []).length || (rows.capped || []).length), text };
+            partLoaded = !!((rows.failed || []).length || (rows.capped || []).length);
+            countNote = { label: 'every', atLeast: partLoaded, text };
             document.getElementById('dbStatus').textContent = text;
         }
         function sayCount(said, atLeast) {

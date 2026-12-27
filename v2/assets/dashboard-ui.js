@@ -447,7 +447,7 @@
             // empty map.
             if (!wanted.length) {
                 renderMap();
-                sayCount('every', !!(document.getElementById('load-warning') || {}).textContent);
+                sayCount('every', partLoaded);
                 return;
             }
             const matched = specialtyCodeSet ? namesWithCodes(specialtyCodeSet) : new Set();
@@ -487,13 +487,13 @@
             renderMap();
             if (matched.size && statusEl) {
                 // Listings, not kinds of listing (2026-12-23), at how many addresses, and where.
-                sayCount(label, !!(document.getElementById('load-warning') || {}).textContent);
+                sayCount(label, partLoaded);
             }
 
             // Frame whatever ended up visible after filtering
             const pts = markers.map(m => m.getLatLng()).map(p => [p.lat, p.lng]);
             pins.forEach(p => pts.push([p.lat, p.lng]));
-            if (pts.length) fitMap(withNeighbors(pts), { maxZoom: 13 });
+            if (pts.length) fitMap(areaPoints(pts), { maxZoom: 13 });
         }
 
         // A pin that is not one of the listings being counted (2026-12-23). It goes
@@ -689,7 +689,7 @@
             const fmt  = v => v != null ? Math.round(v).toLocaleString() : '--';
             const fmtD = v => v != null ? '$' + Number(v).toFixed(2) : '--';
 
-            let html = '';
+            const tables = [];
             let totalShown = 0;
 
             const sortedSpecs = Object.keys(bySpec).sort();
@@ -720,7 +720,7 @@
                 const color = "#1D2F9E";   // one ink for every specialty (design system, 2026-11-03)
                 const maxBenes = procs[0]?.tot_benes || 1;
 
-                html += `
+                tables.push(`
                 <div style="margin-bottom:18px;">
                     <div style="font-size:11px;font-weight:600;color:${color};text-transform:uppercase;
                         letter-spacing:0.05em;margin-bottom:6px;padding-bottom:4px;
@@ -764,10 +764,10 @@
                         </tbody>
                     </table>
                     </div>
-                </div>`;
+                </div>`);
             });
 
-            if (!html) {
+            if (!tables.length) {
                 el.innerHTML = procEmptyHtml('medicare', filter);
                 paintCross(filter);
                 return;
@@ -779,11 +779,21 @@
                 : procSpecNote() + `<div style="font-size:10px;color:var(--text-muted);margin-bottom:10px;">${totalShown.toLocaleString()} procedures across ${Object.keys(bySpec).length} specialties · 2024 Medicare FFS Part B</div>` +
                   (procPartial ? `<div style="font-size:10px;color:var(--orange);margin-bottom:10px;">${escHtml(procPartial)}</div>` : '');
 
-            el.innerHTML = summary + html +
+            // A big city has thousands of rows, and adding them in one go held the page up. The
+            // first specialties go in now and the rest a few at a time. A list that has been
+            // replaced in the meantime is no longer on the page, so its rest is dropped.
+            el.innerHTML = summary + '<div class="proc-tables">' + tables.splice(0, 4).join('') + '</div>' +
                 `<div style="font-size:10px;color:var(--text-muted);margin-top:8px;">
                     Pts = unique Medicare patients · Svcs = total services · Avg Billed = avg submitted charge ·
                     Avg Allowed = avg Medicare allowed amount · Avg Paid = avg Medicare payment
                 </div>`;
+            const list = el.querySelector('.proc-tables');
+            const more = () => {
+                if (!tables.length || !list.isConnected) return;
+                list.insertAdjacentHTML('beforeend', tables.splice(0, 4).join(''));
+                setTimeout(more, 30);
+            };
+            setTimeout(more, 30);
             if (filter) paintCross(filter);
         }
         async function fetchProceduresData(zips) {

@@ -719,6 +719,10 @@ browser harness, but don't yet have dedicated scripts in `scripts/`.
 - **ZIPs start with no color,** so the providers stand out. Where still starts on Result.
 - **After a search, the search folds to one line** with a Change button. Exact provider types moved from Map options into the search. The place and ZIP are always shown in full.
 - **The note on the map and the key give the same number.** The note used to count every listing read, students and listings with no location included, which the map never shows.
+- **Houston no longer freezes the dashboard.** All 12,929 addresses used to go on the map one by one and come off again before they were grouped. Now they are grouped first, and the ZIP outlines are read in the background and drawn a few at a time, nearest first.
+- **Numbered circles count each address once.** When the map redrew while a big city was still loading, thousands of addresses were counted twice. Five-digit counts are short in the circle ("20k"), with the full number in the tooltip.
+- **A city search zooms to the city.** Listings plotted far away no longer stretch the map. They stay in the lists and the counts, and a note says how many there are.
+- **Sign out stays on the right** for accounts with no portal. It used to sit under the Answer button.
 - **Specialty names keep their initials** in sentences: "behavior therapy (ABA)", "women's health / OB-GYN".
 - **The dashboard has a Sign out button.**
 - **Ask gives short answers to simple questions.** "Why is primary care 'Few clinicians, less need' in 38017?" gets two or three sentences. The rest of the figures sit under it in a closed "Show the figures" section, made from the data already loaded and checked like the answer. Reports, comparisons and questions that ask for detail are as full as before.

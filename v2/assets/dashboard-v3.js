@@ -329,7 +329,7 @@ function filterMap(label) {
     if (typeof updateDropdownLabel === 'function') updateDropdownLabel();
     if (typeof updateLegend === 'function') updateLegend();
     renderMap();
-    if ($('dbStatus')) sayCount('every', !!($('load-warning') || {}).textContent);
+    if ($('dbStatus')) sayCount('every', partLoaded);
     return;
   }
   var s = null;
@@ -569,7 +569,7 @@ function mapListings(label) {
 function countsLine(d, h) {
   var n = search.state ? null : mapListings(h.specialty), e = (h.evidence && h.evidence.access) || {};
   if (n == null || h.clinicians == null) return null;
-  var part = (($('load-warning') || {}).textContent || '') ? 'at least ' : '';
+  var part = partLoaded ? 'at least ' : '';
   return 'On the map: ' + part + fmtN(n) + (n === 1 ? ' listing' : ' listings') + ' at addresses in ' + mapPlaceWords() +
     '. Behind the score: ' + (d.catchment && d.catchment.truncated ? 'at least ' : '') + fmtN(h.clinicians) + (h.clinicians === 1 ? ' listing' : ' listings') + ' in ' + catchWords(d) +
     (e.basis === 'e2sfca' ? '. Its rate per 1,000 adults covers a wider area, about ' + e.catchment_minutes + ' minutes by car.' : '.');
@@ -1064,7 +1064,7 @@ function drawProc(card, s) {
   }
   card.appendChild(el('p', { class: 'ins-src' }, 'CMS Medicare Physician & Other Practitioners 2024 (traditional Medicare only; codes under 11 patients left out) and HHS Medicaid Provider Spending 2024 (provider-months under 12 patients withheld, so Medicaid counts are floors). ' +
     'Patients are summed across clinicians.' + (m && m.partial ? ' Some ZIP batches did not load, so totals are incomplete.' : '') +
-    (typeof loadWarningFor === 'function' && document.getElementById('load-warning') && document.getElementById('load-warning').textContent ? ' The map holds only part of this area’s listings, so these are floors.' : '')));
+    (typeof partLoaded !== 'undefined' && partLoaded ? ' The map holds only part of this area’s listings, so these are floors.' : '')));
   card.appendChild(el('div', { class: 'ins-actions' },
     el('button', { type: 'button', class: 'ins-btn', onclick: function () {
       switchTab('ai');
