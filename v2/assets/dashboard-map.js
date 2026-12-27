@@ -23,6 +23,8 @@
             });
         });
 
+        // The box sits in the search form: Enter narrows the list, it does not search again.
+        document.getElementById('taxSearchInput').addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
         document.getElementById('tax-dropdown-btn').addEventListener('click', e => { e.stopPropagation(); document.getElementById('tax-dropdown-list').classList.toggle('open'); });
         document.getElementById('tax-dropdown-list').addEventListener('click', e => e.stopPropagation());
         document.addEventListener('click', () => document.getElementById('tax-dropdown-list').classList.remove('open'));
@@ -58,7 +60,7 @@
 
         function updateDropdownLabel() {
             const total = document.querySelectorAll('.tax-chk').length, selected = selectedTaxonomies.size;
-            document.getElementById('tax-dropdown-btn').textContent = selected === 0 ? 'None selected' : selected === total ? 'All of them' : `${selected} of ${total} selected`;
+            document.getElementById('tax-dropdown-btn').textContent = selected === 0 ? 'None selected' : selected === total ? 'All types' : `${selected} of ${total} selected`;
         }
 
         // Despite the name, this is not just legend UI -- it also recomputes the
@@ -239,6 +241,7 @@
         });
         const GROUPING_BY_KEY = Object.fromEntries(GROUPINGS.map(g => [g.key, g]));
         window.MAP_GROUPINGS = GROUPINGS;
+        window.ppEveryone = true;                 // every provider, or only the chosen specialty (dashboard-key.js)
         let hiddenGroupings = new Set();       // grouping keys the map key has unchecked
         const _reportedMissingCode = new Set();
 
@@ -308,6 +311,7 @@
             // Per-grouping counts of what passes every other filter, for the map key.
             const groupingCounts = {};
             let hiddenUnknown = 0;
+            const keyTotals = window.ppKeyTotals = { all: 0, picked: 0 };   // everyone, and the chosen specialty
 
             for (let addr in groupedData) {
                 const node = groupedData[addr]; 
@@ -323,10 +327,13 @@
                     // Rows with no _src tag predate the source split (e.g. recommended-pin
                     // injections) and should never be hidden by a source toggle.
                     const passSource = !p._src || selectedSources.has(p._src);
-                    if (!(passSearch && passSource && (selectedTaxonomies.size === 0 || selectedTaxonomies.has(p['Primary Taxonomy'])))) return false;
+                    if (!passSearch || !passSource) return false;
+                    const isPicked = (selectedTaxonomies.size === 0 || selectedTaxonomies.has(p['Primary Taxonomy'])) &&
+                        (!p._src || !specialtyCodeSet || specialtyCodeSet.has(p['Taxonomy Code']));
+                    if (p._src) { const t = taxEntry(p); if (t && t.showOnMap) { keyTotals.all++; if (isPicked) keyTotals.picked++; } }
+                    if (!window.ppEveryone && !isPicked) return false;
                     // Rows with no _src (navigator injections) are never hidden by grouping.
                     if (!p._src) return true;
-                    if (specialtyCodeSet && !specialtyCodeSet.has(p['Taxonomy Code'])) return false;
                     const e = taxEntry(p);
                     if (!e) { hiddenUnknown++; return false; }
                     if (!e.showOnMap) return false;
@@ -455,6 +462,7 @@
                     });
                 });
 
+                marker.ppColors = items.map(i => practiceColor(i.practice));   // for the ring around a numbered circle
                 newMarkers.push(marker);
                 markers.push(marker);
             }
@@ -520,11 +528,12 @@
         // the map count addresses, so the note gives both numbers. An address is one
         // listing pin (extra pins are left out): "Ln N" and "LANE NORTH" at the same place are one address, not two.
         let countNote = null;
-        function sayCount(label, atLeast) {
+        function sayCount(said, atLeast) {
+            const label = window.ppEveryone ? 'every' : said;
             const n = currentlyVisiblePractices.length, a = markers.filter(m => !m.extraPin).length, what = label === 'every' ? '' : (label || 'matching') + ' ';
             const text = `${atLeast ? 'At least ' : ''}${n.toLocaleString()} ${what}listing${n === 1 ? '' : 's'}${label === 'every' ? ' of every kind' : ''} ` +
                 `${n && a ? `at ${a.toLocaleString()} address${a === 1 ? '' : 'es'}` : 'on the map'}, in ${mapPlaceWords()}`;
-            countNote = { label, atLeast, text };
+            countNote = { label: said, atLeast, text };
             document.getElementById('dbStatus').textContent = text;
         }
         function mapPlaceWords() {

@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 618 changes over 86 working days, 2026-05-13 to 2026-12-27.
-- 2026-08-19 onward: from the README changelog (444 entries, written for a reader).
+- 623 changes over 86 working days, 2026-05-13 to 2026-12-27.
+- 2026-08-19 onward: from the README changelog (449 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 151 |
+| December 2026 | 156 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -19,6 +19,11 @@ Every change to the product, newest first, with the date it shipped. Generated f
 
 ## 2026-12-27
 
+- **The market dashboard has a new look, with the map first.** On screens 1,000 pixels and wider the map fills the screen and the answer floats on its left. An arrow hides the answer, and the divider still resizes it. The bar is navy, with yellow for Search and Change.
+- **An open key on the map.** It shows every provider at first, switches to only the chosen specialty, and has a checkbox and a count for each provider group in plain names. Numbered circles have a ring in the group colors.
+- **ZIPs start with no color,** so the providers stand out. Where still starts on Result.
+- **After a search, the search folds to one line** with a Change button. Exact provider types moved from Map options into the search.
+- **The dashboard has a Sign out button.**
 - **Ask gives short answers to simple questions.** "Why is primary care 'Few clinicians, less need' in 38017?" gets two or three sentences. The rest of the figures sit under it in a closed "Show the figures" section, made from the data already loaded and checked like the answer. Reports, comparisons and questions that ask for detail are as full as before.
 - **The busiest ZIPs open in about a second.** A first look at Houston's 77030 took up to 14 seconds, because every clinician there was read to count them. ZIPs with 3,000 or more listings (367 of them) now use the count made each week, and the page gives its date. No score, label or opening changed. If the weekly count is missing or old, the site counts as before.
 - **Migration 071 is applied.** As a visitor, heart care in Phoenix now reads 381 pages, down from about 12,900.

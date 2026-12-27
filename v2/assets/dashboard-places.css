@@ -114,7 +114,7 @@ body[data-place="where"] #map-split { right: var(--cards-w); }
 .lg-sw.none { border: 1px dashed #74858C; }
 .lg-line.home { border-top: 4px solid #14232A; } .lg-line.ring { border-top: 2px solid #15803D; } .lg-line.circle { border-top: 2px dashed #B45309; } .lg-line.county { border-top: 2px dashed #f0883e; }
 /* pins stay quiet while ZIPs carry a color; claimed and suggested ones keep theirs */
-#map.quiet .pp-pin:not(.keep) > div { background: #42545C !important; border: 1.5px solid #fff !important; box-shadow: none !important; transform: scale(.72); }
+#map.never .pp-pin:not(.keep) > div { background: #42545C !important; border: 1.5px solid #fff !important; box-shadow: none !important; transform: scale(.72); }
 #map.quiet .pp-cluster { opacity: .92; border-width: 1.5px; box-shadow: none; }
 .leaflet-popup-content .zp { min-width: 200px; font: 400 14px/20px var(--sans); }
 #map-container:has(.zip-pop) #map-notes { visibility: hidden; }

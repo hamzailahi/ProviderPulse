@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Healthcare Provider Map - Demographics & Insurance Analysis</title>
+    <title>Market dashboard | ProviderPulse</title>
 
     <!-- ====================================================================
          SIGN-IN GATE. First script in the document on purpose: it runs before
@@ -49,11 +49,12 @@
     
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600&display=swap">
     <link rel="stylesheet" href="assets/tokens.css">
     <link rel="stylesheet" href="assets/dashboard.css">
     <link rel="stylesheet" href="assets/dashboard-v3.css">
     <link rel="stylesheet" href="assets/dashboard-places.css">
+    <link rel="stylesheet" href="assets/dashboard-look.css"> <!-- map first (2026-12-27): colors, type and layout -->
     <script src="assets/taxonomy-map.js"></script>
     <script src="assets/specialties.js"></script>
     <script src="assets/procedure-search.js"></script>
@@ -71,6 +72,7 @@
         <div class="right">
             <span data-dates-link></span>
             <span id="sessionInfo"></span>
+            <button type="button" id="sign-out">Sign out</button>
         </div>
     </header>
 
@@ -95,7 +97,18 @@
                 <div class="ctx-field"><label for="addressInput">Place</label>
                     <input type="text" id="addressInput" placeholder="ZIP, city, state or address" /></div>
                 <div class="ctx-field" id="ctx-spec"><label for="specialty-select">Specialty</label></div> <!-- picker added by dashboard-v3.js -->
+                <div class="ctx-field" id="ctx-types"><span class="ctx-lab" id="opt-codes">Exact provider type</span>
+                    <div id="tax-dropdown-wrapper">
+                    <button type="button" id="tax-dropdown-btn" aria-labelledby="opt-codes tax-dropdown-btn" aria-expanded="false">All types</button>
+                    <div id="tax-dropdown-list">
+                    <div id="tax-search-container"><input type="text" id="taxSearchInput" placeholder="Find one" aria-label="Find a specialty code by name" autocomplete="off" /></div>
+                    <label class="tax-option" id="tax-select-all"><input type="checkbox" id="chk-all" checked /> Select all</label>
+                    <div id="tax-options-container"></div>
+                    </div>
+                    </div>
+                </div>
                 <button type="submit" id="addressGoBtn">Show the answer</button>
+                <button type="button" id="ctx-close" hidden>Close</button>
             </div>
             <div id="addressStatus" role="status" hidden></div>
         </form>
@@ -153,15 +166,6 @@
                         <button type="button" class="filter-rail-btn" id="neighborsBtn" onclick="loadNeighboringZips()" style="display:none;">Add neighboring ZIPs</button>
                         <button type="button" class="filter-rail-btn" id="clearZipsBtn" onclick="clearNeighbors()" style="display:none;">Remove the added ZIPs</button>
                         <p class="opt-note">Loads the listings of every ZIP that touches this area.</p>
-                        <h4 id="opt-codes">Exact specialty codes</h4>
-                        <div id="tax-dropdown-wrapper">
-                            <button type="button" id="tax-dropdown-btn" aria-describedby="opt-codes" aria-expanded="false">All of them</button>
-                            <div id="tax-dropdown-list">
-                                <div id="tax-search-container"><input type="text" id="taxSearchInput" placeholder="Find one" aria-label="Find a specialty code by name" autocomplete="off" /></div>
-                                <label class="tax-option" id="tax-select-all"><input type="checkbox" id="chk-all" checked /> Select all</label>
-                                <div id="tax-options-container"></div>
-                            </div>
-                        </div>
                         <h4>Provider groups</h4>
                         <div id="opt-groups"></div>
                         <div id="opt-symbols"></div>
@@ -218,7 +222,7 @@
                         <article class="dm-card" aria-label="Key counts"><div class="dm-tiles" id="dm-tiles"></div></article>
                         <article class="dm-card half" aria-labelledby="dm-pyr-h">
                             <div><h4 class="dm-h" id="dm-pyr-h">Age by sex</h4><p class="pp-help">Share of all residents</p></div>
-                            <div class="dm-legend" aria-hidden="true"><span><span class="dm-sw" style="background:#115E59"></span>Men</span><span><span class="dm-sw" style="background:#8FCFC6"></span>Women</span></div>
+                            <div class="dm-legend" aria-hidden="true"><span><span class="dm-sw" style="background:#1D2F9E"></span>Men</span><span><span class="dm-sw" style="background:#A3B3FF"></span>Women</span></div>
                             <ul class="dm-pyr" id="dm-pyr"></ul>
                             <div class="dm-axis" id="dm-axis" aria-hidden="true"></div>
                         </article>
@@ -379,6 +383,7 @@
     <script src="assets/map-results.js"></script>
     <script src="assets/dashboard-v3.js"></script>
     <script src="assets/dashboard-where.js"></script> <!-- the map's colors and key, nearby ZIPs, compare -->
+    <script src="assets/dashboard-key.js"></script> <!-- the key floating on the map -->
 <script src="assets/admin-switch.js"></script>
 </body>
 </html>

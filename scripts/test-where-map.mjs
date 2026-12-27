@@ -8,6 +8,7 @@ let pass = 0, fail = 0;
 const ok = (c, m, x) => { if (c) pass++; else { fail++; console.error('FAIL', m, x === undefined ? '' : JSON.stringify(x)); } };
 const read = f => readFileSync('v2/' + f, 'utf8');
 const html = read('index.html'), css = read('assets/dashboard-places.css') + read('assets/dashboard.css') + read('assets/dashboard-v3.css');
+const readLook = () => readFileSync(new URL('../v2/assets/dashboard-look.css', import.meta.url), 'utf8');
 const parts = ['core', 'map', 'zips', 'health', 'acs', 'ui', 'procedures', 'ai', 'v3', 'where'].map(n => read('assets/dashboard-' + n + '.js')), all = parts.join('\n');
 const [core, mp, , health, , ui] = parts, v3 = parts[8], where = parts[9];
 const fnSrc = (src, n) => { const i = src.search(new RegExp('^( *)function ' + n + '\\(', 'm')), pad = src.slice(i).match(/^ */)[0]; return src.slice(i, src.indexOf('\n' + pad + '}\n', i) + pad.length + 2); };
@@ -51,36 +52,37 @@ ok(R.runDates([{ run_date: '2026-12-15' }, { run_date: '2026-12-14' }]) === 'Dec
 ok((all.match(/L\.map\(/g) || []).length === 1 && (html.match(/id="map"/g) || []).length === 1, 'one map is created');
 const world = (wide, start) => {
   const log = { moves: 0, resizes: 0 }, el = id => ({ id, kids: [], firstChild: null, insertBefore(k) { k.parentNode = this; log.moves++; }, appendChild(k) { k.parentNode = this; log.moves++; } });
-  const nodes = {}; ['place-answer', 'place-where', 'place-facts', 'place-ask', 'map-dock'].forEach(i => { nodes[i] = el(i); }); nodes['map-dock'].parentNode = nodes['place-where'];
+  const nodes = {}; ['place-answer', 'place-where', 'place-facts', 'place-ask', 'app-body-v2', 'map-dock'].forEach(i => { nodes[i] = el(i); }); nodes['map-dock'].parentNode = nodes['place-where'];
   const forbidden = n => () => { throw new Error(n + ' must not run when the place changes'); };
   const go = new Function('document', 'WIDE_MAP', 'resizeMapKeepingView', 'L', 'fetch', 'processData', 'curPlace', fnSrc(ui, 'homeMap') + ';homeMap()');
   return { log, dock: nodes['map-dock'], go: p => go({ getElementById: i => nodes[i] }, wide, f => { log.resizes++; f(); }, { map: forbidden('L.map') }, forbidden('fetch'), forbidden('processData'), p) };
 };
 const wide = { matches: true }, w = world(wide), dock = w.dock, seen = [];
 for (const p of ['answer', 'facts', 'where', 'ask', 'answer']) { w.go(p); seen.push(w.dock.parentNode.id); }
-ok(seen.join() === 'place-answer,place-facts,place-where,place-where,place-answer' && w.dock === dock, 'wide: the same map beside Answer and Area facts, waiting in Where for Ask', seen);
+ok(seen.every(x => x === 'app-body-v2') && w.log.moves === 1 && w.dock === dock, 'wide: one map fills the screen under every place, moved there once (2026-12-27)', seen);
 wide.matches = false; w.go('answer'); ok(w.dock.parentNode.id === 'place-where', 'narrower: back to Where'); const n = w.log.moves; w.go('facts'); ok(w.log.moves === n, 'and it stays there');
 ok(!/processData|fetchProviderRows|loadState\(/.test(fnSrc(ui, 'openPlace') + fnSrc(core, 'resizeMapKeepingView')) && !/processData|fetchProviderRows|omniSearch/.test(where.slice(where.indexOf('placeOpened:'), where.indexOf('var drawnLive'))), 'changing place loads no listings');
-ok(/min-width: 1200px/.test(ui) && /@media \(min-width: 1200px\) \{[\s\S]{0,400}#place-answer\.on, #place-facts\.on/.test(css), 'the script and the layout switch at the same width');
+const look = readLook();
+ok(/min-width: 1000px/.test(ui) && /@media \(min-width: 1000px\) \{[\s\S]{0,2400}#place-answer\.on, #place-facts\.on, #place-ask\.on/.test(look), 'the script and the layout switch at the same width');
 
 // ---- the divider: drag, keyboard, reset, remembered, and each place its own size ----
 {
   const run = (place, stored) => {
-    const on = {}, vars = {}, attrs = {}, store = { 'pp.dash.map.v1': stored }, W = 1000, usual = { where: 560, side: 420 };
+    const on = {}, vars = {}, attrs = {}, store = { 'pp.dash.map.v2': stored }, W = 1000, usual = { where: 560, side: 420 };
     const key = () => (place === 'where' ? 'where' : 'side');
     // The page's limits: the map keeps 300 and the words 400 (340 beside Where).
     const mapW = () => key() === 'where' ? (vars['--cards'] ? W - Math.min(Math.max(parseFloat(vars['--cards']) * 10, 340), W - 300) : usual.where)
       : (vars['--map-side'] ? Math.min(Math.max(parseFloat(vars['--map-side']) * 10, 300), W - 400) : usual.side);
-    const at = () => (key() === 'where' ? mapW() : W - mapW());
+    const at = () => W - mapW();     // the map is on the right in every place
     const split = { addEventListener: (e, f) => { on[e] = f; }, setAttribute: (k, v) => { attrs[k] = v; }, focus() {}, setPointerCapture() {}, getBoundingClientRect: () => ({ left: at() - 8, width: 16 }) };
     const body = { clientWidth: W, style: { setProperty: (k, v) => { vars[k] = v; }, removeProperty: k => { delete vars[k]; } }, getBoundingClientRect: () => ({ left: 0, width: W }) };
     const src = ui.slice(ui.indexOf('(function mapSize()'), ui.indexOf('})();', ui.indexOf('(function mapSize()')) + 5), log = { held: 0, settled: 0 };
     const hold = () => { log.held++; return () => { log.settled++; }; };
-    new Function('document', 'window', 'localStorage', 'curPlace', 'holdMapView', 'resizeMapKeepingView', src)(
-      { getElementById: i => ({ 'map-split': split, 'app-body-v2': body, 'map-dock': { getBoundingClientRect: () => ({ width: mapW() }) } })[i], body: { classList: { add() {}, remove() {} } } },
-      { addEventListener() {} }, { getItem: k => store[k] || null, setItem: (k, v) => { store[k] = v; } }, place, hold, f => { const d = hold(); f(); d(); });
+    new Function('document', 'window', 'localStorage', 'curPlace', 'holdMapView', 'resizeMapKeepingView', 'WIDE_MAP', src)(
+      { getElementById: i => ({ 'map-split': split, 'app-body-v2': body, 'map-dock': { getBoundingClientRect: () => ({ width: mapW() }) } })[i], body: { classList: { add() {}, remove() {} } }, querySelector: () => ({ getBoundingClientRect: () => ({ right: W - mapW() }) }) },
+      { addEventListener() {} }, { getItem: k => store[k] || null, setItem: (k, v) => { store[k] = v; } }, place, hold, f => { const d = hold(); f(); d(); }, { matches: true });
     const ev = o => Object.assign({ preventDefault() {}, pointerId: 1, button: 0 }, o);
-    return { mapW, attrs, log, saved: () => JSON.parse(store['pp.dash.map.v1'] || '{}'), key: k => on.keydown(ev({ key: k })), reset: () => on.dblclick(),
+    return { mapW, attrs, log, saved: () => JSON.parse(store['pp.dash.map.v2'] || '{}'), key: k => on.keydown(ev({ key: k })), reset: () => on.dblclick(),
       drag: to => { on.pointerdown(ev({ clientX: at() })); on.pointermove(ev({ clientX: to })); on.pointerup(ev({})); } };
   };
   const a = run('answer'); ok(a.mapW() === 420 && !Object.keys(a.saved()).length, 'the usual size until it is moved');
@@ -88,7 +90,7 @@ ok(/min-width: 1200px/.test(ui) && /@media \(min-width: 1200px\) \{[\s\S]{0,400}
   a.drag(50); ok(a.mapW() === 600 && a.saved().side === 0.6, 'the words keep their room, and the real size is what is kept', a.saved());
   a.drag(990); ok(a.mapW() === 300, 'the map keeps its smallest size'); a.reset(); ok(a.mapW() === 420 && a.saved().side === undefined, 'double-click goes back to the usual size');
   a.key('ArrowLeft'); ok(a.mapW() === 450 && a.attrs['aria-valuetext'] === 'Map uses 45% of the width', 'the left arrow moves the divider left, and the size is said', a.attrs); a.key('Enter'); ok(a.mapW() === 420, 'Enter resets');
-  const w = run('where', '{"side":0.55}'); ok(w.mapW() === 560, 'Where keeps its own size'); w.drag(400); ok(w.mapW() === 400 && w.saved().where === 0.4 && w.saved().side === 0.55, 'in Where the map is on the left', w.saved()); w.key('ArrowRight'); ok(w.mapW() === 430, 'and the right arrow makes it bigger');
+  const w = run('where', '{"side":0.55}'); ok(w.mapW() === 560, 'Where keeps its own size'); w.drag(600); ok(w.mapW() === 400 && w.saved().where === 0.4 && w.saved().side === 0.55, 'in Where the map is on the right too', w.saved()); w.key('ArrowLeft'); ok(w.mapW() === 430, 'and the left arrow makes it bigger');
   ok(run('answer', 'broken{').mapW() === 420 && run('answer', '{"side":7}').mapW() === 420, 'a damaged saved size is ignored');
   ok(/--side-w: clamp\(300px, var\(--map-side,[\s\S]{0,60}calc\(100% - 400px\)\)/.test(css) && /#place-answer\.on, #place-facts\.on \{ display: block; right: var\(--side-w\)/.test(css) && /role="separator" tabindex="0"/.test(html), 'the map and the words share one width, and the divider takes the keyboard');
 }
@@ -124,9 +126,12 @@ const rail = html.slice(html.indexOf('id="filter-rail"'), html.indexOf('id="wher
 ok(rail.slice(0, rail.indexOf('id="opt-more"')).includes('id="zip-shade"'), 'in Map options: zip-shade');
 for (const id of ['circle-size', 'radiusInput', 'drawRadiusBtn', 'circleHomeBtn']) ok(more.includes(`id="${id}"`), 'under More options: ' + id);
 for (const v of ['clinic', 'individual', 'secondary']) ok(rail.includes(`class="src-chk" value="${v}"`), 'Show: ' + v);
-for (const id of ['toggleCountiesBtn', 'neighborsBtn', 'clearZipsBtn', 'tax-dropdown-btn', 'taxSearchInput', 'chk-all', 'opt-groups', 'opt-symbols']) ok(more.includes(`id="${id}"`), 'under More options: ' + id);
+for (const id of ['toggleCountiesBtn', 'neighborsBtn', 'clearZipsBtn', 'opt-groups', 'opt-symbols']) ok(more.includes(`id="${id}"`), 'under More options: ' + id);
+{ const bar = html.slice(html.indexOf('id="ctx-form"'), html.indexOf('id="an-live"'));
+  for (const id of ['addressInput', 'ctx-spec', 'tax-dropdown-btn', 'taxSearchInput', 'chk-all', 'addressGoBtn']) ok(bar.includes(`id="${id}"`), 'in the search bar: ' + id);
+  ok(/folded = !none && !formOpen && !!loadedQ && !search\.state/.test(fnSrc(v3, 'paintCtx')) && /form\.hidden = folded;/.test(fnSrc(v3, 'paintCtx')), 'the search folds to one line only once a search has finished, and Change opens it'); }
 ok(['None', '5 miles', '10 miles', '25 miles', 'Another distance'].every(t => rail.includes('>' + t + '</option>')), 'the circle sizes');
-ok(['Result', 'Residents 65 and over', 'Uninsured', 'Household income', 'Households earning $200k or more', 'Listings per 10,000 residents', 'Nothing'].every(t => where.includes(`label: '${t}'`)), 'the seven color choices');
+ok(['Result', 'Residents 65 and over', 'Uninsured', 'Household income', 'Households earning $200k or more', 'Listings per 10,000 residents', 'No color'].every(t => where.includes(`label: '${t}'`)), 'the seven color choices');
 ok(/Compare two ZIPs/.test(where) && /id: 'cmp-zip'/.test(where) && /picks\.length > 2\) picks\.shift/.test(where) && !/compare-tray/.test(html + all + css), 'comparing takes two ZIPs in one card; the tray is gone');
 ok(/With 1 more|Score with 1 more clinician/.test(where) && /nl-toggle/.test(v3) && /closePanelBtn/.test(html), 'one more clinician, Find a provider and Clear ZIP are kept');
 ok(!/<details[^>]*id="opt-more"[^>]*open/.test(html) && !/id="filter-rail"[^>]*class="[^"]*open/.test(html), 'both panels start closed');
@@ -136,6 +141,31 @@ ok(/if \(isPlacingCircle\) return;/.test(parts[2]), 'placing it does not open a 
 const texts = html.replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ');
 ok(!/taxonom|NUCC|catchment|Set Center/i.test(texts), 'none of the four words in the page', texts.match(/.{20}(taxonom|NUCC|catchment|Set Center).{20}/i));
 ok(/\bplain\(arch\[k\]\.strategy\)/.test(v3) && /plain\(sc\.assumptions\)/.test(v3), 'the model\'s own notes are put in the page\'s words');
+
+// ---- the key floating on the map (2026-12-27) ---------------------------------
+{ const keyJs = read('assets/dashboard-key.js');
+  const auto = (place, section) => new Function('curPlace', 'section', fnSrc(where, 'auto') + ';return auto()')(place, section);
+  ok(auto('answer', 'result') === 'none' && auto('ask', 'result') === 'none' && auto('facts', 'result') === 'none' && auto('facts', 'income') === 'income' && auto('where', 'result') === 'result', 'ZIPs start with no color, except in Where and beside a card about one figure');
+  ok(/window\.ppEveryone = true/.test(mp) && /if \(!window\.ppEveryone && !isPicked\) return false;/.test(mp), 'every provider shows until a specialty is picked');
+  ok(/specialty-select[\s\S]{0,160}window\.ppEveryone = false/.test(keyJs) && /renderMap\(\)/.test(keyJs), 'picking a specialty shows it');
+  // Review fixes: the count, the popup's room, and the words coming back.
+  { const src = mp.slice(mp.indexOf('const filtered = node.practices.filter(p => {') + 'const filtered = node.practices.filter('.length, mp.indexOf('if (filtered.length === 0) continue;')).trim().replace(/\);$/, '');
+    const rows = [['clinic', 'Dentist', 'D'], ['clinic', 'Surgeon', 'S'], ['clinic', 'Dentist', 'S'], [undefined, 'Dentist', 'D']].map(r => ({ Name: 'A', _src: r[0], 'Primary Taxonomy': r[1], 'Taxonomy Code': r[2] }));
+    const go = (everyone, term) => { const t = { all: 0, picked: 0 }, f = new Function('addr', 'searchTerm', 'countyFilterBounds', 'selectedSources', 'window', 'selectedTaxonomies', 'specialtyCodeSet', 'taxEntry', 'hiddenUnknown', 'groupingCounts', 'hiddenGroupings', 'keyTotals', 'return ' + src)('x', term, null, new Set(['clinic']), { ppEveryone: everyone }, new Set(['Dentist']), new Set(['D']), () => ({ showOnMap: true, individual: true, grouping: 'G' }), 0, {}, new Set(), t); return [rows.filter(f).length, t.all, t.picked]; };
+    ok(go(true, '').join() === '4,3,1' && go(false, '').join() === '2,3,1' && go(true, 'zzz').join() === '0,0,0', 'the key counts through the same filters as the map', [go(true, ''), go(false, ''), go(true, 'zzz')]); }
+  ok('on a phone the key steps aside while a card is open on the map', /@media \(max-width: 999px\) \{ #map-dock:has\(\.leaflet-popup\) #map-key \{ display: none/.test(readLook()));
+  { const room = (width, place, key) => new Function('window', 'map', 'document', 'getComputedStyle', fnSrc(core, 'popupRoom') + ';return popupRoom({})')({ innerWidth: width }, { getContainer: () => ({ getBoundingClientRect: () => ({ left: 0, right: width, width }) }) },
+      { querySelector: s => (s === '.place.on' ? place : key) && { v: s === '.place.on' ? place.vis : 'visible', getBoundingClientRect: () => s === '.place.on' ? { width: 400, right: 462 } : { width: 300, left: width - 312 } } }, e => ({ visibility: e.v }));
+    ok(room(1440, { vis: 'visible' }, true).tl[0] === 498 && room(1440, { vis: 'visible' }, true).br[0] === 324 && room(1440, { vis: 'hidden' }, false).tl[0] === 40 && room(390, { vis: 'visible' }, true).tl[0] === 5, 'a popup keeps clear of the words and the key, and a phone keeps the usual room'); }
+  ok(/showWords\(true\)/.test(fnSrc(ui, 'openPlace')) && /showWords\(true\); paintWelcome\(\)/.test(v3), 'opening a place or searching brings hidden words back');
+  ok(/if \(!quiet\) window\.ppEveryone = !label/.test(fnSrc(v3, 'applySpecialty')), 'a specialty picked anywhere on the page is the one the map shows');
+  ok(/\.pp-pin:not\(\.keep\) > div/.test(look), 'claimed and suggested pins keep their ring');
+  ok(/if \(folded && held\) ch\.focus/.test(fnSrc(v3, 'paintCtx')) && /formOpen = typing && /.test(fnSrc(v3, 'searchDone')) && /id="ctx-close"/.test(html), 'the search never folds under someone typing, hands its focus on, and can be closed');
+  ok(/authHeaders\(\)\.then/.test(v3.slice(v3.indexOf('function signOut'), v3.indexOf('var homeBtn'))), 'sign out ends the session stored now, not the one read at the start');
+  { const audit = readFileSync(new URL('../scripts/live/dashboard-audit.mjs', import.meta.url), 'utf8'), pal = [...where.matchAll(/PAL[57] = \[([^\]]+)\]/g)].flatMap(m => m[1].match(/#\w{6}/g));
+    ok(pal.length === 12 && pal.every(c => audit.includes(c)), 'the live audit looks for the colors the map uses'); }
+  ok(!/innerHTML/.test(keyJs) && /aria-pressed/.test(keyJs) && /aria-expanded/.test(keyJs), 'the key writes text, never markup, and says its state');
+  ok(html.indexOf('dashboard-key.js') > html.indexOf('dashboard-where.js'), 'the key loads after what it moves'); }
 
 // ---- clusters: white on dark, 13 px or more ------------------------------------
 const cl = css.match(/^\.pp-cluster \{[^}]*\}/m)[0], bg = cl.match(/background: (#[0-9A-F]{6})/i)[1], fg = cl.match(/color: (#fff)/i);

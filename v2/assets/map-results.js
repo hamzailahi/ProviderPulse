@@ -11,9 +11,9 @@
   // Checked for color blindness as a set (the grey is the background answer).
   // "word" is what the key says; the exact label is always given in words too.
   var GROUPS = [
-    { key: 'open', word: 'Opening', color: '#00806B', opacity: 0.7 },
-    { key: 'maybe', word: 'Possible opening, not tested', color: '#3B6FD4', opacity: 0.65 },
-    { key: 'few', word: 'Few clinicians, less need', color: '#C77700', opacity: 0.6 },
+    { key: 'open', word: 'Opening', color: '#2F4DEB', opacity: 0.68 },
+    { key: 'maybe', word: 'Possible opening, not tested', color: '#93A5FF', opacity: 0.7 },
+    { key: 'few', word: 'Few clinicians, less need', color: '#E08A00', opacity: 0.5 },
     { key: 'not', word: 'Not an opening', color: '#8A979D', opacity: 0.4 },
     { key: 'nodata', word: 'Not enough data', color: '#FFFFFF', opacity: 0.15 }
   ];

@@ -166,16 +166,17 @@ against their specialty, and a *My market* button goes back home. Staff
 running a demo for a prospective client get the same dashboard without the
 personal parts.
 
-Filters stay off the map until asked for, and a specialty picker replaces
-hundreds of raw specialty codes (the codes are still there under "Exact
-specialty codes" in Map options). Dots are colored by the official NUCC groupings (vivid
-colors for individual clinicians, muted ones for organizations), and the
-"Provider groups" in Map options doubles as a filter: each grouping in view
-has a checkbox and a count. Dots turn grey while ZIPs carry a color. A provider's popup shows its full classification and code. The page has four places. **Answer** comes first: the result in plain words,
-three reasons and how sure we are, from the market opportunity model described
-next. **Where** holds the map, colored by result, the nearby ZIPs with openings
-first, and a side by side comparison of two. On screens 1,200 px and wider the
-same map also stands beside Answer and Area facts.
+From 1,000 px wide the map fills the screen and the words float on its left. An arrow hides
+them and a divider resizes them. The search is a place, a specialty and, for those who want
+it, an exact provider type; afterwards it folds to one line with a Change button. Dots are
+colored by the official NUCC groupings under everyday names (vivid colors for individual
+clinicians, muted ones for organizations). The map key shows every provider at first, switches
+to the chosen specialty alone, and has a checkbox and a count for each group. A numbered
+circle has a ring in the colors of the groups inside it. A provider's popup shows its full
+classification and code. The page has four places. **Answer** comes first: the result in plain
+words, three reasons and how sure we are, from the market opportunity model described
+next. **Where** colors the map by result and lists the nearby ZIPs with openings first, with a
+side by side comparison of two. Elsewhere ZIPs have no color until one is chosen.
 **Area facts** holds people and insurance, health, procedures, and supply and
 care. **Ask and reports** holds the assistant and the report builder.
 **Procedures** switches between Medicare clinicians
@@ -460,7 +461,9 @@ v2/assets/                   shared browser modules, several also loaded by func
                                answer-words.js    the plain words on the dashboard's Answer screen
                                map-results.js     the dashboard map's result colors and the nearby ZIP list's order and words
                                dashboard-where.js the map key, nearby ZIPs, comparing two ZIPs and the circle
+                               dashboard-key.js   the key floating on the map, and hiding the words
                                dashboard-places.css  the four places and the Answer screen
+                               dashboard-look.css    the dashboard's own colors, type and map-first layout
                                track.js           anonymous product counters (the fixed event list), three of them also per claimed listing
                                review-codes.js    review reasons shared by the queue and the portal
                                dashboard-*.js     the market dashboard's script, in eight parts loaded in order
@@ -711,6 +714,11 @@ browser harness, but don't yet have dedicated scripts in `scripts/`.
 
 ### 2026-12-27
 
+- **The market dashboard has a new look, with the map first.** On screens 1,000 pixels and wider the map fills the screen and the answer floats on its left. An arrow hides the answer, and the divider still resizes it. The bar is navy, with yellow for Search and Change.
+- **An open key on the map.** It shows every provider at first, switches to only the chosen specialty, and has a checkbox and a count for each provider group in plain names. Numbered circles have a ring in the group colors.
+- **ZIPs start with no color,** so the providers stand out. Where still starts on Result.
+- **After a search, the search folds to one line** with a Change button. Exact provider types moved from Map options into the search.
+- **The dashboard has a Sign out button.**
 - **Ask gives short answers to simple questions.** "Why is primary care 'Few clinicians, less need' in 38017?" gets two or three sentences. The rest of the figures sit under it in a closed "Show the figures" section, made from the data already loaded and checked like the answer. Reports, comparisons and questions that ask for detail are as full as before.
 - **The busiest ZIPs open in about a second.** A first look at Houston's 77030 took up to 14 seconds, because every clinician there was read to count them. ZIPs with 3,000 or more listings (367 of them) now use the count made each week, and the page gives its date. No score, label or opening changed. If the weekly count is missing or old, the site counts as before.
 - **Migration 071 is applied.** As a visitor, heart care in Phoenix now reads 381 pages, down from about 12,900.

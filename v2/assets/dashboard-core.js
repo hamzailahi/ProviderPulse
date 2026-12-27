@@ -33,17 +33,29 @@
         function freeMapArea() {
             map.invalidateSize({ pan: false });
             const el = map.getContainer(), m = el.getBoundingClientRect(), size = map.getSize();
-            const boxes = ['#filters-toggle', '#nl-toggle', '#map-notes', '#map .leaflet-control-zoom']
+            const boxes = ['#filters-toggle', '#nl-toggle', '#map-notes', '#map .leaflet-control-zoom', '#map-key', '.place.on']
                 .map(s => {
                     const e = document.querySelector(s), r = e && e.getBoundingClientRect();
-                    if (!r || !r.width || !r.height || getComputedStyle(e).display === 'none') return null;
+                    if (!r || !r.width || !r.height || getComputedStyle(e).display === 'none' || (s === '.place.on' && (window.innerWidth < 1000 || document.body.classList.contains('map-only')))) return null;
                     return { l: r.left - m.left, t: r.top - m.top, r: r.right - m.left, b: r.bottom - m.top };
                 });
-            // On a short map (a phone) the status line may lie over an edge: keeping
-            // clear of it too would leave a strip and zoom out to half a state.
-            if (size.y < 420) boxes[2] = null;
+            // On a short map (a phone) the status line and the key may lie over an edge: keeping
+            // clear of them too would leave a strip and zoom out to half a state.
+            if (size.y < 420) boxes[2] = boxes[4] = null;
             return MapFit.free(size.x, size.y, boxes.filter(Boolean));
         }
+        // A popup moves the map until it is clear of the words and the open key. Read each
+        // time one opens, since the divider, the arrow and the key all change the room.
+        function popupRoom(o) {
+            const zip = o.className === 'zip-pop', room = { tl: zip ? [12, 64] : [5, 5], br: zip ? [52, 12] : [5, 5] };
+            if (window.innerWidth < 1000) return room;
+            const m = map.getContainer().getBoundingClientRect(), box = s => { const e = document.querySelector(s); return e && getComputedStyle(e).visibility !== 'hidden' ? e.getBoundingClientRect() : null; };
+            const words = box('.place.on'), key = box('#map-key:not(.shut)'), left = words && words.width ? words.right - m.left + 36 : 40;
+            const right = key && key.width ? m.right - key.left + 12 : 52;
+            return { tl: [left, 64], br: [m.width - left - right >= 330 ? right : 12, 12] };
+        }
+        [['autoPanPaddingTopLeft', 'tl'], ['autoPanPaddingBottomRight', 'br']].forEach(([name, side]) =>
+            Object.defineProperty(L.Popup.prototype.options, name, { configurable: true, enumerable: true, get() { return popupRoom(this)[side]; } }));
         // Zoom to points or an area, and to one point, inside that part.
         let lastFit = null;
         // One searched ZIP is shown with the ZIPs around it, so the colors beside it
@@ -58,24 +70,27 @@
         }
         function fitMap(bounds, opts) {
             map.fitBounds(bounds, Object.assign({ maxZoom: 12, animate: false }, opts, MapFit.padding(map.getSize(), freeMapArea())));
-            lastFit = { bounds, opts, at: Date.now(), c: map.getCenter(), z: map.getZoom() };
+            lastFit = { bounds, opts, at: Date.now(), c: map.containerPointToLatLng([0, 0]), z: map.getZoom() };
         }
+        // Has the reader moved the map since? Told by its top left corner: a map that only grew
+        // (the search folded, the key opened) keeps that corner, but its center shifts.
+        function asFitted(f) { return map.getZoom() === f.z && map.latLngToContainerPoint(f.c).distanceTo([0, 0]) < 3; }
         // Fit the same results again, unless the reader has moved the map since.
         function refitMap() {
             const f = lastFit;
-            if (!f || map.getZoom() !== f.z || !map.getCenter().equals(f.c, 1e-6)) return;
+            if (!f || !asFitted(f)) return;
             fitMap(f.bounds, f.opts); lastFit.at = f.at;
         }
         // The notes fill in just after a zoom and can grow over the results.
         document.addEventListener('DOMContentLoaded', () => {
             if (typeof ResizeObserver !== 'function') return;
             const ro = new ResizeObserver(() => { if (lastFit && Date.now() - lastFit.at < 5000) refitMap(); });
-            ['map-legend', 'map-notes'].forEach(id => { const e = document.getElementById(id); if (e) ro.observe(e); });
+            ['map-legend', 'map-notes', 'map-key'].forEach(id => { const e = document.getElementById(id); if (e) ro.observe(e); });
         });
         // Change the map's place or size without losing what it was showing.
         // Call it before the change and the function it returns after; a drag has time between.
         function holdMapView() {
-            const c = map.getCenter(), z = map.getZoom(), f = lastFit, untouched = f && z === f.z && c.equals(f.c, 1e-6);
+            const c = map.getCenter(), z = map.getZoom(), f = lastFit, untouched = f && asFitted(f);
             return () => { if (untouched) fitMap(f.bounds, f.opts); else { map.invalidateSize({ pan: false }); map.setView(c, z, { animate: false }); } };
         }
         function resizeMapKeepingView(change) { const settle = holdMapView(); change(); settle(); }

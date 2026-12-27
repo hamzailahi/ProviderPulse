@@ -174,24 +174,35 @@ search state that a reload should keep goes in both `keepSearch` and `bringBack`
 (`map-fit.js`) works out the part of the map that the two buttons and the notes leave
 clear. The map refits when a note grows within 5 seconds, unless the reader has moved it.
 A `ResizeObserver` calls `invalidateSize`, since Leaflet first measured half the real
-height. Every note over the map goes in `#map-notes`. The key is a line under the map and
-Map options opens beside it (under it below 640px), so neither covers a ZIP. A single-ZIP
-search is fitted with about 8 miles around it (`withNeighbors`).
+height. Every note over the map goes in `#map-notes`. `asFitted(f)` says whether the reader has
+moved the map, by its top left corner: a map that only grew keeps that corner. A single-ZIP
+search is fitted with about 8 miles around it (`withNeighbors`). On a wide screen the words and
+the open key lie over the map, so `freeMapArea` counts both, and `popupRoom` pans a popup clear
+of them (it sets Leaflet's popup padding for every popup: do not pass `autoPanPadding...`). Narrower, the
+key hides while a popup is open.
 
-**One map in three places (2026-12-23, step 8).** `#map-dock` holds the only map.
-`homeMap()` in `dashboard-ui.js` moves it beside Answer and Area facts from 1,200px and
-back to Where otherwise; `resizeMapKeepingView` keeps what it showed. Never create a second
-map or reload listings on a place change (`test-where-map.mjs`). `#app-body-v2` has
-`contain: layout`, which is what the fixed column is measured from.
+**One map (2026-12-23; full screen since 2026-12-27, the owner's request).** `#map-dock` holds the
+only map. From 1,000px `homeMap()` in `dashboard-ui.js` puts it in `#app-body-v2`, where it fills
+the screen under all four places and the words float on its left; narrower, it waits in Where.
+`resizeMapKeepingView` keeps what it showed. Never create a second map or reload listings on a
+place change (`test-where-map.mjs`). `showWords(on)` hides or shows the words (the arrow,
+`#words-toggle`, sets `body.map-only`); opening a place or searching brings them back.
+
+**The map key (2026-12-27): `dashboard-key.js`.** `#map-key` floats on the map, open from 1,000px
+and closed below. `window.ppEveryone` (true at first) shows every provider; "one specialty" turns
+it off, and so does a person picking a specialty or an exact type anywhere, or a link to
+particular providers. Links to a specialty and a provider's own home open on everyone. `renderMap`
+counts both buttons (`ppKeyTotals`) with the same filters as the pins. The group list and "Color
+ZIPs by" are moved into it, not copied. A numbered circle's ring (`marker.ppColors`) shares out the
+groups inside it.
 
 **The map's size (2026-12-26, the owner's request).** `#map-split` is the divider between the
-map and the words: drag, arrow keys, double-click or Enter to reset. `mapSize` in
-`dashboard-ui.js` keeps a share of the width in localStorage `pp.dash.map.v1` (`side` for Answer
-and Area facts, `where` for Where) and sets `--map-side` / `--cards`; the limits (map 300px, words
-400px) are in `--side-w` and `--cards-w` in `dashboard-places.css`. Everything in the words column
-follows its own width through `@container words`, never the screen's: use that for new content.
-Hold the view with `holdMapView()` across a drag. No divider where the map stacks (Where up to
-900px, the others up to 1,199px).
+words and the map, which is on the right in every place: drag, arrow keys, double-click or Enter
+to reset. `mapSize` in `dashboard-ui.js` keeps a share of the width in localStorage
+`pp.dash.map.v2` (`side`, and `where` for Where) and sets `--map-side` / `--cards`; `--words` in
+`dashboard-look.css` holds the limits (360px to 62%). Everything in the words follows its own width
+through `@container words`, never the screen's: use that for new content. Hold the view with
+`holdMapView()` across a drag. No divider where the map stacks (up to 900px).
 
 **Secondary text (2026-12-26).** `tip(about, text)` in `dashboard-v3.js` is the "i" button for an
 explanation most readers can skip. A caution that changes the answer stays on the page. The three
@@ -204,8 +215,9 @@ carry their run date. A live `market-score` answer replaces a stored one in the 
 the map (`rowOf`). A stored opening reads "Checking now" until its live check returns (six
 at once, two at a time, only in Where; "Check more" for the rest), a failed check says so,
 and "No ZIP is an opening" is said only when none is unchecked. A ZIP that became an
-opening since the run is not caught. Area facts colors by the card being read (`PARTS`).
-A color picked in Map options holds until another place opens. All ZIP styling goes through
+opening since the run is not caught. ZIPs start with no color
+(2026-12-27), except in Where (Result) and beside an Area facts card about one figure (`PARTS`).
+A color picked in the key holds until another ZIP is answered. All ZIP styling goes through
 `zipLook`; do not call `setStyle` on a ZIP. A ZIP click opens a card with "See this ZIP's
 answer" (`seeAnswer`), and does not rescore the page. A circle or added neighbors never
 change which ZIP is answered (`areaHome`). County lines start off and load when turned on.
@@ -218,7 +230,10 @@ tab names through `TAB_PLACE`. The link carries `&place=` (none means Answer);
 `linkPlace` sends `#pin=`, `#goto=`, `rec=` and `pins=` to Where. Start on the link's
 place, or the first `openPlace` rewrites it. The line above the places (`paintCtx`,
 `#ctx`) is the only place and specialty control: `#specialty-select` and `#home-switch`
-live in its form, which folds after a search. Layout is in `dashboard-places.css`, loaded last. Every width uses the full screen, and Area facts keeps its section buttons in a row above.
+live in its form with the exact provider types. After a search it folds to one line with Change
+(`fitCtxLine` puts it in the top bar when 340px is free, else in its own row); it stays open while
+someone types, and hands its focus to Change. With nothing searched a phone starts on Where. Layout
+is in `dashboard-places.css`, then `dashboard-look.css`, loaded last.
 
 **The Answer screen.** `paintAnswer` picks the state (nothing chosen, loading, failed, no
 data, answered) and `paintModel` draws `AnswerWords.build(d, h)` from `answer-words.js`,
@@ -259,7 +274,7 @@ picker (`paintNoOpening`), never the top score. A wrapper around
 picker never names one specialty over a map showing all of them (neighbor
 rings bypass `processData` and keep their selection). The assistant's
 context says `mode: 'mine'` only while the scored ZIP is the provider's own.
-Map options stay closed until asked for.
+Map options stay closed until asked for; the key does not.
 
 **One specialty (2026-12-23).** `applySpecialty(label)` is the only setter: the
 place line, the ranked list (`pickInPanel`), Reports and Ask
@@ -282,7 +297,7 @@ or "within the drive time" for that count.
 whose `procKey()` has changed.
 
 **Phone width.** The page had no viewport line until 2026-12-23. The phone rules are at the
-end of `dashboard-places.css`: the places sit at the bottom up to 768px, and the map stacks
+end of `dashboard-places.css` and in `dashboard-look.css`: the places sit at the bottom up to 768px, and the map stacks
 over its cards up to 900px. The
 **Procedures and reimbursement** card tops Procedures (Medicaid first for `MEDICAID_FIRST`, pediatrics, with the reason; `procForSpecialty` moves the Procedures source without remembering it; `procCard` in `dashboard-v3.js`,
 2026-10-20) reads the Procedures panel's

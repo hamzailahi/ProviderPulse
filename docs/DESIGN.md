@@ -12,8 +12,11 @@ one strong action per screen, no decoration that carries no meaning.
 
 - **Teal is for places and actions, indigo for clinicians.** Green, amber and red mean
   something (good, caution, danger) and are never used as decoration.
+- **The market dashboard has its own look** (2026-12-27): a navy bar, blue where other pages
+  use teal, yellow only for Search and Change, and Geist for all text. It resets the tokens in
+  `dashboard-look.css`. Do not carry it to another page without the owner's go-ahead.
 - **Color never works alone.** Pair it with a word, an icon or a shape.
-- **Source Serif 4 for page headings, Inter for everything else.** Body text is 16px;
+- **Source Serif 4 for page headings, Inter for everything else** (not on the dashboard). Body text is 16px;
   small text is 14px.
 - **Space in steps of 4px**, corners at 8px, and only the two shadows in the token file.
 - Use the tokens and the shared `pp-` parts. A raw color code in a page is a mistake.
@@ -35,7 +38,9 @@ one strong action per screen, no decoration that carries no meaning.
 - **Every screen has four states:** loading, loaded, empty and failed. Empty and failed
   must look and read differently.
 - **Show progress on anything slow,** and show what is ready while the rest loads.
-- **Nothing covers the map or the main button.**
+- **Nothing covers the map or the main button.** On the dashboard from 1,000px wide the words
+  and the key float over the map. Both can be put away, and results and popups are placed in
+  the part left clear.
 - **Nothing moves under the pointer.** Motion is short and stops for people who ask
   their device for less of it.
 - **Destructive buttons need a press and hold.**

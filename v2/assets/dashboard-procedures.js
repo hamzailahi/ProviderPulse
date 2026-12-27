@@ -497,7 +497,7 @@
                     .sort((a, b) => (b[sortKey] || 0) - (a[sortKey] || 0));
                 if (!procs.length) return;
                 shown += procs.length;
-                const color = '#115E59';   // one ink for every group (design system, 2026-11-03)
+                const color = '#1D2F9E';   // one ink for every group (design system, 2026-11-03)
                 const max = procs[0][sortKey] || 1;
                 html += `<div style="margin-bottom:18px;">
                     <div style="font-size:11px;font-weight:600;color:${color};text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px;">

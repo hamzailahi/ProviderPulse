@@ -389,12 +389,12 @@
             const raceData = ACS_RACE.map(r => ({ l: r[0], v: N(race[r[1]]) })).sort((a, b) => b.v - a.v);
             acsCharts.race = new Chart(document.getElementById('acsRaceChart'), {
                 type: 'bar',
-                data: { labels: raceData.map(r => r.l), datasets: [{ label: 'People', data: raceData.map(r => r.v), backgroundColor: '#115E59', borderRadius: 3 }] },
+                data: { labels: raceData.map(r => r.l), datasets: [{ label: 'People', data: raceData.map(r => r.v), backgroundColor: '#1D2F9E', borderRadius: 3 }] },
                 options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: countTip(() => N(race.total)) } } }, scales: { x: { ...axis, ticks: { ...axis.ticks, callback: countTicks } }, y: noGrid } }
             });
             acsCharts.edu = new Chart(document.getElementById('acsEduChart'), {
                 type: 'bar',
-                data: { labels: ACS_EDU.map(e => e[0]), datasets: [{ label: 'Adults 25+', data: ACS_EDU.map(e => N(edu[e[1]])), backgroundColor: '#4FA89D', borderRadius: 3 }] },
+                data: { labels: ACS_EDU.map(e => e[0]), datasets: [{ label: 'Adults 25+', data: ACS_EDU.map(e => N(edu[e[1]])), backgroundColor: '#6F85F5', borderRadius: 3 }] },
                 options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: countTip(() => N(edu.universe)) } } }, scales: { x: noGrid, y: { ...axis, ticks: { ...axis.ticks, callback: countTicks } } } }
             });
         }

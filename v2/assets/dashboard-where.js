@@ -73,7 +73,7 @@ function inside(a, b) { return a.s >= b.s && a.n <= b.n && a.w >= b.w && a.e <= 
 function loadView() {
   var s = spec();
   if (store.spec !== s) store = { spec: s, rows: {}, boxes: [], state: '', cut: false };
-  if (!s || !mapShowing() || mode() !== 'result' || store.state === 'failed') return;
+  if (!s || !mapShowing() || store.state === 'failed') return;
   var v = view();
   if (v.n - v.s > 4 || v.e - v.w > 6) { store.state = 'wide'; return; }
   if (store.state === 'loading') return;
@@ -112,16 +112,18 @@ var MODES = {
   rich: { label: 'Households earning $200k or more', fmt: pct, breaks: [5, 10, 20, 30, 40], bands: ['Under 5%', '5%', '10%', '20%', '30%', '40% or more'],
     of: function (r) { var b = r.income_bands || []; if (b.length !== 16) return null; var t = b.reduce(function (a, x) { return a + N(x); }, 0); return t ? N(b[15]) / t * 100 : null; } },
   density: { label: 'Listings per 10,000 residents', fmt: function (v) { return v.toFixed(v < 10 ? 1 : 0); }, of: null },
-  none: { label: 'Nothing' }
+  none: { label: 'No color' }
 };
 // Light to dark, one hue.
-var PAL5 = ['#E3F3F1', '#B8DDD7', '#8FCFC6', '#4FA89D', '#115E59'], PAL7 = ['#F1F8F7', '#D3ECE8', '#A9DAD2', '#73BFB4', '#3E9C91', '#17766D', '#0B4C47'];
+var PAL5 = ['#E9EDFF', '#CAD3FF', '#A3B3FF', '#6F85F5', '#1D2F9E'], PAL7 = ['#F2F4FF', '#D5DCFF', '#B4C1FF', '#8A9DFA', '#5C74F2', '#3650DE', '#182887'];
 function palette(n) { return n > 5 ? PAL7.slice(7 - n) : PAL5.slice(5 - n); }
 
 // Each place has its own color. A choice in Map options holds until another
 // place is opened, or another part of Area facts.
 var picked = null, section = 'result';
-function auto() { return curPlace === 'facts' ? section : 'result'; }
+// No color until one is asked for (2026-12-27): the providers come first. Where
+// compares ZIPs, so it starts with their results.
+function auto() { return curPlace === 'where' ? 'result' : curPlace === 'facts' && section !== 'result' ? section : 'none'; }
 function mode() { return picked || auto(); }
 // Area facts: the part being read, where a color for it exists.
 var PARTS = [['dm-pyr', 'p65'], ['dm-cov-card', 'unins'], ['dm-inc', 'income'], ['dm-econ', 'income'], ['dm-zip-card', 'result']];
@@ -135,7 +137,7 @@ function readSection() {
       if (c && c.offsetParent && !c.closest('details:not([open])') && c.getBoundingClientRect().top <= line) section = p[1];
     });
   }
-  if (section !== was) { if (picked) picked = null; refresh(); }
+  if (section !== was) { refresh(); }
 }
 var scrollT = null;
 $('place-facts').addEventListener('scroll', function () { if (scrollT) return; scrollT = setTimeout(function () { scrollT = null; if (curPlace === 'facts') readSection(); }, 150); }, { passive: true });
@@ -214,7 +216,8 @@ function draw() {
   var m = mode(), sel = $('zip-shade');
   if (sel.value !== m) sel.value = m;
   $('map').classList.toggle('quiet', m !== 'none' && !(m === 'result' && !spec()));
-  if (m === 'result') loadView(); else if (m !== 'none' && mapShowing()) loadFigures(m);
+  loadView();   // the tip on a ZIP names its result whatever the color
+  if (m !== 'result' && m !== 'none' && mapShowing()) loadFigures(m);
   restyle(); outlineHome(); drawKey();
 }
 map.on('moveend', refresh);
@@ -241,7 +244,7 @@ window.ppOutlines = function () { index.n = -1; homeKey = '?'; drawHot(); refres
 
 function drawKey() {
   var box = $('map-legend'), m = mode(), s = spec(), items = [], note = '', retry = null, head = '';
-  if (m === 'none') { head = 'ZIPs are not colored.'; }
+  if (m === 'none') { head = 'Each dot is an address, in the color of its provider group.'; }
   else if (m === 'result') {
     if (!s) head = D.now().loading ? 'Loading the results…' : 'Choose a place and a specialty to color ZIPs by result.';
     else {
@@ -319,7 +322,7 @@ window.ppZipClick = function (zip, at) {
   wantNames([zip]).then(function () { if (popZip === zip) updatePopup(); });
   var r = rowOf(zip);
   if (r && !r.live && R.isOpening(R.groupOf(r))) score(zip);
-  popup = L.popup({ className: 'zip-pop', maxWidth: 260, autoPanPaddingTopLeft: [12, 64], autoPanPaddingBottomRight: [52, 12] }).setLatLng(at).setContent(popupBody(zip)).openOn(map);
+  popup = L.popup({ className: 'zip-pop', maxWidth: 260 }).setLatLng(at).setContent(popupBody(zip)).openOn(map);
 };
 map.on('popupclose', function (e) { if (e.popup === popup) { popup = null; popZip = null; } });
 function updatePopup() { if (popup && popZip) popup.setContent(popupBody(popZip)); }
@@ -469,7 +472,7 @@ function nearbyCard(d, s) {
 // Show the listed ZIPs on the map, unless the reader has moved it.
 function frame(top, at) {
   var f = lastFit;
-  if (!at || (f && (map.getZoom() !== f.z || !map.getCenter().equals(f.c, 1e-6)))) return;
+  if (!at || (f && !asFitted(f))) return;
   fitMap(top.map(function (x) { var r = near0.rows.filter(function (y) { return y.zip === x.zip; })[0]; return [r.lat, r.lng]; }).concat([[at.lat - 0.05, at.lng - 0.06], [at.lat + 0.05, at.lng + 0.06]]), { maxZoom: 11 });
 }
 
@@ -555,7 +558,7 @@ window.ppWhere = {
     if (s !== lastSpec || n.zip !== lastHome) { if (n.zip !== lastHome) { picks = []; picked = null; } lastSpec = s; lastHome = n.zip; circleWords(); updatePopup(); refresh(); }
     else if (n.d && !drawnLive[n.zip + s]) { drawnLive[n.zip + s] = 1; refresh(); }
   },
-  placeOpened: function (name) { picked = null; if (map.closePopup) map.closePopup(); if (name === 'facts') readSection(); if (name === 'where') D.repaint(); refresh(); }
+  placeOpened: function (name) { if (map.closePopup) map.closePopup(); if (name === 'facts') readSection(); if (name === 'where') D.repaint(); refresh(); }
 };
 var drawnLive = {};
 // The listings on the map changed (a search, a filter): the density color counts them.
@@ -564,4 +567,6 @@ window.onGroupingCounts = function () { if (groupsDone) groupsDone.apply(this, a
 var baseTab = window.switchTab;
 window.switchTab = function () { var r = baseTab.apply(this, arguments); if (curPlace === 'facts') readSection(); return r; };
 D.repaint(); circleWords(); refresh();
+// A phone shows one place at a time: with nothing searched yet, start on the map (2026-12-27).
+if (!location.hash && !WIDE_MAP.matches) switchTab('where', true);
 })();

@@ -118,6 +118,21 @@ function specFor(desc) {
   return { label: desc, terms: [head] };
 }
 
+(function signOut() {
+  var b = $('sign-out');
+  if (!b) return;
+  b.addEventListener('click', function () {
+    b.disabled = true;
+    // The stored session, refreshed if it is about to expire: the one read when the page
+    // opened may be out of date. This browser is signed out even if the server is slow.
+    var server = authHeaders().then(function (h) { return h.Authorization ? fetch('/.netlify/functions/auth-logout', { method: 'POST', headers: h, keepalive: true }) : null; }).catch(function () {});
+    Promise.race([server, new Promise(function (r) { setTimeout(r, 5000); })]).then(function () {
+      ['pp.session.v1', 'pp.patient.v1'].forEach(function (k) { [sessionStorage, localStorage].forEach(function (s) { try { s.removeItem(k); } catch (e) {} }); });
+      location.replace('/signin');
+    });
+  });
+})();
+
 /* ---------- 1. back to my market ------------------------------------------ */
 var homeBtn = null;
 (function homeButton() {
@@ -297,6 +312,7 @@ window.ppSpecialty = {
 function applySpecialty(label, quiet) {
   label = label || '';
   focusSpec = label || null;       // the Answer follows the picker
+  if (!quiet) window.ppEveryone = !label;   // a person asked for it, wherever they did, so the map shows it
   var sel = $('specialty-select');
   if (sel && sel.value !== label) sel.value = label;
   if (!quiet && typeof taxonomies !== 'undefined' && taxonomies.size) rememberArea(false);
@@ -363,6 +379,16 @@ function extraPinWords(n) {
   // Each section lists its largest groupings first and shows the top LG_TOP;
   // the rest sit behind "Show N more" (remembered per section while the page
   // is open). An unchecked grouping always shows, so it can be checked again.
+  // Everyday names; the registry's own name is in the tooltip.
+  var PLAIN_GROUP = {
+    'Allopathic & Osteopathic Physicians': 'Physicians', 'Behavioral Health & Social Service Providers': 'Mental health and social work', 'Chiropractic Providers': 'Chiropractors',
+    'Dental Providers': 'Dental', 'Dietary & Nutritional Service Providers': 'Dietitians', 'Emergency Medical Service Providers': 'Emergency crews', 'Eye and Vision Services Providers': 'Eye care',
+    'Nursing Service Providers': 'Nurses', 'Nursing Service Related Providers': 'Aides and home support', 'Other Service Providers': 'Other services', 'Pharmacy Service Providers': 'Pharmacists',
+    'Physician Assistants & Advanced Practice Nursing Providers': 'PAs and nurse practitioners', 'Podiatric Medicine & Surgery Service Providers': 'Podiatrists',
+    'Respiratory, Developmental, Rehabilitative and Restorative Service Providers': 'Physical therapy and rehab', 'Speech, Language and Hearing Service Providers': 'Speech and hearing',
+    'Technologists, Technicians & Other Technical Service Providers': 'Technicians', 'Ambulatory Health Care Facilities': 'Clinics and centers', 'Nursing & Custodial Care Facilities': 'Nursing homes',
+    'Suppliers': 'Pharmacies and suppliers', 'Transportation Services': 'Transport', 'Agencies': 'Home health and agencies', 'Residential Treatment Facilities': 'Residential treatment'
+  };
   var LG_TOP = 5, expanded = {}, last = null;
   function section(title, list, counts, hidden) {
     var shown = list.filter(function (g) { return counts[g.key] || hidden.has(g.key); })
@@ -382,7 +408,7 @@ function extraPinWords(n) {
             if (typeof window.setGroupingVisible === 'function') window.setGroupingVisible(g.key, this.checked);
           } }),
           el('i', { class: 'lg-dot' + (g.individual ? '' : ' org'), style: 'background:' + g.color }),
-          el('span', { class: 'lg-name', title: g.grouping }, g.grouping),
+          el('span', { class: 'lg-name', title: 'Registry group: ' + g.grouping }, PLAIN_GROUP[g.grouping] || g.grouping),
           el('span', { class: 'lg-count' }, (counts[g.key] || 0).toLocaleString()));
       }), more);
   }
@@ -433,8 +459,8 @@ if (window.DataDates) DataDates.load().then(function (d) { dates = (d && d.sourc
 
 // Search progress and trouble. Loaders write only to #dbStatus, over the map, so
 // a search that failed looked like nothing on any other place (2026-12-23).
-var search = { q: '', state: '', msg: '' }, loadedQ = '', formOpen = false, scoredThis = false;     // state: '' | loading | failed | none
-function searchDone() { scoredThis = false; areaHome = null; search.state = ''; loadedQ = search.q || loadedQ; formOpen = false; }
+var search = { q: '', state: '', msg: '' }, loadedQ = '', formOpen = false, typing = false, scoredThis = false;     // state: '' | loading | failed | none
+function searchDone() { var box = $('addressInput'); if (box && search.q && document.activeElement !== box) box.value = search.q; scoredThis = false; areaHome = null; search.state = ''; loadedQ = search.q || loadedQ; formOpen = typing && document.activeElement === box; }   // never folds under someone typing
 (function watchSearch() {
   var btn = $('dbSearchBtn'), st = $('dbStatus');
   if (!btn || !st) return;
@@ -442,7 +468,7 @@ function searchDone() { scoredThis = false; areaHome = null; search.state = ''; 
     var q = String($('dbSearchInput').value || '').trim();
     if (!q) return;
     search = { q: q, state: 'loading', msg: '' };
-    formOpen = false; homePending = false; paintWelcome();
+    formOpen = false; homePending = false; showWords(true); paintWelcome();
     // A ZIP is scored at once. Until 2026-12-23 the answer waited for the map's
     // listings to load first, which it does not use.
     if (/^\d{5}$/.test(q)) { anchorNote = ''; scoreZip(q); } else paintInsights();
@@ -646,15 +672,37 @@ function placeWords() {
   var c = search.state ? '' : cityOf(lastZip) || (window.ppWhere && window.ppWhere.nameOf(lastZip)) || '', st = (lastScore && lastScore.state) || '';
   return (c ? c + (st ? ', ' + st + ' ' : ' ') : 'ZIP ') + lastZip + (!c && st ? ', ' + st : '');
 }
+// The folded line sits in the top bar when there is room between the places and the
+// account links, and in its own row under the bar when there is not.
+function fitCtxLine() {
+  var bar = $('topbar-v2'), nav = $('places');
+  if (!bar || !nav) return;
+  var last = nav.lastElementChild.getBoundingClientRect().right, edge = bar.getBoundingClientRect().right - 20;
+  Array.prototype.forEach.call(bar.querySelectorAll('#back-portal, .right > *'), function (e) { var b = e.getBoundingClientRect(); if (b.width && b.left < edge) edge = b.left - 16; });
+  var room = Math.floor(edge - last - 24);
+  document.body.classList.toggle('ctx-inbar', window.innerWidth >= 1000 && room >= 340);
+  document.body.style.setProperty('--ctx-right', Math.round(window.innerWidth - edge) + 'px');
+  document.body.style.setProperty('--ctx-room', room + 'px');
+}
+window.addEventListener('resize', fitCtxLine);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitCtxLine);
 function paintCtx() {
   var none = !lastScore && !lastZip && !loadedQ && !search.state && !homePending;
   document.body.classList.toggle('no-area', none);
   var line = $('ctx-line'), form = $('ctx-form'), text = $('ctx-text'), ch = $('ctx-change');
   if (!line || !form) return;
-  line.hidden = none;
-  form.hidden = !(none || formOpen);
-  ch.setAttribute('aria-expanded', String(formOpen)); ch.textContent = formOpen ? 'Close' : 'Change';
-  $('addressGoBtn').textContent = none ? 'Show the answer' : 'Go';
+  // After a search it folds to one line in the top bar, so the map gets the room (2026-12-27).
+  var folded = !none && !formOpen && !!loadedQ && !search.state;
+  var was = document.body.classList.contains('ctx-folded'), held = form.contains(document.activeElement);
+  document.body.classList.toggle('ctx-folded', folded);
+  line.hidden = !folded;
+  if (folded) fitCtxLine();
+  form.hidden = folded;
+  if (folded && held) ch.focus({ preventScroll: true });
+  if (was !== folded && typeof refitMap === 'function') setTimeout(refitMap, 60);
+  ch.setAttribute('aria-expanded', String(!folded));
+  $('ctx-close').hidden = !(formOpen && loadedQ && !search.state);
+  $('addressGoBtn').textContent = 'Search';
   while (text.firstChild) text.removeChild(text.firstChild);
   if (homePending && !loadedQ) text.appendChild(document.createTextNode('Opening your market'));
   else if (!none) [el('b', {}, sharedSpec() || 'All specialties'), ' in ', el('b', {}, placeWords())].forEach(function (x) { text.appendChild(x instanceof Node ? x : document.createTextNode(x)); });
@@ -665,22 +713,26 @@ window.ppCtx = {
     var i = $('addressInput'); if (loadedQ && !search.state) i.value = loadedQ;
     i.focus(); i.select();
   },
-  close: function () { formOpen = false; paintCtx(); }
+  close: function () { formOpen = typing = false; paintCtx(); }
 };
 (function ctxForm() {
   var form = $('ctx-form');
   if (!form) return;
-  $('ctx-change').addEventListener('click', function () { if (formOpen) window.ppCtx.close(); else window.ppCtx.open(); });
+  $('ctx-text').addEventListener('click', function () { window.ppCtx.open(); });
+  $('ctx-change').addEventListener('click', function () { window.ppCtx.open(); });
+  $('ctx-close').addEventListener('click', function () { window.ppCtx.close(); });
+  $('addressInput').addEventListener('input', function () { typing = true; });
   form.addEventListener('keydown', function (e) { if (e.key === 'Escape' && formOpen) { window.ppCtx.close(); $('ctx-change').focus(); } });
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     var q = $('addressInput').value.trim();
     if (!q) { $('addressInput').focus(); return; }
+    typing = false;
     // Same place: the specialty has already been applied, so there is nothing to load.
     if (q === loadedQ && !search.state) { window.ppCtx.close(); $('ctx-change').focus(); return; }
     if (!loadedQ) openPlace('answer');
     omniSearch(q);
-    if (search.state === 'loading') $('ctx-change').focus();
+    if (search.state === 'loading') $('addressGoBtn').focus();   // puts a phone's keyboard away; it moves to Change when the form folds
   });
 })();
 
@@ -1050,7 +1102,7 @@ function facilitiesCard(d) {
 
 // How many kinds of place fall in each verdict, as one stacked bar.
 function facBar(f) {
-  var ORDER = [['none', 'None here', '#D9E3E5'], ['thin', 'Thin', '#B8DDD7'], ['below', 'Below US', '#8FCFC6'], ['typical', 'Typical', '#4FA89D'], ['above', 'Above US', '#115E59']];
+  var ORDER = [['none', 'None here', '#D9E3E5'], ['thin', 'Thin', '#CAD3FF'], ['below', 'Below US', '#A3B3FF'], ['typical', 'Typical', '#6F85F5'], ['above', 'Above US', '#1D2F9E']];
   var n = {}, tot = 0; f.forEach(function (x) { if (x.verdict) { n[x.verdict] = (n[x.verdict] || 0) + 1; tot++; } });
   if (!tot) return null;
   var parts = ORDER.filter(function (o) { return n[o[0]]; });
@@ -1420,7 +1472,7 @@ if (isProviderAcct) {
       // Opening home keeps "Loading your market" up until the map covers it.
       var openingHome = !location.hash && zip;
       if (openingHome) {
-        var i = $('addressInput'); if (i) i.value = zip;
+        var i = $('addressInput'); if (i && !typing) i.value = zip;
         location.hash = homeHash();
       } else {
         homePending = false;
@@ -1967,7 +2019,7 @@ if (isProviderAcct) {
   function pinIcon() {
     var NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('width', '20'); svg.setAttribute('height', '20'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
-    svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', '#115E59'); svg.setAttribute('stroke-width', '2'); svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', '#1D2F9E'); svg.setAttribute('stroke-width', '2'); svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round');
     var p1 = document.createElementNS(NS, 'path'); p1.setAttribute('d', 'M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z');
     var c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', '12'); c.setAttribute('cy', '9'); c.setAttribute('r', '2.5');
     svg.appendChild(p1); svg.appendChild(c); return svg;
