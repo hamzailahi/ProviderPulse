@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 611 changes over 85 working days, 2026-05-13 to 2026-12-26.
-- 2026-08-19 onward: from the README changelog (437 entries, written for a reader).
+- 614 changes over 86 working days, 2026-05-13 to 2026-12-27.
+- 2026-08-19 onward: from the README changelog (440 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 144 |
+| December 2026 | 147 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -16,6 +16,12 @@ Every change to the product, newest first, with the date it shipped. Generated f
 | July 2026 | 37 |
 | June 2026 | 22 |
 | May 2026 | 31 |
+
+## 2026-12-27
+
+- **Searches of organizations can be fast for visitors too, once migration 071 is applied.** Yesterday's index helped clinicians and second addresses, but the database still picked the old one for organizations when the website asked, though not when the owner did. On a local copy of the live size, heart care in Los Angeles went from 20,308 pages read to 637. Results and their order stay the same. Not applied yet; the site works without it.
+- **Every index test now runs as a visitor,** not as the owner, who gets different plans.
+- The two tests added yesterday now run on GitHub too; they had been left off its list.
 
 ## 2026-12-26
 

@@ -29,9 +29,20 @@ public reads of v1's `access_requests` / `access_codes`) applied 2026-10-06,
 confirmed by the next snapshot (policies and anon/authenticated grants gone). Held back: `002`
 (patient documents) pending a Supabase BAA, so briefings are profile-only.
 `070` (`(taxonomy_code, latitude, longitude)` indexes on the three listing
-tables, 2026-12-26) is written and **not yet applied**; 038's stay, for map
-searches with no specialty. On 2.5 million invented rows it cut the pages read
-about 7 to 150 times.
+tables) applied 2026-12-26. `071` (2026-12-27) is written and **not yet
+applied**: it replaces 038's `clinics_geo_idx` with `(latitude, longitude,
+taxonomy_code)`, because visitors' searches of `clinics` ignored 070's index.
+Do not run 038 again after it.
+
+**Test every index as `anon`, never as the owner (2026-12-27).** `set local role
+anon;` before the `explain (analyze, buffers)`, sent together, as in
+`supabase/queries/070_search_speed.sql`. The owner skips row level security. For
+`anon`, PostgreSQL uses a column's statistics only through leakproof operators:
+those on `text` equality and `double precision` are, those on `numeric` are not
+(`clinics.latitude` and `longitude`; the other two listing tables use double
+precision). It then guesses 1 row for any box, and the index with the fewest
+steps wins, however many rows it opens. Never loosen row level security for speed.
+
 Migrations use `drop policy if exists` before `create policy` so a re-run is
 safe.
 

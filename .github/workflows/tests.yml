@@ -272,3 +272,12 @@ jobs:
 
       - name: Dashboard biggest opening tests
         run: node scripts/test-dashboard-openings.mjs
+
+      - name: Results that do not wait for the claimed list
+        run: node scripts/test-late-claimed.mjs
+
+      - name: Figures kept between requests
+        run: node scripts/test-reuse.mjs
+
+      - name: Concurrent index migrations
+        run: node scripts/test-index-migrations.mjs

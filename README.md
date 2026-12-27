@@ -12,7 +12,7 @@
 
 Live at **https://providerpulse-v2.netlify.app**
 
-*Last updated 2026-12-26. See the [Changelog](#changelog) for what changed and when.*
+*Last updated 2026-12-27. See the [Changelog](#changelog) for what changed and when.*
 
 ## Contents
 
@@ -502,7 +502,7 @@ live schema) are the only record. To build a fresh project, run
 `supabase/schema/public.sql` once it exists; otherwise the migrations, after
 the core tables. `supabase/migrations/README.md` lists every file's status. There's no migration runner: run each file in order, by
 hand, in the Supabase SQL editor. The latest is
-`070_search_indexes.sql` (not yet applied: faster searches by specialty; the site works without it, and `supabase/queries/070_search_speed.sql` measures the difference); `069_saved_specialists.sql` (applied by 2026-12-23: a practice's own list of saved specialists); `068_listing_name_changes.sql` (applied by 2026-12-23: new public names wait for review); `067_listing_confirmations.sql` (applied by 2026-12-23: the date a practice last confirmed its details); `066_medicare_assignment.sql` (applied by 2026-12-23: whether a clinician accepts Medicare's rates; the December 4, 2026 file is loaded); `065_booking_counts.sql` (not yet applied: booking link clicks and booked counts per claimed listing); `064_listing_events.sql` (applied 2026-12-22 by the "Apply migration" job: leads per claimed listing); `063_product_events.sql` (applied 2026-12-15 by the "Apply migration" job); `062_zip_drive_minutes.sql` (applied 2026-12-15 by `access-dry-run.yml`; filled for every state, DC and Puerto Rico the same day); `061_zip_market_scores.sql` (applied 2026-12-14 by `zip-scores.yml`; `060_callback_requests.sql` was applied 2026-12-14 by the "Apply migration" job); concurrent-index files go through `concurrent-indexes.yml`; 031 and 032 are marked do-not-run, and `030_taxonomy_code_indexes.sql` runs after the taxonomy backfill.
+`071_clinics_search_index.sql` (not yet applied: faster searches of organizations; the site works without it, and `supabase/queries/070_search_speed.sql` measures the difference as a visitor); `070_search_indexes.sql` (applied 2026-12-26: faster searches by specialty); `069_saved_specialists.sql` (applied by 2026-12-23: a practice's own list of saved specialists); `068_listing_name_changes.sql` (applied by 2026-12-23: new public names wait for review); `067_listing_confirmations.sql` (applied by 2026-12-23: the date a practice last confirmed its details); `066_medicare_assignment.sql` (applied by 2026-12-23: whether a clinician accepts Medicare's rates; the December 4, 2026 file is loaded); `065_booking_counts.sql` (not yet applied: booking link clicks and booked counts per claimed listing); `064_listing_events.sql` (applied 2026-12-22 by the "Apply migration" job: leads per claimed listing); `063_product_events.sql` (applied 2026-12-15 by the "Apply migration" job); `062_zip_drive_minutes.sql` (applied 2026-12-15 by `access-dry-run.yml`; filled for every state, DC and Puerto Rico the same day); `061_zip_market_scores.sql` (applied 2026-12-14 by `zip-scores.yml`; `060_callback_requests.sql` was applied 2026-12-14 by the "Apply migration" job); concurrent-index files go through `concurrent-indexes.yml`; 031 and 032 are marked do-not-run, and `030_taxonomy_code_indexes.sql` runs after the taxonomy backfill.
 
 ## Environment variables
 
@@ -555,7 +555,7 @@ by hand from the Actions tab (`workflow_dispatch`).
 | `procedure-sources.yml` | manual, read only | describes the Medicaid provider spending file (HHS) and the Medicare hospital outpatient and inpatient files (CMS) the Procedures panel's extra sources are built from |
 | `procedure-tables.yml` | manual, yearly once HHS and CMS publish a new year | builds the Procedures panel's Medicaid table (per ZIP, specialty and procedure code) and the Medicare hospital tables (per hospital and payment group) from those files; `dry_run` writes nothing and reports what was dropped and how big it is; `apply` refuses unless the free disk entered covers the load |
 | `procedure-summary.yml` | manual, after a new CMS year is loaded | adds up the Medicare procedures table per ZIP, specialty and code on the GitHub runner (no sorting in the database); `dry_run` reports the size, `apply` loads `medicare_procedures_zip` (migration 046) in one transaction, checks the totals, and refuses unless the free disk entered is three times the estimate |
-| `concurrent-indexes.yml` | manual | builds a migration's indexes without locking the tables (038, location indexes; 070, the same by specialty), dropping failed leftovers first and failing unless every index ends valid |
+| `concurrent-indexes.yml` | manual | builds a migration's indexes without locking the tables (038, location indexes; 070, the same by specialty; 071, one index for searches of organizations in place of 038's), dropping failed leftovers first and failing unless every index ends valid |
 | `live-dashboard-audit.yml` | manual, read only | drives the live dashboard in a headless browser (ZIP, city, state, several ZIPs, specialty filter, neighbors, every tab, and a provider's home with a mocked profile) and reports every failed or slow request, console error and screenshot |
 | `code-area-report.yml` | manual, read only | pulls a list of procedure codes within a radius of one ZIP (Medicare by clinician, Medicaid by ZIP and specialty, Medicare hospital outpatient GI and endoscopy groups) and uploads the CSVs as a run artifact for a spreadsheet; optionally pushes them to a throwaway `tmp/` branch, deleted after use |
 | `tmp-branch-cleanup.yml` | manual | deletes every `tmp/` branch (the throwaway data branches above) |
@@ -642,6 +642,7 @@ node scripts/test-listing-count.mjs       # a provider count that did not load i
 node scripts/test-paged-reads.mjs         # a ZIP split across two pages of results keeps all its health measures
 node scripts/test-ranking-trial.mjs       # the trial "Best match" score (docs/ranking-trial.md): points, unknown against no, what never counts, the limit, the live order untouched; the "patients without insurance" wording
 node scripts/test-late-claimed.mjs        # results that do not wait for the claimed list end the same as results that do; nothing moves under someone using the list; a list that never arrives
+node scripts/test-index-migrations.mjs    # indexes built without locking a table, an old one dropped only after the new one is valid, and the speed query read as a visitor
 node scripts/test-reuse.mjs               # figures kept between requests: never a failed read, read again when the data changes; long listing reads stay whole and in order
 node scripts/test-claimed-place.mjs       # the same practice claimed and unclaimed: same group, place, pin and badges, in care, name and procedure searches
 node scripts/test-search-page.mjs         # the search page as a visitor uses it: treatment sites after doctors in every specialty, assistants and technicians after the lead professionals, searches for a place headed with it, Medicare's rates, related care, chosen insurance, computer layout, Medicare records, searches opened from "Describe it"
@@ -706,6 +707,12 @@ The appointment and briefing flows are verified by hand and in the
 browser harness, but don't yet have dedicated scripts in `scripts/`.
 
 ## Changelog
+
+### 2026-12-27
+
+- **Searches of organizations can be fast for visitors too, once migration 071 is applied.** Yesterday's index helped clinicians and second addresses, but the database still picked the old one for organizations when the website asked, though not when the owner did. On a local copy of the live size, heart care in Los Angeles went from 20,308 pages read to 637. Results and their order stay the same. Not applied yet; the site works without it.
+- **Every index test now runs as a visitor,** not as the owner, who gets different plans.
+- The two tests added yesterday now run on GitHub too; they had been left off its list.
 
 ### 2026-12-26
 

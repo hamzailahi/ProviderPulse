@@ -1,7 +1,13 @@
 -- READ ONLY. How much the database reads for one busy search: heart care
 -- within about 10 miles of Fort Worth 76117, all three listing tables.
--- Run it in the Supabase SQL editor before and after building migration 070's
--- indexes. It changes nothing.
+-- Run it in the Supabase SQL editor before and after building an index
+-- (migrations 070 and 071). It changes nothing.
+--
+-- It reads as anon, the role the website uses. Always test an index that way:
+-- the owner (postgres) skips row level security and can get a different, better
+-- plan. After 070 the owner's search of clinics read 139 pages while a
+-- visitor's still read 12,900. Run the whole file at once: "set local" lasts
+-- only for the statements sent with it.
 --
 -- What to compare, in the first "Buffers" line of the result:
 --   shared hit + read   pages looked at. This is the fair number: it does not
@@ -10,9 +16,12 @@
 --   read                pages that had to come from disk, the slow part.
 -- "Execution Time" on the last line falls too, but a second run is always
 -- faster than a first, so compare first runs with first runs.
--- After the build, the plan should name the *_code_geo_idx indexes.
+-- After 071 the plan should name clinics_geo_code_idx for organizations and the
+-- *_code_geo_idx indexes for the other two. "Rows Removed by Filter" in the
+-- thousands means a search opens every listing in the box again.
 
-set statement_timeout = '60s';
+set local role anon;
+set local statement_timeout = '60s';
 explain (analyze, buffers)
 select 'organizations' as listings, count(name) from public.clinics
   where taxonomy_code in (

@@ -19,6 +19,10 @@
 //   node scripts/live/speed-compare.mjs scores --part 1/6   a sixth of the scores
 //   --before <ref>    the version to compare with (default origin/main)
 //   --out <folder>    where to save the detail (default: not saved)
+//   --index 071       searches only: both sides run this checkout, and the second gets
+//                     the organizations in the order migration 071's index returns
+//                     them (latitude, longitude, code; the rest reversed, the worst
+//                     case), so an order that leans on the database's shows up
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, symlinkSync, existsSync } from 'node:fs';
@@ -28,7 +32,7 @@ import vm from 'node:vm';
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 const args = process.argv.slice(2), opt = n => { const i = args.indexOf('--' + n); return i < 0 ? null : args[i + 1]; };
-const kinds = ['scores', 'searches', 'map'].filter(k => !args.some(a => ['scores', 'searches', 'map'].includes(a)) || args.includes(k));
+const kinds = args.includes('--index') ? ['searches'] : ['scores', 'searches', 'map'].filter(k => !args.some(a => ['scores', 'searches', 'map'].includes(a)) || args.includes(k));
 const [part, parts] = (opt('part') || '1/1').split('/').map(Number);
 const here = path.resolve(import.meta.dirname, '../..');
 const URL_ = process.env.SUPABASE_URL = 'https://khkmdultmrggpfvkbfzj.supabase.co';
@@ -58,6 +62,20 @@ function shared() {
   };
   return get;
 }
+// The same listings as migration 071's index hands them over, cut into the same pages.
+const asIndex = get => async (url, o) => {
+  const m = /^(.*\/clinics\?latitude=gte.*)&limit=1000&offset=(\d+)$/.exec(String(url));
+  if (!m) return get(url, o);
+  const all = [];
+  for (let at = 0; ; at += 1000) {
+    const r = await get(`${m[1]}&limit=1000&offset=${at}`, o);
+    if (!r.ok) return r;
+    const b = await r.json(); all.push(...b);
+    if (b.length < 1000) break;
+  }
+  all.reverse().sort((a, b) => a.latitude - b.latitude || a.longitude - b.longitude || (a.taxonomy_code < b.taxonomy_code ? -1 : a.taxonomy_code > b.taxonomy_code ? 1 : 0));
+  return new Response(JSON.stringify(all.slice(+m[2], +m[2] + 1000)), { status: 200, headers: { 'content-type': 'application/json' } });
+};
 const db = async p => { for (let i = 0; i < 4; i++) { const r = await realFetch(`${URL_}/rest/v1/${p}`, { headers: { apikey: KEY } }).catch(() => null); if (r && r.ok) return r.json(); } throw new Error('could not read ' + p); };
 
 // ---- what to compare -----------------------------------------------------------------
@@ -110,7 +128,8 @@ const load = root => {
     map: { src: cut(core, 'function cityNameVariants', '// How one ZIP is drawn'), pop: a('population.js'), zipState: A('zip-state.js'), areaZips: A('area-zips.js') },
   };
 };
-const V = [load(before), load(here)];
+const reorder = opt('index') === '071';
+const V = [load(reorder ? here : before), load(here)];
 const als = new AsyncLocalStorage();
 globalThis.fetch = (u, o) => (als.getStore() || realFetch)(u, o);
 
@@ -158,7 +177,7 @@ async function pair(job) {
     get.bad = false;
     if (job.kind === 'score') [a, b] = [await score(V[0], job, get), await score(V[1], job, get)];
     else if (job.kind === 'map') [a, b] = [await map(V[0], job, get), await map(V[1], job, get)];
-    else { const claimed = job.s.invented && job.s.mode !== 'none' ? await inventClaims(job, get) : {}; [a, b] = [await care(V[0], job, get, claimed), await care(V[1], job, get, claimed)]; }
+    else { const claimed = job.s.invented && job.s.mode !== 'none' ? await inventClaims(job, get) : {}; [a, b] = [await care(V[0], job, get, claimed), await care(V[1], job, reorder ? asIndex(get) : get, claimed)]; }
     if (!get.bad) break;
   }
   if (a === b && !get.bad) { same++; tally[job.kind][0]++; if (job.kind === 'score') { specs.add(job.q.specialty); const d = JSON.parse(a.slice(4)); if (d.state) states.add(d.state); if (d.model && d.model.available !== false && d.model.specialties) shown++; } return; }
@@ -168,7 +187,7 @@ async function pair(job) {
 }
 let next = 0; const t0 = Date.now();
 await Promise.all(Array.from({ length: 4 }, async () => { while (next < mine.length) { const j = mine[next++]; try { await pair(j); } catch (e) { apart.push(name(j) + ': ' + e.message); } } }));
-const report = { before: ref, part: `${part}/${parts}`, seconds: Math.round((Date.now() - t0) / 1000), compared: mine.length, same, by_kind: tally, scored: shown, states: states.size, specialties: specs.size, not_compared: apart, different: differ };
+const report = { before: reorder ? 'this checkout, as migration 071 orders it' : ref, part: `${part}/${parts}`, seconds: Math.round((Date.now() - t0) / 1000), compared: mine.length, same, by_kind: tally, scored: shown, states: states.size, specialties: specs.size, not_compared: apart, different: differ };
 if (opt('out')) { mkdirSync(opt('out'), { recursive: true }); writeFileSync(path.join(opt('out'), `${kinds.join('-')}-${part}of${parts}.json`), JSON.stringify(report, null, 1)); }
 console.log(JSON.stringify(report, null, 1));
 process.exit(differ.length ? 1 : 0);
