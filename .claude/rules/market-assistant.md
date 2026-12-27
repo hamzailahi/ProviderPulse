@@ -1,9 +1,9 @@
 ---
 paths:
   - "v2/netlify/functions/market-assistant.js"
-  - "v2/netlify/functions/lib/{answer-check,area-profile,providers-near,procedures,query-plan}.js"
+  - "v2/netlify/functions/lib/{short-answer,answer-check,area-profile,providers-near,procedures,query-plan}.js"
   - "v2/assets/dashboard-{ai,v3}.js"
-  - "scripts/test-{market-assistant,answer-check,area-profile,providers-near,procedures-tool,query-plan}.mjs"
+  - "scripts/test-{short-answer,market-assistant,answer-check,area-profile,providers-near,procedures-tool,query-plan}.mjs"
 ---
 
 ## The market assistant (`market-assistant.js`)
@@ -50,6 +50,16 @@ AI tab in `dashboard-v3.js`.
   prefix (tools + system) never changes. Tools read the newest block back
   from `ctx.messages` (`mapZips()` in `lib/area-profile.js`), so
   continuation steps see it too.
+- **Short answers with a closed section (2026-12-27, the user's choice).**
+  `lib/short-answer.js`: a question about one specialty's reading in one place
+  (`isShort`) gets `reply: short` in its `<dashboard>` block, and the server cuts a
+  reply that runs on to its opening prose, three sentences at most (`shorten`). The
+  history keeps the whole reply, as preserved thinking needs. `figuresUnder` adds
+  `figures`, "Show the figures" on the page: built from `get_market_insights`'
+  result, no model call, each row through the figure check, an untraced row left
+  out. No section when the question names another specialty or ZIP than the score
+  loaded. Reports, comparisons, lists, words asking for detail and any lookup
+  beyond the score stay whole. Tests: `scripts/test-short-answer.mjs`.
 - **Answer first, load less (2026-12-26, the user's choice).** The prompt asks
   for the answer in two or three sentences, tables and billing codes only when
   the question needs them, and `get_area_profile` only for reports and questions

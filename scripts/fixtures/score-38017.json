@@ -1,0 +1,485 @@
+{
+ "zip": "38017",
+ "state": "TN",
+ "available": true,
+ "score": 66,
+ "label": "BALANCED MARKET",
+ "finding": "14.1 providers per 1,000 residents, 1.6× fewer than the TN average · insured rate +3.1 pts vs the TN median",
+ "components": {
+  "supply": 69,
+  "payer": 62,
+  "hpsa_reference": 64,
+  "weights": {
+   "supply": 0.57,
+   "payer": 0.43
+  }
+ },
+ "metrics": {
+  "population": 56826,
+  "population_version": "residents-v1",
+  "insurance_base": 56456,
+  "population_basis": "census",
+  "insured_population": 52966,
+  "insured_rate": 0.9381819470029757,
+  "state_insured_rate": 0.9070219801595021,
+  "providers": 801,
+  "clinicians": 700,
+  "total_listings": 801,
+  "facilities": 101,
+  "organizations": 228,
+  "individual_physicians": 573,
+  "listings_status": "ok",
+  "listings_counted_on": null,
+  "providers_per_1k": 14.095660437123852,
+  "benchmark_per_1k": 23.1,
+  "benchmark_scope": "state",
+  "benchmark_state": "TN",
+  "hpsa_score": 16
+ },
+ "medicare": {
+  "available": true,
+  "level": "county",
+  "area": "Shelby County and Fayette County, TN",
+  "original_medicare_pct": 52.7,
+  "medicare_advantage_pct": 47.3,
+  "counties": 2,
+  "as_of": "August 2026",
+  "zip_beneficiaries": 9331,
+  "zip_beneficiaries_status": "ok",
+  "zip_beneficiaries_period": "2020 to 2024"
+ },
+ "sahie": {
+  "available": true,
+  "fips": "47157",
+  "county": "Shelby County, TN",
+  "year": 2024,
+  "uninsured_pct": 12.6,
+  "moe": 0.8,
+  "uninsured": 92116,
+  "under65": 732633,
+  "share_of_zip": 91
+ },
+ "catchment": {
+  "zips": [
+   "38017",
+   "38139",
+   "38138",
+   "38125",
+   "38018",
+   "38066",
+   "38119",
+   "38016",
+   "38141",
+   "38028",
+   "38115"
+  ],
+  "zip_count": 11,
+  "adults_18plus": 245100,
+  "radius_miles": 25,
+  "core_miles": 10,
+  "min_neighbors": 10,
+  "max_zips": 60,
+  "max_adults": 1000000,
+  "listings_failed": false,
+  "furthest_miles": 10,
+  "counts_basis": "zip_totals",
+  "clinic_rows": 782,
+  "individual_rows": 934,
+  "truncated": false,
+  "basis": "distance between population-weighted ZIP centres; approximates adjacency, not drive time"
+ },
+ "model": {
+  "version": "2026-11-20.2",
+  "weights": {
+   "need": 0.333,
+   "access": 0.333,
+   "pay": 0.334
+  },
+  "benchmarks": "specialty",
+  "headline": "Primary care / family doctor",
+  "specialties": [
+   {
+    "specialty": "Primary care / family doctor",
+    "score": 60,
+    "scores": {
+     "patient_need": 43,
+     "viability": 94
+    },
+    "weights": {
+     "need": 0.666,
+     "access": 0,
+     "pay": 0.334
+    },
+    "archetype": "latent",
+    "archetype_name": "Latent demand",
+    "strategy": "Supply is thin but modelled need is average. Test demand (telehealth, a part-time clinic) before committing.",
+    "confidence": "high",
+    "factors": {
+     "need": 43,
+     "access": 72,
+     "pay": 94,
+     "competition": 30
+    },
+    "evidence": {
+     "need": {
+      "basis": "specialty",
+      "parts": [
+       {
+        "measure": "BPHIGH",
+        "label": "high blood pressure",
+        "value": 38.6,
+        "percentile": 57,
+        "inverted": false
+       },
+       {
+        "measure": "DIABETES",
+        "label": "diabetes",
+        "value": 12.9,
+        "percentile": 52,
+        "inverted": false
+       },
+       {
+        "measure": "HIGHCHOL",
+        "label": "high cholesterol",
+        "value": 37.1,
+        "percentile": 38,
+        "inverted": false
+       },
+       {
+        "measure": "OBESITY",
+        "label": "obesity",
+        "value": 35.5,
+        "percentile": 43,
+        "inverted": false
+       },
+       {
+        "measure": "CHECKUP",
+        "label": "missed checkups",
+        "value": 18.8,
+        "uptake": 81.2,
+        "percentile": 21,
+        "inverted": true
+       },
+       {
+        "measure": "CSMOKING",
+        "label": "smoking",
+        "value": 13.5,
+        "percentile": 37,
+        "inverted": false
+       },
+       {
+        "demo": "over65",
+        "label": "residents 65+",
+        "percentile": 33
+       }
+      ]
+     },
+     "access": {
+      "basis": "e2sfca",
+      "per_1k": 2.41,
+      "national_per_1k": 4.31,
+      "clinicians": 1336,
+      "catchment_minutes": 30,
+      "cutoff_basis": "observed_travel",
+      "crude_per_1k": 4.64
+     },
+     "pay": {
+      "insured_pct": 82,
+      "income_pct": 97,
+      "income_basis": "acs",
+      "income_detail": {
+       "median_income": 138677,
+       "median_pct": 98,
+       "share_100k": 66.5,
+       "share_100k_pct": 98,
+       "poverty_rate": 3.4,
+       "low_poverty_pct": 95
+      },
+      "basis": "payer_yield",
+      "yield_pct": 93,
+      "payer_mix": {
+       "commercial_pct": 81,
+       "medicare_pct": 15,
+       "medicaid_pct": 4,
+       "uninsured_pct": 6
+      }
+     },
+     "hpsa_reference": {
+      "discipline": "primary",
+      "hpsa": 22,
+      "basis": "county"
+     },
+     "competition": {
+      "nearest_miles": 0.5
+     },
+     "concentration": {
+      "area": "ZIP3 380",
+      "clinicians": 817,
+      "groups": 181,
+      "hhi": 335,
+      "level": "low",
+      "top_group": "BAPTIST MEMORIAL MEDICAL GROUP, INC.",
+      "top_share": 13,
+      "as_of": "2026-10-30",
+      "scored": false
+     }
+    },
+    "reasons": [
+     {
+      "factor": "pay",
+      "direction": "up",
+      "text": "Payer mix ranks at the 94th percentile of ZIPs in the state (insured rate 82nd, household income 97th)."
+     },
+     {
+      "factor": "need",
+      "direction": "down",
+      "text": "Modelled need is about average (average percentile 43), led by high blood pressure. Health measures are compared with ZIPs across the US, the share of residents 65+ with ZIPs in the state."
+     }
+    ],
+    "caveats": [],
+    "clinicians": 1336
+   },
+   {
+    "specialty": "Dental",
+    "score": 68,
+    "scores": {
+     "patient_need": 55,
+     "viability": 94
+    },
+    "weights": {
+     "need": 0.333,
+     "access": 0.333,
+     "pay": 0.334
+    },
+    "archetype": "latent",
+    "archetype_name": "Latent demand",
+    "strategy": "Supply is thin but modelled need is average. Test demand (telehealth, a part-time clinic) before committing.",
+    "confidence": "high",
+    "factors": {
+     "need": 41,
+     "access": 69,
+     "pay": 94,
+     "competition": 30
+    },
+    "evidence": {
+     "need": {
+      "basis": "specialty",
+      "parts": [
+       {
+        "measure": "TEETHLOST",
+        "label": "tooth loss",
+        "value": 11.3,
+        "percentile": 34,
+        "inverted": false
+       },
+       {
+        "measure": "DENTAL",
+        "label": "missed dental visits",
+        "value": 37.5,
+        "uptake": 62.5,
+        "percentile": 48,
+        "inverted": true
+       }
+      ]
+     },
+     "access": {
+      "basis": "e2sfca",
+      "per_1k": 1.02,
+      "national_per_1k": 1.66,
+      "clinicians": 427,
+      "catchment_minutes": 30,
+      "cutoff_basis": "fixed",
+      "crude_per_1k": 1.71
+     },
+     "pay": {
+      "insured_pct": 82,
+      "income_pct": 97,
+      "income_basis": "acs",
+      "income_detail": {
+       "median_income": 138677,
+       "median_pct": 98,
+       "share_100k": 66.5,
+       "share_100k_pct": 98,
+       "poverty_rate": 3.4,
+       "low_poverty_pct": 95
+      },
+      "basis": "payer_yield",
+      "yield_pct": 93,
+      "payer_mix": {
+       "commercial_pct": 81,
+       "medicare_pct": 15,
+       "medicaid_pct": 4,
+       "uninsured_pct": 6
+      }
+     },
+     "hpsa_reference": {
+      "discipline": "dental",
+      "hpsa": 25,
+      "basis": "county"
+     },
+     "competition": {
+      "nearest_miles": 0.5
+     }
+    },
+    "reasons": [
+     {
+      "factor": "pay",
+      "direction": "up",
+      "text": "Payer mix ranks at the 94th percentile of ZIPs in the state (insured rate 82nd, household income 97th)."
+     },
+     {
+      "factor": "access",
+      "direction": "up",
+      "text": "1.02 dental clinicians per 1,000 adults within about 30 minutes' drive (shared with every community that drives there) vs 1.66 nationally."
+     },
+     {
+      "factor": "need",
+      "direction": "down",
+      "text": "Modelled need is about average among US ZIPs (average percentile 41), led by missed dental visits."
+     }
+    ],
+    "caveats": [],
+    "clinicians": 427
+   }
+  ],
+  "facilities": [
+   {
+    "type": "Pharmacies",
+    "sites": 94,
+    "per_10k_adults": 3.84,
+    "national_per_10k": 4.01,
+    "ratio": 0.96,
+    "verdict": "typical",
+    "nearest_miles": 1.2,
+    "floor": false
+   },
+   {
+    "type": "Urgent care",
+    "sites": 13,
+    "per_10k_adults": 0.53,
+    "national_per_10k": 0.49,
+    "ratio": 1.08,
+    "verdict": "typical",
+    "nearest_miles": 0.9,
+    "floor": false
+   },
+   {
+    "type": "Emergency rooms & hospitals",
+    "sites": 12,
+    "per_10k_adults": 0.49,
+    "national_per_10k": 0.97,
+    "ratio": 0.51,
+    "verdict": "below",
+    "nearest_miles": 6.6,
+    "floor": false
+   },
+   {
+    "type": "Labs & imaging",
+    "sites": 31,
+    "per_10k_adults": 1.26,
+    "national_per_10k": 1.19,
+    "ratio": 1.06,
+    "verdict": "typical",
+    "nearest_miles": 1.2,
+    "floor": false
+   },
+   {
+    "type": "Mental health & addiction",
+    "sites": 89,
+    "per_10k_adults": 3.63,
+    "national_per_10k": 6.07,
+    "ratio": 0.6,
+    "verdict": "below",
+    "nearest_miles": 1.7,
+    "floor": false
+   },
+   {
+    "type": "Dental",
+    "sites": 20,
+    "per_10k_adults": 0.82,
+    "national_per_10k": 1.03,
+    "ratio": 0.79,
+    "verdict": "below",
+    "nearest_miles": 2.3,
+    "floor": false
+   },
+   {
+    "type": "Therapy & rehab",
+    "sites": 40,
+    "per_10k_adults": 1.63,
+    "national_per_10k": 1.48,
+    "ratio": 1.1,
+    "verdict": "typical",
+    "nearest_miles": 0.1,
+    "floor": false
+   },
+   {
+    "type": "Home & senior care",
+    "sites": 354,
+    "per_10k_adults": 14.44,
+    "national_per_10k": 10.41,
+    "ratio": 1.39,
+    "verdict": "typical",
+    "nearest_miles": 0.7,
+    "floor": false
+   },
+   {
+    "type": "Medical equipment & supplies",
+    "sites": 118,
+    "per_10k_adults": 4.81,
+    "national_per_10k": 4.03,
+    "ratio": 1.19,
+    "verdict": "typical",
+    "nearest_miles": 0.7,
+    "floor": false
+   },
+   {
+    "type": "Rides & transport",
+    "sites": 194,
+    "per_10k_adults": 7.92,
+    "national_per_10k": 2.67,
+    "ratio": 2.97,
+    "verdict": "above",
+    "nearest_miles": 0.5,
+    "floor": false
+   },
+   {
+    "type": "Surgery & procedure centers",
+    "sites": 20,
+    "per_10k_adults": 0.82,
+    "national_per_10k": 0.64,
+    "ratio": 1.28,
+    "verdict": "typical",
+    "nearest_miles": 5,
+    "floor": false
+   },
+   {
+    "type": "Community & support services",
+    "sites": 58,
+    "per_10k_adults": 2.37,
+    "national_per_10k": 3.48,
+    "ratio": 0.68,
+    "verdict": "below",
+    "nearest_miles": 0.8,
+    "floor": false
+   },
+   {
+    "type": "Low-cost clinics",
+    "sites": 14,
+    "per_10k_adults": 0.57,
+    "national_per_10k": 1.61,
+    "ratio": 0.35,
+    "verdict": "thin",
+    "nearest_miles": 5.8,
+    "floor": false
+   }
+  ]
+ },
+ "sources": [
+  "NPPES via clinics and provider_individuals",
+  "US Census / demographics_raw",
+  "HRSA HPSA",
+  "CDC PLACES (modelled small-area prevalence, not survey responses)",
+  "CMS Medicare Monthly Enrollment (county-level, via HUD ZIP-county crosswalk)"
+ ]
+}

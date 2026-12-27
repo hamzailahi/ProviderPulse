@@ -1,0 +1,307 @@
+{
+ "zip": "38017",
+ "state": "TN",
+ "population": 56826,
+ "insured_rate": 0.9381819470029757,
+ "insured_rate_basis": {
+  "people_the_insurance_question_covers": 56456,
+  "note": "insured_rate is a share of these people, not of population"
+ },
+ "state_insured_rate": 0.9070219801595021,
+ "listings_in_zip": 801,
+ "listings_per_1k_residents": 14.095660437123852,
+ "state_average_listings_per_1k": 23.1,
+ "listings_rate_basis": "Every listing at an address in this ZIP, organizations and clinicians of every specialty, per 1,000 residents of the ZIP.",
+ "medicare": {
+  "residents_with_medicare_in_zip": 9331,
+  "residents_source": "Census ACS survey estimate, 2020 to 2024",
+  "medicare_advantage_pct": 47.3,
+  "medicare_advantage_area": "Shelby County and Fayette County, TN (county-wide, not this ZIP alone)",
+  "as_of": "August 2026"
+ },
+ "catchment": {
+  "description": "38017 and its 10 nearest ZIPs (within 10 miles)",
+  "furthest_miles": 10,
+  "radius_cap_miles": 25,
+  "zip_count": 11,
+  "adults": 245100,
+  "counts_truncated": false
+ },
+ "openings": [],
+ "openings_note": "No specialty qualifies here. Say so; do not offer the highest score instead.",
+ "specialty_detail": {
+  "specialty": "Primary care / family doctor",
+  "score": 60,
+  "scores": {
+   "patient_need": 43,
+   "viability": 94
+  },
+  "archetype": "Few clinicians, less need",
+  "strategy": "Supply is thin but modelled need is average. Test demand (telehealth, a part-time clinic) before committing.",
+  "confidence": "high",
+  "back_test": "supported",
+  "back_test_detail": "Back-test: this score tracks preventable hospital stays better than the federal shortage designation (rank correlation 0.28 vs 0.17, 2,874 counties).",
+  "clinicians_in_catchment": 1336,
+  "factors": {
+   "need": 43,
+   "access": 72,
+   "pay": 94,
+   "competition": 30
+  },
+  "weights": {
+   "need": 0.666,
+   "access": 0,
+   "pay": 0.334
+  },
+  "evidence": {
+   "need": {
+    "note": "Percentiles rank this area; they are not percents of people. The need factor is a weighted average of them, not itself a share of ZIPs.",
+    "parts": [
+     {
+      "measure": "high blood pressure",
+      "value_pct": 38.6,
+      "percentile": 57,
+      "compared_with": "ZIPs across the US"
+     },
+     {
+      "measure": "diabetes",
+      "value_pct": 12.9,
+      "percentile": 52,
+      "compared_with": "ZIPs across the US"
+     },
+     {
+      "measure": "high cholesterol",
+      "value_pct": 37.1,
+      "percentile": 38,
+      "compared_with": "ZIPs across the US"
+     },
+     {
+      "measure": "obesity",
+      "value_pct": 35.5,
+      "percentile": 43,
+      "compared_with": "ZIPs across the US"
+     },
+     {
+      "measure": "missed checkups",
+      "value_pct": 18.8,
+      "uptake_pct": 81.2,
+      "percentile": 21,
+      "compared_with": "ZIPs across the US"
+     },
+     {
+      "measure": "smoking",
+      "value_pct": 13.5,
+      "percentile": 37,
+      "compared_with": "ZIPs across the US"
+     },
+     {
+      "measure": "share of residents 65+",
+      "percentile": 33,
+      "compared_with": "ZIPs in TN"
+     }
+    ]
+   },
+   "access": {
+    "adjusted_rate_per_1k_adults": 2.41,
+    "national_rate_per_1k_adults": 4.31,
+    "rate_basis": "Drive-time adjusted rate per 1,000 adults: listings within about 30 minutes' drive, nearer ones counting more, each shared among all the communities that can drive to it. It is not the clinician count divided by adults, so do not present the two as one calculation.",
+    "clinicians_in_catchment": 1336,
+    "drive_minutes": 30,
+    "catchment_only_rate_per_1k_adults": 4.64,
+    "catchment_only_rate_basis": "Weighted listings in the catchment per 1,000 adults, before the drive-time adjustment; a clinician listed at several sites counts as less than one. For reference, not scored."
+   },
+   "pay": {
+    "note": "Percentiles rank this ZIP among ZIPs in its state; they are not percents of people.",
+    "insured_rate_percentile": 82,
+    "income_percentile": 97,
+    "income_measure": "median household income, households with $100,000 or more, and low poverty",
+    "payer_yield_percentile": 93,
+    "payer_mix": {
+     "commercial_pct": 81,
+     "medicare_pct": 15,
+     "medicaid_pct": 4,
+     "uninsured_pct": 6
+    },
+    "income_detail": {
+     "median_household_income": 138677,
+     "median_household_income_percentile": 98,
+     "high_income_households": {
+      "label": "Households with income of $100,000 or more a year",
+      "threshold_usd": 100000,
+      "share_pct": 66.5,
+      "percentile": 98
+     },
+     "poverty_rate_pct": 3.4,
+     "low_poverty_percentile": 95
+    }
+   },
+   "hpsa_reference": {
+    "discipline": "primary",
+    "hpsa": 22,
+    "basis": "county"
+   },
+   "competition": {
+    "nearest_miles": 0.5,
+    "measured": "from where the ZIP's residents live to the middle point of the nearest ZIP's listings of this specialty; find_providers gives the nearest single listing, so use its distance when both are at hand"
+   },
+   "concentration": {
+    "area": "ZIP3 380",
+    "clinicians": 817,
+    "groups": 181,
+    "hhi": 335,
+    "level": "low",
+    "top_group": "BAPTIST MEMORIAL MEDICAL GROUP, INC.",
+    "top_share": 13,
+    "as_of": "2026-10-30",
+    "scored": false
+   }
+  },
+  "reasons": [
+   "Payer mix ranks at the 94th percentile of ZIPs in the state (insured rate 82nd, household income 97th).",
+   "Modelled need is about average (average percentile 43), led by high blood pressure. Health measures are compared with ZIPs across the US, the share of residents 65+ with ZIPs in the state."
+  ],
+  "caveats": []
+ },
+ "benchmarks": "specialty",
+ "all_specialties_ranked": [
+  [
+   "Dental",
+   68,
+   "Few clinicians, less need",
+   "high",
+   427,
+   "supported"
+  ],
+  [
+   "Primary care / family doctor",
+   60,
+   "Few clinicians, less need",
+   "high",
+   1336,
+   "supported"
+  ]
+ ],
+ "ranked_columns": [
+  "specialty",
+  "score",
+  "archetype",
+  "confidence",
+  "clinicians",
+  "back_test (supported, mixed, against, untested)"
+ ],
+ "ranked_note": "Every specialty by score alone. A high score is not an opening; openings holds those.",
+ "places_patients_go": [
+  [
+   "Pharmacies",
+   94,
+   3.84,
+   4.01,
+   "typical",
+   1.2
+  ],
+  [
+   "Urgent care",
+   13,
+   0.53,
+   0.49,
+   "typical",
+   0.9
+  ],
+  [
+   "Emergency rooms & hospitals",
+   12,
+   0.49,
+   0.97,
+   "below",
+   6.6
+  ],
+  [
+   "Labs & imaging",
+   31,
+   1.26,
+   1.19,
+   "typical",
+   1.2
+  ],
+  [
+   "Mental health & addiction",
+   89,
+   3.63,
+   6.07,
+   "below",
+   1.7
+  ],
+  [
+   "Dental",
+   20,
+   0.82,
+   1.03,
+   "below",
+   2.3
+  ],
+  [
+   "Therapy & rehab",
+   40,
+   1.63,
+   1.48,
+   "typical",
+   0.1
+  ],
+  [
+   "Home & senior care",
+   354,
+   14.44,
+   10.41,
+   "typical",
+   0.7
+  ],
+  [
+   "Medical equipment & supplies",
+   118,
+   4.81,
+   4.03,
+   "typical",
+   0.7
+  ],
+  [
+   "Rides & transport",
+   194,
+   7.92,
+   2.67,
+   "above",
+   0.5
+  ],
+  [
+   "Surgery & procedure centers",
+   20,
+   0.82,
+   0.64,
+   "typical",
+   5
+  ],
+  [
+   "Community & support services",
+   58,
+   2.37,
+   3.48,
+   "below",
+   0.8
+  ],
+  [
+   "Low-cost clinics",
+   14,
+   0.57,
+   1.61,
+   "thin",
+   5.8
+  ]
+ ],
+ "places_columns": [
+  "kind_of_place",
+  "sites",
+  "sites per 10,000 adults in the catchment",
+  "US sites per 10,000 adults",
+  "verdict (none/thin/below/typical/above; null = no rate or a capped count)",
+  "nearest_miles"
+ ]
+}

@@ -780,7 +780,7 @@ function paintCare(p) {
       : search.state === 'failed' || (d && !AnswerWords.notScorable(d.reason)) ? 'These figures did not load.' : d ? d.reason || 'No figures for this ZIP.' : 'Choose a place to see its figures.')));
     return;
   }
-  var m = d.metrics || {}, F = [], C = [], zip = 'ZIP ' + d.zip, keys = [];
+  var m = d.metrics || {}, F = [], C = [], zip = 'ZIP ' + d.zip, keys = [], counted = '';
   var use = function () { Array.prototype.forEach.call(arguments, function (k) { if (keys.indexOf(k) < 0) keys.push(k); }); };
   // A count that did not load says so. Only a count that did can be zero.
   if (m.listings_status && m.listings_status !== 'ok') {
@@ -789,6 +789,7 @@ function paintCare(p) {
   } else if (m.providers_per_1k != null) {
     var r = m.benchmark_per_1k ? m.providers_per_1k / m.benchmark_per_1k : null, st = m.benchmark_state || d.state || 'state';
     use('nppes', 'census_acs');
+    if (m.listings_counted_on) counted = ' Listings in ' + zip + ' were counted on ' + DataDates.fmtDate(m.listings_counted_on) + '.';
     F.push([r == null ? 'neutral' : r < 0.9 ? 'good' : r > 1.1 ? 'bad' : 'neutral', 'Providers listed in ' + zip,
       m.providers_per_1k.toFixed(1) + ' listings per 1,000 residents, ' +
       (r == null ? 'not compared: the ' + st + ' average has not been built yet. ' : (r < 0.9 ? Math.round((1 - r) * 100) + '% below' : r > 1.1 ? Math.round((r - 1) * 100) + '% above' : 'in line with') + ' the ' + st + ' average of ' + m.benchmark_per_1k + '. ') +
@@ -822,7 +823,7 @@ function paintCare(p) {
   var list = function (rows) { return el('ul', { class: 'ins-findings' }, rows.map(function (f) { return el('li', {}, el('b', {}, f[1]), el('p', {}, f[2])); })); };
   p.appendChild(el('div', { class: 'ins-card' }, F.length ? list(F) : null,
     C.length ? fold('coverage', 'Insurance and Medicare compared', list(C)) : null,
-    el('p', { class: 'ins-src' }, sourceLine(keys))));
+    el('p', { class: 'ins-src' }, sourceLine(keys) + counted)));
 }
 
 /* One federal shortage score (2026-12-23). It used to appear three times: the
@@ -1558,6 +1559,7 @@ if (isProviderAcct) {
         box.appendChild(el('div', { class: 'as-check ok' }, v.checked + (v.checked === 1 ? ' figure' : ' figures') + ' checked against the data'));
       }
     }
+    if (m.figures && m.text && !m.error) box.appendChild(figuresFold(m));
     (m.corrected || []).forEach(function (t) { box.appendChild(el('div', { class: 'as-action' }, t)); });
     (m.actions || []).forEach(function (a) {
       if (a.type === 'provider_list') { box.appendChild(listCard(a)); return; }
@@ -1566,6 +1568,26 @@ if (isProviderAcct) {
     (m.docs || []).forEach(function (d) { box.appendChild(docCard(d)); });
     if (m.error && m.retry) box.appendChild(el('button', { type: 'button', class: 'as-retry', onclick: m.retry }, 'Try again'));
     return box;
+  }
+
+  // The rest of the figures behind a short answer (2026-12-27): built and checked by
+  // the server from the score already loaded. Closed until opened; a redraw keeps it.
+  var figsOpen = typeof WeakSet === 'function' ? new WeakSet() : null;
+  function figuresFold(m) {
+    var f = m.figures, body = el('div', { class: 'as-figs-body' }, el('p', { class: 'as-figs-for' }, f.specialty + ' in ' + f.zip));
+    (f.groups || []).forEach(function (g) {
+      body.appendChild(el('h4', {}, g.title));
+      body.appendChild(el('dl', {}, g.rows.map(function (r) { return el('div', {}, el('dt', {}, r[0]), el('dd', {}, r[1])); })));
+    });
+    if (f.left_out) body.appendChild(el('p', { class: 'as-check warn' }, f.left_out + (f.left_out === 1 ? ' figure is' : ' figures are') + ' left out: not traced to the data.'));
+    body.appendChild(el('p', { class: 'ins-src' }, sourceLine(f.sources)));
+    if (f.checked) body.appendChild(el('p', { class: 'as-check ok' }, f.checked + (f.checked === 1 ? ' figure' : ' figures') + ' here checked against the data'));
+    var d = el('details', { class: 'as-figs' }, el('summary', {}, 'Show the figures'), body);
+    if (figsOpen) {
+      d.open = figsOpen.has(m);
+      d.addEventListener('toggle', function () { figsOpen[d.open ? 'add' : 'delete'](m); });
+    }
+    return d;
   }
 
   // Markdown subset: headings, bullets, numbered lists, tables, bold, code.
@@ -1795,7 +1817,7 @@ if (isProviderAcct) {
         applyActions(d.actions);
         if (bar) bar.set((hop + 1) / (expectHops + 1));
         save(); draw();
-        if (d.done) { slot.text = d.reply || ''; slot.verification = d.verification || null; break; }
+        if (d.done) { slot.text = d.reply || ''; slot.verification = d.verification || null; slot.figures = d.figures || null; break; }
         body = { continue: true, messages: chat.api, npi: profile && profile.npi };
       }
       if (!slot.text && !slot.docs.length) slot.text = 'That took longer than expected. Ask again to pick it up.';

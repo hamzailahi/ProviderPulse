@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 614 changes over 86 working days, 2026-05-13 to 2026-12-27.
-- 2026-08-19 onward: from the README changelog (440 entries, written for a reader).
+- 618 changes over 86 working days, 2026-05-13 to 2026-12-27.
+- 2026-08-19 onward: from the README changelog (444 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 147 |
+| December 2026 | 151 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -19,7 +19,11 @@ Every change to the product, newest first, with the date it shipped. Generated f
 
 ## 2026-12-27
 
-- **Searches of organizations can be fast for visitors too, once migration 071 is applied.** Yesterday's index helped clinicians and second addresses, but the database still picked the old one for organizations when the website asked, though not when the owner did. On a local copy of the live size, heart care in Los Angeles went from 20,308 pages read to 637. Results and their order stay the same. Not applied yet; the site works without it.
+- **Ask gives short answers to simple questions.** "Why is primary care 'Few clinicians, less need' in 38017?" gets two or three sentences. The rest of the figures sit under it in a closed "Show the figures" section, made from the data already loaded and checked like the answer. Reports, comparisons and questions that ask for detail are as full as before.
+- **The busiest ZIPs open in about a second.** A first look at Houston's 77030 took up to 14 seconds, because every clinician there was read to count them. ZIPs with 3,000 or more listings (367 of them) now use the count made each week, and the page gives its date. No score, label or opening changed. If the weekly count is missing or old, the site counts as before.
+- **Migration 071 is applied.** As a visitor, heart care in Phoenix now reads 381 pages, down from about 12,900.
+- Five older tests that GitHub never ran now run there: dashboard places, dashboard shared parts, language search, map fit and the population dry run.
+- **Searches of organizations can be fast for visitors too, once migration 071 is applied.** Yesterday's index helped clinicians and second addresses, but the database still picked the old one for organizations when the website asked, though not when the owner did. On a local copy of the live size, heart care in Los Angeles went from 20,308 pages read to 637. Results and their order stay the same.
 - **Every index test now runs as a visitor,** not as the owner, who gets different plans.
 - The two tests added yesterday now run on GitHub too; they had been left off its list.
 

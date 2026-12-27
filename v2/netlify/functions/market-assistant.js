@@ -37,6 +37,7 @@ const { getUser, isProvider } = require('./lib/auth.js');
 const { validatePlan, buildPath, summarise, residentsRefusal, fromResidents, withoutPeople, TABLES, OPS } = require('./lib/query-plan.js');
 const Population = require('../../assets/population.js');
 const { verifyText } = require('./lib/answer-check.js');
+const { isShort, shorten, figures } = require('./lib/short-answer.js');
 const { getProcedures, SOURCES: PROC_SOURCES } = require('./lib/procedures.js');
 const { getAreaProfile, mapZips } = require('./lib/area-profile.js');
 const { findProviders } = require('./lib/providers-near.js');
@@ -202,13 +203,14 @@ Each user turn starts with a <dashboard> block describing what the user is looki
 
 Answer first:
 - Open with the answer to the question in two or three sentences, with the figures that decide it. For most questions that is the whole reply: stop there.
+- When the <dashboard> block says "reply: short", the whole reply is one paragraph of two or three sentences: the result, the figures that decide it and, only if it changes the reading, the caveat. No headings, lists, offers or second paragraph. The page puts the remaining figures under your answer in a closed section, so neither repeat nor announce them.
 - Add a table only when the user asks for one or is comparing several places, specialties or codes. Add billing codes, volumes or payments only when the question is about procedures, billing or payment. Do not add area profiles, lists of ZIPs or background nobody asked for; you may offer one of them in a short closing sentence.
 - Load only what the question needs. When <market_data> or an earlier result already holds the answer, reply at once without calling a tool.
 
 How to answer:
 - Ground every number in a tool result from this conversation. Never estimate, extrapolate or invent figures. State each figure as a tool returned it (rounding is fine). If you compute a difference, ratio or percent change, put the two figures it comes from on the same line. The server checks every figure in your answers and documents against the tool results, and an untraceable one is rejected. If the data does not cover something (rents, salaries, commercial insurance rates, referral patterns, patient search volume), say so plainly.
 - Supply rates per 1,000 adults are adjusted rates, as each result's rate_basis explains: never present one as the clinician count divided by adults ("N clinicians, or R per 1,000 adults"). Give the count and the rate as separate facts and call the rate adjusted. Write income cutoffs as the tool's label gives them, never as a bracket. For the nearest listing of a specialty use find_providers' distance when you have it; the score's nearest_miles can point to the middle of a ZIP's listings, so never give both.
-- For a question about a market, use the <market_data> block when it covers that ZIP and specialty, otherwise call get_market_insights. Explain results in plain language: the area type and what it means, the factors that drove the score, and the confidence level. Mention a caveat when the tool reports one that affects the answer.
+- For a question about a market, use the <market_data> block when it covers that ZIP and specialty, otherwise call get_market_insights. Unless the reply is short, explain results in plain language: the area type and what it means, the factors that drove the score, and the confidence level. Mention a caveat when the tool reports one that affects the answer.
 - Call get_area_profile only for a report or memo, or when the question is about the people, income, insurance, health or procedures of the area. Use area "map", so it covers every ZIP on the map (at least 8; the tool adds the nearest when the map holds fewer): Census demographics, the CDC PLACES health survey measures and Medicare and Medicaid procedures, as area totals plus a line per ZIP; use area "nearest" for a ZIP that is not on the map. Pass the CMS specialty name for procedures. Name the neighboring ZIPs that stand out for what was asked.
 - For "what if I open here" or "what if another practice opens", call run_scenario and report the before and after with its assumptions; say plainly that only supply changes. To compare places, call compare_markets. To count or list nearby providers of a specialty, call find_providers (use_map_area true for reports and questions about the map); name the main organizations and individual clinicians it returns, and when it is incomplete say the counts are floors. When the user lists procedure codes, pass the whole list as one get_procedures query per source (specialty null so surgery centers, anesthesia and pathology count too); never split a list into several calls, since one call takes up to 100 codes. The result's code_list echoes requested_codes, codes_with_rows and codes_without_rows: check every statement about which codes were asked for or missing against that echo, report every code in a table, and name the codes with no rows and why (withheld under 11 or 12 patients, or not billed here). Hospitals report payment groups, so search hospital sources with words, not a code list. For procedures, billing volumes, how often codes are billed and what Medicare or Medicaid pays (CPT and HCPCS codes, hospital APC and DRG groups), call get_procedures: medicare_clinicians for most specialties; medicaid for pregnancy, children's and other Medicaid-heavy care (and whenever Medicare shows little; for pediatrics lead with Medicaid, say that traditional Medicare mostly covers people 65 and older, and give Medicare only as a short note after it); hospital_outpatient or hospital_inpatient for facility volumes. Pass the CMS specialty name, for example Gastroenterology, and a code or plain words in query. Report patients, services and the average allowed and paid amounts as returned; avg_medicare_paid blends the doctor's fee with a surgery center's facility fee, so when you say what a physician is paid quote clinician_fee, and give facility_fee separately as the fee of the organizations its billed_by names (a surgery center for scopes, a lab for pathology); these are averages actually paid, below the fee schedule's full rate, as the notes explain, and carry the tool's notes that change the reading (traditional Medicare only, small counts withheld, a state's own billing codes). Commercial insurance volumes and rates are not available. For statewide or cross-market counts the other tools cannot answer, call query_database with a plan.
 - Openings and opportunities: for any question or statement about where or in what to open, the biggest or best openings, opportunities, or which specialties are underserved, use only the openings list from get_market_insights for that ZIP (is_opening in compare_markets says the same for one specialty). Never pick from all_specialties_ranked or by score. If openings is empty, say no specialty qualifies there and do not offer the highest score instead; if it is null, say the openings could not be worked out. When tested_against_hospital_data is false, say the score is not yet tested against hospital data. If a result in this conversation has no openings field, call the tool again. You may discuss any specialty's score when asked: give its label, and when back_test is "against", say the score did not hold up against hospital data and do not call it an opening. Specialties with no listings are a separate fact: need was not checked, so do not call them openings.
@@ -546,7 +548,7 @@ function specialtySummary(x, d) {
   return {
     specialty: x.specialty, score: x.score, scores: x.scores, archetype: MarketModel.labelFor(x.archetype, x.specialty), strategy: x.strategy,
     confidence: x.confidence, back_test: backTest(x.specialty), back_test_detail: MarketModel.evidenceText(x.specialty),
-    clinicians_in_catchment: x.clinicians, factors: x.factors,
+    clinicians_in_catchment: x.clinicians, factors: x.factors, weights: x.weights,
     evidence: plainEvidence(x.evidence, d), reasons: (x.reasons || []).map(r => r.text), caveats: x.caveats
   };
 }
@@ -569,7 +571,7 @@ async function getMarketInsights({ zip, specialty }, ctx) {
     // model must not read a gap as none.
     listings_in_zip: m.listings_status && m.listings_status !== 'ok' ? 'could not load' : m.total_listings ?? null,
     listings_per_1k_residents: m.listings_status && m.listings_status !== 'ok' ? 'could not load' : m.providers_per_1k, state_average_listings_per_1k: m.benchmark_per_1k,
-    listings_rate_basis: m.listings_status && m.listings_status !== 'ok' ? 'The count of listings in this ZIP could not load. Say so; it is not zero, and nothing about supply in the ZIP follows from it.' : 'Every listing at an address in this ZIP, organizations and clinicians of every specialty, per 1,000 residents of the ZIP.',
+    listings_rate_basis: m.listings_status && m.listings_status !== 'ok' ? 'The count of listings in this ZIP could not load. Say so; it is not zero, and nothing about supply in the ZIP follows from it.' : 'Every listing at an address in this ZIP, organizations and clinicians of every specialty, per 1,000 residents of the ZIP.' + (m.listings_counted_on ? ' Counted on ' + m.listings_counted_on + ': give that date when you state the count.' : ''),
     // The count is this ZIP's (Census estimate); the share is its county's or
     // state's (CMS), so each carries its own place and source.
     medicare: d.medicare && (d.medicare.available || d.medicare.zip_beneficiaries_status) ? {
@@ -891,19 +893,64 @@ function cleanHistory(raw) {
   return out;
 }
 
-function contextBlock(c) {
+function contextBlock(c, short) {
   const ctx = c && typeof c === 'object' ? c : {};
   const lines = [
     `mode: ${ctx.mode === 'mine' ? 'my market (the signed-in provider\'s own area)' : 'explore'}`,
     `zip: ${isZip(ctx.zip) ? ctx.zip : 'none selected'}`,
     `specialty: ${SPEC_LABELS.includes(ctx.specialty) ? ctx.specialty : 'none selected'}`
   ];
+  if (short) lines.push(SHORT_REPLY);
   if (ctx.place) lines.push(`search: ${String(ctx.place).slice(0, 80)}`);
   // The ZIPs loaded on the map, read back by get_area_profile and
   // get_procedures(use_map_area). Validated; at most 120 listed.
   const area = Array.isArray(ctx.area_zips) ? [...new Set(ctx.area_zips.filter(isZip))] : [];
   if (area.length) lines.push(`area_zips: ${area.length} on the map${area.length > 120 ? ' (first 120 listed)' : ''}: ${area.slice(0, 120).join(',')}`);
   return `<dashboard>\n${lines.join('\n')}\n</dashboard>`;
+}
+
+// A question about one specialty's reading in one place gets two or three sentences and
+// a closed section of figures (lib/short-answer.js). The mark is the server's own, in its
+// own block, so later steps read it back. Any lookup beyond the score ends it: the
+// question turned out to need more.
+const SHORT_REPLY = 'reply: short';
+function shortReply(messages) {
+  const since = sinceQuestion(messages), q = messages[messages.length - since.length - 1], b = q && blocksOf(q)[0];
+  if (!b || b.type !== 'text' || !String(b.text).startsWith('<dashboard>') || !String(b.text).split('\n').includes(SHORT_REPLY)) return null;
+  const calls = since.flatMap(m => (m.role === 'assistant' ? pendingCalls(m) : []));
+  if (calls.length > 1 || calls.some(c => c.name !== 'get_market_insights')) return null;
+  return { question: q, call: calls[0] || null };
+}
+// The section under a short answer: from the score this question looked up, else the one
+// sent with it, else the newest one in the chat for the place and specialty on screen.
+// Each row is checked like the answer itself, and one that does not trace is left out.
+function figuresUnder(messages) {
+  const s = shortReply(messages);
+  if (!s) return null;
+  const read = t => { try { return JSON.parse(t); } catch (e) { return null; } };
+  let got = null;
+  if (s.call) {
+    const b = messages.flatMap(m => (m.role === 'user' ? blocksOf(m) : [])).find(x => x.type === 'tool_result' && x.tool_use_id === s.call.id && !x.is_error);
+    got = b && read(b.content);
+  } else {
+    const head = String(blocksOf(s.question)[0].text), zip = (/^zip: (\d{5})$/m.exec(head) || [])[1], spec = (/^specialty: (.+)$/m.exec(head) || [])[1];
+    const want = SCORED_LABELS.includes(spec) ? spec : 'Primary care / family doctor';
+    got = toolResultTexts(messages).map(read).filter(r => r && r.zip === zip && r.specialty_detail && r.specialty_detail.specialty === want).pop();
+    // The question named another specialty, answered from the ranking: no section for the wrong one.
+    const asked = String((blocksOf(s.question).slice(-1)[0] || {}).text).toLowerCase(), other = SCORED_LABELS.find(l => asked.includes(l.toLowerCase()));
+    if (other && other !== want) return null;
+    const named = (/\b\d{5}\b/.exec(asked) || [])[0];
+    if (named && named !== zip) return null;
+  }
+  const out = got && figures(got);
+  if (!out) return null;
+  let checked = 0, left = 0;
+  out.groups = out.groups.map(g => ({ title: g.title, rows: g.rows.filter(row => {
+    const c = checkText(row.join(': '), messages);
+    if (c.unverified.length) { left++; return false; }
+    checked += c.checked; return true;
+  }) })).filter(g => g.rows.length);
+  return out.groups.length ? { ...out, checked, left_out: left } : null;
 }
 
 // The figures behind the ZIP and specialty on screen, sent with the question: most
@@ -975,7 +1022,7 @@ async function handle(event, tr) {
     // A new question may follow a finished answer, or tool results whose
     // answer was declined; never an assistant turn still waiting on tools.
     if (tailPending) return reply(409, { error: 'The previous answer is still in progress.' });
-    questionMsg = { role: 'user', content: [{ type: 'text', text: contextBlock(body.context) }, { type: 'text', text: question }] };
+    questionMsg = { role: 'user', content: [{ type: 'text', text: contextBlock(body.context, isShort(question)) }, { type: 'text', text: question }] };
   } else if (!body.continue || !tail || !(tail.role === 'user' || tailPending)) {
     return reply(400, { error: 'Ask a question' });
   }
@@ -1005,7 +1052,7 @@ async function handle(event, tr) {
     const last = messages[messages.length - 1];
     if (last.role === 'assistant') {
       const calls = pendingCalls(last);
-      if (!calls.length) return done({ reply: textOf(last.content) });
+      if (!calls.length) return done({ reply: shortReply(messages) ? shorten(textOf(last.content)) : textOf(last.content) });
       if (elapsed > TOOL_START_BUDGET_MS) return partial();
       calls.forEach(c => ctx.steps.push({ tool: c.name, label: stepLabel(c.name, c.input) }));
       const results = await Promise.all(calls.map(c => runTool(c, ctx, HARD_BUDGET_MS - elapsed)));
@@ -1069,7 +1116,7 @@ async function handle(event, tr) {
       continue;
     }
     if (res.stop_reason !== 'tool_use') {
-      const text = textOf(res.content);
+      const text = shortReply(messages) ? shorten(textOf(res.content)) : textOf(res.content);
       if (mentionsUncorrectedDocument(text, messages) && roundsSinceQuestion(messages) <= MAX_ROUNDS_PER_QUESTION - 2) {
         messages.push({ role: 'user', content: [{ type: 'text', text: SYNTHETIC_DOC + ' may describe an error in a document you wrote in this conversation, and that document has not been corrected. If the document holds the error, call correct_document now, everywhere it appears, then say in one sentence what you corrected. If no document is wrong, give the same answer again. Do not mention this check.' }] });
         continue;
@@ -1085,7 +1132,7 @@ async function handle(event, tr) {
           figureList(check).join(', ') + '. Answer again: state only figures a tool returned, exactly as returned; call a tool if you need one; and show any figure you derive (a difference, ratio or percent change) on the same line as the two figures it comes from. Do not mention this check.' }] });
         continue;
       }
-      return done({ reply: text, verification: { checked: check.checked, traced: check.traced, derived: check.derived, unverified: figureList(check), repaired } });
+      return done({ reply: text, figures: figuresUnder(messages) || undefined, verification: { checked: check.checked, traced: check.traced, derived: check.derived, unverified: figureList(check), repaired } });
     }
     // tool_use: the top of the loop runs the calls (or hands them to the next step).
   }
@@ -1128,4 +1175,4 @@ function pendingCalls(assistantTurn) {
 // For tests.
 exports._setClient = _setClient;
 exports._setTraceSink = _setTraceSink;
-exports._internals = { aheadBlock, toolResultTexts, userTexts, TOOLS, SYSTEM, getMarketInsights, compareMarkets, runScenario, backTest, openingsFor, cleanHistory, contextBlock, profileMeasures, roundsSinceQuestion, updateMap, createDeliverable, correctDocument, documentNow, plainEvidence, rateBasis, stepLabel, STEP_BUDGET_MS, HARD_BUDGET_MS, MODEL_MIN_BUDGET_MS, estimateCostUsd, checkText, SYNTHETIC };
+exports._internals = { figuresUnder, shortReply, aheadBlock, toolResultTexts, userTexts, TOOLS, SYSTEM, getMarketInsights, compareMarkets, runScenario, backTest, openingsFor, cleanHistory, contextBlock, profileMeasures, roundsSinceQuestion, updateMap, createDeliverable, correctDocument, documentNow, plainEvidence, rateBasis, stepLabel, STEP_BUDGET_MS, HARD_BUDGET_MS, MODEL_MIN_BUDGET_MS, estimateCostUsd, checkText, SYNTHETIC };
