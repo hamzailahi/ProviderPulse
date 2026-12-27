@@ -271,9 +271,17 @@ const CATCHMENT_ZIP_GROUP = 4;
 const CATCHMENT_PARALLEL = 8;
 // listing_counts_zip: about 700 rows for five dense ZIPs, so one page each, all at once.
 const COUNTS_ZIP_GROUP = 5;
-// The ZIP's own listings. The largest, Houston's 77030, holds about 20,400; the old
-// cap of 6,000 a table cut 10016 short and called it a count.
-const LOCAL_MAX_ROWS = 40000;
+// The ZIP's own listings, when counted live. The largest, Michigan's 48334, holds about
+// 37,600; the old cap of 6,000 a table cut 10016 short and called it a count.
+const LOCAL_MAX_ROWS = 60000;
+// From this many listings a ZIP's own count comes from listing_counts_zip, counted each
+// week, not from the listings themselves (2026-12-27): opening 77030's 20,400 from disk
+// took over 12 seconds. 367 ZIPs of 35,827. Two missed weekly runs and it is not used.
+const STORED_FROM = 3000;
+const STORED_MAX_DAYS = 15;
+// A stored count can be a few days behind. It is used only where the supply part of the
+// score is at its floor with this much to spare, so a small difference cannot move it.
+const STORED_MARGIN = 1.1;
 
 // DENTAL is published for all 32,520 ZCTAs; the 2023 measures cover 29,983. Any
 // measure carries the same centroid and denominator, so pick the widest one or
@@ -313,6 +321,8 @@ const median = (xs) => {
   return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
 };
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+// "2026-12-24" as "Dec 24, 2026".
+const dayWords = d => new Date(d + 'T00:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 // A clinician's code ('I'), a place's ('O'), or neither for a missing or unknown one.
 const sectionOf = c => (c && TaxonomyMap.has(c) ? (TaxonomyMap.get(c).individual ? 'I' : 'O') : null);
 // A run of ZIPs [from, to) as pieces of 20 first-three-digit groups, about 700 ZIPs each.
@@ -420,7 +430,26 @@ exports.handler = async (event) => {
       return { rows: await r.json(), total: m ? Number(m[1]) : null };
     } catch (e) { return null; }
   };
+  // The ZIP's stored count, or null whenever it cannot stand for the whole count: a small
+  // ZIP, a read that failed or was cut short, one table missing, an odd row, too old.
+  const storedCount = (async () => {
+    const got = await exactCount(`listing_counts_zip?zip=eq.${zip}&select=taxonomy_code,src,n,built_at&order=k&limit=1000`, 2500);
+    const rows = got && got.rows;
+    if (!Array.isArray(rows) || !rows.length || rows.length >= 1000 || (got.total != null && got.total !== rows.length)) return null;
+    if (!rows.every(r => (r.src === 'c' || r.src === 'i') && Number.isInteger(r.n) && r.n > 0)) return null;
+    const sum = (src, section) => rows.reduce((a, r) => a + (r.src === src && (!section || sectionOf(r.taxonomy_code) === section) ? r.n : 0), 0);
+    const of = src => ({ n: sum(src), people: sum(src, 'I'), places: sum(src, 'O') });
+    const clinics = of('c'), people = of('i');
+    if (!clinics.n || !people.n || clinics.n + people.n < STORED_FROM) return null;
+    const oldest = Math.min(...rows.map(r => Date.parse(r.built_at)));
+    if (!(Date.now() - oldest < STORED_MAX_DAYS * 86400000)) return null;
+    return { clinics, provider_individuals: people, asOf: new Date(oldest).toISOString().slice(0, 10) };
+  })().catch(() => null);
   const listingsIn = async table => {
+    const stored = await storedCount;
+    return stored ? { ...stored[table], stored: stored.asOf } : liveListings(table);
+  };
+  const liveListings = async table => {
     const base = `${table}?zip=in.(${zipForms})`;
     const first = await exactCount(`${base}&select=npi,taxonomy_code&order=npi&limit=1000`, 8000);
     if (first && Array.isArray(first.rows) && first.rows.length < 1000) return tally(first.rows);
@@ -778,9 +807,18 @@ exports.handler = async (event) => {
     // detail", never an error, and never a rank among the part that did load.
     startCatchment();
     const whole = startState(state);
-    const [clinicCount, peopleCount, stateDemPage, acsPage] = await Promise.all([started.clinics, started.people, whole.dem, whole.acs]);
+    let [clinicCount, peopleCount, stateDemPage, acsPage] = await Promise.all([started.clinics, started.people, whole.dem, whole.acs]);
     if (stateDemPage.failed) return unavailable('state_read');
     const stateDem = onePerZip(stateDemPage.rows, state);
+    // The state's listings per 1,000 residents (what it is: see "Density benchmark" below).
+    const stateBenchRows = await get(
+      `market_benchmarks?kind=eq.state_density&key=eq.${encodeURIComponent(Population.averageKey(state, byResidents))}&select=data&limit=1`, 4000);
+    const sb = Array.isArray(stateBenchRows) && stateBenchRows[0] && stateBenchRows[0].data;
+    const benchDensity = sb && Number(sb.per_1k) > 0 ? Number(sb.per_1k) : null;
+    // supply = 100 - (rate / state rate) * 50, so it is 0 from twice the state's rate.
+    if (clinicCount.stored && pop && benchDensity !== null && ((clinicCount.n + peopleCount.n) / pop) * 1000 < 2 * STORED_MARGIN * benchDensity) {
+      [clinicCount, peopleCount] = await Promise.all([liveListings('clinics'), liveListings('provider_individuals')]);
+    }
     const orgsKnown = clinicCount.n != null, peopleKnown = peopleCount.n != null;
     const counted = orgsKnown && peopleKnown;
     // Count ALL listings, both sources. A clinic, hospital or surgical center
@@ -821,12 +859,7 @@ exports.handler = async (event) => {
     // Unknown is never average: until the builder has run (or for a state it
     // skipped) there is no benchmark, the supply term is left out, and the
     // remaining terms are re-weighted. The payload says so.
-    // Off the critical path: it needs only the state and the marker.
-    const stateBenchRead = get(
-      `market_benchmarks?kind=eq.state_density&key=eq.${encodeURIComponent(Population.averageKey(state, byResidents))}&select=data&limit=1`, 4000);
-    const stateBenchRows = await stateBenchRead;
-    const sb = Array.isArray(stateBenchRows) && stateBenchRows[0] && stateBenchRows[0].data;
-    const benchDensity = sb && Number(sb.per_1k) > 0 ? Number(sb.per_1k) : null;
+    // Read above, before the counts are settled.
 
     // 4. Designated shortage: HPSA is county-level, so match on state and take
     //    the strongest primary-care designation available.
@@ -1234,6 +1267,8 @@ exports.handler = async (event) => {
           // 'failed' or 'partial': the counts above that did not load are null,
           // and supply is left out of the score.
           listings_status: counted ? 'ok' : clinicCount.failed || peopleCount.failed ? 'failed' : 'partial',
+          // The day a stored count was made, for every page that shows it; null for a live one.
+          listings_counted_on: counted ? clinicCount.stored || null : null,
           providers_per_1k: per1k,
           // This state's density (see the benchmark note above), or null when
           // it has not been built. `benchmark_scope` says what it is a
@@ -1259,7 +1294,7 @@ exports.handler = async (event) => {
         model,
         // Named so the UI can cite them, and so a missing one is visible
         sources: [
-          'NPPES via clinics and provider_individuals', 'US Census / demographics_raw', 'HRSA HPSA',
+          'NPPES via clinics and provider_individuals' + (counted && clinicCount.stored ? ', listings in this ZIP counted ' + dayWords(clinicCount.stored) : ''), 'US Census / demographics_raw', 'HRSA HPSA',
           'CDC PLACES (modelled small-area prevalence, not survey responses)',
           medicareMix.level === 'county'
             ? 'CMS Medicare Monthly Enrollment (county-level, via HUD ZIP-county crosswalk)'

@@ -281,3 +281,21 @@ jobs:
 
       - name: Concurrent index migrations
         run: node scripts/test-index-migrations.mjs
+
+      - name: Short answers in Ask
+        run: node scripts/test-short-answer.mjs
+
+      - name: Dashboard places
+        run: node scripts/test-dashboard-places.mjs
+
+      - name: Dashboard shared parts
+        run: node scripts/test-dashboard-shared.mjs
+
+      - name: Language search
+        run: node scripts/test-language-search.mjs
+
+      - name: Map fit
+        run: node scripts/test-map-fit.mjs
+
+      - name: Population dry run
+        run: node scripts/test-population-dry-run.mjs

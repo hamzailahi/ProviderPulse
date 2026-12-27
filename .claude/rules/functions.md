@@ -333,7 +333,15 @@ All use raw `fetch` against Supabase REST/auth endpoints (no SDK).
   `finding` and sends `no-store`. The lookup asks `zip=in.(...)`: the old
   `or=(zip.eq.10016,zip.eq.10016)` made Postgres walk the NPI index and hit the
   3-second limit in ZIPs with thousands of clinicians. It stops at
-  `LOCAL_MAX_ROWS` (40,000; 48334 has 37,500 listings).
+  `LOCAL_MAX_ROWS` (60,000; 48334 has 37,600 listings).
+  **Stored counts for the largest ZIPs (2026-12-27):** from `STORED_FROM` (3,000)
+  listings, 367 ZIPs, the ZIP's own counts come from `listing_counts_zip`, not from
+  the listings (77030 cold: 14 s, now about 1 s). Counted live instead when the
+  stored rows are missing, failed, cut at 1,000, lack a table, are over
+  `STORED_MAX_DAYS` (15) old, or when supply is not at its floor of 0 with
+  `STORED_MARGIN` to spare: a small lag there could move the score.
+  `metrics.listings_counted_on` is the stored count's date, else null; every place
+  that shows the count shows it (`sources`, Area facts, Ask).
 - **demand-stats.js**: aggregate read of `demand_log` with suppression, for the
   admin only until real patients are counted (see demand logging).
 - **market-assistant.js**: provider-only (staff included). The dashboard's
