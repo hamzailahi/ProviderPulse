@@ -300,3 +300,6 @@ plans. **Every surface reads from this one endpoint.** `patient-match` compares
 a patient's payer to a provider's list by exact string, so two vocabularies
 would make every insurance match silently fail. It degrades to a national list
 if the table is missing.
+
+**A specialty's name inside a sentence** goes through `MarketModel.lowerName` (2026-12-27),
+never `toLowerCase()`, which wrote "behavior therapy (aba)" and "ob-gyn".

@@ -79,7 +79,7 @@
   // The sentence above the list.
   function summary(list, spec, miles, runWords) {
     var open = list.filter(function (x) { return !unchecked(x) && isOpening(x.group); }).length, wait = list.filter(unchecked);
-    var name = spec.toLowerCase(), tested = !!M.EVIDENCE[spec], what = function (n) { return tested ? (n === 1 ? 'an opening' : 'openings') : (n === 1 ? 'a possible opening, not tested' : 'possible openings, not tested'); };
+    var name = M.lowerName(spec), tested = !!M.EVIDENCE[spec], what = function (n) { return tested ? (n === 1 ? 'an opening' : 'openings') : (n === 1 ? 'a possible opening, not tested' : 'possible openings, not tested'); };
     var s = open ? open + ' nearby ZIP' + (open === 1 ? ' is ' : 's are ') + what(open) + ' for ' + name + '.' : '';
     if (!wait.length) return open ? s : 'No ZIP within ' + miles + ' miles is an opening for ' + name + '.';
     var busy = wait.filter(function (x) { return x.state === 'loading'; }).length, n = wait.length;

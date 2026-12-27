@@ -432,7 +432,7 @@ function paint(p) {
   var here = nameOf(d.zip) || D.cityOf(d.zip), s = h && h.specialty, mine = h && R.fromLive(d, s);
   p.appendChild(el('div', { class: 'ins-card wh-now' },
     el('div', {}, el('div', { class: 'ins-eyebrow' }, d.zip + (here ? ' ' + here : '') + (d.state ? ', ' + d.state : '')),
-      el('p', { class: 'nb-res' }, h ? swatch(R.groupOf(mine)) : null, el('b', {}, h ? R.wordsFor(mine) : 'No specialty chosen'), h ? ' for ' + s.toLowerCase() : '')),
+      el('p', { class: 'nb-res' }, h ? swatch(R.groupOf(mine)) : null, el('b', {}, h ? R.wordsFor(mine) : 'No specialty chosen'), h ? ' for ' + MarketModel.lowerName(s) : '')),
     el('div', { class: 'wh-act' }, el('button', { type: 'button', class: 'ins-btn', onclick: function () { switchTab('insights'); } }, 'See the answer'), h ? compareBox(d.zip) : null)));
   if (!h) { p.appendChild(card(el('p', { style: 'margin:0' }, 'Choose a specialty to see how the ZIPs nearby compare. '), el('div', { class: 'ins-actions' }, el('button', { type: 'button', class: 'ins-btn', onclick: D.chooseSpec }, 'Choose a specialty')))); return; }
   if (picks.length) p.appendChild(compareCard(s));
@@ -500,7 +500,7 @@ function compareCard(s) {
       card.appendChild(el('table', { class: 'ins-ptable cmp-t' }, el('caption', { class: 'sr-only' }, s + ' in ' + picks.join(' and ')),
         el('thead', {}, el('tr', {}, el('td', {}), picks.map(function (z) { return el('th', { scope: 'col' }, z, nameOf(z) ? el('span', {}, nameOf(z)) : null); }))),
         el('tbody', {}, rows.map(function (r) { return el('tr', {}, el('th', { scope: 'row' }, r[0]), r[1].map(function (v) { return el('td', {}, v == null ? 'not known' : v); })); }))));
-      card.appendChild(el('p', { class: 'wi-note' }, 'Both scored now for ' + s.toLowerCase() + ', each over its own area.'));
+      card.appendChild(el('p', { class: 'wi-note' }, 'Both scored now for ' + MarketModel.lowerName(s) + ', each over its own area.'));
     }
   }
   card.appendChild(el('div', { class: 'wi-btns' }, picks.map(function (z) { return el('button', { type: 'button', class: 'rp-link', 'aria-label': 'Remove ' + z + ' from the comparison', onclick: function () { pick(z); } }, 'Remove ' + z); })));

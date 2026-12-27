@@ -717,7 +717,9 @@ browser harness, but don't yet have dedicated scripts in `scripts/`.
 - **The market dashboard has a new look, with the map first.** On screens 1,000 pixels and wider the map fills the screen and the answer floats on its left. An arrow hides the answer, and the divider still resizes it. The bar is navy, with yellow for Search and Change.
 - **An open key on the map.** It shows every provider at first, switches to only the chosen specialty, and has a checkbox and a count for each provider group in plain names. Numbered circles have a ring in the group colors.
 - **ZIPs start with no color,** so the providers stand out. Where still starts on Result.
-- **After a search, the search folds to one line** with a Change button. Exact provider types moved from Map options into the search.
+- **After a search, the search folds to one line** with a Change button. Exact provider types moved from Map options into the search. The place and ZIP are always shown in full.
+- **The note on the map and the key give the same number.** The note used to count every listing read, students and listings with no location included, which the map never shows.
+- **Specialty names keep their initials** in sentences: "behavior therapy (ABA)", "women's health / OB-GYN".
 - **The dashboard has a Sign out button.**
 - **Ask gives short answers to simple questions.** "Why is primary care 'Few clinicians, less need' in 38017?" gets two or three sentences. The rest of the figures sit under it in a closed "Show the figures" section, made from the data already loaded and checked like the answer. Reports, comparisons and questions that ask for detail are as full as before.
 - **The busiest ZIPs open in about a second.** A first look at Houston's 77030 took up to 14 seconds, because every clinician there was read to count them. ZIPs with 3,000 or more listings (367 of them) now use the count made each week, and the page gives its date. No score, label or opening changed. If the weekly count is missing or old, the site counts as before.

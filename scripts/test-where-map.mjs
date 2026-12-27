@@ -164,6 +164,16 @@ ok(/\bplain\(arch\[k\]\.strategy\)/.test(v3) && /plain\(sc\.assumptions\)/.test(
   ok(/authHeaders\(\)\.then/.test(v3.slice(v3.indexOf('function signOut'), v3.indexOf('var homeBtn'))), 'sign out ends the session stored now, not the one read at the start');
   { const audit = readFileSync(new URL('../scripts/live/dashboard-audit.mjs', import.meta.url), 'utf8'), pal = [...where.matchAll(/PAL[57] = \[([^\]]+)\]/g)].flatMap(m => m[1].match(/#\w{6}/g));
     ok(pal.length === 12 && pal.every(c => audit.includes(c)), 'the live audit looks for the colors the map uses'); }
+  ok(/who\.hidden = !picked; plain\.hidden = picked;/.test(keyJs), 'with no specialty chosen the key gives the count in words, not a button that does nothing');
+  { const v = readFileSync(new URL('../v2/assets/dashboard-v3.js', import.meta.url), 'utf8'), from = v.indexOf('function fitCtxLine()'), src = v.slice(from, v.indexOf('\n}\n', from) + 2);
+    const run = (width, words) => { const c = new Set(['ctx-folded']), box = (l, r) => ({ left: l, right: r, width: r - l });
+      const el = { 'topbar-v2': { getBoundingClientRect: () => box(0, width), querySelectorAll: () => [{ getBoundingClientRect: () => box(width - 340, width - 20) }] }, places: { lastElementChild: { getBoundingClientRect: () => box(0, 640) } }, 'ctx-text': {}, 'ctx-change': { offsetWidth: 90 } };
+      new Function('$', 'document', 'window', src + ';fitCtxLine()')(id => el[id], { body: { classList: { contains: x => c.has(x), add: x => c.add(x), toggle: (x, on) => on ? c.add(x) : c.delete(x) }, style: { setProperty() {} } }, createRange: () => ({ selectNodeContents() {}, getBoundingClientRect: () => ({ width: words }) }) }, { innerWidth: width });
+      return c.has('ctx-inbar'); };
+    ok(run(1600, 400) && !run(1440, 400) && !run(1600, 600), 'the folded search uses the top bar only when all of it fits, and its own row otherwise');
+    ok(/body:not\(\.ctx-inbar\) #ctx-text \{ white-space: normal/.test(readLook()), 'and in its own row it wraps instead of being cut'); }
+  { const files = ['dashboard-v3.js', 'dashboard-where.js', 'dashboard-core.js', 'dashboard-ui.js', 'dashboard-ai.js', 'map-results.js', 'market-model.js'].map(f => readFileSync(new URL('../v2/assets/' + f, import.meta.url), 'utf8')).join('\n');
+    ok(!/(\bsp|spec|h\.specialty|s\.label|myLabel)\.toLowerCase\(\)/.test(files), 'no specialty is lowercased by hand, which turned ABA into aba'); }
   ok(!/innerHTML/.test(keyJs) && /aria-pressed/.test(keyJs) && /aria-expanded/.test(keyJs), 'the key writes text, never markup, and says its state');
   ok(html.indexOf('dashboard-key.js') > html.indexOf('dashboard-where.js'), 'the key loads after what it moves'); }
 

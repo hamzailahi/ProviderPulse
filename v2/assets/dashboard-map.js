@@ -528,10 +528,19 @@
         // the map count addresses, so the note gives both numbers. An address is one
         // listing pin (extra pins are left out): "Ln N" and "LANE NORTH" at the same place are one address, not two.
         let countNote = null;
+        // A finished search does not say how many rows it read: a few have no spot on the map or
+        // are of a kind it does not show, so that number never matched the key's (2026-12-27).
+        // renderMap puts the real count in place of this line as it draws.
+        function countWhenDrawn(rows) {
+            const text = 'Putting the providers on the map...';
+            countNote = { label: 'every', atLeast: !!((rows.failed || []).length || (rows.capped || []).length), text };
+            document.getElementById('dbStatus').textContent = text;
+        }
         function sayCount(said, atLeast) {
-            const label = window.ppEveryone ? 'every' : said;
+            const narrowed = !window.ppEveryone && (!!specialtyCodeSet || selectedTaxonomies.size < taxonomies.size);
+            const label = window.ppEveryone ? 'every' : said === 'every' && narrowed ? 'matching' : said;
             const n = currentlyVisiblePractices.length, a = markers.filter(m => !m.extraPin).length, what = label === 'every' ? '' : (label || 'matching') + ' ';
-            const text = `${atLeast ? 'At least ' : ''}${n.toLocaleString()} ${what}listing${n === 1 ? '' : 's'}${label === 'every' ? ' of every kind' : ''} ` +
+            const text = `${atLeast ? 'At least ' : ''}${n.toLocaleString()} ${what}listing${n === 1 ? '' : 's'}${label === 'every' && !hiddenGroupings.size ? ' of every kind' : ''} ` +
                 `${n && a ? `at ${a.toLocaleString()} address${a === 1 ? '' : 'es'}` : 'on the map'}, in ${mapPlaceWords()}`;
             countNote = { label: said, atLeast, text };
             document.getElementById('dbStatus').textContent = text;

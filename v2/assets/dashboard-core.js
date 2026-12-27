@@ -537,7 +537,7 @@
                     };
                 });
 
-                statusEl.textContent = (clinicData.failed.length ? 'Partly loaded ' : 'Loaded ') + clinicData.length.toLocaleString() + ' providers';
+                countWhenDrawn(clinicData);
                 document.getElementById('welcome-overlay').style.opacity = '0';
                 setTimeout(() => document.getElementById('welcome-overlay').style.display = 'none', 500);
                 processData(converted);
@@ -824,7 +824,7 @@
                         !['zip','state','id','created_at','ZIP Code','State','Latitude','Longitude'].includes(k)))
                 }));
 
-                statusEl.textContent = `Loaded ${clinicData.length} providers across ${zips.length} ZIPs`;
+                countWhenDrawn(clinicData);
                 document.getElementById('welcome-overlay').style.opacity = '0';
                 setTimeout(() => document.getElementById('welcome-overlay').style.display = 'none', 500);
                 processData(converted);
@@ -875,7 +875,7 @@
                     ...Object.fromEntries(Object.entries(demByZip[c.zip] || {}).filter(([k]) =>
                         !['zip','state','id','created_at','ZIP Code','State','Latitude','Longitude'].includes(k)))
                 }));
-                statusEl.textContent = `Loaded ${clinicData.length} providers across ${cityStateList.length} cities`;
+                countWhenDrawn(clinicData);
                 document.getElementById('welcome-overlay').style.opacity = '0';
                 setTimeout(() => document.getElementById('welcome-overlay').style.display = 'none', 500);
                 processData(converted);

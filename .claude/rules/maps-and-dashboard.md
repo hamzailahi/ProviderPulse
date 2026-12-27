@@ -192,7 +192,9 @@ place change (`test-where-map.mjs`). `showWords(on)` hides or shows the words (t
 and closed below. `window.ppEveryone` (true at first) shows every provider; "one specialty" turns
 it off, and so does a person picking a specialty or an exact type anywhere, or a link to
 particular providers. Links to a specialty and a provider's own home open on everyone. `renderMap`
-counts both buttons (`ppKeyTotals`) with the same filters as the pins. The group list and "Color
+counts both buttons (`ppKeyTotals`) with the same filters as the pins; with nothing picked there
+is no switch, only the count. The note on the map is that same count (`countWhenDrawn`), not the
+rows read: students and listings with no coordinates are never drawn. The group list and "Color
 ZIPs by" are moved into it, not copied. A numbered circle's ring (`marker.ppColors`) shares out the
 groups inside it.
 
@@ -231,7 +233,7 @@ tab names through `TAB_PLACE`. The link carries `&place=` (none means Answer);
 place, or the first `openPlace` rewrites it. The line above the places (`paintCtx`,
 `#ctx`) is the only place and specialty control: `#specialty-select` and `#home-switch`
 live in its form with the exact provider types. After a search it folds to one line with Change
-(`fitCtxLine` puts it in the top bar when 340px is free, else in its own row); it stays open while
+(`fitCtxLine` puts it in the top bar when all of it fits, else in its own row, never cut); it stays open while
 someone types, and hands its focus to Change. With nothing searched a phone starts on Where. Layout
 is in `dashboard-places.css`, then `dashboard-look.css`, loaded last.
 

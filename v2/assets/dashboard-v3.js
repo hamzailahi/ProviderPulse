@@ -329,14 +329,14 @@ function filterMap(label) {
     if (typeof updateDropdownLabel === 'function') updateDropdownLabel();
     if (typeof updateLegend === 'function') updateLegend();
     renderMap();
-    if ($('dbStatus')) sayCount('every');
+    if ($('dbStatus')) sayCount('every', !!($('load-warning') || {}).textContent);
     return;
   }
   var s = null;
   for (var i = 0; i < SPECIALTIES.length; i++) if (SPECIALTIES[i][0] === label) s = SPECIALTIES[i];
   var terms = s ? s[1].split(',') : [label];
   // By NUCC code (the reviewed table); a label that is not a specialty matches by name.
-  applyNavigatorTaxonomyFilter(terms, window.TaxonomyMap ? TaxonomyMap.codesFor(label) : [], s ? label.toLowerCase() : 'matching');
+  applyNavigatorTaxonomyFilter(terms, window.TaxonomyMap ? TaxonomyMap.codesFor(label) : [], s ? MarketModel.lowerName(label) : 'matching');
 }
 
 function extraPinWords(n) {
@@ -674,13 +674,17 @@ function placeWords() {
 }
 // The folded line sits in the top bar when there is room between the places and the
 // account links, and in its own row under the bar when there is not.
+// "Room" is room for all of it: a cut line hid the ZIP (2026-12-27).
 function fitCtxLine() {
-  var bar = $('topbar-v2'), nav = $('places');
-  if (!bar || !nav) return;
+  var bar = $('topbar-v2'), nav = $('places'), cl = document.body.classList;
+  if (!bar || !nav || !cl.contains('ctx-folded')) return;
   var last = nav.lastElementChild.getBoundingClientRect().right, edge = bar.getBoundingClientRect().right - 20;
   Array.prototype.forEach.call(bar.querySelectorAll('#back-portal, .right > *'), function (e) { var b = e.getBoundingClientRect(); if (b.width && b.left < edge) edge = b.left - 16; });
   var room = Math.floor(edge - last - 24);
-  document.body.classList.toggle('ctx-inbar', window.innerWidth >= 1000 && room >= 340);
+  cl.add('ctx-inbar');            // measured on one line; in its own row it may wrap
+  var words = document.createRange(); words.selectNodeContents($('ctx-text'));
+  var need = Math.ceil(words.getBoundingClientRect().width) + 14 + $('ctx-change').offsetWidth;
+  cl.toggle('ctx-inbar', window.innerWidth >= 1000 && room >= need);
   document.body.style.setProperty('--ctx-right', Math.round(window.innerWidth - edge) + 'px');
   document.body.style.setProperty('--ctx-room', room + 'px');
 }
@@ -696,7 +700,6 @@ function paintCtx() {
   var was = document.body.classList.contains('ctx-folded'), held = form.contains(document.activeElement);
   document.body.classList.toggle('ctx-folded', folded);
   line.hidden = !folded;
-  if (folded) fitCtxLine();
   form.hidden = folded;
   if (folded && held) ch.focus({ preventScroll: true });
   if (was !== folded && typeof refitMap === 'function') setTimeout(refitMap, 60);
@@ -706,6 +709,7 @@ function paintCtx() {
   while (text.firstChild) text.removeChild(text.firstChild);
   if (homePending && !loadedQ) text.appendChild(document.createTextNode('Opening your market'));
   else if (!none) [el('b', {}, sharedSpec() || 'All specialties'), ' in ', el('b', {}, placeWords())].forEach(function (x) { text.appendChild(x instanceof Node ? x : document.createTextNode(x)); });
+  if (folded) fitCtxLine();
 }
 window.ppCtx = {
   open: function () {
@@ -990,7 +994,7 @@ function procCard(M) {
 }
 // Children's care: Medicaid leads, with the reason, and Medicare is one line.
 function drawProcMedicaidFirst(card, s) {
-  var d = s.medicaid, m = s.medicare, lower = s.label.toLowerCase();
+  var d = s.medicaid, m = s.medicare, lower = MarketModel.lowerName(s.label);
   card.appendChild(el('p', { class: 'ins-help' }, MEDICAID_FIRST_WHY));
   if (!d) {
     card.appendChild(el('p', {}, s.medicaidSkipped ? 'This area is large. The list below loads its Medicaid billing.' : 'Medicaid billing did not load for this area.'));
@@ -1021,7 +1025,7 @@ function drawProcMedicaidFirst(card, s) {
     } }, 'Ask AI about these')));
 }
 function drawProc(card, s) {
-  var m = s.medicare, lower = s.label.toLowerCase();
+  var m = s.medicare, lower = MarketModel.lowerName(s.label);
   var kids = typeof MEDICAID_FIRST !== 'undefined' && MEDICAID_FIRST.indexOf(s.label) !== -1;
   if (kids) { drawProcMedicaidFirst(card, s); return; }
   if (m && m.summaryOnly) {
@@ -1388,7 +1392,7 @@ function standBody(d) {
   if (g) {
     var acc = (g.evidence && g.evidence.access) || {};
     out.push(el('p', {}, el('b', {}, myLabel + ' in ZIP ' + d.zip + ': ' + labelOf(g) + ', ' + (g.score == null ? 'no score' : g.score + ' of 100') + '.')));
-    out.push(el('p', {}, fmtN(g.clinicians) + ' ' + myLabel.toLowerCase() + ' listings in ' + catchWords(d) + ' serve about ' + fmtN(d.catchment && d.catchment.adults_18plus) + ' adults.' +
+    out.push(el('p', {}, fmtN(g.clinicians) + ' ' + MarketModel.lowerName(myLabel) + ' listings in ' + catchWords(d) + ' serve about ' + fmtN(d.catchment && d.catchment.adults_18plus) + ' adults.' +
       (acc.per_1k != null && acc.national_per_1k != null
         ? ' That is ' + Number(acc.per_1k).toFixed(2) + ' per 1,000 adults' + (acc.basis === 'e2sfca' ? ' within about ' + acc.catchment_minutes + ' minutes by car' : '') + ', against ' + Number(acc.national_per_1k).toFixed(2) + ' nationally.' : '')));
   } else out.push(el('p', {}, myLabel ? myLabel + ' is searchable but not scored as a market.' : 'Your specialty could not be matched to one we score.'));
@@ -1431,7 +1435,7 @@ function whatIfCard(d, h) {
       el('i', { 'aria-hidden': 'true' }, '→'), el('b', {}, String(after == null ? 'n/a' : after)));
   };
   var out = el('div', { class: 'wi' },
-    el('p', { class: 'wi-ask' }, 'How would ' + h.specialty.toLowerCase() + ' in ZIP ' + d.zip + ' score if more opened here?'),
+    el('p', { class: 'wi-ask' }, 'How would ' + MarketModel.lowerName(h.specialty) + ' in ZIP ' + d.zip + ' score if more opened here?'),
     el('div', { class: 'wi-btns' }, [1, 2, 3].map(function (n) {
       return el('button', { type: 'button', class: 'wi-btn' + (mine && mine.n === n ? ' on' : ''),
         onclick: function () { runScenario(d.zip, h.specialty, n); } }, n === 1 ? '1 more' : n + ' more');
@@ -1551,7 +1555,7 @@ if (isProviderAcct) {
   }
 
   function suggestions() {
-    var z = lastZip, sp = currentSpec() || 'primary care', spl = String(sp).toLowerCase();
+    var z = lastZip, sp = currentSpec() || 'primary care', spl = MarketModel.lowerName(sp);
     if (!z) return ['Which specialties are underserved around 38017?', 'Compare 38017 and 38138 for dermatology', 'How many cardiologists are in Tennessee?'];
     var arch = null;
     if (lastScore && lastScore.model && lastScore.model.specialties) {
@@ -2248,10 +2252,10 @@ if (isProviderAcct) {
       var lead = ids.map(function (id) { return state.meas[id]; }).filter(Boolean);
       var missing = ids.filter(function (id) { return !state.meas[id]; });
       if (sp) {
-        var note = !ids.length ? 'CDC PLACES has no measure tied to ' + sp.toLowerCase() + ', so the market model scores its need on age alone, or not at all.'
+        var note = !ids.length ? 'CDC PLACES has no measure tied to ' + MarketModel.lowerName(sp) + ', so the market model scores its need on age alone, or not at all.'
           : 'The measures the market model uses for this specialty\'s need.' + (missing.length ? ' Not published for these ZIPs: ' + missing.join(', ') + '.' : '');
         // With no measure to show, the note is one line, not a box of its own.
-        root.appendChild(lead.length ? group('hl-lead', 'Most relevant to ' + sp.toLowerCase(), note, lead) : el('p', { class: 'pp-help' }, note));
+        root.appendChild(lead.length ? group('hl-lead', 'Most relevant to ' + MarketModel.lowerName(sp), note, lead) : el('p', { class: 'pp-help' }, note));
       } else root.appendChild(el('p', { class: 'pp-help' }, 'Pick a specialty to see the measures that matter for it.'));
       var chronic = CHRONIC.filter(function (id) { return ids.indexOf(id) < 0; }).map(function (id) { return state.meas[id]; }).filter(Boolean);
       if (chronic.length) root.appendChild(group('hl-chronic', 'Chronic conditions', '', chronic));

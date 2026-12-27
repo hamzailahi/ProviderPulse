@@ -9,8 +9,9 @@
   if (!host || !groups || !shade) return;
   var h = window.ppDash.el, wide = window.matchMedia('(min-width: 1000px)');
   var all = h('button', { type: 'button' }), one = h('button', { type: 'button' });
+  var who = h('div', { class: 'mk-who', role: 'group', 'aria-label': 'Which providers to show' }, all, one), plain = h('p', { class: 'mk-all' });
   var body = h('div', { class: 'mk-body', id: 'mk-body' },
-    h('div', { class: 'mk-who', role: 'group', 'aria-label': 'Which providers to show' }, all, one),
+    who, plain,
     groups,
     h('label', { class: 'mk-shade' }, 'Color ZIPs by', shade));
   var head = h('button', { type: 'button', class: 'mk-head', 'aria-controls': 'mk-body', onclick: function () { open(box.classList.contains('shut')); } }, h('span', {}, 'Map key'));
@@ -27,8 +28,9 @@
     // Counted by renderMap, with the circle and every other filter the map has.
     var n = window.ppKeyTotals || { all: 0, picked: 0 }, s = specialty(), picked = !!s || !!specialtyCodeSet || selectedTaxonomies.size < taxonomies.size;
     box.hidden = !Object.keys(groupedData).length;
-    one.hidden = !picked;
-    all.textContent = 'Everyone ' + n.all.toLocaleString();
+    // A switch only when there is something to switch to; otherwise the count, as words.
+    who.hidden = !picked; plain.hidden = picked;
+    all.textContent = plain.textContent = 'Everyone ' + n.all.toLocaleString();
     one.textContent = (s ? s.replace(/ \/.*| \(.*/, '') : 'Chosen types') + ' ' + n.picked.toLocaleString();
     all.setAttribute('aria-pressed', String(!!window.ppEveryone || !picked)); one.setAttribute('aria-pressed', String(!window.ppEveryone && picked));
   }

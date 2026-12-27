@@ -213,5 +213,6 @@ console.log('Back-test evidence (2026-11-25)');
   check('no row says no test', /No hospital-outcome back-test/.test(M.evidenceText('Pediatrics (children)')));
   check('every caution specialty is behind HPSA', Object.keys(M.UNVALIDATED).every(l => E[l] && E[l][3] < 0));
 }
+check('a specialty inside a sentence keeps its initials', [['Behavior therapy (ABA)', 'behavior therapy (ABA)'], ["Women's health / OB-GYN", "women's health / OB-GYN"], ['Nursing (RN, LPN)', 'nursing (RN, LPN)'], ['Heart / cardiology', 'heart / cardiology']].every(x => M.lowerName(x[0]) === x[1]) && M.lowerName(null) === '');
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

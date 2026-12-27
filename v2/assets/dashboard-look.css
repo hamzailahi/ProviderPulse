@@ -143,6 +143,8 @@ body { background: #fff; color: var(--text); }
 .shut .mk-body { display: none; } #map-key.shut { width: auto; } .shut .mk-head { gap: 12px; }
 .mk-body { overflow-y: auto; padding: 0 16px 16px; }
 .mk-who { display: flex; gap: 3px; padding: 3px; border-radius: 10px; background: var(--pp-teal-tint); }
+.mk-who[hidden], .mk-all[hidden] { display: none; }
+.mk-all { margin: 0; font: 600 14px/20px var(--sans); color: var(--text); }
 .mk-who button { flex: 1 1 auto; min-height: 38px; padding: 4px 8px; border: 0; border-radius: 8px; background: none; font: 600 14px/17px var(--sans); color: var(--text); cursor: pointer; }
 .mk-who button[aria-pressed="true"] { background: var(--navy); color: #fff; }
 .mk-body #opt-groups { margin-top: 6px; } .mk-body .lg-src { display: none; }
@@ -198,7 +200,8 @@ body { background: #fff; color: var(--text); }
 .ctx-folded.ctx-inbar #ctx { position: absolute; z-index: 1300; top: 0; right: var(--ctx-right, 20px); left: auto; max-width: var(--ctx-room, 46%); padding: 0; border: 0; background: none; }
 .ctx-inbar #ctx-line { min-height: 60px; } .ctx-inbar #ctx-text { color: #fff; }
 #ctx-text b { color: inherit !important; }
-@media (max-width: 999px) { #ctx-text { white-space: normal; } }
+/* In its own row a very long search wraps, so the place and ZIP are never cut. */
+body:not(.ctx-inbar) #ctx-text { white-space: normal; overflow-wrap: anywhere; }
 /* Below 1,000px a card about a ZIP or a provider needs the room the key sits in: the key
    steps aside while one is open and comes back when it closes. */
 @media (max-width: 999px) { #map-dock:has(.leaflet-popup) #map-key { display: none; } }

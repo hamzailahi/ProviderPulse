@@ -447,8 +447,7 @@
             // empty map.
             if (!wanted.length) {
                 renderMap();
-                const el = document.getElementById('dbStatus');
-                if (el) el.textContent = '' + Object.keys(groupedData).length + ' locations loaded';
+                sayCount('every', !!(document.getElementById('load-warning') || {}).textContent);
                 return;
             }
             const matched = specialtyCodeSet ? namesWithCodes(specialtyCodeSet) : new Set();
