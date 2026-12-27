@@ -72,6 +72,9 @@ state; never keep a listing count or a read that failed. In the browser,
 Before changing any of this run `node scripts/live/speed-compare.mjs`
 (read only: `scores`, `searches` or `map`, `--part 1/8`, `--before <commit>`),
 which runs the old and new code on the live data and reports every difference.
+`--index 071` instead hands the page the listings in a new index's order: results
+are keyed by NPI, so their order never rests on the database's. The one list that
+does is "other listings at this address", among entries with the same name.
 
 ## PostgREST returns at most 1,000 rows
 
