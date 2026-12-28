@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 648 changes over 87 working days, 2026-05-13 to 2026-12-28.
-- 2026-08-19 onward: from the README changelog (474 entries, written for a reader).
+- 651 changes over 87 working days, 2026-05-13 to 2026-12-28.
+- 2026-08-19 onward: from the README changelog (477 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 181 |
+| December 2026 | 184 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -19,6 +19,9 @@ Every change to the product, newest first, with the date it shipped. Generated f
 
 ## 2026-12-28
 
+- **Big cities are complete on the dashboard.** "Manhattan, NY" showed 68 listings and now shows 104,581. "New York, NY" showed an arbitrary 53,349 and now shows 285,830. An area with too many listings to draw one by one shows a circle for each ZIP with its full count, and the map key uses the same counts. Zooming in to a few ZIPs, or choosing a specialty, loads every listing asked for.
+- **Search by the names people use.** Boroughs, "NYC", counties ("Shelby County, TN", except in Connecticut) and neighborhoods ("Upper East Side", "Midtown, Memphis", "Hollywood, CA") now find their ZIPs. A neighborhood's ZIPs are listed on the map, because the map service gives only its center. "Houston TX" and "Houston, Texas" work without the exact form.
+- **A slow, earlier search can no longer replace a later one.**
 - **The site opens on a new homepage.** It asks what you need and where, offers nine kinds of care, and shows what a claimed listing can hold, in English and Spanish. Patient search moved to `/find`. What you type on the homepage is searched there and never shows in the address bar. Old links still work, and signed-in patients go straight to search.
 - **An address the homepage's search can't match shows its choices.** The message said to pick from a list that was not open. In Spanish, that message and four like it are now in Spanish.
 - **The help bubble beside the dashboard's score no longer makes the panel scroll sideways,** and an open one stays inside the panel.

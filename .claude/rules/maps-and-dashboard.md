@@ -188,6 +188,7 @@ city's middle (two Houston listings sit in the Northeast). They stay on the map,
 the counts, and `farPinNote` says so. "At least" follows `partLoaded`, never the note's text.
 
 **A big city must not freeze the page (2026-12-27).** Houston is 61,515 listings at 12,929 addresses.
+Since 2026-12-28 it opens as a circle for each ZIP (`places-and-big-areas.md`).
 - No pin is drawn before the grouping library is in: `clusterReady` waits, then `renderMap` runs
   again. If the library fails, over 1,000 addresses become light dots on one canvas.
 - `clearPins` drops a layer that is still being filled. markercluster goes on adding its batch after

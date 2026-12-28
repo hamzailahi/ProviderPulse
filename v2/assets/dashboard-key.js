@@ -27,7 +27,7 @@
   function paint() {
     // Counted by renderMap, with the circle and every other filter the map has.
     var n = window.ppKeyTotals || { all: 0, picked: 0 }, s = specialty(), picked = !!s || !!specialtyCodeSet || selectedTaxonomies.size < taxonomies.size;
-    box.hidden = !Object.keys(groupedData).length;
+    box.hidden = !bigArea && !Object.keys(groupedData).length;
     // A switch only when there is something to switch to; otherwise the count, as words.
     who.hidden = !picked; plain.hidden = picked;
     // Part of the area is missing: the same "at least" the note beside the map says.

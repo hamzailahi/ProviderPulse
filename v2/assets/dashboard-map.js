@@ -127,6 +127,14 @@
         // ZIP boundaries are loaded for whatever state(s) a catchment circle covers.
         function findNearestState(latlng) {
             let best = null, bestDist = Infinity;
+            // An area shown by counts: its ZIPs, for its listings are mostly not loaded.
+            if (bigArea) {
+                bigArea.zips.forEach(z => {
+                    const at = bigArea.counts.zips[z].at, d = at ? map.distance(latlng, L.latLng(at)) : Infinity;
+                    if (d < bestDist && ZipState.stateOf(z)) { bestDist = d; best = ZipState.stateOf(z); }
+                });
+                return best;
+            }
             for (let addr in groupedData) {
                 const node = groupedData[addr];
                 if (node.lat === null || node.lng === null) continue;
@@ -343,6 +351,7 @@
             const groupingCounts = {};
             let hiddenUnknown = 0;
             const keyTotals = window.ppKeyTotals = { all: 0, picked: 0 };   // everyone, and the chosen specialty
+            const big = bigView();                // an area shown by counts (dashboard-bigarea.js), or null
 
             for (let addr in groupedData) {
                 const node = groupedData[addr]; 
@@ -359,6 +368,8 @@
                     // injections) and should never be hidden by a source toggle.
                     const passSource = !p._src || selectedSources.has(p._src);
                     if (!passSearch || !passSource) return false;
+                    // While ZIPs are circles, only the ZIPs drawn as pins have listings on the map.
+                    if (big && big.circles && p._src && !bigArea.shown.has(zip5(p['ZIP Code']))) return false;
                     const isPicked = (selectedTaxonomies.size === 0 || selectedTaxonomies.has(p['Primary Taxonomy'])) &&
                         (!p._src || !specialtyCodeSet || specialtyCodeSet.has(p['Taxonomy Code']));
                     if (p._src) { const t = taxEntry(p); if (t && t.showOnMap) { keyTotals.all++; if (isPicked) keyTotals.picked++; } }
@@ -369,7 +380,7 @@
                     if (!e) { hiddenUnknown++; return false; }
                     if (!e.showOnMap) return false;
                     const gk = (e.individual ? 'I|' : 'O|') + e.grouping;
-                    groupingCounts[gk] = (groupingCounts[gk] || 0) + 1;
+                    if (!big || !big.circles) groupingCounts[gk] = (groupingCounts[gk] || 0) + 1;
                     return !hiddenGroupings.has(gk);
                 });
                 if (filtered.length === 0) continue;
@@ -514,6 +525,8 @@
             if (window.clusterLayer) { pinsGoingIn = true; clusterLayer.addLayers(newMarkers); }
             else newMarkers.forEach(m => m.addTo(map));
 
+            if (big) drawBig(big, groupingCounts, keyTotals);
+
             // Re-added on every render because renderMap clears the marker list, and
             // the navigator's picks must survive the user changing the taxonomy filter.
             drawRecommendedPins();
@@ -526,6 +539,8 @@
             if (typeof window.onExtraPins === 'function') window.onExtraPins(markers.filter(m => m.extraPin).length);
             const said = document.getElementById('dbStatus');
             if (said && countNote && !pinsWait && said.textContent === countNote.text) sayCount(countNote.label, countNote.atLeast);
+            else if (big && !pinsWait) sayCount((countNote && countNote.label) || 'every');
+            if (big) bigAsk();
             updateDemographics();
             // The map key (dashboard-v3.js) lists each grouping with its count and
             // reports listings hidden for a missing or unknown code.
@@ -571,6 +586,8 @@
         // "64 dental listings at 28 addresses, in ZIP 38017" (2026-12-23). The bubbles on
         // the map count addresses, so the note gives both numbers. An address is one
         // listing pin (extra pins are left out): "Ln N" and "LANE NORTH" at the same place are one address, not two.
+        // Listings on the map, as pins or inside a ZIP's circle.
+        function shownCount() { return currentlyVisiblePractices.length + (bigTally ? Object.values(bigTally.per).reduce((t, n) => t + n, 0) : 0); }
         let countNote = null, partLoaded = false;     // partLoaded: some listings of this area are missing
         // A finished search does not say how many rows it read: a few have no spot on the map or
         // are of a kind it does not show, so that number never matched the key's (2026-12-27).
@@ -582,6 +599,11 @@
             document.getElementById('dbStatus').textContent = text;
         }
         function sayCount(said, atLeast) {
+            if (bigArea && bigTally) {
+                countNote = { label: said, atLeast: false, text: bigSay(said) };
+                document.getElementById('dbStatus').textContent = countNote.text;
+                return;
+            }
             const narrowed = !window.ppEveryone && (!!specialtyCodeSet || selectedTaxonomies.size < taxonomies.size);
             const label = window.ppEveryone ? 'every' : said === 'every' && narrowed ? 'matching' : said;
             const n = currentlyVisiblePractices.length, a = markers.filter(m => !m.extraPin).length, what = label === 'every' ? '' : (label || 'matching') + ' ';
@@ -592,6 +614,7 @@
         }
         function mapPlaceWords() {
             const z = new Set([...zipsWithClinics, ...neighborZipSet].map(x => String(x).padStart(5, '0')));
+            if (areaInfo && !neighborZipSet.size && areaInfo.zips.length > 1) return areaWords(areaInfo);
             return z.size === 1 ? 'ZIP ' + [...z][0] : z.size ? 'the ' + z.size.toLocaleString() + ' ZIPs loaded' : 'this area';
         }
 
@@ -676,7 +699,7 @@
                 const agg = aggregateZips(capturedZips);
 
                 document.getElementById('dashboard-title').textContent = "Inside your circle";
-                document.getElementById('dashboard-context').innerHTML = `<span style="color:var(--accent);font-weight:600;font-size:13px;">${currentlyVisiblePractices.length.toLocaleString()} loaded listing${currentlyVisiblePractices.length === 1 ? '' : 's'}</span> inside it. Figures cover the ${capturedZips.size} ZIPs it touches.`;
+                document.getElementById('dashboard-context').innerHTML = `<span style="color:var(--accent);font-weight:600;font-size:13px;">${shownCount().toLocaleString()} loaded listing${currentlyVisiblePractices.length === 1 ? '' : 's'}</span> inside it. Figures cover the ${capturedZips.size} ZIPs it touches.`;
                 acsView = [...capturedZips].map(z => String(z).padStart(5, '0'));
                 renderDashboard(agg);
 
@@ -694,7 +717,7 @@
                 const agg = aggregateZips(allZips);
 
                 document.getElementById('dashboard-title').textContent = "Your area and its neighbors";
-                document.getElementById('dashboard-context').innerHTML = `<span style="color:var(--accent);font-weight:600;font-size:13px;">${currentlyVisiblePractices.length.toLocaleString()} listings</span> across ${allZips.size} ZIPs, neighbors included.`;
+                document.getElementById('dashboard-context').innerHTML = `<span style="color:var(--accent);font-weight:600;font-size:13px;">${shownCount().toLocaleString()} listings</span> across ${allZips.size} ZIPs, neighbors included.`;
                 acsView = [...allZips];
                 renderDashboard(agg);
 
@@ -707,7 +730,7 @@
 
                 // Every ZIP loaded, not only those with a listing passing the
                 // filters: choosing a specialty does not change who lives here.
-                const uniqueZips = [...new Set(Object.values(groupedData).flatMap(g => g.practices).map(p => String(p['ZIP Code'] || p['Zipcode'] || '').trim().split('-')[0].padStart(5, '0')))].filter(z => z !== '00000' && (zipDemographics[z] || zipDemographics[String(z).padStart(5,'0')]));
+                const uniqueZips = bigArea ? bigArea.zips.filter(z => zipDemographics[z]) : [...new Set(Object.values(groupedData).flatMap(g => g.practices).map(p => String(p['ZIP Code'] || p['Zipcode'] || '').trim().split('-')[0].padStart(5, '0')))].filter(z => z !== '00000' && (zipDemographics[z] || zipDemographics[String(z).padStart(5,'0')]));
 
                 const agg = aggregateZips(uniqueZips);
 

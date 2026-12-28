@@ -238,6 +238,7 @@
                 zipGeoJSONLayer.resetStyle(n.layer);
             });
 
+            areaInfo = null;       // more than the place searched for now
             const neighborZipList = foundNeighbors.map(n => n.zip);
             statusEl.textContent = `Loading providers for ${neighborZipList.length} neighboring ZIPs...`;
 
@@ -248,8 +249,11 @@
             try {
                 // Try both padded and stripped ZIP formats
                 const zipVariants = [...new Set(neighborZipList.flatMap(z => [z, String(parseInt(z, 10))]))];
-                const clinicData = await fetchProviderRows(() => `zip=in.(${zipVariants.join(',')})`);
-                setLoadWarning(loadWarningFor(clinicData), loadLineFor(clinicData));
+                // Too many with the ring added: the whole area goes on as a count for each ZIP.
+                const grew = await growBig(neighborZipList, currentlyVisiblePractices.length);
+                if (bigArea && !grew) throw new Error('The neighboring ZIPs did not load. Try again.');
+                const clinicData = grew ? Object.assign([], { failed: [], capped: [] }) : await fetchProviderRows(() => `zip=in.(${zipVariants.join(',')})`);
+                if (!grew) setLoadWarning(loadWarningFor(clinicData), loadLineFor(clinicData));
                 if (clinicData.failed.length || clinicData.capped.length) partLoaded = true;
 
                 // Fetch demographics for neighbor ZIPs
@@ -343,7 +347,7 @@
                 fetchProceduresData(allNeighborZips);
                 fetchPLACESData(allNeighborZips);
 
-                statusEl.textContent = `Added ${neighborZipList.length} bordering ZIP${neighborZipList.length === 1 ? '' : 's'} (${clinicData.length} listings). Area: ${allZips.length} ZIPs`;
+                if (!bigArea) statusEl.textContent = `Added ${neighborZipList.length} bordering ZIP${neighborZipList.length === 1 ? '' : 's'} (${clinicData.length} listings). Area: ${allZips.length} ZIPs`;
                 document.getElementById('clearZipsBtn').style.display = 'inline-block';
                 const nb = document.getElementById('neighborsBtn');
                 nb.textContent = 'Add the next ring';

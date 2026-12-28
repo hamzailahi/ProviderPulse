@@ -438,11 +438,14 @@ function extraPinWords(n) {
 // open (or the profile is missing), the prompt replaces "Loading". Also while a
 // search runs: the answer can be on screen before the map is, so the map says that
 // it is still loading, or why it is empty (2026-12-26).
+// The first sentence, and what to do. "St. Louis" is not the end of one.
+function asked() { var m = /^(.*?\.) ((?:Add|Check|Search) .*)$/.exec(search.msg); return m ? [m[1], m[2]] : [search.msg, '']; }
 function paintWelcome() {
   var w = $('welcome-overlay');
   if (!w) return;
   while (w.firstChild) w.removeChild(w.firstChild);
   var t = search && search.state === 'loading' ? ['Loading the map…', 'Finding the providers listed in ' + search.q + '.']
+    : search && search.state === 'none' && ASKS.test(search.msg) ? asked()
     : search && search.state === 'none' ? ['Nothing to show on the map', 'We found no listings for ' + search.q + '.']
     : search && search.state === 'failed' ? ['The map did not load', 'We could not load the listings for ' + search.q + '. Try the search again.']
     : homePending ? ['Loading your market…', 'We are opening your practice ZIP.']
@@ -459,6 +462,8 @@ if (window.DataDates) DataDates.load().then(function (d) { dates = (d && d.sourc
 
 // Search progress and trouble. Loaders write only to #dbStatus, over the map, so
 // a search that failed looked like nothing on any other place (2026-12-23).
+// Answers that ask for a different search. They are not failures, and trying again never helps.
+var ASKS = /is not a US state|^There are \d+ places called|^We can\u2019t search/;
 var search = { q: '', state: '', msg: '' }, loadedQ = '', formOpen = false, typing = false, scoredThis = false;     // state: '' | loading | failed | none
 function searchDone() { var box = $('addressInput'); if (box && search.q && document.activeElement !== box) box.value = search.q; scoredThis = false; areaHome = null; search.state = ''; loadedQ = search.q || loadedQ; formOpen = typing && document.activeElement === box; }   // never folds under someone typing
 (function watchSearch() {
@@ -478,7 +483,7 @@ function searchDone() { var box = $('addressInput'); if (box && search.q && docu
     var t = (st.textContent || '').trim(), line = $('an-load');
     if (/(\.\.\.|…)$/.test(t)) { if (line) line.textContent = t; return; }
     if (!t || /^(Loaded|Partly loaded)/.test(t)) return;
-    search.msg = t; search.state = /^(No providers found|Enter )|is not a US state/.test(t) ? 'none' : 'failed';
+    search.msg = t; search.state = /^(No providers found|Enter )/.test(t) || ASKS.test(t) ? 'none' : 'failed';
     formOpen = true;
     paintWelcome();
     paintInsights();
@@ -506,7 +511,8 @@ window.renderVerdict = function (zip) {
     // outranked every Memphis ZIP), so only ZIPs holding at least 1% of the
     // loaded listings compete; with none, every ZIP does.
     var per = {}, total = 0;
-    var gd = (typeof groupedData !== 'undefined' && groupedData) || {};
+    if (bigArea) bigArea.zips.forEach(function (z) { per[z] = bigArea.counts.zips[z].n; total += per[z]; });
+    var gd = (!bigArea && typeof groupedData !== 'undefined' && groupedData) || {};
     Object.keys(gd).forEach(function (a) {
       (gd[a].practices || []).forEach(function (r) {
         var z = String(r['ZIP Code'] || r['Zipcode'] || '').trim().split('-')[0].padStart(5, '0');
@@ -549,11 +555,14 @@ function scoreZip(zip) {
     .catch(function () { if (lastZip === zip) { lastScore = { available: false, reason: 'Scoring is unavailable right now' }; paintInsights(); tellSpecialty(); } });
 }
 
+// Listings arrived after the area was opened: what counts them is painted again.
+window.ppListingsChanged = function () { procCardCache.key = ''; paintInsights(); };
 function visibleCount() { return (typeof currentlyVisiblePractices !== 'undefined' && currentlyVisiblePractices) ? currentlyVisiblePractices.length : 0; }
 
 // Listings of a specialty on the map, whatever the map's own switches hide.
 function mapListings(label) {
   if (typeof groupedData === 'undefined' || !window.TaxonomyMap || !label) return null;
+  if (bigArea) return bigCount(bigArea, new Set(TaxonomyMap.codesFor(label)));     // shown by counts: every ZIP's
   var codes = {}, n = 0;
   TaxonomyMap.codesFor(label).forEach(function (c) { codes[c] = true; });
   Object.keys(groupedData).forEach(function (k) {
@@ -579,6 +588,8 @@ function countsLine(d, h) {
 function competitors(label) {
   var out = { total: 0, verified: 0 };
   if (typeof groupedData === 'undefined' || !window.TaxonomyMap || !label) return out;
+  // Shown by counts: the listings are here only once this specialty is chosen.
+  if (bigArea && !bigHas(new Set(TaxonomyMap.codesFor(label)))) return { total: bigCount(bigArea, new Set(TaxonomyMap.codesFor(label))), verified: null };
   var codes = {};
   TaxonomyMap.codesFor(label).forEach(function (c) { codes[c] = true; });
   var seen = {};
@@ -771,9 +782,9 @@ function paintAnswer(p) {
     return;
   }
   if (search.state === 'failed') { p.appendChild(failBox('The answer did not load.', 'We could not load ' + search.q + ', so we are not showing a score. ' + search.msg, function () { omniSearch(search.q); })); return; }
-  if (search.state === 'none' && /is not a US state/.test(search.msg)) {
+  if (search.state === 'none' && ASKS.test(search.msg)) {
     say(search.msg);
-    p.appendChild(el('div', { class: 'an-plain' }, el('h2', { id: 'an-head', tabindex: '-1' }, search.msg.split('. ')[0] + '.'), el('p', {}, search.msg.split('. ').slice(1).join('. '))));
+    p.appendChild(el('div', { class: 'an-plain' }, el('h2', { id: 'an-head', tabindex: '-1' }, asked()[0]), el('p', {}, asked()[1])));
     return;
   }
   if (search.state === 'none') {
@@ -933,8 +944,9 @@ function procSummary(label, med, mcd) {
   // A large area read from the ZIP summary (migration 046) has no clinician
   // rows to match by NPI: say so rather than "did not load".
   if (med && !med.error && med.summary && !med.flat) out.medicare = { summaryOnly: true };
+  else if (med && !med.error && bigArea && !bigHas(new Set(window.TaxonomyMap.codesFor(label)))) out.medicare = { summaryOnly: true, unloaded: true };
   // A load that failed outright is "did not load", never "nobody billed".
-  if (med && !med.error && med.flat && !(med.failedBatches && !med.flat.length)) {
+  if (!out.medicare && med && !med.error && med.flat && !(med.failedBatches && !med.flat.length)) {
     var codes = {}; window.TaxonomyMap.codesFor(label).forEach(function (c) { codes[c] = 1; });
     var npis = {};
     var gd = (typeof groupedData !== 'undefined' && groupedData) || {};
@@ -1016,7 +1028,7 @@ function drawProcMedicaidFirst(card, s) {
       })))));
   }
   card.appendChild(el('p', {}, el('b', {}, 'Medicare: '), !m ? 'did not load for this area.'
-    : m.summaryOnly ? 'too large an area to match to these listings.'
+    : m.unloaded ? 'choose ' + s.label + ' as the specialty to see what its listings billed.' : m.summaryOnly ? 'too large an area to match to these listings.'
     : !m.clinicians ? 'none of the ' + fmtN(m.onMap) + ' ' + lower + ' listings on the map billed it for 11 or more patients in 2024.'
     : fmtN(m.clinicians) + ' of the ' + fmtN(m.onMap) + ' ' + lower + ' listings on the map billed it in 2024, ' + fmtN(Math.round(m.services)) + ' services in all' + (m.partial ? ' at least' : '') + '.'));
   card.appendChild(el('p', { class: 'ins-src' }, 'HHS Medicaid Provider Spending 2024 (provider-months under 12 patients withheld, so counts are floors) and CMS Medicare Physician & Other Practitioners 2024 (traditional Medicare only).'));
@@ -1030,6 +1042,7 @@ function drawProc(card, s) {
   var m = s.medicare, lower = MarketModel.lowerName(s.label);
   var kids = typeof MEDICAID_FIRST !== 'undefined' && MEDICAID_FIRST.indexOf(s.label) !== -1;
   if (kids) { drawProcMedicaidFirst(card, s); return; }
+  if (m && m.unloaded) { card.appendChild(el('p', {}, 'The map has counts for this area and not the ' + lower + ' listings themselves. Choose ' + s.label + ' as the specialty to see what they billed Medicare.')); return; }
   if (m && m.summaryOnly) {
     card.appendChild(el('p', {}, 'This area is large, so Medicare billing is read as totals per ZIP, which do not say which clinician billed. ' +
       'The list below has every code by Medicare specialty; search a city or ZIP to see what the ' + lower + ' listings on the map billed.'));
@@ -1398,8 +1411,8 @@ function standBody(d) {
       (acc.per_1k != null && acc.national_per_1k != null
         ? ' That is ' + Number(acc.per_1k).toFixed(2) + ' per 1,000 adults' + (acc.basis === 'e2sfca' ? ' within about ' + acc.catchment_minutes + ' minutes by car' : '') + ', against ' + Number(acc.national_per_1k).toFixed(2) + ' nationally.' : '')));
   } else out.push(el('p', {}, myLabel ? myLabel + ' is searchable but not scored as a market.' : 'Your specialty could not be matched to one we score.'));
-  out.push(el('p', {}, 'On the map right now, in ' + mapPlaceWords() + ': ', el('b', {}, fmtN(comp.total)), ' others in your specialty, ',
-    el('b', {}, fmtN(comp.verified)), ' verified on ProviderPulse.' + (comp.total && !comp.verified ? ' Being verified with insurance and hours listed sets you apart.' : '')));
+  out.push(el('p', {}, 'On the map right now, in ' + mapPlaceWords() + ': ', el('b', {}, fmtN(comp.total)), ' others in your specialty' + (comp.verified === null ? '. Choose it as the specialty to see how many are verified.' : ', '),
+    comp.verified === null ? null : el('b', {}, fmtN(comp.verified)), comp.verified === null ? null : ' verified on ProviderPulse.' + (comp.total && !comp.verified ? ' Being verified with insurance and hours listed sets you apart.' : '')));
   out.push(el('div', { class: 'ins-actions' },
     el('a', { class: 'ins-btn', href: '/portal#/competition' }, 'See competitors'),
     el('a', { class: 'ins-btn', href: '/portal#/listing' }, 'Improve your listing')));

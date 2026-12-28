@@ -161,6 +161,7 @@ function loadFigures(m) {
     if (mine !== figures.seq) return;
     var per = {}, vals = {};
     if (m === 'density') currentlyVisiblePractices.forEach(function (p) { var z = pad(String(p['ZIP Code'] || '').trim().split('-')[0]); per[z] = (per[z] || 0) + 1; });
+    if (m === 'density' && bigTally) Object.keys(bigTally.per).forEach(function (z) { per[z] = bigTally.per[z]; });
     zips.forEach(function (z) {
       var r = acsRowCache.get(z); if (!r) return;
       // Listings are loaded only for the searched and added ZIPs, so density is shown only there.
@@ -244,7 +245,7 @@ window.ppOutlines = function () { index.n = -1; homeKey = '?'; drawHot(); refres
 
 function drawKey() {
   var box = $('map-legend'), m = mode(), s = spec(), items = [], note = '', retry = null, head = '';
-  if (m === 'none') { head = 'Each dot is an address, in the color of its provider group.'; }
+  if (m === 'none') { head = bigTally ? 'Each circle is a ZIP. Its ring has the colors of its provider groups.' : 'Each dot is an address, in the color of its provider group.'; }
   else if (m === 'result') {
     if (!s) head = D.now().loading ? 'Loading the results…' : 'Choose a place and a specialty to color ZIPs by result.';
     else {
