@@ -43,7 +43,7 @@ ok(p.need.parts[0].compared_with === 'ZIPs across the US' && p.need.parts[0].per
 // One specialty. Every picker goes through applySpecialty, which tells the rest.
 const own = v3.split('\n').filter(l => /focusSpec = /.test(l) && !/^var /.test(l.trim()));
 ok(own.every(l => /focusSpec = (label \|\| null|null)/.test(l)), 'nothing sets the specialty on its own: ' + own.join(' | '));
-ok(/applySpecialty\(label\)/.test(fnSrc(v3, 'pickInPanel')) && (v3.match(/pickInPanel\(/g) || []).length >= 2 && (v3.match(/fold\('others', 'Other specialties here', rankBody\(d, M, /g) || []).length === 2, 'the answer and the no-opening screen share the ranked list and its pick');
+ok(/applySpecialty\(label\)/.test(fnSrc(v3, 'pickInPanel')) && (v3.match(/pickInPanel\(/g) || []).length >= 2 && (v3.match(/fold\('others', '[^']+', rankBody\(d, M, /g) || []).length === 2, 'the answer and the question share the ranked list and its pick');
 ok(/spec\.addEventListener\('change', function \(\) \{ applySpecialty\(spec\.value\); \}\);/.test(v3) && !/dataset\.touched/.test(v3), 'so does Reports');
 ok(/function currentSpec\(\) \{ return sharedSpec\(\); \}/.test(v3) && /function spec\(\) \{ return sharedSpec\(\); \}/.test(v3), 'Ask AI and Health read it back');
 const ap = fnSrc(v3, 'applySpecialty');
@@ -53,6 +53,33 @@ const shared = (chosen, model, mine) => new Function('focusSpec', '$', 'lastScor
 ok(shared('Dental', { specialty: 'Eye care' }, 'Urology') === 'Dental' && shared(null, { specialty: 'Eye care' }, null) === 'Eye care' && shared(null, null, 'Urology') === 'Urology' && shared(null, null, null) === null, 'a pick, then what the verdict shows, then their own');
 const uns = (c) => new Function('chosenSpec', fnSrc(v3, 'unscoredNote') + ';return unscoredNote')(() => c)({ specialties: [{ specialty: 'Eye care' }] }, { specialty: 'Eye care' });
 ok(uns('Eye care') === null && /^X is on the map but has no score, so this shows Eye care/.test(uns('X')), 'a specialty we do not score is explained, not swapped silently');
+
+// The map can show less than the score counts, and one sentence says so (2026-12-28).
+{
+  const mapSrc = readFileSync(new URL('../v2/assets/dashboard-map.js', import.meta.url), 'utf8'), src = fnSrc(mapSrc, 'mapFewer', '\n        }\n');
+  const few = (o = {}) => new Function('window', 'specialtyCodeSet', 'selectedTaxonomies', 'taxonomies', 'hiddenGroupings', 'selectedSources', 'bigArea', 'groupedData', 'TaxonomyMap', 'groupingKey', src + ';return mapFewer')(
+    { ppEveryone: !!o.every }, o.codes ? new Set(o.codes) : null, new Set(o.names || ['x', 'y']), new Set(['x', 'y']), new Set(o.hidden || []), new Set(o.sources || ['clinic', 'individual', 'secondary']), o.big || null,
+    { a: { practices: [{ _src: 'individual', 'Taxonomy Code': '1', 'Primary Taxonomy': 'x' }, { _src: 'clinic', 'Taxonomy Code': '2', 'Primary Taxonomy': 'y' }] } }, { get: c => ({ g: c }) }, (e, p) => (p ? 'I|' : 'O|') + e.g)(['1', '2']);
+  ok(few() === '' && few({ codes: ['1', '2'] }) === '' && few({ every: true, codes: ['1'] }) === '', 'everything on the map: nothing to say');
+  ok(few({ codes: ['1'] }) === 'types' && few({ codes: ['9'] }) === '', 'fewer types than the score, and another specialty altogether');
+  ok(few({ names: ['x'] }) === 'some' && few({ hidden: ['O|2'] }) === 'some' && few({ sources: ['clinic'] }) === 'some' && few({ hidden: ['I|2'] }) === '', 'types, groups or sources switched off, and only where they hide a listing the score counts');
+  const big = { zips: ['1'], counts: { zips: { 1: { c: { 2: 4 }, i: { 1: 3 } } } }, names: new Map([['1', 'x'], ['2', 'y']]) };
+  ok(few({ big, hidden: ['I|1'] }) === 'some' && few({ big, hidden: ['I|2'] }) === '', 'the same for an area shown by counts');
+  const M2 = createRequire(import.meta.url)('../v2/assets/market-model.js');
+  const say = (f, t) => new Function('mapFewer', 'types', 'TaxonomyMap', 'MarketModel', 'typeWords', fnSrc(v3, 'fewerNote') + ';return fewerNote')(() => f, t, { codesFor: () => [] }, M2, M2.lowerName)({ specialty: 'Pediatrics (children)' });
+  ok(say('types', { name: 'Pediatric physicians' }) === 'The map shows only pediatric physicians; the score counts everyone in pediatrics.' && say('some', null) === 'The map leaves some types out; the score counts everyone in pediatrics.' && say('', null) === '', 'one short sentence, or none');
+}
+// Nobody of the kind asked for in one ZIP: the same search within 10 miles.
+{
+  const run = (o = {}) => new Function('search', 'loadedQ', 'chosenSpec', 'types', 'homePending', 'partLoaded', 'zipsWithClinics', 'groupedData', 'TaxonomyMap', 'MarketModel', 'isJob', 'zip5', 'typeWords', fnSrc(v3, 'noneInZip') + ';return noneInZip()')(
+    o.search || { state: '' }, o.q || '38066', () => 'spec' in o ? o.spec : 'Dental', o.types || null, false, !!o.part, new Set(o.q ? [] : ['38066']), { a: { practices: [{ 'ZIP Code': o.zip || '38066', 'Taxonomy Code': o.code || '9' }] } }, { codesFor: () => ['1', '2'] },
+    { lowerName: x => x.toLowerCase() }, w => /ists$/.test(w), z => z, x => x.toLowerCase());
+  ok(run().words === 'No dental listings were found in ZIP 38066.' && run({ types: { codes: ['1'], name: 'Dentists' } }).words === 'No dentists are listed in ZIP 38066.', 'none of the kind: it says so');
+  ok(run({ code: '1' }) === null && run({ code: '1', zip: '38017' }) !== null && run({ spec: null }) === null, 'not when one is listed there, and not when no kind was asked for');
+  ok(run({ part: true }) === null && run({ search: { state: 'failed', q: '38066', msg: 'x' } }) === null && run({ search: { state: 'loading', q: '38066' } }) === null && run({ q: 'Memphis, TN' }) === null, 'never after a failed or unfinished load, nor for a city');
+  ok(run({ search: { state: 'none', q: '72000', msg: 'No providers found' }, spec: null }).zip === '72000', 'a ZIP with no listings at all gets the button too');
+  ok(/omniSearch\('within ' \+ AskBox\.NEAR_MILES/.test(fnSrc(v3, 'widen')), 'and the button searches within the usual near distance');
+}
 
 // Counts say what they cover.
 ok(!/matching provider type/.test(ui) && ui.indexOf('renderMap();', ui.indexOf('function applyNavigatorTaxonomyFilter')) < ui.indexOf('sayCount(label'), 'the map note is counted after the map is redrawn');

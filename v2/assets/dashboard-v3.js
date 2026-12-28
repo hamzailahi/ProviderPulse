@@ -284,8 +284,8 @@ onSpecialty(function () { if (typeof procForSpecialty === 'function') procForSpe
 function tellSpecialty() { specListeners.forEach(function (f) { try { f(); } catch (e) { console.error('specialty listener', e); } }); }
 // What somebody picked, or null.
 function chosenSpec() { var sel = $('specialty-select'); return focusSpec || (sel && sel.value) || null; }
-// What the page is showing: the pick, else the verdict's own choice (the
-// practice's specialty, or the first opening), else the practice's specialty.
+// What the page is showing: the pick, else the practice's own specialty. Null when
+// nobody chose one: no page may then name a specialty by itself (2026-12-28).
 function sharedSpec() {
   var c = chosenSpec();
   if (c) return c;
@@ -789,9 +789,9 @@ function headAround(head, place) {
   if (/^It looks like an opening,/.test(t)) return t.replace('an opening,', 'an opening around ' + place + ',');
   return t + (/,/.test(t) && !/^Yes/.test(t) ? ',' : '') + ' around ' + place;
 }
-function wideNote(d, wide, h) {
+function wideNote(wide) {
   return el('div', { class: 'an-wide' }, el('p', {}, 'This is not all of ' + wide.name + '. The rest of it can differ.'),
-    h ? el('button', { type: 'button', class: 'an-btn', onclick: function () { window.ppWhere.whole(true); switchTab('where'); } }, 'See the best ZIPs in ' + wide.name.replace(/, [A-Z]{2}$/, '')) : null);
+    el('button', { type: 'button', class: 'an-btn', onclick: function () { window.ppWhere.whole(true); switchTab('where'); } }, 'See the best ZIPs in ' + wide.name.replace(/, [A-Z]{2}$/, '')));
 }
 
 function paintCtx() {
@@ -851,13 +851,14 @@ window.ppCtx = {
    and Area facts' supply and care. Called whenever any part of it changes. */
 function paintInsights() {
   paintCtx();
-  redraw(insightsPanel, paintAnswer);
+  redraw(insightsPanel, function (p) { p.appendChild(el('div', { id: 'an-none', role: 'status' })); paintAnswer(p); });
   redraw($('where-cards'), function (p) { if (window.ppWhere) window.ppWhere.paint(p); });
   redraw($('proc-card'), function (p) { p.appendChild(procCard(modelOf(lastScore))); });
   redraw($('care-cards'), paintCare);
   redraw($('shortage-ref'), paintShortage);
   redraw($('care-more'), function (p) { var f = modelOf(lastScore) && facilitiesCard(lastScore); if (f) p.appendChild(f); });
   if (window.ppWhere) window.ppWhere.changed();
+  paintMapNotes();
 }
 function say(t) { var n = $('an-live'); if (n && n.textContent !== t) n.textContent = t; }
 function failBox(title, text, again) {
@@ -923,7 +924,7 @@ function paintFirst(p) {
 // What dashboard-where.js needs from here: the map's colors, the nearby list and
 // the comparison all follow the same score and specialty as the answer.
 window.ppDash = {
-  el: el, redraw: redraw, plain: plain, chooseSpec: chooseSpec, titleWord: titleWord, scoreZip: scoreZip, cityOf: cityOf, onSpecialty: onSpecialty,
+  el: el, redraw: redraw, plain: plain, chooseSpec: chooseSpec, askSpec: function (d) { return askSpec(d, modelOf(d), 'where'); }, titleWord: titleWord, scoreZip: scoreZip, cityOf: cityOf, onSpecialty: onSpecialty,
   repaint: function () { paintInsights(); },
   wide: function () { return lastScore && lastScore !== 'loading' ? widerSearch(lastScore) : null; }, loaded: function () { return search.state ? '' : loadedQ; }, homeNow: function () { homePending = false; },
   npi: function () { return profile && /^\d{10}$/.test(String(profile.npi || '')) ? profile.npi : ''; },
@@ -993,7 +994,7 @@ function paintCare(p) {
 /* One federal shortage score (2026-12-23). It used to appear three times: the
    state median, the county's in the score details, and the county's under Health. */
 function paintShortage(p) {
-  var d = lastScore, M = modelOf(d), h = M && (pickHeadline(M) || M.specialties[0]);
+  var d = lastScore, M = modelOf(d), h = M && (pickHeadline(M) || M.specialties.filter(function (x) { return /^Primary care/.test(x.specialty); })[0]);
   var e = h && h.evidence && h.evidence.hpsa_reference, m = (d && d.metrics) || {};
   var t = e && e.basis === 'county' ? e.hpsa + ' of 25 for ' + e.discipline + ' care, in the county around ZIP ' + d.zip + '.'
     : e ? 'State median ' + e.hpsa + ' of 25 for ' + e.discipline + ' care. No county figure was found for ZIP ' + d.zip + '.'
@@ -1336,26 +1337,15 @@ function evidenceLine(k, e, where) {
 }
 // The specialty the verdict and procedures cards open on. The map's filter (or
 // a pick in the card) outranks the practice's own specialty, and both show
-// their real score and label. With neither, the first of MarketModel.openings,
-// never the top score (2026-12-22); null when nothing qualifies.
+// their real score and label. With neither, null: the page asks (2026-12-28,
+// the owner's request; "houston" used to open on the first opening's score).
 function pickHeadline(M) {
   var by = {}; M.specialties.forEach(function (x) { by[x.specialty] = x; });
   var sel = $('specialty-select');
   var chosen = focusSpec || (sel && sel.value) || null;
   var own = mySpec && mySpec.label;
   if (chosen && by[chosen]) return by[chosen];
-  if (own && by[own]) return by[own];
-  var open = autoOpening(M);
-  return open ? by[open.specialty] : null;
-}
-function autoOpening(M) {
-  return (window.MarketModel && MarketModel.openings && MarketModel.openings(M.specialties)[0]) || null;
-}
-// Why the card opened on a specialty nobody picked; null when somebody did.
-function autoPickNote(M, h) {
-  var sel = $('specialty-select'), open = autoOpening(M);
-  if (!open || open.specialty !== h.specialty || focusSpec === h.specialty || (sel && sel.value === h.specialty) || (mySpec && mySpec.label === h.specialty)) return null;
-  return 'No specialty chosen: showing the strongest opening.';   // the headline says when it is untested
+  return (own && by[own]) || null;
 }
 // A pick we list but do not score (the map can show it; the verdict cannot).
 function unscoredNote(M, h) {
@@ -1366,9 +1356,9 @@ function unscoredNote(M, h) {
 // A pick made inside the answer: share it, then go up to the new answer.
 function pickInPanel(label) {
   applySpecialty(label);
-  var t = $('an-head');
+  var there = curPlace === 'where', t = there ? $('wh-head') : $('an-head');
   if (t) t.focus({ preventScroll: true });
-  $('place-answer').scrollTop = 0;
+  if (!there) $('place-answer').scrollTop = 0;
 }
 function rankSpecs(M) {
   return M.specialties.slice().sort(function (a, b) {
@@ -1400,14 +1390,14 @@ function whyRow(reasons) {
 var MARKS = { up: ['✓', 'Helps: '], down: ['−', 'Hurts: '], flat: ['•', 'Neutral: '], unknown: ['?', 'Not measured: '] };
 function paintModel(p, d, M) {
   var h = pickHeadline(M);
-  if (!h) { paintNoOpening(p, d, M); return; }
-  var a = AnswerWords.build(d, h), notes = [autoPickNote(M, h), unscoredNote(M, h), widerSearch(d) ? '' : anchorNote].filter(Boolean);
+  if (!h) { paintChoose(p, d, M); return; }
+  var a = AnswerWords.build(d, h), notes = [unscoredNote(M, h), widerSearch(d) ? '' : anchorNote].filter(Boolean);
   var wide = widerSearch(d), head = wide ? headAround(a.head, scoredPlace(d.zip)) : a.head;
   say(h.specialty + inWords(placeWords()) + ': ' + head);
   p.appendChild(el('article', { class: 'ins-model an t-' + a.tone, 'data-zip': d.zip, 'data-spec': h.specialty, 'aria-labelledby': 'an-head' },
     el('div', { class: 'an-top' },
-      el('div', { class: 'an-res' }, el('h2', { id: 'an-head', tabindex: '-1' }, head), wide ? wideNote(d, wide, h) : null, el('p', { class: 'an-sub' }, a.sub),
-        notes.map(function (n) { return el('p', { class: 'an-small ins-auto' }, n); })),
+      el('div', { class: 'an-res' }, el('h2', { id: 'an-head', tabindex: '-1' }, head), wide ? wideNote(wide) : null, el('p', { class: 'an-sub' }, a.sub),
+        notes.map(function (n) { return el('p', { class: 'an-small ins-auto' }, n); }), el('p', { class: 'an-small ins-auto', id: 'an-fewer' }, fewerNote(h))),
       el('div', { class: 'an-score' }, el('p', { class: 'an-num' }, el('b', {}, a.score == null ? '--' : String(a.score)), el('span', {}, 'of 100'), tip('the score', a.scoreLine)))),
     whyRow(a.reasons),
     (function () {
@@ -1435,24 +1425,72 @@ function paintModel(p, d, M) {
     fold('sources', 'Sources and definitions', [sourcesBody(d), el('h3', {}, 'What these words mean'), glossaryBody()])));
 }
 
-// Nothing chosen and nothing qualifies: say so and let the user pick. The
-// score, factors and what-if need a specialty, so they wait for one.
-function paintNoOpening(p, d, M) {
-  var f = openingFinding(M.specialties, catchWords(d)), none = f[1] === 'No strong openings';
-  if (openFolds.others === undefined) openFolds.others = true;
-  var wide = widerSearch(d), here = wide ? 'around ' + scoredPlace(d.zip) : 'here';
-  say(none ? 'No strong openings ' + here : f[2]);
+// Nobody chose a specialty (2026-12-28, the owner's request): ask, and offer the five
+// strongest openings as buttons. No score leads. The answer and Where both draw this.
+function askSpec(d, M, where) {
+  var id = 'ask-spec-' + where, sel = el('select', { id: id, class: 'ins-spec' }, el('option', { value: '' }, 'Choose a specialty'),
+    M.specialties.map(function (x) { return x.specialty; }).sort().map(function (s) { return el('option', { value: s }, s); }));
+  sel.addEventListener('change', function () { if (sel.value) pickInPanel(sel.value); });
+  var around = catchWords(d).replace('this ZIP', 'ZIP ' + d.zip), five = MarketModel.openings(M.specialties).slice(0, 5);
+  return el('div', { class: 'an-ask' },
+    el('label', { class: 'sr-only', for: id }, 'What kind of care?'), sel,
+    five.length ? [el('h3', {}, five.length === 1 ? 'The only opening here' : five.length < 5 ? 'The only ' + ['two', 'three', 'four'][five.length - 2] + ' openings here' : 'The five strongest openings here'),
+      el('div', { class: 'an-five' }, five.map(function (x) {
+        return el('button', { type: 'button', class: 'an-btn', onclick: function () { pickInPanel(x.specialty); } }, el('span', {}, x.specialty), el('small', {}, MarketModel.labelFor(x.archetype, x.specialty)));
+      })),
+      el('p', { class: 'an-small' }, 'Counted across ' + around + '. Need is high and few are listed.')] : el('p', { class: 'an-small' }, openingFinding(M.specialties, around)[2]));
+}
+function paintChoose(p, d, M) {
+  var wide = widerSearch(d);
+  say('What kind of care? Choose a specialty to see its answer for ' + placeWords() + '.');
   p.appendChild(el('article', { class: 'ins-model an t-flat', 'data-zip': d.zip, 'data-spec': '', 'aria-labelledby': 'an-head' },
-    el('div', { class: 'an-res' }, el('h2', { id: 'an-head', tabindex: '-1' }, none ? 'No strong openings ' + here + (wide ? '' : '.') : 'Choose a specialty to see its answer.'),
-      wide ? wideNote(d, wide, null) : null,
-      el('p', { class: 'an-sub' }, f[2]),
-      [unscoredNote(M, null), wide ? '' : anchorNote].filter(Boolean).map(function (n) { return el('p', { class: 'an-small ins-auto' }, n); }))));
-  p.appendChild(el('div', { class: 'an-next' }, el('button', { type: 'button', class: 'an-btn main', onclick: chooseSpec }, 'Choose a specialty'),
-    el('button', { type: 'button', class: 'an-btn', onclick: function () { switchTab('where'); } }, 'See the map')));
-  p.appendChild(el('div', { class: 'an-folds' }, fold('others', 'Other specialties here', rankBody(d, M, null)),
+    el('div', { class: 'an-res' }, el('h2', { id: 'an-head', tabindex: '-1' }, 'What kind of care?'),
+      wide ? el('p', { class: 'an-sub' }, 'The openings below are around ' + scoredPlace(d.zip) + ', not all of ' + wide.name + '.') : null,
+      [unscoredNote(M, null), wide ? '' : anchorNote].filter(Boolean).map(function (n) { return el('p', { class: 'an-small ins-auto' }, n); }),
+      askSpec(d, M, 'answer'))));
+  p.appendChild(el('div', { class: 'an-folds' }, fold('others', 'Every specialty here, by score', rankBody(d, M, null)),
     profile ? fold('mine', 'Where my practice stands', standBody(d)) : null,
     fold('sources', 'Sources and definitions', [sourcesBody(d), el('h3', {}, 'What these words mean'), glossaryBody()])));
 }
+// The map can show fewer kinds of listing than the score counts: "pediatricians" shows the
+// physicians, and the score counts everyone listed in pediatrics. One sentence, or ''.
+function fewerNote(h) {
+  var f = h && mapFewer(TaxonomyMap.codesFor(h.specialty));
+  if (!f) return '';
+  return (f === 'types' && types ? 'The map shows only ' + typeWords(types.name) : 'The map leaves some types out') + '; the score counts everyone in ' + MarketModel.lowerName(h.specialty).replace(/ \(.*\)$/, '') + '.';
+}
+// One ZIP was searched and nobody of the kind asked for is listed in it: offer the same
+// search within 10 miles (2026-12-28). Never when some of its listings failed to load.
+function noneInZip() {
+  var none = search.state === 'none', zip = none ? search.q : loadedQ, label = chosenSpec(), zero;
+  if (!/^\d{5}$/.test(zip || '') || (search.state && !none) || homePending) return null;
+  if (none) { if (search.msg !== 'No providers found') return null; }
+  else {
+    var codes = types ? types.codes : label ? TaxonomyMap.codesFor(label) : [];
+    if (partLoaded || !codes.length || !zipsWithClinics.size) return null;
+    zero = new Set(codes);
+    for (var a in groupedData) if (groupedData[a].practices.some(function (r) { return zip5(r['ZIP Code']) === zip && zero.has(r['Taxonomy Code']); })) return null;
+  }
+  var w = types ? typeWords(types.name) : label ? MarketModel.lowerName(label) : '';
+  return { zip: zip, words: !w ? 'No listings were found in ZIP ' + zip + '.' : isJob(w) ? 'No ' + w + ' are listed in ZIP ' + zip + '.' : 'No ' + w + ' listings were found in ZIP ' + zip + '.' };
+}
+function widen(zip) { return el('button', { type: 'button', class: 'an-btn', onclick: function () { omniSearch('within ' + AskBox.NEAR_MILES + ' miles of ' + zip); } }, 'Search within ' + AskBox.NEAR_MILES + ' miles'); }
+// What depends on the map's listings: drawn after each redraw of the map and of the answer.
+function paintMapNotes() {
+  var n = $('an-fewer'), M = n && modelOf(lastScore), t = M ? fewerNote(pickHeadline(M)) : '', none = noneInZip(), box = $('an-none'), host = $('map-notes'), old = $('map-none');
+  if (n && n.textContent !== t) n.textContent = t;
+  if (box && box.dataset.for !== (none ? none.words : '')) {
+    box.dataset.for = none ? none.words : '';
+    box.textContent = '';
+    if (none) box.append(el('p', {}, none.words), widen(none.zip));
+  }
+  if (old && (!none || old.dataset.zip !== none.zip)) old.remove();
+  if (none && host && !$('map-none')) { var b = widen(none.zip); b.id = 'map-none'; b.dataset.zip = none.zip; host.appendChild(b); }
+}
+(function () {
+  var base = window.onGroupingCounts;
+  window.onGroupingCounts = function () { base.apply(this, arguments); paintMapNotes(); };
+})();
 
 // Every input, its weight and the evidence behind it.
 function scoreBody(d, M, h) {
@@ -1668,8 +1706,9 @@ if (isProviderAcct) {
   }
 
   function suggestions() {
-    var z = lastZip, sp = currentSpec() || 'primary care', spl = MarketModel.lowerName(sp);
+    var z = lastZip, spl = MarketModel.lowerName(currentSpec());
     if (!z) return ['Which specialties are underserved around 38017?', 'Compare 38017 and 38138 for dermatology', 'How many cardiologists are in Tennessee?'];
+    if (!currentSpec()) return ['Which specialties have the biggest opening around ' + z + '?', 'What does the primary care market look like in ' + z + '?', 'Compare ' + z + ' with the ZIPs near it for mental health', 'Who lives around ' + z + ', and how are they insured?'];
     var arch = null;
     if (lastScore && lastScore.model && lastScore.model.specialties) {
       var hit = lastScore.model.specialties.filter(function (x) { return x.specialty === currentSpec(); })[0];
@@ -2083,7 +2122,7 @@ if (isProviderAcct) {
     });
   }
   // Reports are written by the market assistant, which scores these.
-  var spec = el('select', { class: 'rp-input', id: 'rp-spec' },
+  var spec = el('select', { class: 'rp-input', id: 'rp-spec' }, el('option', { value: '' }, 'Choose a specialty'),
     (window.SCORED_SPECIALTIES || SPECIALTIES).map(function (s) { return el('option', { value: s[0] }, s[0]); }));
   var specNote = el('p', { class: 'pp-help', id: 'rp-spec-note', role: 'status' });
   var compare = el('input', { class: 'rp-input', id: 'rp-compare', placeholder: 'e.g. 38138, 38139', inputmode: 'numeric' });
@@ -2123,9 +2162,8 @@ if (isProviderAcct) {
         tip('reports', 'Written by the market assistant from the data on this dashboard. Every figure is checked against it before you see it.')),
       typeRow, forWho,
       el('div', { class: 'rp-field' }, el('label', { class: 'rp-label', for: 'rp-focus' }, 'What should it focus on? ', el('span', { class: 'rp-opt' }, '(optional)')), focus, focusCount),
-      specNote, go, note,
+      el('div', { class: 'rp-field' }, el('label', { class: 'rp-label', for: 'rp-spec' }, 'Specialty'), spec, specNote), go, note,
       el('details', { class: 'rp-more' }, el('summary', {}, 'More choices'),
-      el('div', { class: 'rp-field' }, el('label', { class: 'rp-label', for: 'rp-spec' }, 'Specialty'), spec),
       el('div', { class: 'rp-field' }, el('label', { class: 'rp-label', for: 'rp-codes' }, 'Codes to include ', el('span', { class: 'rp-opt' }, '(optional)')), codes, codesNote),
       el('div', { class: 'rp-field' }, el('label', { class: 'rp-label', for: 'rp-compare' }, 'Compare with ', el('span', { class: 'rp-opt' }, '(optional ZIPs)')), compare),
       el('div', { class: 'rp-area' }, pinIcon(), market, areaLink))),
@@ -2151,11 +2189,11 @@ if (isProviderAcct) {
     if (z) market.appendChild(el('b', {}, 'Area: '));
     market.appendChild(document.createTextNode(!z ? 'Search a ZIP, city or state first; the report is written about the market on the map.'
       : '' + (n > 1 ? n + ' ZIPs on the map' : 'ZIP ' + z + (n === 1 ? ' (the nearest ZIPs are added so the area has at least 8)' : '')) + (n > 1 ? ' · opportunity score anchored on ZIP ' + z : '')));
-    var now = sharedSpec(), M = lastScore && lastScore.model && lastScore.model.specialties ? lastScore.model : null, head = M && pickHeadline(M);
-    var use = hasOption(spec, now) ? now : (head && head.specialty) || 'Primary care / family doctor';
-    spec.value = use;
-    specNote.textContent = now && use !== now ? now + ' is on the map but has no score, so the report would cover ' + use + '. Pick another here to change it.' : '';
-    go.disabled = !z || A.isBusy();
+    // A report is about one specialty, and never one that nobody chose (2026-12-28).
+    var now = sharedSpec(), can = !!now && hasOption(spec, now);
+    spec.value = can ? now : '';
+    specNote.textContent = can || !z ? '' : now ? now + ' is on the map but has no score, so a report cannot cover it. Choose another specialty.' : 'Choose a specialty first. The report is written for one.';
+    go.disabled = !z || !spec.value || A.isBusy();
     while (library.firstChild) library.removeChild(library.firstChild);
     var docs = A.documents();
     docsCard.hidden = !docs.length;
@@ -2170,7 +2208,7 @@ if (isProviderAcct) {
 
   function generate() {
     var z = lastZip;
-    if (!z) return;
+    if (!z || !spec.value) return;
     if (A.isBusy()) { note.textContent = 'The assistant is finishing another answer. Try again in a moment.'; return; }
     var label = TYPES.filter(function (t) { return t[0] === kind; })[0][1];
     var others = (compare.value.match(/\b\d{5}\b/g) || []).filter(function (x) { return x !== z; }).slice(0, 3);

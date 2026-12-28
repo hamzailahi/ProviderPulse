@@ -599,6 +599,23 @@
             if (!c.i && !c.o && c.s) return say(c.s, 'second office');
             return [c.i || !c.o ? say(c.i, 'clinician') : '', c.o ? say(c.o, 'organization') : ''].filter(Boolean).join(' and ');
         }
+        // Whether the map leaves out a kind of listing the score counts, given the scored
+        // specialty's codes: 'types' (fewer types were asked for), 'some' (a filter or the
+        // key hides them) or ''. Second offices are not counted by the score.
+        function mapFewer(codes) {
+            const all = new Set(codes), every = window.ppEveryone;
+            if (!every && specialtyCodeSet) {
+                const on = codes.filter(c => specialtyCodeSet.has(c)).length;
+                if (!on) return '';                      // another specialty is on the map, which the answer already says
+                if (on < all.size) return 'types';
+            }
+            const names = !every && selectedTaxonomies.size && selectedTaxonomies.size < taxonomies.size;
+            if (!names && !hiddenGroupings.size && selectedSources.has('clinic') && selectedSources.has('individual')) return '';
+            const out = (code, name, src) => all.has(code) && (!selectedSources.has(src) || (names && !selectedTaxonomies.has(name)) || hiddenGroupings.has(groupingKey(TaxonomyMap.get(code), src === 'individual')));
+            if (bigArea) return bigArea.zips.some(z => [['c', 'clinic'], ['i', 'individual']].some(([s, src]) => Object.keys(bigArea.counts.zips[z][s]).some(k => out(k, bigArea.names.get(k), src)))) ? 'some' : '';
+            for (const addr in groupedData) if (groupedData[addr].practices.some(p => (p._src === 'clinic' || p._src === 'individual') && out(p['Taxonomy Code'], p['Primary Taxonomy'], p._src))) return 'some';
+            return '';
+        }
         let unplacedCount = 0;               // listings renderMap counted and could not draw
         const isJob = label => /(ists|ians|iners|eons|tors|tioners|lors|nurses|workers|midwives)$/.test(label || '');     // "cardiologists", and not "heart / cardiology"
         const ofWhat = label => !label || label === 'every' ? '' : label === 'matching' ? ' of the types you chose' : (isJob(label) ? ' listed as ' : ' in ') + label;

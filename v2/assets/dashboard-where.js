@@ -242,7 +242,7 @@ function drawKey() {
   var box = $('map-legend'), m = mode(), s = spec(), items = [], note = '', retry = null, head = '';
   if (m === 'none') { head = bigTally ? 'A circle adds up the ZIPs under it. Its ring has the colors of their provider groups.' : 'Each dot is an address, in the color of its provider group.'; }
   else if (m === 'result') {
-    if (!s) head = D.now().loading ? 'Loading the results…' : 'Choose a place and a specialty to color ZIPs by result.';
+    if (!s) head = D.now().loading ? 'Loading the results…' : D.now().zip ? 'Choose a specialty to color ZIPs by result.' : 'Choose a place and a specialty to color ZIPs by result.';
     else {
       var used = {}, rows = [];
       zipsInView().forEach(function (z) { var g = groupAt(z), r = store.rows[z]; if (g) used[g] = 1; if (r && !live[z]) rows.push(r); });
@@ -428,9 +428,9 @@ function paint(p) {
   var here = nameOf(d.zip) || D.cityOf(d.zip), s = h && h.specialty, mine = h && R.fromLive(d, s);
   p.appendChild(el('div', { class: 'ins-card wh-now' },
     el('div', {}, el('div', { class: 'ins-eyebrow' }, here ? Places.nameZip(d.zip, here + (d.state && !Places.knownAs(d.zip) ? ', ' + d.state : '')) : 'ZIP ' + d.zip + (d.state ? ', ' + d.state : '')),
-      el('p', { class: 'nb-res' }, h ? swatch(R.groupOf(mine)) : null, el('b', {}, h ? R.wordsFor(mine) : 'No specialty chosen'), h ? ' for ' + MarketModel.lowerName(s) : '')),
+      el('p', { class: 'nb-res', id: 'wh-head', tabindex: '-1' }, h ? swatch(R.groupOf(mine)) : null, el('b', {}, h ? R.wordsFor(mine) : 'No specialty chosen'), h ? ' for ' + MarketModel.lowerName(s) : '')),
     el('div', { class: 'wh-act' }, el('button', { type: 'button', class: 'ins-btn', onclick: function () { switchTab('insights'); } }, 'See the answer'), h ? compareBox(d.zip) : null)));
-  if (!h) { p.appendChild(card(el('p', { style: 'margin:0' }, 'Choose a specialty to see how the ZIPs nearby compare. '), el('div', { class: 'ins-actions' }, el('button', { type: 'button', class: 'ins-btn', onclick: D.chooseSpec }, 'Choose a specialty')))); return; }
+  if (!h) { p.appendChild(card(el('h2', {}, 'What kind of care?'), el('p', { style: 'margin:0' }, 'Choose one to see how the ZIPs nearby compare.'), D.askSpec(d))); return; }
   if (picks.length) p.appendChild(compareCard(s));
   p.appendChild(nearbyCard(d, s));
   if (!picks.length) p.appendChild(compareCard(s));

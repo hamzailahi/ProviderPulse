@@ -717,6 +717,9 @@ browser harness, but don't yet have dedicated scripts in `scripts/`.
 
 ### 2026-12-28
 
+- **A place without a specialty now gets a question, not one specialty's score.** Typing "houston" asks "What kind of care?" with a list to choose from, and offers up to five of the strongest openings there as buttons. Where asks the same question, and a report cannot be written until a specialty is chosen. The map and its counts are unchanged, and saved links that name a specialty open as before.
+- **An empty ZIP offers a wider search.** When a ZIP has no listing of the kind searched, a button runs the same search within 10 miles.
+- **The score says when it counts more than the map shows.** After a search for pediatricians, one line beside the score reads "The map shows only pediatric physicians; the score counts everyone in pediatrics." It also appears when the map key or a filter hides some of them.
 - **A big city gets its colors in seconds.** ZIP outlines now come in small files, one for each area, so Houston no longer waits for all of Texas. A whole state opens on its counts and colors first, and its listings follow.
 - **A new line in the search box starts clean.** Typing "houston" after a search for pediatricians no longer keeps the old provider types.
 - **Job names mean the people who do the job.** "Pediatricians" shows pediatric physicians, not dentists, school counselors or therapists. "Cardiologists", "psychiatrists", "radiologists" and about 40 other names work the same way. A button offers nurse practitioners where they have their own type, and another shows the whole specialty.

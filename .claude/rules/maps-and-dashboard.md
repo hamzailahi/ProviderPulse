@@ -289,9 +289,9 @@ market** button beside the search (`#home-switch`, shown once the profile names 
 back home. An account with no provider profile (staff demos, or a failed
 profile call) gets the search welcome and no personal parts; "Loading your
 market" shows only while `homePending`. The answer is for the chosen
-specialty first, then the provider's own, then the first of
-`MarketModel.openings`; with none it says "No strong openings" and offers the
-picker (`paintNoOpening`), never the top score. A wrapper around
+specialty first, then the provider's own. With neither it asks "What kind of care?"
+(`paintChoose`, `askSpec`, on Where too): a picker and up to five `MarketModel.openings` as
+buttons, never a score nobody asked for; Reports wait for a specialty (2026-12-28). A wrapper around
 `processData` re-applies the specialty filter after every new search, so the
 picker never names one specialty over a map showing all of them (neighbor
 rings bypass `processData` and keep their selection). The assistant's
@@ -301,11 +301,14 @@ Map options stay closed until asked for; the key does not.
 **One specialty (2026-12-23).** `applySpecialty(label)` is the only setter: the
 place line, the ranked list (`pickInPanel`), Reports and Ask
 AI's `update_map` all call it, and it moves the map, `#spec=` and every `onSpecialty`
-listener. Read it with `chosenSpec()` (a pick) or `sharedSpec()` (a pick, else what the
-answer shows, else the practice's own). Never set `focusSpec` alone: that left Filters,
+listener. Read it with `chosenSpec()` (a pick) or `sharedSpec()` (a pick, else the
+practice's own, else null). Never set `focusSpec` alone: that left Filters,
 the map and the link on the old one. Deep links use `window.ppSpecialty` (`preset` before
 a search, `apply` after, `forTerms` for a `tax=` that is one of our specialties); a link
 keeps its own address. An unscored pick gets `unscoredNote`.
+`paintMapNotes` runs after each redraw: `fewerNote` says beside the score when the map shows
+fewer types than it counts (`mapFewer`), and `noneInZip` offers the same search within 10
+miles when one ZIP lists nobody of that kind, never after a failed load.
 
 **Counts name their area.** The map counts listings with an address in the ZIPs loaded
 (`mapPlaceWords`); the score's `clinicians` counts clinicians and organizations in the
@@ -325,8 +328,7 @@ over its cards up to 900px. The
 2026-10-20) reads the Procedures panel's
 per-area loads through `procLoad` (no extra request once that has
 loaded; skipped above 100 ZIPs unless already loaded) and shows what the
-headline specialty (`pickHeadline`: the pick, else the practice's own, else the
-first opening, else none) billed traditional Medicare: clinicians are the map's
+headline specialty (`pickHeadline`: the pick, else the practice's own, else none) billed traditional Medicare: clinicians are the map's
 listings whose own NUCC code is in the specialty, matched to Medicare rows
 by **NPI** (the Medicare loader keeps `flat` rows with NPI for this), then
 services, codes, Medicare paid (average paid x services) and the top five
