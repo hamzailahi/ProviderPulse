@@ -40,9 +40,8 @@ Ask AI or in reports.
 
 **Openings shown to physicians (2026-12-22, the user's choice):** `openings()`
 in `market-model.js` picks what `/providers` may call a strongest opening and
-what the dashboard's "Biggest opening" line names (`openingFinding`), what the
-Answer screen opens on with nothing chosen (`pickHeadline`, null when none
-qualify) and the `openings` list Ask AI and reports get (`openingsFor`). It
+what the dashboard's "Biggest opening" line names (`openingFinding`), the up
+to five buttons the Answer screen offers with nothing chosen (`askSpec`) and the `openings` list Ask AI and reports get (`openingsFor`). It
 keeps `prime` and `safety_net` (the only labels that need high need and thin
 supply) and drops every specialty whose `EVIDENCE` verdict is -1 (seven,
 including all of `UNVALIDATED`). No `EVIDENCE` row means untested: kept, with

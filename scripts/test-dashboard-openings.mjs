@@ -31,27 +31,39 @@ const html = readFileSync('v2/index.html', 'utf8');
 ok(html.indexOf('src="assets/market-model.js"') > 0 && html.indexOf('src="assets/market-model.js"') < html.indexOf('src="assets/dashboard-v3.js"'), 'the rule loads before the dashboard');
 ok(/'All ' \+ ranked\.length \+ ', by score'/.test(src) && /var ranked = rankSpecs\(M\)/.test(fnSrc('rankBody')), 'the full specialty table is still every specialty by score');
 
-// The verdict card: a pick, then the practice's own specialty, then the first
-// opening, then nothing. Never the top score.
-const card = (specs, { focus = null, filter = '', own = null } = {}) => {
-  const f = new Function('window', 'MarketModel', '$', 'focusSpec', 'mySpec', ['pickHeadline', 'autoOpening', 'autoPickNote'].map(fnSrc).join('') + ';return M => { const h = pickHeadline(M); return { h, note: h && autoPickNote(M, h) }; }')(
-    { MarketModel: M }, M, () => ({ value: filter }), focus, own && { label: own });
-  return f({ specialties: specs });
-};
-let c = card(all);
-ok(c.h.specialty === 'Pediatrics (children)' && c.h.score === 88 && /No specialty chosen: showing the strongest opening/.test(c.note) && /not tested yet/.test(W.result(c.h).head), 'nothing chosen: the first opening, and the headline says it is untested');
-c = card([sp('Chiropractic', 'safety_net', 69)].concat(crowd));
-ok(c.h.specialty === 'Chiropractic' && /strongest opening/.test(c.note) && !/not tested/.test(W.result(c.h).head), 'a tested opening is not called untested');
-ok(card(crowd).h === null, 'nothing qualifies: no specialty, not the top score');
-c = card(all, { focus: 'Cancer care / oncology' });
-ok(c.h.score === 95 && c.h.archetype_name === 'Crowded premium market' && c.note === null, 'a chosen specialty keeps its real score and label');
-ok(card(crowd, { filter: 'Dental' }).h.score === 93, 'so does the map filter');
+// The answer: a pick, then the practice's own specialty, then the question. No score
+// ever leads for a specialty nobody chose (2026-12-28).
+const card = (specs, { focus = null, filter = '', own = null } = {}) => new Function('$', 'focusSpec', 'mySpec', fnSrc('pickHeadline') + ';return pickHeadline')(
+  () => ({ value: filter }), focus, own && { label: own })({ specialties: specs });
+ok(card(all) === null && card([sp('Chiropractic', 'safety_net', 69)].concat(crowd)) === null && card(crowd) === null, 'nothing chosen: no specialty leads, opening or not');
+let c = card(all, { focus: 'Cancer care / oncology' });
+ok(c.score === 95 && c.archetype_name === 'Crowded premium market', 'a chosen specialty keeps its real score and label');
+ok(card(crowd, { filter: 'Dental' }).score === 93, 'so does the map filter');
 c = card(all, { own: 'Urology' });
-ok(c.h.score === 91 && c.h.archetype_name === 'Saturated' && c.note === null, "the practice's own specialty keeps its real score and label");
-ok(card(all, { own: 'Urology', focus: 'Dental' }).h.specialty === 'Dental', 'a pick outranks their own');
-ok(card(all, { own: 'Nursing' }).h.specialty === 'Pediatrics (children)', 'an own specialty the model does not score falls to the first opening');
-ok(card(all, { own: 'Urology', filter: 'Nursing' }).h.specialty === 'Urology', 'an unscored filter falls to their own');
-ok(/if \(!h\) \{ paintNoOpening\(p, d, M\); return; \}/.test(fnSrc('paintModel')) && /onclick: chooseSpec \}, 'Choose a specialty'/.test(fnSrc('paintNoOpening')) && /openingFinding\(/.test(fnSrc('paintNoOpening')) && /rankBody\(d, M, null\)/.test(fnSrc('paintNoOpening')), 'no pick: the message, the picker and the full table');
+ok(c.score === 91 && c.archetype_name === 'Saturated', "the practice's own specialty keeps its real score and label");
+ok(card(all, { own: 'Urology', focus: 'Dental' }).specialty === 'Dental', 'a pick outranks their own');
+ok(card(all, { own: 'Nursing' }) === null, 'an own specialty the model does not score leads to the question');
+ok(card(all, { own: 'Urology', filter: 'Nursing' }).specialty === 'Urology', 'an unscored filter falls to their own');
+ok(/if \(!h\) \{ paintChoose\(p, d, M\); return; \}/.test(fnSrc('paintModel')) && /'What kind of care\?'/.test(fnSrc('paintChoose')) && /askSpec\(d, M, 'answer'\)/.test(fnSrc('paintChoose')) && /rankBody\(d, M, null\)/.test(fnSrc('paintChoose')), 'no pick: the question, the picker and the full table');
+// The question itself: every scored specialty in the picker, and the openings as buttons.
+{
+  const el = (tag, a, ...kids) => ({ tag, a: a || {}, kids: kids.flat(9).filter(k => k != null), addEventListener(n, f) { this[n] = f; } });
+  const walk = n => typeof n === 'string' ? [] : [n, ...n.kids.flatMap(walk)], text = n => typeof n === 'string' ? n : n.kids.map(text).join('');
+  const picked = [], ask = specs => walk(new Function('el', 'MarketModel', 'window', 'pickInPanel', 'catchWords', fnSrc('openingFinding') + fnSrc('askSpec') + ';return askSpec')(el, M, { MarketModel: M }, l => picked.push(l), () => where)({ zip: '38017' }, { specialties: specs }, 'answer'));
+  const six = ['A', 'B', 'C', 'D', 'E', 'F'].map((n, i) => sp(n, 'prime', 90 - i)).concat(crowd), n = ask(six), b = n.filter(x => x.tag === 'button');
+  ok(b.map(x => x.kids[0].kids[0]).join('') === 'ABCDE' && n.some(x => x.tag === 'h3' && text(x) === 'The five strongest openings here'), 'five openings at most, strongest first');
+  ok(!/\b(9\d|8\d)\b/.test(b.map(text).join(' ')), 'and no score on the buttons');
+  b[1].a.onclick(); const sel = n.find(x => x.tag === 'select'); sel.value = 'Dental'; sel.change();
+  ok(picked.join() === 'B,Dental' && sel.kids.length === six.length + 1, 'a button or the picker chooses it: ' + picked);
+  ok(text({ kids: ask(all).filter(x => x.tag === 'h3') }) === 'The only two openings here' && text(ask([sp('A', 'prime', 80)]).find(x => x.tag === 'h3')) === 'The only opening here', 'fewer than five are said to be all there are');
+  const none = ask(crowd);
+  ok(!none.some(x => x.tag === 'button') && none.some(x => /No specialty qualifies in ZIP 38017/.test(text(x))), 'none: it says so and offers nothing');
+}
+// Reports never write about a specialty nobody chose.
+{
+  const r = src.slice(src.indexOf('// A report is about one specialty'), src.indexOf('go.disabled = !z || !spec.value'));
+  ok(r.length > 100 && !/Primary care|pickHeadline/.test(r) && /Choose a specialty first/.test(r) && /if \(!z \|\| !spec\.value\) return;/.test(src), 'Reports ask for a specialty and do not pick one');
+}
 ok(/var head = M && pickHeadline\(M\);/.test(fnSrc('procCard')) && /head && head\.specialty/.test(fnSrc('procCard')), 'the procedures card follows the same pick');
 
 // The Reports tab's request carries the openings rule, and still fits the

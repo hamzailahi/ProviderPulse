@@ -235,6 +235,15 @@ summary.opt-h { cursor: pointer; min-height: 28px; margin: 0; color: var(--pp-br
 .an-fold + .an-fold { border-top: 1px solid var(--pp-border); }
 .an-fold > summary { cursor: pointer; padding: 12px 0; min-height: 44px; font: 600 15px/22px var(--sans); color: var(--pp-brand-strong); }
 .an-fold > .an-body { padding-bottom: 14px; }
+.an-ask { max-width: 620px; margin: 14px 0 18px; } .an-ask .ins-spec { min-height: 48px; font-size: 16px; }
+.an-ask h3 { margin: 20px 0 8px; font: 600 16px/22px var(--sans); color: var(--text); } .an-ask .an-small { margin-top: 10px; }
+.an-five { display: grid; gap: 8px; } .an-five .an-btn { display: block; padding: 9px 18px; text-align: left; } .an-five span, .an-five small { display: block; }
+.an-five small { font: 400 14px/20px var(--sans); color: var(--muted); }
+#an-fewer, #an-none { font: 400 15px/22px var(--sans); color: var(--text); } #an-fewer:empty, #an-none:empty { display: none; }
+#an-none { margin-bottom: 14px; padding: 12px 14px; border: 1px solid var(--pp-border); border-radius: 8px; background: #fff; } #an-none p { margin: 0 0 8px; }
+#map-none { pointer-events: auto; box-shadow: var(--pp-shadow-1); }
+/* the map is beside the words here, with its own button */
+@media (min-width: 1200px) { #an-none { display: none; } }
 .an-list { margin: 0; padding-left: 18px; } .an-list li { margin: 4px 0; }
 .an-fail { border: 1px solid var(--pp-danger); background: var(--pp-danger-tint); border-radius: 12px; padding: 20px; }
 .an-fail p { margin: 8px 0 16px; max-width: 60ch; font: 400 16px/24px var(--sans); }
