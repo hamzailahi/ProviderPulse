@@ -42,5 +42,23 @@
     }
     return out.sort(function (a, b) { return b.n - a.n; });
   }
-  return { merge: merge, words: words, radius: radius, MIN: MIN };
+  // Circles drawn at the middle of their addresses can still lie over each other: 23 covered part
+  // of 80 in Manhattan (2026-12-28). list: [{ x, y, r }]. Returns how far to move each, { dx, dy },
+  // so none touch. The smaller of two moves more, and one with room does not move.
+  function apart(list) {
+    var p = list.map(function (c) { return { x: c.x, y: c.y, r: c.r }; });
+    for (var round = 0, moved = true; moved && round < 300; round++) {
+      moved = false;
+      for (var i = 0; i < p.length; i++) for (var j = i + 1; j < p.length; j++) {
+        var a = p[i], b = p[j], dx = b.x - a.x, dy = b.y - a.y, need = a.r + b.r + GAP, d = Math.sqrt(dx * dx + dy * dy);
+        if (d >= need - 0.01) continue;
+        if (!d) { dx = 0; dy = 1; }
+        var push = (need - d + 0.05) / (d || 1), share = b.r * b.r / (a.r * a.r + b.r * b.r);
+        a.x -= dx * push * share; a.y -= dy * push * share; b.x += dx * push * (1 - share); b.y += dy * push * (1 - share);
+        moved = true;
+      }
+    }
+    return p.map(function (c, i) { return { dx: Math.round((c.x - list[i].x) * 10) / 10, dy: Math.round((c.y - list[i].y) * 10) / 10 }; });
+  }
+  return { merge: merge, apart: apart, words: words, radius: radius, MIN: MIN };
 });

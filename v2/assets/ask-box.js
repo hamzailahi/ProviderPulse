@@ -224,6 +224,56 @@
     [/\boccupational therap/, 'Physical & occupational therapy', '225X', 'Occupational therapists'],
     [/\bphysiatr/, 'Physical & occupational therapy', '2081', 'Physical medicine & rehabilitation']
   ];
+  // A plain job name means the people in that job (2026-12-28). "Pediatricians" counted pediatric dentists
+  // and school counselors, because the specialty Pediatrics holds everyone who looks after children.
+  // [type name, label, codes (whole, or how they start; * is every physician the specialty has), the words, what to offer beside it]. A specialty's own
+  // name ("pediatrics", "cardiology") stays the whole specialty, and is offered.
+  var JOBS = [
+    ['Pediatric physicians', 'Pediatrics (children)', '*', 'pediatrician|pediatric doctor|pediatric physician|pediatrics doctor|kid doctor|child doctor|children doctor', ['Pediatric nurse practitioners']],
+    ['Cardiologists', 'Heart / cardiology', '207RC00 207RA0001X 207RA0002X 207RI0011X 207UN0901X 2080P0202X', 'cardiologist|cardiology doctor|cardiology physician|heart doctor|cardiac doctor|heart specialist'],
+    ['Dermatologists', 'Skin / dermatology', '207N', 'dermatologist|dermatology doctor|skin doctor|skin specialist'],
+    ['Psychiatrists', 'Mental health & counseling', '2084P0800X 2084P0802X 2084P0804X 2084P0805X 2084P0015X 2084F0202X', 'psychiatrist|psychiatry doctor|psychiatric doctor', ['Psychiatric nurse practitioners']],
+    ['Neurologists', 'Brain & nerves / neurology', '2084N 2084A2900X 2084B0040X 2084E0001X 2084P0005X 2084P0301X 2084V0102X', 'neurologist|neurology doctor|brain doctor|nerve doctor'],
+    ['Neurosurgeons', 'Brain & nerves / neurology', '207T', 'neurosurgeon|neurological surgeon|brain surgeon'],
+    ['Urologists', 'Urology', '208800000X 2088', 'urologist|urology doctor'],
+    ['Obstetricians and gynecologists', "Women's health / OB-GYN", '207V', 'gynecologist|obstetrician|ob gyn doctor|obgyn doctor|gynecology doctor|obstetrician and gynecologist|gyn doctor|ob doctor', ["Women's health nurse practitioners"]],
+    ['Oncologists', 'Cancer care / oncology', '207RH0003X 207RX0202X 207VX0201X 2080P0207X 2085R0001X 2086X0206X', 'oncologist|oncology doctor|cancer doctor|cancer specialist'],
+    ['Hematologists', 'Cancer care / oncology', '207RH0000X 207RH0003X 2080P0207X', 'hematologist|hematology doctor|blood doctor'],
+    ['Orthopedic surgeons', 'Orthopedics & sports injury', '207X', 'orthopedist|orthopaedist|orthopedic surgeon|orthopaedic surgeon|orthopedic doctor|orthopedics doctor|bone doctor|ortho doctor'],
+    ['Podiatrists', 'Foot & ankle / podiatry', '213E', 'podiatrist|foot doctor|podiatry doctor'],
+    ['Dentists', 'Dental', '1223', 'dentist', []],
+    ['Endocrinologists', 'Diabetes & hormones', '207RE0101X 2080P0205X', 'endocrinologist|endocrinology doctor|hormone doctor|thyroid doctor'],
+    ['Gastroenterologists', 'Digestive / gastroenterology', '207RG0100X 207RI0008X 207RT0003X 2080P0206X 2080T0004X', 'gastroenterologist|gastroenterology doctor|gi doctor|stomach doctor'],
+    ['Nephrologists', 'Kidney / nephrology', '207RN0300X 2080P0210X', 'nephrologist|nephrology doctor|kidney doctor|kidney specialist'],
+    ['Pulmonologists', 'Lung, breathing & sleep', '207RP1001X 2080P0214X', 'pulmonologist|pulmonology doctor|lung doctor|lung specialist'],
+    ['Sleep doctors', 'Lung, breathing & sleep', '207QS1201X 207RS0012X 207YS0012X 2080S0012X 2084S0012X', 'sleep doctor|sleep specialist|sleep medicine doctor'],
+    ['General surgeons', 'General surgery', '208600000X 2086S0102X 2086S0127X 2086S0120X 2086X0206X', 'general surgeon'],
+    ['Surgeons', 'General surgery', '208600000X 2086S0102X 2086S0127X 2086S0120X 2086X0206X 2086S0129X 208C00000X 208G00000X 204F00000X', 'surgeon'],
+    ['Plastic surgeons', 'Plastic & reconstructive surgery', '2082 208200000X 2086S0122X 207YS0123X 207YX0905X 207YX0007X 207WX0200X', 'plastic surgeon|cosmetic surgeon'],
+    ['Radiologists', 'Imaging & lab', '2085B 2085D 2085N 2085P 2085R0202X 2085R0204X 2085U', 'radiologist|radiology doctor'],
+    ['Pathologists', 'Imaging & lab', '207Z 207ND0900X', 'pathologist'],
+    ['Family doctors', 'Primary care / family doctor', '207Q00000X 207QA0505X 208D00000X', 'family doctor|family physician|family practitioner|family medicine doctor|general practitioner', ['Family nurse practitioners', 'Internists']],
+    ['Internists', 'Primary care / family doctor', '207R00000X', 'internist|internal medicine doctor|internal medicine physician', ['Family doctors']],
+    ['Primary care doctors', 'Primary care / family doctor', '207Q00000X 207QA0505X 207QG0300X 207QA0000X 208D00000X 207R00000X 207RG0300X 207RA0000X 208000000X 2080A0000X', 'primary care doctor|primary care physician|pcp', ['Family nurse practitioners']],
+    ['Geriatricians', 'Primary care / family doctor', '207QG0300X 207RG0300X', 'geriatrician|geriatric doctor'],
+    ['Ear, nose and throat doctors', 'Ear, nose & throat', '207Y', 'otolaryngologist|ent doctor|ent specialist|ear nose and throat doctor|ear nose throat doctor'],
+    ['Audiologists', 'Hearing & audiology', '231H 237600000X', 'audiologist|hearing doctor'],
+    ['Physical therapists', 'Physical & occupational therapy', '2251', 'physical therapist|physiotherapist'],
+    ['Physiatrists', 'Physical & occupational therapy', '2081', 'physiatrist|rehabilitation doctor|rehab doctor'],
+    ['Speech therapists', 'Speech & language therapy', '235Z', 'speech therapist|speech pathologist|speech language pathologist'],
+    ['Therapists and counselors', 'Mental health & counseling', '101Y 103T 1041 106H', 'therapist|mental health therapist'],
+    ['Counselors', 'Mental health & counseling', '101Y', 'counselor|mental health counselor'],
+    ['Dietitians and nutritionists', 'Nutrition & dietitian', '133V 133N', 'dietitian|dietician|nutritionist'],
+    ['Anesthesiologists', 'Hospital-based clinicians', '207L00000X 207LC0200X 207LP3000X', 'anesthesiologist'],
+    ['Hospitalists', 'Hospital-based clinicians', '208M', 'hospitalist'],
+    ['Emergency doctors', 'Urgent care & emergency', '207P', 'emergency physician|emergency doctor|er doctor|emergency medicine doctor|emergency medicine physician|emergency room doctor'],
+    ['Pain doctors', 'Pain management', '207LP2900X 208V 2081P2900X 2084P2900X', 'pain doctor|pain management doctor|pain specialist|pain management specialist'],
+    ['Pediatric nurse practitioners', 'Pediatrics (children)', '363LP0200X', 'pediatric nurse practitioner|pediatric np', ['Pediatricians']],
+    ['Psychiatric nurse practitioners', 'Mental health & counseling', '363LP0808X', 'psychiatric nurse practitioner|psychiatric np|psych np|pmhnp|mental health nurse practitioner', ['Psychiatrists']],
+    ['Family nurse practitioners', 'Primary care / family doctor', '363LF0000X', 'family nurse practitioner|family np|fnp', ['Family doctors']],
+    ["Women's health nurse practitioners", "Women's health / OB-GYN", '363LW0102X 363LX0001X', "women's health nurse practitioner|women's health np|ob gyn nurse practitioner", ['Gynecologists']],
+    ['Geneticists', 'Genetics & genetic counseling', '207S', 'geneticist|genetic doctor']
+  ];
   // Patient search's care types that are one of our specialties, or part of one.
   var DOORS = { 'Urgent care': 'Urgent care & emergency', 'Emergency rooms & hospitals': 'Urgent care & emergency', Pharmacies: 'Pharmacy', 'Labs & imaging': 'Imaging & lab', 'Mental health & addiction': 'Mental health & counseling', Dental: 'Dental',
     'Therapy & rehab': 'Physical & occupational therapy', 'Home & senior care': 'Home health & in-home care', 'Medical equipment & supplies': 'Medical equipment & supplies' };
@@ -248,7 +298,19 @@
   var DROP = { physician: 1, doctor: 1, clinic: 1, center: 1, specialist: 1, medicine: 1, the: 1, of: 1, and: 1, provider: 1, 'for': 1, office: 1 };
   function key(t, everyday) { return norm(t).split(' ').map(function (w) { var s = stem(w); return everyday && EVERYDAY[s] || s; }).filter(function (w) { return w && !DROP[w]; }).sort().join(' '); }
   var FIELD = /(olog(y|ists?)|iatr(y|ics?|ists?|icians?)|dont(ics|ists?))$/;
-  var official = null;
+  var official = null, jobs = null;
+  // The words of a job without its plural, so "heart doctors" and "a heart doctor" meet.
+  function jobKey(t) { return norm(t).replace(/\b(a|an|the|my|new)\b/g, ' ').replace(/\b(obgyn|ob ?gyn)\b/g, 'ob gyn').split(' ').filter(Boolean).map(function (w) { return w.replace(/^(paediatric)/, 'pediatric').replace(/children$/, 'child').replace(/([^s])s$/, '$1'); }).join(' '); }
+  function jobOf(t) {
+    if (!jobs) { jobs = {}; JOBS.forEach(function (j) { j[3].split('|').forEach(function (w) { jobs[jobKey(w)] = j; }); }); }
+    var j = jobs[jobKey(t)];
+    if (!j) return null;
+    var c = [], all = TaxonomyMap.codesFor(j[1]) || [];
+    j[2].split(' ').forEach(function (s) { (s === '*' ? all.filter(function (x) { return /^Allopathic/.test(TaxonomyMap.get(x).grouping); }) : under(s)).forEach(function (x) { if (c.indexOf(x) < 0) c.push(x); }); });
+    // Every kind the specialty has: that is the specialty itself.
+    if (c.length === all.length && c.every(function (x) { return all.indexOf(x) >= 0; })) return { label: j[1] };
+    return { label: j[1], codes: c, type: j[0], also: (j[4] || []).concat(j[1]) };
+  }
   function officialTypes(t) {
     if (!official) {
       official = {};
@@ -275,6 +337,8 @@
     var names = codes.map(function (c) { return TaxonomyMap.get(c).displayName; }), one = names[0];
     if (codes.length === 1 || names.every(function (n) { return n === one; })) return one.replace(/ Physician$/, '');
     var k = codes.slice().sort().join(), hit = '';
+    JOBS.forEach(function (j) { var x = jobOf(j[3].split('|')[0]); if (x.codes && x.codes.slice().sort().join() === k) hit = j[0]; });
+    if (hit) return hit;
     NARROW.forEach(function (n) { if (codesOf(n).slice().sort().join() === k) hit = n[3]; });
     Object.keys(DOORS).forEach(function (d) { if (doorCodes(d).sort().join() === k) hit = d; });
     Words.NAMED_GROUPS.forEach(function (x) { if (x.codes.slice().sort().join() === k) hit = x.name; });
@@ -340,6 +404,7 @@
       }
       out.label = hit.label; if (hit.codes) { out.codes = hit.codes; out.type = hit.type; } if (hit.all) out.all = true;
       if (hit.note) out.notes.push(hit.note);
+      if (hit.also && !out.close) { out.close = hit.also.slice(); out.offer = true; }
       odd.forEach(function (w) { out.unused.push(w); });
       return out;
     }
@@ -349,6 +414,8 @@
   function understood(t) {
     if (BROAD.test(norm(t))) return { label: '', all: true };
     if (/\b(vet|vets|veterinar\w*)\b/.test(t)) return null;
+    var job = jobOf(t);
+    if (job) return job;
     for (var i = 0; i < NARROW.length; i++) if (NARROW[i][0].test(t)) { var c = codesOf(NARROW[i]); return { label: NARROW[i][1], codes: c, type: NARROW[i][3] }; }
     var r = Words.resolveQuery(t), exact = officialTypes(t);
     var kids = /\b(kids?|child|children|childrens|pediatric)\b/.test(t) && norm(t).split(' ').length > 1 && !/^(pediatric|kids?|child|children|childrens) (doctors?|medicine|physicians?|clinics?|specialists?)$/.test(norm(t));
@@ -406,6 +473,7 @@
       TaxonomyMap.codes().forEach(function (c) { var e = TaxonomyMap.get(c); add(e.displayName + ' ' + e.classification + ' ' + (e.specialization || '')); });
       SPECIALTIES.forEach(function (x) { add(x[0] + ' ' + x[2]); });
       ProcedureFinder.PROCEDURES.forEach(function (p) { add(p.label + ' ' + p.words.join(' ')); });
+      JOBS.forEach(function (j) { add(j[3].replace(/\|/g, ' ')); });
       Words.NAMED_GROUPS.forEach(function (x) { add(x.name); });
       Words.CONDITION_HINTS.concat(Words.DOOR_HINTS).forEach(function (h) { h[0].source.replace(/\\b/g, '|').split(/[()|]/).forEach(function (p) { if (/ /.test(p)) p.split(' ').slice(0, -1).forEach(add); }); });
     }
@@ -440,7 +508,7 @@
     if (/^\d{5}(\s*,\s*\d{5})+$/.test(t)) return t;
     if (/^[A-Za-z]{2}$/.test(t)) return ZipState.isState(t) ? t.toUpperCase() : '';
     var st = Places.stateCode(t); if (st) return st;
-    var f = Places.fixed(t, counties); return f && !f.ask ? Places.tidy(t) : '';
+    var f = Places.fixed(t, counties); return f && !f.ask ? f.name : '';
   }
   // The well known places a misspelt one is close to, nearest first.
   function closePlaces(t) {

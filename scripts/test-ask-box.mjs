@@ -62,8 +62,8 @@ ok(Places.centerOf('304 Majestic Trail', [f('address', 'Majestic Trail', 'Tennes
 // The name of the ZIP a big city is scored on.
 const rows = o => Object.entries(o).flatMap(([city, n]) => Array.from({ length: n }, () => ({ city }))), called = (zip, o) => Places.zipName(zip, o && rows(o), { 'Houston, TX': '77002 77084' });
 ok(called('11373', { ELMHURST: 60, 'NEW YORK': 5 }) === 'Elmhurst, Queens', 'the name most organizations use, with the borough', called('11373', { ELMHURST: 60 }));
-ok(called('11208', { BROOKLYN: 90 }) === 'Brooklyn' && called('10025', { 'NEW YORK': 90 }) === 'Manhattan' && called('10453', { BRONX: 9 }) === 'The Bronx', 'a borough by its own name');
-ok(called('10065', null) === 'Manhattan' && called('77084', null) === 'Houston', 'and the borough or city before the rows load, or when they do not');
+ok(called('11208', { BROOKLYN: 90 }) === 'Brooklyn' && called('10013', { 'NEW YORK': 90 }) === 'Manhattan' && called('10453', { BRONX: 9 }) === 'The Bronx', 'a borough by its own name');
+ok(called('10007', null) === 'Manhattan' && called('77084', null) === 'Houston', 'and the borough or city before the rows load, or when they do not');
 ok(called('91607', { 'VALLEY VILLAGE': 5, 'NORTH HOLLYWOOD': 3, 'N HOLLYWOOD': 2 }) === '', 'no name that over half use: none is guessed');
 ok(called('91601', { 'NORTH HOLLYWOOD': 3, 'N HOLLYWOOD': 2, 'LOS ANGELES': 3 }) === 'North Hollywood' && called('63101', { 'ST. LOUIS': 3, 'SAINT LOUIS': 3 }) === 'Saint Louis', 'two spellings are one name');
 ok(called('38017', { COLLIERVILLE: 2 }) === '', 'two organizations are too few to tell');
@@ -85,10 +85,28 @@ ok(AskBox.spell('docter') === 'doctor' && AskBox.spell('cardiolgist') === 'cardi
 for (const s of ['ortho', 'neuro', 'cardio', 'gastro', 'derm', 'peds', 'onc', 'psych', 'uro', 'pulm', 'endo', 'orthopedic', 'hypertension', 'sports']) ok(!AskBox.care(s).codes, 'the whole specialty, or none: ' + s, AskBox.care(s));
 ok(AskBox.care('orthopedic nurse').type === 'Orthopedic Registered Nurse', 'and the nurse when one is named', AskBox.care('orthopedic nurse'));
 const hood = c => ({ place_type: ['place'], text: 'Upper West Side', place_name: `Upper West Side, ${c}, United States`, properties: { country_code: 'us', place_designation: 'quarter' } });
+// Manhattan is all "New York" by mail: the neighborhood people know, where one covers most of the ZIP.
+ok(called('10025', { 'NEW YORK': 90 }) === 'Upper West Side' && called('10014', null) === 'West Village' && called('11215', { BROOKLYN: 9 }) === 'Park Slope, Brooklyn', 'a well known neighborhood by its name');
+ok(Places.nameZip('10014', 'West Village') === 'West Village (10014)' && Places.nameZip('38039', '') === 'ZIP 38039', 'a ZIP is said as Name (ZIP)');
+// A place is shown the way its people write it, whatever was typed.
+for (const [typed, want] of [['houston', 'Houston, TX'], ['within 5 miles of collierville tn', 'within 5 miles of Collierville, TN'], ['WITHIN 1 MILE OF 38017', 'within 1 mile of 38017'], ['manhattan', 'Manhattan'], ['nyc', 'New York City'], ['tn', 'Tennessee'], ['tennessee', 'Tennessee'], ['ny', 'New York State'], ['new york', 'New York City'],
+  ['shelby county, tn', 'Shelby County, TN'], ['mckinney tx', 'McKinney, TX'], ['winston-salem, nc', 'Winston-Salem, NC'], ["o'fallon, mo", "O'Fallon, MO"], ["coeur d'alene, id", "Coeur d'Alene, ID"], ['DeSoto, TX', 'DeSoto, TX'], ['9150 poplar ave germantown tn 38138', '9150 Poplar Ave Germantown TN 38138'], ['120 nw 5th st, miami, fl', '120 NW 5th St, Miami, FL'], ['38017, 38018', '38017, 38018'], ['truth or consequences, nm', 'Truth or Consequences, NM'], ['', '']]) {
+  const got = Places.proper(typed, {'47157': 'Shelby'});
+  ok(got === want && Places.proper(got, {'47157': 'Shelby'}) === want, 'proper name of ' + (typed || 'nothing'), got);
+}
+ok(Places.proper('la grange, tn', {}, [{ text: 'La Grange' }]) === 'La Grange, TN' && Places.proper('lagrange', {}, [{ text: 'LaGrange' }]) === 'LaGrange', 'the map service spells it when it knows it');
+// A plain job name is the people in it: physicians for physicians, never the specialty's nurses, dentists or schools.
+{ const kinds = w => [...new Set((AskBox.care(w).codes || []).map(c => TaxonomyMap.get(c).grouping))].join('|'), docs = 'Allopathic & Osteopathic Physicians';
+  for (const w of ['pediatricians', 'kids doctors', 'cardiologists', 'heart doctors', 'psychiatrists', 'neurologists', 'urologists', 'gynecologists', 'oncologists', 'orthopedists', 'gastroenterologists', 'nephrologists', 'pulmonologists', 'surgeons', 'plastic surgeons', 'radiologists', 'pathologists', 'internists', 'family doctors', 'ENT doctors', 'anesthesiologists', 'emergency physicians', 'neurosurgeons', 'physiatrists'])
+    ok(kinds(w) === docs, w + ' are physicians', kinds(w));
+  ok(AskBox.care('dermatologists').label === 'Skin / dermatology' && !AskBox.care('dermatologists').codes && TaxonomyMap.codesFor('Skin / dermatology').every(c => TaxonomyMap.get(c).grouping === docs), 'dermatology is all physicians already');
+  ok(!AskBox.care('pediatrics').codes && !AskBox.care('cardiology').codes, 'a specialty by its own name stays whole');
+  const p = AskBox.care('pediatricians'); ok(p.codes.includes('208000000X') && !p.codes.includes('1223P0221X') && !p.codes.some(c => /^(16|10|36|22)/.test(c)) && p.codes.length === 40 && p.close[0] === 'Pediatric nurse practitioners', 'pediatricians, with the nurse practitioners one press away', p);
+  ok(AskBox.care('Pediatric nurse practitioners').codes.join() === '363LP0200X' && AskBox.nameOf(p.codes) === 'Pediatric physicians', 'and that press finds them'); }
 ok(AskBox.twins('upper west side', [hood('Buffalo'), hood('Manhattan'), hood('Youngstown')]).join('|') === 'Upper West Side, Manhattan|Upper West Side, Buffalo|Upper West Side, Youngstown', 'a neighborhood in three cities is asked about, the largest first', AskBox.twins('upper west side', [hood('Buffalo'), hood('Manhattan')]));
 ok(AskBox.twins('upper west side', [hood('Buffalo'), hood('Manhattan')]).large === 1 && AskBox.twins('upper west side', [hood('Chicago'), hood('Manhattan')]).large === 2, 'one large city is taken and named, two are asked about');
 ok(AskBox.twins('upper west side manhattan', [hood('Manhattan'), hood('Buffalo')]).length === 0, 'and not once its city is typed');
-ok(AskBox.bigger('midtown memphis') === 'memphis' && AskBox.bigger('houston medical center') === 'houston' && !AskBox.bigger('tribeca'), 'the city a longer name holds is offered');
+ok(AskBox.bigger('midtown memphis') === 'Memphis, TN' && AskBox.bigger('houston medical center') === 'Houston, TX' && !AskBox.bigger('tribeca'), 'the city a longer name holds is offered');
 ok(/lead: 'Search all of it instead/.test(js), 'and never searched unasked');
 console.log(`ask box: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

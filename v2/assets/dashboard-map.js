@@ -14,6 +14,7 @@
                 container.appendChild(label);
             });
             document.getElementById('chk-all').checked = true;
+            updateDropdownLabel();      // the last search's "29 of 401 selected" is not this one's
         }
 
         document.getElementById('taxSearchInput').addEventListener('input', function(e) {
@@ -117,58 +118,10 @@
             fitMap(searchCircle.getBounds(), { maxZoom: 13 });
             const statusEl = document.getElementById('dbStatus'), prev = statusEl.textContent;
             statusEl.textContent = 'Loading ZIP outlines for the circle...';
-            ensureCircleStatesLoaded(circleCenter).then(() => {
+            loadOutlines([], searchCircle.getBounds()).then(() => {
                 statusEl.textContent = prev;
                 if (searchCircle) updateDemographics();
             });
-        }
-
-        // Find the state of the clinic nearest to a given lat/lng — used to ensure
-        // ZIP boundaries are loaded for whatever state(s) a catchment circle covers.
-        function findNearestState(latlng) {
-            let best = null, bestDist = Infinity;
-            // An area shown by counts: its ZIPs, for its listings are mostly not loaded.
-            if (bigArea) {
-                bigArea.zips.forEach(z => {
-                    const at = bigArea.counts.zips[z].at, d = at ? map.distance(latlng, L.latLng(at)) : Infinity;
-                    if (d < bestDist && ZipState.stateOf(z)) { bestDist = d; best = ZipState.stateOf(z); }
-                });
-                return best;
-            }
-            for (let addr in groupedData) {
-                const node = groupedData[addr];
-                if (node.lat === null || node.lng === null) continue;
-                const d = map.distance(latlng, L.latLng(node.lat, node.lng));
-                if (d < bestDist) {
-                    bestDist = d;
-                    const st = String(node.practices[0]?.['State'] || '').trim().toUpperCase();
-                    if (st) best = st;
-                }
-            }
-            return best;
-        }
-
-        // Ensure ZIP boundaries exist for the state under the circle center plus its
-        // bordering states, since a circle can span further than the originally loaded CSV's states.
-        async function ensureCircleStatesLoaded(center) {
-            const centerState = findNearestState(center);
-            if (!centerState) return;
-            // Only the states the circle reaches. Every neighbor's outlines at once is
-            // thousands of shapes (eight states around Tennessee) and froze the page.
-            let reached = null;
-            try {
-                const b = searchCircle.getBounds();
-                const r = await fetch(`${SUPABASE_URL}/rest/v1/zip_market_scores?specialty=eq.${encodeURIComponent('Heart / cardiology')}&lat=gte.${b.getSouth()}&lat=lte.${b.getNorth()}&lng=gte.${b.getWest()}&lng=lte.${b.getEast()}&select=state&limit=1000`, { headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY } });
-                const rows = r.ok ? await r.json() : null;
-                if (rows && rows.length < 1000) reached = rows.map(x => x.state);
-            } catch (e) { /* not known: load every neighbor, as before */ }
-            const statesToLoad = [...new Set([centerState, ...(reached || STATE_NEIGHBORS[centerState] || [])])];
-            const loadPromises = statesToLoad
-                .filter(st => STATE_FILES[st] && !loadedStates.has(st))
-                .map(st => loadState(st));
-            if (loadPromises.length > 0) {
-                await Promise.all(loadPromises);
-            }
         }
 
         map.on('click', e => { if (isPlacingCircle) drawCircle(e.latlng, circleRadiusMiles || 5); });
@@ -318,10 +271,28 @@
             if (window.clusterLayer) return true;
             if (!window.L || !L.markerClusterGroup) return noClusters;
             const layer = L.markerClusterGroup({ iconCreateFunction: clusterIcon, showCoverageOnHover: false, maxClusterRadius: 55, spiderfyDistanceMultiplier: 1.5, chunkedLoading: true,
-                chunkProgress: (done, all) => { if (done === all && window.clusterLayer === layer) pinsGoingIn = false; } });
+                chunkProgress: (done, all) => { if (done === all && window.clusterLayer === layer) { pinsGoingIn = false; spreadSoon(); } } });
             window.clusterLayer = layer.addTo(map);
+            layer.on('animationend', spreadSoon);
             return true;
         }
+        // The library puts a circle at the middle of its addresses, so two can lie partly over each
+        // other. They are moved just clear of each other, by the margin that centers the icon.
+        let spreadT = null;
+        function spreadSoon() { clearTimeout(spreadT); spreadT = setTimeout(spreadCircles, 30); }
+        function spreadCircles() {
+            const layer = window.clusterLayer;
+            if (!layer || !layer._featureGroup || layer._inZoomAnimation) return;
+            const view = map.getBounds().pad(0.3), list = [];
+            layer._featureGroup.eachLayer(m => {
+                if (!m.getChildCount || !m._icon || !view.contains(m.getLatLng())) return;
+                const at = map.latLngToLayerPoint(m.getLatLng());
+                list.push({ el: m._icon, x: at.x, y: at.y, r: m._icon.offsetWidth / 2 });
+            });
+            CircleMerge.apart(list).forEach((by, i) => { const c = list[i]; c.el.style.marginLeft = (by.dx - c.r) + 'px'; c.el.style.marginTop = (by.dy - c.r) + 'px'; });
+        }
+        map.on('zoomend moveend', spreadSoon);
+
         // The library goes on adding a batch after its layer is cleared, so a redraw part way
         // through (a specialty applied as Houston loads) counted thousands of addresses twice
         // in the circles (2026-12-27). A layer still being filled is dropped for a new one.
@@ -629,7 +600,8 @@
             return [c.i || !c.o ? say(c.i, 'clinician') : '', c.o ? say(c.o, 'organization') : ''].filter(Boolean).join(' and ');
         }
         let unplacedCount = 0;               // listings renderMap counted and could not draw
-        const ofWhat = label => !label || label === 'every' ? '' : label === 'matching' ? ' of the types you chose' : ' in ' + label;
+        const isJob = label => /(ists|ians|iners|eons|tors|tioners|lors|nurses|workers|midwives)$/.test(label || '');     // "cardiologists", and not "heart / cardiology"
+        const ofWhat = label => !label || label === 'every' ? '' : label === 'matching' ? ' of the types you chose' : (isJob(label) ? ' listed as ' : ' in ') + label;
         function sayCount(said, atLeast) {
             if (bigArea && bigTally) {
                 sayOffices(0);

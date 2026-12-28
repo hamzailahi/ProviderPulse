@@ -48,15 +48,17 @@ function rowOf(zip) { var s = spec(); return s ? liveRow(zip, s) || (store.spec 
 
 /* ---------- place names: the city most of a ZIP's listings give -------------- */
 var names = {}, nameBusy = {};
-function nameOf(zip) { return names[zip] || ''; }
+function nameOf(zip) { return Places.knownAs(zip) || names[zip] || ''; }
+function called(zip) { return nameOf(zip) ? Places.nameZip(zip, nameOf(zip)) : zip; }      // "West Village (10014)"
 // A name already asked for (by the hover) is waited for, not skipped: a quick click
 // opened a card that never got its place name.
 function wantNames(zips) {
   return Promise.all(zips.filter(function (z) { return names[z] === undefined; }).map(function (z) {
-    return nameBusy[z] || (nameBusy[z] = sbGet('clinics?zip=in.(' + z + ',' + parseInt(z, 10) + ')&select=city&limit=20').then(function (rows) {
+    return nameBusy[z] || (nameBusy[z] = sbGet('clinics?zip=in.(' + z + ',' + parseInt(z, 10) + ')&select=city&limit=1000').then(function (rows) {
+      // A ZIP with too few listings to be sure of a name still has its mailing city.
       var n = {}, best = '';
-      rows.forEach(function (r) { var c = String(r.city || '').trim().toLowerCase(); if (!c) return; n[c] = (n[c] || 0) + 1; if (!best || n[c] > n[best]) best = c; });
-      names[z] = best ? D.titleWord(best) : '';
+      rows.forEach(function (r) { var c = Places.mailName(r.city); if (!c) return; n[c] = (n[c] || 0) + 1; if (!best || n[c] > n[best]) best = c; });
+      names[z] = Places.zipName(z, rows, BigCities.ZIPS) || best;
     }, function () { /* no name shown; asked again next time */ }).then(function () { delete nameBusy[z]; }));
   }));
 }
@@ -84,14 +86,7 @@ function loadView() {
     if (store !== me) return;
     rows.forEach(function (x) { me.rows[x.zip] = x; });
     me.boxes.push(box); me.state = ''; me.cut = rows.length >= 1000;
-    outlineStates(rows);
   }, function () { if (store === me) me.state = 'failed'; }).then(function () { if (store === me) refresh(); });
-}
-// A ZIP across a state line needs that state's outlines to be colored.
-function outlineStates(rows) {
-  var v = view(), seen = {};
-  rows.forEach(function (x) { if (x.lat >= v.s && x.lat <= v.n && x.lng >= v.w && x.lng <= v.e) seen[x.state] = 1; });
-  Object.keys(seen).forEach(function (st) { if (STATE_FILES[st] && !loadedStates.has(st) && zipGeoJSONLayer) loadState(st); });
 }
 
 /* ---------- what the ZIPs are colored by ------------------------------------- */
@@ -280,7 +275,7 @@ function drawKey() {
 /* ---------- a ZIP in words: pointer, tap, and the card it opens --------------- */
 function runOf(row) { return 'the ' + R.runDates([row]).replace(/, \d{4}$/, '') + ' run'; }
 function zipWords(z) {
-  var s = spec(), r = rowOf(z), m = mode(), out = z + (nameOf(z) ? ' ' + nameOf(z) : '');
+  var s = spec(), r = rowOf(z), m = mode(), out = called(z);
   if (s) out += ': ' + (r ? R.wordsFor(r) + (r.live ? '' : ' (' + runOf(r) + ')') : groupAt(z) === 'nodata' ? 'Not enough data' : 'result not loaded');
   if (m !== 'result' && m !== 'none' && figures.mode === m && figures.values[z] != null) out += '. ' + MODES[m].label + ': ' + MODES[m].fmt(figures.values[z]);
   return out;
@@ -331,7 +326,7 @@ function popupBody(zip) {
   var s = spec(), r = rowOf(zip), g = s ? groupAt(zip) : null, home = D.now().zip === zip, how = '';
   if (r) how = r.live ? 'Scored now.' : 'From ' + runOf(r) + (asked[zip] === 'loading' ? '. Checking it now…' : asked[zip] === 'failed' ? '. It could not be checked now.' : '.');
   return el('div', { class: 'zp' },
-    el('b', { class: 'zp-h' }, zip + (nameOf(zip) ? ' ' + nameOf(zip) : '')),
+    el('b', { class: 'zp-h' }, called(zip)),
     s ? el('p', {}, s + ': ', el('b', {}, r ? R.wordsFor(r) : g === 'nodata' ? 'Not enough data' : 'result not loaded')) : el('p', {}, 'Choose a specialty to see its result.'),
     r ? el('p', { class: 'wi-note' }, R.reasonFor(r) + ' ' + how) : null,
     el('div', { class: 'zp-go' },
@@ -398,7 +393,7 @@ function rowEl(x, s) {
   } else { result = R.wordsFor(r); why = R.reasonFor(r); }
   var li = el('li', { class: 'nb-row' + (hotZip === z ? ' hot' : ''), 'data-zip': z },
     el('div', { class: 'nb-top' },
-      el('button', { type: 'button', class: 'nb-zip', 'aria-label': 'See the answer for ' + z + ' ' + nameOf(z), onclick: function () { seeAnswer(z); } }, el('b', {}, z), nameOf(z) ? ' ' + nameOf(z) : ''),
+      el('button', { type: 'button', class: 'nb-zip', 'aria-label': 'See the answer for ' + called(z), onclick: function () { seeAnswer(z); } }, nameOf(z) ? [nameOf(z) + ' (', el('b', {}, z), ')'] : el('b', {}, z)),
       el('span', { class: 'nb-mi' }, x.mi == null ? (r.score == null ? '' : 'Score ' + r.score) : x.mi.toFixed(x.mi < 10 ? 1 : 0) + ' miles')),
     el('p', { class: 'nb-res' }, wait ? null : swatch(x.group), el('b', {}, result)),
     el('p', { class: 'nb-why' }, why, x.state === 'failed' || x.state === 'todo' ? el('button', { type: 'button', class: 'rp-link', 'aria-label': 'Check ' + z + ' now', onclick: function () { delete asked[z]; score(z); D.repaint(); } }, 'Check it now') : null),
@@ -432,7 +427,7 @@ function paint(p) {
   keep(d);
   var here = nameOf(d.zip) || D.cityOf(d.zip), s = h && h.specialty, mine = h && R.fromLive(d, s);
   p.appendChild(el('div', { class: 'ins-card wh-now' },
-    el('div', {}, el('div', { class: 'ins-eyebrow' }, d.zip + (here ? ' ' + here : '') + (d.state ? ', ' + d.state : '')),
+    el('div', {}, el('div', { class: 'ins-eyebrow' }, here ? Places.nameZip(d.zip, here + (d.state && !Places.knownAs(d.zip) ? ', ' + d.state : '')) : 'ZIP ' + d.zip + (d.state ? ', ' + d.state : '')),
       el('p', { class: 'nb-res' }, h ? swatch(R.groupOf(mine)) : null, el('b', {}, h ? R.wordsFor(mine) : 'No specialty chosen'), h ? ' for ' + MarketModel.lowerName(s) : '')),
     el('div', { class: 'wh-act' }, el('button', { type: 'button', class: 'ins-btn', onclick: function () { switchTab('insights'); } }, 'See the answer'), h ? compareBox(d.zip) : null)));
   if (!h) { p.appendChild(card(el('p', { style: 'margin:0' }, 'Choose a specialty to see how the ZIPs nearby compare. '), el('div', { class: 'ins-actions' }, el('button', { type: 'button', class: 'ins-btn', onclick: D.chooseSpec }, 'Choose a specialty')))); return; }

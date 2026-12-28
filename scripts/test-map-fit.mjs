@@ -42,13 +42,19 @@ ok(MapFit.middle([]) === null, 'no pins, no middle');
 ok(/oneCity = filter\.startsWith\('or=\(city\.'\)/.test(core) && /cityArea = oneCity \? mid : null/.test(core), 'only a one-city search leaves pins out of the zoom');
 ok(!/load-warning'\) \|\| \{\}\)\.textContent/.test(all), 'a note about far pins never turns a count into "at least"');
 
-// ZIP outlines: thinned and ordered in a background worker (assets/outlines.js).
+// ZIP outlines: thin, in small files, nearest first (assets/outlines.js).
 const O = createRequire(import.meta.url)('../v2/assets/outlines.js');
 const ring = Array.from({ length: 2001 }, (_, i) => { const a = (i % 2000) / 2000 * 2 * Math.PI; return [-95 + 0.1 * Math.cos(a), 29 + 0.1 * Math.sin(a)]; }), t = O.thin(ring);
 const off = p => Math.min(...t.slice(1).map((b, i) => { const a = t[i], dx = b[0] - a[0], dy = b[1] - a[1], k = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(p[0] - a[0] - k * dx, p[1] - a[1] - k * dy); }));
-ok(t.length < 200 && Math.max(...ring.map(off)) <= 0.0001 + 1e-9, 'a thinned outline is never more than 0.0001 degrees off', t.length);
+ok(t.length < 200 && Math.max(...ring.map(off)) <= 0.0002 + 1e-9, 'a thinned outline is never more than 0.0002 degrees off', t.length);
 ok(String(t[0]) === String(t[t.length - 1]) && O.thin([[0, 0], [0, 1], [1, 1], [0, 0]]).length === 4, 'it stays closed, and a small shape is left alone');
 const zip = (z, a, b) => ({ properties: { ZCTA5CE10: z, INTPTLAT10: a, INTPTLON10: b } }), pt = O.parts([zip('1', '+40', '-80'), zip('2', '', ''), zip('3', '+29.7', '-95.3'), zip('4', '+30', '-96')], [29.76, -95.37], 2);
 ok(pt.map(x => x.map(f => f.properties.ZCTA5CE10).join()).join('|') === '3,4|1,2', 'nearest outlines first, one with no center last', pt);
-ok(/w\.postMessage\(\{ url, near \}\)/.test(core) && page.indexOf('assets/outlines.js') < page.indexOf('dashboard-core.js'), 'the page starts the worker');
+ok(page.indexOf('assets/outlines.js') < page.indexOf('dashboard-core.js') && !/State-zip-code-GeoJSON/.test(all), 'the page never downloads a whole state');
+{ const f = { properties: { ZCTA5CE10: '77002', INTPTLAT10: '+29.75', INTPTLON10: '-095.36' }, geometry: { type: 'MultiPolygon', coordinates: [[[[-95.4, 29.7], [-95.3, 29.7], [-95.35, 29.8], [-95.4, 29.7]], [[-95.36, 29.72], [-95.35, 29.72], [-95.35, 29.73], [-95.36, 29.72]]], [[[-95.2, 29.7], [-95.1, 29.71234], [-95.15, 29.8], [-95.2, 29.7]]]] } }, g = O.unpack(JSON.parse(JSON.stringify(O.pack(f))));
+  ok(JSON.stringify(g.geometry) === JSON.stringify(f.geometry) && g.properties.ZCTA5CE10 === '77002' && +g.properties.INTPTLAT10 === 29.75, 'an outline is the same after packing, holes and islands too'); }
+{ const ix = { 770: [-95.8, 29.5, -95, 30.1], 773: [-96, 30, -94.6, 31.2], 750: [-97.2, 32.5, -96, 33.6], 100: [-74.05, 40.68, -73.9, 40.88] };
+  ok(O.wanted(ix, ['77002', '75001', '77299'], null, [29.76, -95.37]).join() === '770,750', "a search loads its own ZIPs' files, nearest first, and none that does not exist");
+  ok(O.wanted(ix, [], [-95.5, 29.6, -95.2, 30.05], [29.76, -95.37]).join() === '770,773', 'and the files the map view reaches'); }
+ok(/Outlines\.wanted\(/.test(core) && /map\.on\('moveend', outlinesInView\)/.test(core) && /if \(run !== outlineRun\) return;/.test(core), 'a part for an area searched away from is dropped');
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

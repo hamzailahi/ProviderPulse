@@ -51,6 +51,17 @@ ok(list.map(x => x.zip).join() === '3,2,4,1', 'openings first, then by score', l
 const say = R.bestSummary(list, 'Heart / cardiology', 'Queens', 'December 23, 2026', 6);
 ok(/^2 of the 4 ZIPs scored in Queens were openings/.test(say) && /December 23, 2026/.test(say) && /2 more have no saved result/.test(say), 'counted in words, with the date', say);
 
+// Circles drawn by the map library are moved just clear of each other.
+{ let bad = 0, far = 0, still = 0; const rnd = (() => { let x = 7; return () => (x = x * 16807 % 2147483647) / 2147483647; })();
+  for (let t = 0; t < 200; t++) {
+    const l = Array.from({ length: 30 }, () => ({ x: rnd() * 700, y: rnd() * 700, r: 15 + rnd() * 12 })), m = C.apart(l), at = l.map((c, i) => ({ x: c.x + m[i].dx, y: c.y + m[i].dy, r: c.r }));
+    at.forEach((a, i) => at.slice(i + 1).forEach(b => { if (Math.hypot(a.x - b.x, a.y - b.y) < a.r + b.r) bad++; }));
+    m.forEach(d => { far = Math.max(far, Math.hypot(d.dx, d.dy)); if (!d.dx && !d.dy) still++; });
+  }
+  ok(bad === 0 && far < 90 && still > 1500, 'no two overlap once spread, and one with room stays put', { bad, far, still });
+  const two = C.apart([{ x: 0, y: 0, r: 20 }, { x: 25, y: 0, r: 15 }]);
+  ok(two[1].dx > -two[0].dx && C.apart([{ x: 5, y: 5, r: 9 }, { x: 5, y: 5, r: 9 }]).some(d => d.dy), 'the smaller moves more, and two at one point part', two); }
+
 // The key and the note agree on who is a person (2026-12-28): the table a listing came from says it, never its code.
 const mapJs = readFileSync('v2/assets/dashboard-map.js', 'utf8'), bigJs = readFileSync('v2/assets/dashboard-bigarea.js', 'utf8');
 const kind = new Function(/function personOf[^\n]+/.exec(mapJs)[0] + /function groupingKey\([^\n]+/.exec(mapJs)[0] + 'return (e, p) => groupingKey(e, personOf(p));')();

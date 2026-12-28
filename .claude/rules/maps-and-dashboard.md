@@ -193,10 +193,12 @@ Since 2026-12-28 it opens as a circle for each ZIP (`places-and-big-areas.md`).
   again. If the library fails, over 1,000 addresses become light dots on one canvas.
 - `clearPins` drops a layer that is still being filled. markercluster goes on adding its batch after
   `clearLayers`, which counted thousands of addresses twice in the circles.
-- ZIP outlines come from `assets/outlines.js`, a background worker: thinned to about 10 meters, sent 80
-  at a time, nearest first, and kept for the next search. `loadState` draws one part at a time.
+- ZIP outlines are one small file per first three digits (`assets/outlines/`, made by
+  `scripts/build-outlines.mjs`; `index.json` holds each file's box). `loadOutlines(zips, view)` reads
+  only what the search or the view needs. Never go back to a file per state: Texas took 18 seconds.
 - `listingRows` puts a ZIP's Census figures on its first listing only; the Procedures list goes in a
   few specialties at a time.
+- Circles never overlap: `spreadCircles` moves markercluster's apart by `CircleMerge.apart`.
 - Circles shorten five digits ("20k", `shortCount`) and keep the full number in the tooltip.
 
 **One map (2026-12-23; full screen since 2026-12-27, the owner's request).** `#map-dock` holds the
