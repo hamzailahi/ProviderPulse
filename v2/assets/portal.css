@@ -426,7 +426,8 @@ a:hover { color: var(--pp-text); }
 @media (min-width: 1101px) { .ns-list { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 /* phones: the nav becomes a scrolling row again (the 248px column above must not win) */
 @media (max-width: 800px) {
-  .shell { grid-template-columns: 1fr; }
+  /* the menu keeps its own height; a short page's spare room goes below it, not above */
+  .shell { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .pnav { height: auto; flex-direction: row; overflow-x: auto; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--pp-border); }
   .nav-item { white-space: nowrap; flex: none; }
   .phead h1 { font-size: 26px; line-height: 32px; }
@@ -587,3 +588,6 @@ a:hover { color: var(--pp-text); }
   .nbadge { background: #fff; color: var(--pp-bar); }
   .pnav :focus-visible { outline-color: var(--pp-sun); }
 }
+/* Cards stacked straight on a page get the same gap everywhere: Competition and My NPIs had
+   two that touched (2026-12-28). */
+.card.stack { margin-bottom: 24px; }

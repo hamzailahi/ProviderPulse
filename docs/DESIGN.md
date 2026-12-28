@@ -43,6 +43,9 @@ one strong action per screen, no decoration that carries no meaning.
   and the key float over the map. Both can be put away, and results and popups are placed in
   the part left clear. A long note shows one short line, with the rest behind Details. On a
   phone the admin's "view as" is a strip at the top of the page and floats over nothing.
+  On a computer the dashboard's panel stops above it. Map backgrounds are pale, so pins
+  carry the color. Patient search and the portal use `streets-v2-light`, which keeps town names
+  and highway numbers for finding your way; the dashboard uses `dataviz`.
 - **Nothing moves under the pointer.** Motion is short and stops for people who ask
   their device for less of it.
 - **Destructive buttons need a press and hold.**

@@ -2,6 +2,7 @@
 // dialysis, chosen insurance, the search area on computers, Medicare records and
 // the search "Describe it" opens. Runs the real app in lib/patient-page.mjs.
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 import { page, listing, settle } from './lib/patient-page.mjs';
 const require = createRequire(import.meta.url);
 const I = require('../v2/assets/i18n.js');
@@ -181,6 +182,14 @@ for (const session of [false, true]) for (const typed of ['', '   ']) {
   ok(!p.requests.some(r => /rest\/v1\/(clinics|provider_individuals)/.test(r)), 'nothing is searched');
   spanish(msg.textContent); box.value = 'k'; box.fire('input'); ok(msg.textContent === '' && box.getAttribute('aria-invalid') === 'false', 'typing clears it');
   await p.form('Kidney / nephrology', '38017', 10, ''); ok(names(p).length > 0 && msg.textContent === '', 'and the search then runs');
+}
+
+// ---- the map background (2026-12-28, the user's choice) --------------------------------
+{ const src = f => readFileSync(new URL('../v2/assets/' + f, import.meta.url), 'utf8');
+  const styles = f => [...src(f).matchAll(/api\.maptiler\.com\/maps\/([^/'\s]+)/g)].map(m => m[1]);
+  same(styles('patient.js'), ['streets-v2-light'], 'patient search keeps town names and highways on a light gray map');
+  same(styles('portal.js'), ['streets-v2-light'], 'and so does every map in the portal');
+  ok(/_light \? 'dataviz' : 'dataviz-dark'/.test(src('dashboard-core.js')), 'the dashboard keeps its own style');
 }
 
 console.log(`${pass} passed, ${fail} failed`);

@@ -72,9 +72,9 @@ function library(u) {
   return dir && [f, 'dist/' + f, f.replace('.min.', '.')].map(x => path.join(dir, x)).find(existsSync) || null;
 }
 
-// admin: true opens the portal's read-only demo practice and the dashboard.
+// 'admin' opens the portal's read-only demo practice and the dashboard; 'es' is a signed-out visitor in Spanish.
 const PAGES = [
-  ['patient', '/'], ['providers', '/providers'], ['signin', '/signin'], ['join', '/join?role=provider'],
+  ['patient', '/'], ['patient-es', '/', 'es'], ['providers', '/providers'], ['signin', '/signin'], ['join', '/join?role=provider'],
   ['portal', '/portal', 'admin'], ['dashboard', '/dashboard', 'admin'], ['dashboard-noportal', '/dashboard', 'staff'], ['status', '/status', 'admin'],
   ['review', '/admin-review.html', 'admin'], ['notfound', '/no-such-page'],
 ].filter(([n]) => !only.length || only.includes(n) || only.includes(n.split('-')[0]));
@@ -90,7 +90,8 @@ async function check([size, name, url, role]) {
   const found = [];
   const ctx = await browser.newContext(SIZES[size]);
   // 'staff' is an account with no portal: the bar has no "Back to my portal".
-  if (role) await ctx.addInitScript(role => sessionStorage.setItem('pp.session.v1', JSON.stringify({
+  if (role === 'es') await ctx.addInitScript(() => localStorage.setItem('pp.lang', 'es'));
+  else if (role) await ctx.addInitScript(role => sessionStorage.setItem('pp.session.v1', JSON.stringify({
     access_token: 'check', refresh_token: 'check', role: role === 'staff' ? 'staff' : 'provider', staff: true, admin: true, expiresAt: Date.now() + 36e5 })), role);
   await ctx.route(u => u.origin !== base, r => {
     const f = library(new URL(r.request().url()));
@@ -123,6 +124,28 @@ async function check([size, name, url, role]) {
     });
     if (hits.length) found.push('overlap in the top bar: ' + hits.join(', '));
     if (seen.wide > 1) found.push(`scrolls sideways by ${seen.wide}px`);
+    // Patient search: the highlight fits the chosen tab after the Spanish words are in and after
+    // a resize (it kept the English width, 2026-12-28), and on a desktop the page is one screen.
+    if (name.startsWith('patient')) {
+      const look = async when => {
+        const m = await page.evaluate(() => {
+          const r = s => document.querySelector(s)?.getBoundingClientRect(), on = r('.mode-tab.on'), pill = r('.mode-pill');
+          return { off: on && pill ? Math.max(...['left', 'right', 'top', 'bottom'].map(k => Math.abs(on[k] - pill[k]))) : null, tall: document.documentElement.scrollHeight - innerHeight };
+        });
+        if (m.off === null) found.push('no highlighted tab ' + when);
+        else if (m.off > 1.5) found.push(`tab highlight off by ${Math.round(m.off)}px ${when}`);
+        if (size === 'desktop' && m.tall > 1) found.push(`page is ${m.tall}px taller than the screen ${when}`);
+      };
+      await look('on opening');
+      const v = page.viewportSize();
+      for (const width of size === 'desktop' ? [1000, 1440] : [340, 430]) {
+        await page.setViewportSize({ width, height: v.height });
+        await page.waitForTimeout(150);
+        await look(`at ${width} wide`);
+      }
+      await page.setViewportSize(v);
+      await page.waitForTimeout(150);
+    }
     await page.screenshot({ path: path.join(out, `${name}-${size}.png`) });
   } catch (e) { found.push('did not open: ' + e.message.split('\n')[0]); }
   const list = [...new Set(found)];
