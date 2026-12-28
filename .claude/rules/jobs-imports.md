@@ -176,7 +176,7 @@ All in `.github/workflows/`, each with `workflow_dispatch`:
 - **Market score check** (`market-score-check.yml`, manual, read only, 2026-11-23): runs `scripts/live/market-score-check.mjs` (this commit's `market-score.js` against the live database through the publishable key) for the `zips` and `specialty` inputs; prints timing, the catchment's ZIPs and distance basis, and the specialty's score. Needs no deploy.
 - **Live dashboard audit** (`live-dashboard-audit.yml`, manual, read only): see "A failed query is not an empty answer". It also opens a provider's home with a mocked `profile` response (38017, Family Medicine), searches away, reloads, goes home and presses Back. Since 2026-10-21 it also pastes a GI practice's 46 codes into the Procedures tab for Fort Worth and records each view and its requests. Input `only: zip-shade` (2026-11-24) searches Collierville, TN, picks each "Shade ZIPs by" mode and records the key's note, its scale and how many ZIP outlines carry a shade colour. Input `only: report-context` (2026-10-22) runs just one scenario: a city search plus two neighbor rings, then Reports' Write it, recording the area ZIPs the request carries. Rerun after any change to the dashboard's loaders or its home flow.
 - **Live patient app audit** (`live-patient-audit.yml`, manual, read only,
-  `scripts/live/patient-audit.mjs`, 2026-10-24): the deployed `/` signed out
+  `scripts/live/patient-audit.mjs`, 2026-10-24): the deployed `/find` signed out
   and with a placeholder patient (mocked `profile`), desktop and an iPhone 13
   viewport (one pass on slow 4G with a 4x CPU), about a dozen real searches
   (tiles, typed specialties, plain words, organizations, dense and rural

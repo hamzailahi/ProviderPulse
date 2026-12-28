@@ -17,6 +17,7 @@
   var EVENTS = {
     app:       { step: ['search_run', 'sheet_open', 'call_tap', 'callback_sent', 'directions_open', 'booking_sent', 'booking_link_open', 'lang_spanish', 'guided_start', 'guided_done'],
                  error: ['search_failed', 'search_partial'] },
+    home:      { step: ['search_run', 'kind_open'], error: [] },
     portal:    { step: ['market_open', 'competition_open', 'selfcheck_run', 'listing_saved', 'callbacks_open'],
                  error: ['load_failed', 'market_failed'] },
     dashboard: { step: ['search_run', 'insights_open', 'procedures_open', 'ask_sent', 'report_written'],

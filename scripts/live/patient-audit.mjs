@@ -218,7 +218,7 @@ async function step(label, fn) {
 for (const [dev, name, throttle] of [[DESKTOP, 'desktop', false], [PHONE, 'phone-slow4g', true]]) {
   await step('signed-out ' + name, async () => {
     const { ctx, page, log } = await fresh(dev, { signedIn: false, throttle });
-    await page.goto(BASE + '/', { waitUntil: 'load', timeout: 90000 });
+    await page.goto(BASE + '/find', { waitUntil: 'load', timeout: 90000 });
     await page.waitForTimeout(1500);
     const m = await loadMetrics(page);
     const text = await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').trim().slice(0, 300));
@@ -264,7 +264,7 @@ const DESKTOP_SEARCHES = [
 await step('desktop searches', async () => {
   const { ctx, page, log } = await fresh(DESKTOP);
   const t0 = Date.now();
-  await page.goto(BASE + '/', { waitUntil: 'load', timeout: 60000 });
+  await page.goto(BASE + '/find', { waitUntil: 'load', timeout: 60000 });
   await page.waitForSelector('.sbar', { timeout: 30000 });
   report.loads.push({ name: 'signed in, desktop: search bar ready', msToSearchBar: Date.now() - t0, ...(await loadMetrics(page)) });
   await page.waitForTimeout(2500);   // payers, map tiles
@@ -348,7 +348,7 @@ await step('desktop searches', async () => {
 await step('phone slow 4G', async () => {
   const { ctx, page, log } = await fresh(PHONE, { throttle: true });
   const t0 = Date.now();
-  await page.goto(BASE + '/', { waitUntil: 'load', timeout: 120000 });
+  await page.goto(BASE + '/find', { waitUntil: 'load', timeout: 120000 });
   await page.waitForSelector('.sbar', { timeout: 60000 });
   const bar = Date.now() - t0;
   const m = await loadMetrics(page);
@@ -361,7 +361,7 @@ await step('phone slow 4G', async () => {
 // ---- 4. Phone, signed in: the same flow at 390 px --------------------------------
 await step('phone', async () => {
   const { ctx, page, log } = await fresh(PHONE);
-  await page.goto(BASE + '/', { waitUntil: 'load', timeout: 60000 });
+  await page.goto(BASE + '/find', { waitUntil: 'load', timeout: 60000 });
   await page.waitForSelector('.sbar', { timeout: 30000 });
   await page.waitForTimeout(2000);
   await shot(page, 'start-phone');

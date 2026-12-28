@@ -19,7 +19,7 @@
   var s = null;
   try { s = JSON.parse(sessionStorage.getItem('pp.session.v1') || localStorage.getItem('pp.session.v1') || 'null'); } catch (e) {}
   if (!s || !s.access_token) { location.replace('/signin?next=' + encodeURIComponent(location.pathname + location.hash)); return; }
-  if (s.role === 'patient') location.replace('/');
+  if (s.role === 'patient') location.replace('/find');
 })();
 </script>
 </head>

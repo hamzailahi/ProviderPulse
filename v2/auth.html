@@ -245,7 +245,7 @@ function routeByRole(serverRole) {
   // belong there it bounces again rather than trusting this hop.
   if (next && (serverRole === 'provider' || serverRole === 'patient')) { location.href = next; return; }
   if (serverRole === 'provider') { location.href = '/portal'; return; }
-  if (serverRole === 'patient')  { location.href = '/'; return; }
+  if (serverRole === 'patient')  { location.href = '/find'; return; }
   setMsg('siMsg', 'That account has no role assigned. Contact support.', false);
 }
 

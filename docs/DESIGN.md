@@ -29,6 +29,8 @@ one strong action per screen, no decoration that carries no meaning.
 - Use the same name for the same thing on every page.
 - An error says what went wrong and what to do next. It never blames the reader. A missing answer
   is asked for beside its box, not in a panel over the page.
+- The homepage (`/`) is for patients: one search box first, then kinds of care. It has no section
+  for doctors until the attorney approves one, only the small "For providers" link.
 - Give numbers a unit, a place and, where it matters, a date.
 - No em dashes. Vary sentence structure.
 
@@ -46,6 +48,9 @@ one strong action per screen, no decoration that carries no meaning.
   On a computer the dashboard's panel stops above it. Map backgrounds are pale, so pins
   carry the color. Patient search and the portal use `streets-v2-light`, which keeps town names
   and highway numbers for finding your way; the dashboard uses `dataviz`.
+- **Boxes that belong together share a row or stack.** None is left alone on a second row, and
+  cards that follow each other have the same gap. A closed help bubble takes no room; an open one
+  stays inside its panel.
 - **Nothing moves under the pointer.** Motion is short and stops for people who ask
   their device for less of it.
 - **Destructive buttons need a press and hold.**

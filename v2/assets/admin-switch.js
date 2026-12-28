@@ -10,7 +10,8 @@
 // button floating over it, where it covered whatever sat under it.
 (function () {
   var VIEWS = [
-    ['/', 'Patient app'],
+    ['/', 'Homepage'],
+    ['/find', 'Patient app'],
     ['/portal', 'Provider portal'],
     ['/dashboard', 'Market dashboard'],
     ['/admin-review.html', 'Review queue'],
@@ -24,7 +25,8 @@
   if (!s.admin) VIEWS = VIEWS.filter(function (v) { return v[0] !== '/status'; });
 
   var path = location.pathname.replace(/\/+$/, '') || '/';
-  var here = path === '/' || /\/app\.html$/.test(path) ? '/'
+  var here = path === '/' || /\/home\.html$/.test(path) ? '/'
+    : /\/(find|app\.html)$/.test(path) ? '/find'
     : /portal/.test(path) ? '/portal'
     : /dashboard|\/index\.html$/.test(path) ? '/dashboard'
     : /admin-review/.test(path) ? '/admin-review.html'

@@ -1058,7 +1058,7 @@ VIEWS.market = function () {
   var spec = mySpecialty();
   var scored = (window.SCORED_SPECIALTIES || []).some(function (s) { return s[0] === spec.label; });
   var zip = String(p.zip || '');
-  var body = h('div', { class: 'card' }, h('p', { class: 'muted pad' }, 'Scoring your market. This can take up to 20 seconds…'));
+  var body = h('div', { class: 'card stack' }, h('p', { class: 'muted pad' }, 'Scoring your market. This can take up to 20 seconds…'));
   var full = h('a', { class: 'btn', href: '/dashboard' }, 'Open full dashboard');
   var view = h('section', { class: 'view' },
     pageHead('Market', 'How ' + (zip ? zip : 'your area') + ' looks for ' + (scored ? spec.label.toLowerCase() : 'your specialty') + ', from public data.', full),

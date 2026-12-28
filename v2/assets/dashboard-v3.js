@@ -641,8 +641,10 @@ function tip(about, text) {
     wrap.classList.toggle('on', on);
     if (!on) return;
     // Keep it inside the column it belongs to, whatever the divider leaves.
-    box.style.marginLeft = '';
-    var host = (wrap.closest('.place') || document.body).getBoundingClientRect(), r = box.getBoundingClientRect(), over = r.right - (host.right - 12), under = host.left + 12 - r.left;
+    box.style.marginLeft = box.style.maxWidth = '';
+    var host = (wrap.closest('.place') || document.body).getBoundingClientRect();
+    if (host.width - 24 < box.offsetWidth) box.style.maxWidth = host.width - 24 + 'px';
+    var r = box.getBoundingClientRect(), over = r.right - (host.right - 12), under = host.left + 12 - r.left;
     if (over > 0) box.style.marginLeft = -over + 'px'; else if (under > 0) box.style.marginLeft = under + 'px';
   };
   b.addEventListener('focus', function () { set(true); }); b.addEventListener('blur', function () { set(false); });

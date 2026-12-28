@@ -54,8 +54,8 @@ frontends, and the review tooling for the OIG screening step.
 
 ## What's in the product
 
-The product has two sides with separate homes. Patients land on `/`
-(`app.html`). Providers land on `/portal` after signing in, and the market
+The product has two sides with separate homes. Visitors land on the
+homepage at `/` (`home.html`), and patients search at `/find` (`app.html`). Providers land on `/portal` after signing in, and the market
 dashboard lives at `/dashboard`. The dashboard is provider-only (plus a
 staff allowlist for demos), so patients never see market data.
 
@@ -273,8 +273,8 @@ that backfills whichever ZIP codes actually get searched.
 
 Addresses are geocoded server-side by Google's Geocoding API, with
 OpenStreetMap's Nominatim as the free fallback. Map tiles come from
-MapTiler: "Streets" on the patient app and portal, and a light
-data-visualization style on the dashboard so the colored dots stand out.
+MapTiler: a light gray street map on the patient app and portal, and a light
+data-visualization style on the dashboard, so the colored dots stand out.
 
 The least glamorous and most consequential problem in this codebase is
 that the same specialty is described three different ways depending on
@@ -446,7 +446,8 @@ generation, and Claude Opus 5.5 at low effort for the dashboard assistant,
 where reasoning across several tools matters most.
 
 ```
-v2/app.html                  patient app (search, map, booking)
+v2/home.html                 homepage (/)
+v2/app.html                  patient app (/find: search, map, booking)
 v2/portal.html               provider portal
 v2/index.html                market dashboard (/dashboard)
 v2/auth.html                 sign-in, routes each role to its home
@@ -625,6 +626,7 @@ node scripts/test-area-zips.mjs           # stray ZIPs a city search leaves out
 node scripts/test-code-list.mjs           # Procedures tab code lists: what counts as a list, the by-code, by-clinician and by-ZIP summaries
 node scripts/test-area-profile.mjs        # the assistant's area profile: the map's ZIPs, topped up to 8, counts add up, health weighted by adults, failures never zero
 node scripts/test-procedure-search.mjs    # the procedures search: words like "colonoscopy" find CMS's own wording, checked against real descriptions
+node scripts/test-home.mjs                # the homepage: addresses, old links and signed-in patients sent on, Spanish, what was typed searched on /find and kept nowhere
 node scripts/test-provider-page.mjs       # the For providers page: links and short address, sign-up opens the provider form, pictures, no unsourced number or promise
 node scripts/test-dashboard-shared.mjs    # one specialty for every picker, need reasons and counts that name what they cover, procedures that survive a redraw, Medicaid first for pediatrics, the phone width on every page
 node scripts/test-dashboard-places.mjs    # the four places, old links, the new labels and the Answer screen's words, missing figures never shown as zero
@@ -714,6 +716,11 @@ browser harness, but don't yet have dedicated scripts in `scripts/`.
 
 ### 2026-12-28
 
+- **The site opens on a new homepage.** It asks what you need and where, offers nine kinds of care, and shows what a claimed listing can hold, in English and Spanish. Patient search moved to `/find`. What you type on the homepage is searched there and never shows in the address bar. Old links still work, and signed-in patients go straight to search.
+- **An address the homepage's search can't match shows its choices.** The message said to pick from a list that was not open. In Spanish, that message and four like it are now in Spanish.
+- **The help bubble beside the dashboard's score no longer makes the panel scroll sideways,** and an open one stays inside the panel.
+- **The portal's five next steps line up:** five across where they fit, one under the other where they don't.
+- **The two cards on the portal's Market page no longer touch.**
 - **Every page now has the dashboard's look.** Patient search, the provider portal, sign-in, the provider page, and the status, review and "page not found" pages share the navy bar, blue actions, the Geist font and rounded buttons. Search is yellow. Map pins are blue for places and navy for clinicians.
 - **The portal's menu is a navy side bar** on a computer. On a phone it stays a row under the top bar.
 - **Pressing Search with an empty box asks what you need,** right beside the box, in English and Spanish. It used to open a "Sign in to continue" panel.

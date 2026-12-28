@@ -941,18 +941,19 @@ function findView() {
     clearTimeout(nearTimer);
     if (/^\d{0,5}$/.test(v) || v.length < 4) { closeNear(); return; }
     var mine = ++nearSeq;
-    nearTimer = setTimeout(function () {
-      geocodeAddress(v).then(function (list) {
-        if (mine !== nearSeq) return;
-        clear(nearList);
-        if (!list.length) { closeNear(); return; }
-        list.forEach(function (o) {
-          nearList.appendChild(h('button', { type: 'button', role: 'option', class: 'near-opt', onclick: function () { useOrigin(o); } }, o.label));
-        });
-        nearList.hidden = false; fZip.setAttribute('aria-expanded', 'true');
-      });
-    }, 300);
+    nearTimer = setTimeout(function () { suggestNear(v, mine); }, 300);
   });
+  function suggestNear(v, mine) {
+    return geocodeAddress(v).then(function (list) {
+      if (mine !== nearSeq) return;
+      clear(nearList);
+      if (!list.length) { closeNear(); return; }
+      list.forEach(function (o) {
+        nearList.appendChild(h('button', { type: 'button', role: 'option', class: 'near-opt', onclick: function () { useOrigin(o); } }, o.label));
+      });
+      nearList.hidden = false; fZip.setAttribute('aria-expanded', 'true');
+    });
+  }
   fZip.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeNear(); });
   fZip.addEventListener('blur', function () { setTimeout(closeNear, 200); });
   var locBtn = h('button', { class: 'near-me', type: 'button', 'aria-label': 'Use my current location', title: 'Use my current location', onclick: function () {
@@ -1050,6 +1051,16 @@ function findView() {
     fromGuide = a;
     return submit();
   }
+  // The homepage's search box: the same words in this form, then Search is pressed.
+  function typed(what, near) {
+    fWhat.value = what; s.origin = null; fZip.value = near;
+    if (/^\d{5}$/.test(near)) loadPayers(near).then(paintPayers);
+    return submit().then(function () {
+      // An address with no exact match: the message says to pick from the list under
+      // the box, which only typing opens, so open it here.
+      if (s.error && !s.origin && /[a-z]/i.test(near)) { fZip.focus(); return suggestNear(near, ++nearSeq); }
+    });
+  }
   // Changing distance or insurance re-runs a search that already has a subject.
   fMiles.addEventListener('change', function () { if (s.terms.length) submit(); });
   fPayer.addEventListener('change', function () {
@@ -1103,7 +1114,7 @@ function findView() {
   // Moved in the page, not only on screen, so Tab follows what you see.
   function placeHelp() { if (help) top.insertBefore(help, wideScreen() ? form : answers); }
   placeHelp();
-  findEls = { placeHelp: placeHelp, fill: fill, setMode: setMode, answers: answers, filters: filters, results: results, map: mapEl, what: fWhat, zip: fZip, miles: fMiles, payer: fPayer, resolveNear: resolveNear, toggle: toggle, body: body, top: top, sumText: sumText };
+  findEls = { placeHelp: placeHelp, fill: fill, typed: typed, setMode: setMode, answers: answers, filters: filters, results: results, map: mapEl, what: fWhat, zip: fZip, miles: fMiles, payer: fPayer, resolveNear: resolveNear, toggle: toggle, body: body, top: top, sumText: sumText };
   var view = h('section', { class: 'find' }, top, body);
   findEls.view = view;
   setTimeout(function () { mountMap(); paintFind(true); }, 0);
@@ -2728,7 +2739,11 @@ function hideGuide() {
    What is kept is a name from our own lists, never what was typed for a kind of
    care: that can be a symptom. So the "Also for diabetes" strip, which comes
    from the typed words, does not return. After a guided search, or one the
-   helper chose from a description, only the specialty, place and distance do. */
+   helper chose from a description, only the specialty, place and distance do.
+
+   The homepage (home.js) uses the same slot once to hand over what was typed
+   there ({ typed: true, what, near }): it can be a symptom, so it too is
+   removed as it is read and never goes in the address bar. */
 var KEEP_KEY = 'pp.lang.search', KEEP_MS = 60000;
 var bringingBack = false;    // a restored search is still loading
 function keptCare(s) {
@@ -2792,6 +2807,11 @@ function comingBack() { return sheet('Provider', [h('p', { class: 'muted', role:
 // The first paint of the page, with the kept search when there is one.
 function firstRender() {
   var k = takeKept(), run = false;
+  if (k && k.typed) {
+    render();
+    setTimeout(function () { if (findEls) findEls.typed(String(k.what || '').slice(0, 200), String(k.near || '').slice(0, 200)); }, 0);
+    return;
+  }
   if (k) {
     state.search = newSearch();
     run = state.search.restored = bringingBack = bringBack(state.search, k);

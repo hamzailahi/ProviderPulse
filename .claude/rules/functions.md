@@ -42,7 +42,7 @@ Actions for that reason.
   providers. `isAdmin()` (2026-10-25, the user's choice: the operator's own
   account with its own email and password) checks `ADMIN_EMAILS`, a separate
   Netlify list; an admin is also staff. `auth-login` / `auth-refresh` return
-  `admin`, the session stores it, and `assets/admin-switch.js` (on `app.html`,
+  `admin`, the session stores it, and `assets/admin-switch.js` (on `home.html`, `app.html`,
   `portal.html`, `index.html`, `admin-review.html`, `status.html`) shows a "View as" menu
   for admin sessions only (since 2026-12-17 it grows out of its button: `transform-origin` from layout offsets, which ignore the menu's own scale; reduced motion opens it instantly). Up to 900px wide it is a strip at the top of the page, never over it. The menu only moves between pages; each page's
   server checks still decide access, so editing the stored session gains a
@@ -74,10 +74,10 @@ Actions for that reason.
   admin; removing an email ends access at the next token refresh.
 - **The dashboard is provider-only.** `market-assistant` requires
   `isProvider`. `index.html`'s `requireSession()` also sends patients back to
-  `/` unless the session is staff; that redirect is the UX half, the function
+  `/find` unless the session is staff; that redirect is the UX half, the function
   checks are the enforcement half.
 - `auth-login` / `auth-refresh` return `role` and `staff`, and `auth.html`
-  routes by what the **server** returns: patients to `/`, providers to
+  routes by what the **server** returns: patients to `/find`, providers to
   `/portal`, staff to `/dashboard`.
 - The dashboard still ships the publishable Supabase key and reads public
   tables (`clinics`, `demographics_raw`, ...) directly. Those tables are public

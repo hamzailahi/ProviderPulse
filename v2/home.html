@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>ProviderPulse · Find care near you</title>
+<meta name="description" content="Search doctors, clinics and pharmacies anywhere in the country. Free, with no account needed.">
+<script>
+// Patient search lived here until 2026-12-27. Its old links (/#/appointments,
+// /#/p/...) and signed-in patients go on to /find before anything is drawn.
+(function () {
+  function forward() {
+    var s = null;
+    try { s = JSON.parse(sessionStorage.getItem('pp.session.v1') || localStorage.getItem('pp.session.v1') || 'null'); } catch (e) {}
+    if (location.hash.length > 1 || (s && s.access_token && s.role === 'patient' && !s.staff && !s.admin && !s.viewer)) {
+      location.replace('/find' + location.search + location.hash);
+    }
+  }
+  forward();
+  // An old link pasted while this page is open changes only the part after the #.
+  addEventListener('hashchange', forward);
+})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/assets/tokens.css">
+<link rel="stylesheet" href="/assets/home.css">
+</head>
+<body>
+<!-- The section for doctors is not here: it waits for the attorney (2026-12-27).
+     Never claim patient demand or name a price other than free. Every text has
+     Spanish in assets/i18n.js. -->
+<div class="dark">
+  <header class="w top" id="hdr">
+    <a class="logo" href="/"><i aria-hidden="true">✚</i>ProviderPulse</a>
+    <div class="spacer"></div>
+    <a class="prov" href="/providers">For providers</a>
+    <a class="pill" href="/signin">Sign in</a>
+  </header>
+</div>
+<main id="main">
+  <section class="dark hero">
+    <div class="say">
+      <h1>Find the right care near you</h1>
+      <p>Search doctors, clinics and pharmacies anywhere in the country. It's free, and you don't need an account.</p>
+      <form class="find" id="find">
+        <label for="need">What do you need?<input id="need" list="needList" autocomplete="off" maxlength="200" placeholder="Specialty, condition or procedure"></label>
+        <datalist id="needList"></datalist>
+        <label for="near">Near<input id="near" autocomplete="postal-code" maxlength="200" placeholder="ZIP code or address"></label>
+        <button class="btn sun" type="submit">Search</button>
+        <p id="msg" role="status"></p>
+      </form>
+    </div>
+    <figure class="pic">
+      <img src="/assets/img/home-map.webp" width="960" height="740" alt="">
+      <figcaption class="cap"><b>Primary care in Collierville, TN</b><span>Real listings, December 2026. Map: USGS.</span></figcaption>
+    </figure>
+  </section>
+
+  <section class="w band">
+    <h2>Or start with a kind of care</h2>
+    <ul class="kinds" id="kinds">
+      <li><button type="button" data-kind="Doctors &amp; clinics"><span><b>Doctors &amp; clinics</b><span>Family doctors and every specialty</span></span></button></li>
+      <li><button type="button" data-kind="Urgent care"><span><b>Urgent care</b><span>Walk-in care for things that can't wait</span></span></button></li>
+      <li><button type="button" data-kind="Dental"><span><b>Dental</b><span>Dentists and dental clinics</span></span></button></li>
+      <li><button type="button" data-kind="Mental health &amp; addiction"><span><b>Mental health &amp; addiction</b><span>Counseling, psychiatry, recovery</span></span></button></li>
+      <li><button type="button" data-kind="Pharmacies"><span><b>Pharmacies</b><span>Prescriptions, vaccines, refills</span></span></button></li>
+      <li><button type="button" data-kind="Labs &amp; imaging"><span><b>Labs &amp; imaging</b><span>Blood tests, X-rays, MRI, mammograms</span></span></button></li>
+      <li><button type="button" data-kind="Therapy &amp; rehab"><span><b>Therapy &amp; rehab</b><span>Physical, speech and occupational therapy</span></span></button></li>
+      <li><button type="button" data-kind="Home &amp; senior care"><span><b>Home &amp; senior care</b><span>Home health, hospice, nursing homes</span></span></button></li>
+      <li><button type="button" data-kind="Emergency rooms &amp; hospitals"><span><b>Emergency rooms &amp; hospitals</b><span>In an emergency, call 911</span></span></button></li>
+    </ul>
+  </section>
+
+  <section class="tint"><div class="w band duo">
+    <div>
+      <h2>Know before you call</h2>
+      <ul class="facts">
+        <li><b>Is it close?</b><span>Results show the distance, the address and the place on a map.</span></li>
+        <li><b>Do they take my insurance?</b><span>Practices that claimed their listing can say which plans they take.</span></li>
+        <li><b>Can I get in?</b><span>They can also say if they're accepting new patients, and some take bookings online.</span></li>
+      </ul>
+    </div>
+    <div>
+      <div class="card">
+        <h3 data-no-i18n>Sample Family Practice</h3><p>Family doctor, 0.4 miles away</p>
+        <ul class="tags"><li>Verified</li><li class="g">Accepting new patients</li><li>Telehealth</li></ul>
+        <div class="rowz"><span>Insurance</span><span data-no-i18n>Aetna, Cigna, Medicare</span><span>Languages</span><span>English and Spanish</span></div>
+        <div class="fake" aria-hidden="true"><span>Book online</span><span>Call</span><span>Directions</span></div>
+      </div>
+      <p class="small">An invented practice, to show what a claimed listing can hold.</p>
+    </div>
+  </div></section>
+</main>
+<footer class="w foot"><span>Do you run a practice?</span> <a href="/providers">For providers</a></footer>
+<script src="/assets/specialties.js"></script>
+<script src="/assets/track.js"></script>
+<script src="/assets/home.js"></script>
+<script src="/assets/admin-switch.js"></script>
+<script src="/assets/data-dates.js"></script>
+<script src="/assets/i18n.js"></script>
+</body>
+</html>

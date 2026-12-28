@@ -421,9 +421,13 @@ a:hover { color: var(--pp-text); }
   .next-steps { padding: 16px; }
 }
 @media (max-width: 800px) { .pnav { top: 64px; border-bottom-color: var(--pp-border); } .nav-item { min-height: 44px; } }
-.ns-ring { max-width: 240px; }
-.ns-list { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
-@media (min-width: 1101px) { .ns-list { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+/* Five steps: five across under the heading where they fit, else one under the other, so
+   none is ever left alone on a row (2026-12-28). It asks the card's width, not the screen's. */
+.next-steps { container: steps / inline-size; }
+.ns-ring { flex: 1 1 100%; max-width: none; }
+.ns-list { flex: 1 1 100%; grid-template-columns: 1fr; }
+@container steps (min-width: 680px) { .ns-list { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@container steps (min-width: 680px) and (max-width: 1000px) { .ns-step { flex-direction: column; gap: 8px; padding: 12px; } .ns-body .btn { white-space: normal; padding-inline: 12px; } }
 /* phones: the nav becomes a scrolling row again (the 248px column above must not win) */
 @media (max-width: 800px) {
   /* the menu keeps its own height; a short page's spare room goes below it, not above */
@@ -431,8 +435,6 @@ a:hover { color: var(--pp-text); }
   .pnav { height: auto; flex-direction: row; overflow-x: auto; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--pp-border); }
   .nav-item { white-space: nowrap; flex: none; }
   .phead h1 { font-size: 26px; line-height: 32px; }
-  .ns-ring { max-width: none; }
-  .ns-list { grid-template-columns: 1fr; }
 }
 .ghost { white-space: nowrap; }
 

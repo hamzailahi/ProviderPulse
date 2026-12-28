@@ -33,7 +33,7 @@
         // signed-in patient is sent home rather than shown every provider and
         // the market panels. The server enforces the same rule on the AI
         // endpoints (lib/auth.js isProvider); this redirect is the UX half.
-        if (live && s.role === 'patient' && !s.staff) { location.replace('/'); return; }
+        if (live && s.role === 'patient' && !s.staff) { location.replace('/find'); return; }
         if (live) return;
         // Carry where they were headed so the deep link survives the detour.
         var back = location.pathname + location.search + location.hash;
