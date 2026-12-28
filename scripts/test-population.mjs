@@ -107,7 +107,7 @@ ok(choose({ 38017: { 'Total Population': 10 }, 38018: {} }).join() === '38017,tr
 ok(pickZip(new Map([['1', 5], ['2', 5]]), () => null) === null, 'as the dry run has it');
 // Codes that are no state.
 ok(['ZA', 'AE', 'XX', 'on', ''].every(c => !ZS.isState(c)) && ['TN', 'pr', 'DC', 'GU'].every(ZS.isState), 'ZA is not a state');
-const core = read('assets/dashboard-core.js'); ok(/if \(code && !ZipState\.isState\(code\)\) \{ statusEl\.textContent = `\$\{code\} is not a US state\./.test(core) && core.indexOf('ZipState.isState(code)') < core.indexOf('await searchMultipleZips(commaParts)'), 'and is said so before anything is loaded');
+const core = read('assets/dashboard-core.js'); ok(/if \(code && !ZipState\.isState\(code\)\) \{ statusEl\.textContent = `\$\{code\} is not a US state\./.test(core) && core.indexOf('ZipState.isState(code)') < core.indexOf('await searchMultipleZips(commaParts, run)'), 'and is said so before anything is loaded');
 
 // ---- Ask AI ------------------------------------------------------------------------------
 const plan = p => Q.validatePlan(p).plan, big = plan({ table: 'demographics_raw', select: ['zip', 'Total Population', 'Insured Population'], filters: [{ column: 'state', op: 'eq', value: 'TN' }, { column: 'Total Population', op: 'gt', value: 50000 }] });

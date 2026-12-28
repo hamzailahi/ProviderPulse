@@ -136,6 +136,7 @@ mean these files.
 |---|---|
 | Pages, routes, stylesheets, shared browser scripts, session key, provider pitch wording | `site-and-frontend.md` |
 | Patient map, dashboard and its tabs, deep links, claimed listings | `maps-and-dashboard.md` |
+| Places as ZIPs, areas with too many listings to load, counts by ZIP | `places-and-big-areas.md` |
 | Each Netlify function, timeouts, roles, which AI model sees what, credentials | `functions.md` |
 | PHI, the published surface, demand logging, OIG screening | `privacy.md` |
 | Query limits, paging, probing live data | `data-access.md` |

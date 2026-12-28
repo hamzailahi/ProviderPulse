@@ -48,7 +48,8 @@ group that fails twice, or a failed ZIP lookup, marks the table failed;
 reaching the cap marks it capped; a PO-box-only ZIP with no ZCTA is reachable
 only by the state paging), and `setLoadWarning` / `loadWarningFor` put a
 notice on the map that the filters' status rewrites cannot erase; every
-search clears it. A city search is told to search a ZIP. The Medicare procedures loader asked for all of a state's
+search clears it. Since 2026-12-28 an area that would reach the cap is shown by counts
+instead (`places-and-big-areas.md`); the cap and its notice are what is left when the counts do not load. The Medicare procedures loader asked for all of a state's
 ZIPs at once (84 for RI), timed out, and read the error object as a page with
 `length` undefined, so `batch.length < 1000` was false and it looped forever.
 It now sends ten ZIPs per request (four at a time), checks `res.ok` and

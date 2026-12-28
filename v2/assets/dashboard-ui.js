@@ -400,7 +400,7 @@
             const loaded = await new Promise(resolve => {
                 let tries = 0;
                 const poll = () => {
-                    if (Object.keys(groupedData).length > 0 && taxonomies.size > 0) return resolve(true);
+                    if ((bigArea || Object.keys(groupedData).length > 0) && taxonomies.size > 0) return resolve(true);
                     if (++tries > 140) return resolve(false);
                     setTimeout(poll, 150);
                 };
@@ -427,6 +427,7 @@
         // Stored names carried by at least one loaded listing whose code is in the set.
         function namesWithCodes(codeSet) {
             const out = new Set();
+            if (bigArea) { bigArea.names.forEach((name, code) => { if (codeSet.has(code)) out.add(name); }); return out; }
             for (const addr in groupedData) {
                 groupedData[addr].practices.forEach(p => { if (p['Primary Taxonomy'] && codeSet.has(p['Taxonomy Code'])) out.add(p['Primary Taxonomy']); });
             }

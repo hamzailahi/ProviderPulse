@@ -100,7 +100,9 @@
         // The notes fill in just after a zoom and can grow over the results.
         document.addEventListener('DOMContentLoaded', () => {
             if (typeof ResizeObserver !== 'function') return;
-            const ro = new ResizeObserver(() => { if (lastFit && Date.now() - lastFit.at < 5000) refitMap(); });
+            const notes = document.getElementById('map-notes');
+            // On a phone the key sits under the notes, however many lines they take (dashboard-look.css).
+            const ro = new ResizeObserver(() => { if (notes) notes.parentElement.style.setProperty('--notes', notes.offsetTop + notes.offsetHeight + 'px'); if (lastFit && Date.now() - lastFit.at < 5000) refitMap(); });
             ['map-legend', 'map-notes', 'map-key'].forEach(id => { const e = document.getElementById(id); if (e) ro.observe(e); });
         });
         // Change the map's place or size without losing what it was showing.
@@ -488,13 +490,15 @@
         }
 
         document.getElementById('dbSearchBtn').addEventListener('click', async () => {
-            const searchTerm = document.getElementById('dbSearchInput').value.trim();
+            // "Houston TX" and "Houston, Texas" are "Houston, TX" (assets/places.js).
+            const typed = document.getElementById('dbSearchInput').value.trim(), searchTerm = /\d/.test(typed) ? typed : Places.tidy(typed);
             const searchUpper = searchTerm.toUpperCase();
             const statusEl = document.getElementById('dbStatus');
             if (!searchTerm) { statusEl.textContent = 'Enter ZIP, State, or City'; return; }
             statusEl.textContent = 'Searching...';
             setLoadWarning('');
             strayAreaZips = new Set(); cityArea = null; oneCity = false;
+            const run = ++searchRun; nextBig = nextInfo = null;     // dashboard-bigarea.js
             ensureClusterLib();     // ready by the time the listings are
 
             // Check for comma-separated ZIPs like "38017, 38654"
@@ -508,10 +512,18 @@
             // is no state would load a few and answer for whichever ZIP they named.
             const code = /^[A-Z]{2}$/.test(searchUpper) ? searchUpper : isSingleCityST ? commaParts[1].toUpperCase() : '';
             if (code && !ZipState.isState(code)) { statusEl.textContent = `${code} is not a US state. Check the two letters, or search by city or ZIP.`; return; }
-            if (allAreZips) { await searchMultipleZips(commaParts); return; }
-            if (allAreCities) { await searchMultipleCities(commaParts); return; }
+            if (allAreZips) { await searchMultipleZips(commaParts, run); return; }
 
             try {
+                // A borough, a county or a city too big for the map is a list of ZIPs, and so is
+                // "Midtown, Memphis". A state is counted first; a small one loads as before.
+                const named = !/^\d{5}$/.test(searchTerm) && !(code && !isSingleCityST);
+                if (named && (Places.fixed(searchTerm, COUNTY_NAMES) || allAreCities)) { if (await openPlaceByName(searchTerm, run)) return; }
+                if (allAreCities) { await searchMultipleCities(commaParts, run); return; }
+                if (code && !isSingleCityST && await openState(code, run)) return;
+                // Any other name may be a neighborhood. The map service is asked while the city
+                // field loads, so a city waits no longer than it did.
+                const maybe = named ? findPlace(searchTerm) : null;
                 let filter;
                 if (searchTerm.match(/^\d{5}$/)) {
                     // ZIP code — try both with and without leading zero
@@ -537,24 +549,36 @@
                 // locations (clinic_secondary_locations), paginated per table.
                 let clinicData = await fetchProviderRows(
                     () => filter,
-                    n => statusEl.textContent = 'Loaded ' + n + ' providers...',
+                    n => { if (run === searchRun) statusEl.textContent = 'Loaded ' + n + ' providers...'; },
                     filter.startsWith('state=eq.') ? { state: filter.slice('state=eq.'.length) } : null
                 );
 
+                if (run !== searchRun) return;
+                const place = await maybe;
+                if (place && place.near) {
+                    const counts = await fewOf(clinicData, place);
+                    if (run !== searchRun) return;
+                    if (counts) { await openArea(place, counts, run); return; }
+                }
+                // A neighborhood whose ZIPs did not load is not a place with nobody in it.
+                const missed = place && place.failed ? `The ZIPs of ${place.name} did not load. Try again.` : '';
                 if (clinicData.length === 0) {
-                    statusEl.textContent = clinicData.failed.length ? 'The directory did not answer in time. Try again, or search a ZIP.' : 'No providers found';
+                    statusEl.textContent = missed ? missed : clinicData.failed.length ? 'The directory did not answer in time. Try again, or search a ZIP.' : 'No providers found';
                     return;
                 }
+                // More than the map can hold, and not in assets/big-cities.js: its ZIPs come from its organizations.
+                if (named && clinicData.capped.length && await openCapped(searchTerm, clinicData, run)) return;
                 let strayNote = '';
                 oneCity = filter.startsWith('or=(city.');
                 if (oneCity) ({ rows: clinicData, note: strayNote } = await dropStrayZips(clinicData));
-                setLoadWarning([loadWarningFor(clinicData, oneCity), strayNote].filter(Boolean).join(' '), loadLineFor(clinicData, oneCity, strayNote));
+                setLoadWarning([missed && missed + ' This map has only the listings that give the name as their mailing city.', loadWarningFor(clinicData, oneCity), strayNote].filter(Boolean).join(' '), loadLineFor(clinicData, oneCity, strayNote) || missed);
 
                 // Fetch demographics for these ZIPs from demographics_raw table in batches
                 const zips = [...new Set(clinicData.map(c => c.zip).filter(z => z && !strayAreaZips.has(String(z).split('-')[0].trim())))];
                 statusEl.textContent = 'Loading demographics for ' + zips.length + ' ZIPs...';
 
                 const demByZip = await demographicsByZip(zips, ahead);
+                if (run !== searchRun) return;
 
                 // Convert clinic rows to format processData() expects, merged with demographics
                 const converted = listingRows(clinicData, demByZip);
@@ -843,20 +867,24 @@
             return { rows: kept, note: parts.join(' ') };
         }
 
-        async function searchMultipleZips(zips) {
+        async function searchMultipleZips(zips, run = ++searchRun) {
             const statusEl = document.getElementById('dbStatus');
             statusEl.textContent = `Loading ${zips.length} ZIPs...`;
             setLoadWarning('');
             strayAreaZips = new Set();
             requestZipEnrichment(zips);
             try {
+                // Counted first, so each request fits one answer and nothing is cut off. When the
+                // counts do not load, the listings are asked for as before.
+                if (await openArea({ name: '', zips: [...new Set(zips)], many: true }, null, run)) return;
                 // Try both padded and stripped formats
                 const zipVariants = [...new Set(zips.flatMap(z => [z, String(parseInt(z, 10))]))];
                 const clinicData = await fetchProviderRows(
                     () => `zip=in.(${zipVariants.join(',')})`,
-                    n => statusEl.textContent = `Loaded ${n} providers...`
+                    n => { if (run === searchRun) statusEl.textContent = `Loaded ${n} providers...`; }
                 );
 
+                if (run !== searchRun) return;
                 if (!clinicData.length) { statusEl.textContent = clinicData.failed.length ? 'The directory did not answer in time. Try again.' : 'No providers found'; return; }
                 setLoadWarning(loadWarningFor(clinicData), loadLineFor(clinicData));
 
@@ -874,11 +902,13 @@
             }
         }
 
-        async function searchMultipleCities(cityStateList) {
+        async function searchMultipleCities(cityStateList, run = ++searchRun) {
             const statusEl = document.getElementById('dbStatus');
             statusEl.textContent = `Loading ${cityStateList.length} cities...`;
             setLoadWarning('');
             try {
+                // A borough or a very big city among them: every one becomes ZIPs.
+                if (await openSeveral(cityStateList, run)) return;
                 // Same fix as fetchProviderRows: one city's fetch doesn't depend on
                 // another's, so run them concurrently instead of waiting on each in turn.
                 // Each city reports its own running total via onProgress; summing the
@@ -892,14 +922,16 @@
                         () => `or=(${cityEqOr(parts[0])})` + (stateUpper ? `&state=eq.${stateUpper}` : ''),
                         (n) => {
                             progressPerCity[idx] = n;
-                            statusEl.textContent = `Loaded ${progressPerCity.reduce((a, b) => a + b, 0)} providers...`;
+                            if (run === searchRun) statusEl.textContent = `Loaded ${progressPerCity.reduce((a, b) => a + b, 0)} providers...`;
                         }
                     );
                 }));
                 let clinicData = perCity.flat();
                 clinicData.failed = perCity.flatMap(r => r.failed || []);
                 clinicData.capped = perCity.flatMap(r => r.capped || []);
+                if (run !== searchRun) return;
                 if (!clinicData.length) { statusEl.textContent = clinicData.failed.length ? 'The directory did not answer in time. Try again.' : 'No providers found'; return; }
+                if (clinicData.capped.length && await openCapped(cityStateList.join(', '), clinicData, run)) return;
                 const trimmed = await dropStrayZips(clinicData);
                 clinicData = trimmed.rows;
                 setLoadWarning([loadWarningFor(clinicData, true), trimmed.note].filter(Boolean).join(' '), loadLineFor(clinicData, true, trimmed.note));
@@ -945,6 +977,7 @@
             lockedZip = null; lockedLayer = null; lockedCounty = null; lockedCountyLayer = null; panelNarrowed = ''; areaPanelZips = [];
             if (typeof clearCircle === 'function') clearCircle(true);   // a circle belongs to the area it was drawn on
             activeStatesInCSV = new Set(); // Reset global
+            startBig();     // an area shown by counts, or none (dashboard-bigarea.js)
             
             if (!data || data.length === 0) return alert("Empty CSV file.");
 
@@ -1024,7 +1057,8 @@
             loadedCountyStates.clear();
             countyNameMap = {};
 
-            const latLngs = Object.values(groupedData).filter(g => g.lat !== null && g.lng !== null).map(g => [g.lat, g.lng]);
+            if (bigArea) bigGroups();
+            const latLngs = bigArea ? bigPoints() : Object.values(groupedData).filter(g => g.lat !== null && g.lng !== null).map(g => [g.lat, g.lng]);
             const mid = MapFit.middle(latLngs);
             cityArea = oneCity ? mid : null;
             outlinesNear = mid && mid.at;
@@ -1042,7 +1076,7 @@
             renderMap();
 
             // Auto-load PLACES and procedures for all loaded ZIPs — no click required
-            const allLoadedZips = [...new Set(
+            const allLoadedZips = bigArea ? bigArea.zips.slice() : [...new Set(
                 Object.values(groupedData).flatMap(g =>
                     g.practices.map(p => String(p['ZIP Code'] || '').padStart(5, '0'))
                 ).filter(z => z && z !== '00000' && !strayAreaZips.has(z))

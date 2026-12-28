@@ -8,7 +8,7 @@ let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 // The dashboard's own script, split out of index.html on 2026-12-15 (UX plan 3.5).
-const DASH_PARTS = ['core', 'map', 'zips', 'health', 'acs', 'ui', 'procedures', 'ai'];
+const DASH_PARTS = ['core', 'map', 'zips', 'bigarea', 'health', 'acs', 'ui', 'procedures', 'ai'];
 const DASH = DASH_PARTS.map(n => read('v2/assets/dashboard-' + n + '.js')).join('\n');
 
 Object.assign(process.env, { SUPABASE_URL: 'https://db.example', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'svc',
@@ -216,7 +216,7 @@ ok(Object.keys(JSON.parse(read('v2/data-dates.json')).sources).every(k => status
 // ---- 3.5 the dashboard split ------------------------------------------------
 { const html = read('v2/index.html');
   const srcs = [...html.matchAll(/<script src="assets\/(dashboard-[a-z0-9]+)\.js"><\/script>/g)].map(m => m[1]);
-  ok(srcs.join() === DASH_PARTS.map(n => 'dashboard-' + n).join() + ',dashboard-v3,dashboard-where,dashboard-key', 'index.html loads the eight parts in order, then dashboard-v3.js, dashboard-where.js and dashboard-key.js');
+  ok(srcs.join() === DASH_PARTS.map(n => 'dashboard-' + n).join() + ',dashboard-v3,dashboard-where,dashboard-key', 'index.html loads the nine parts in order, then dashboard-v3.js, dashboard-where.js and dashboard-key.js');
   const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
   ok(inline.length === 1 && inline[0].length < 3000, 'only the small head script stays inline');
   ok(html.split('\n').length < 600, 'index.html is markup now (under 600 lines)');

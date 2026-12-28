@@ -8,9 +8,11 @@
         //     buried in the filter rail. Typing a ZIP up here moved the map and
         //     left the welcome screen up, which reads as "search is broken".
         //     One input now routes by what was typed.
+        var omniRun = 0;
         function omniSearch(raw) {
             var q = String(raw || '').trim();
             if (!q) return;
+            var asked = ++omniRun, was = searchRun;      // a search made during a lookup wins
             var street     = /^\d+\s+\S/.test(q);                       // "304 Majestic Trail"
             var zip        = /^\d{5}$/.test(q);
             var state      = /^[A-Za-z]{2}$/.test(q);
@@ -18,11 +20,20 @@
             var city       = /^[A-Za-z .'-]{3,}$/.test(q);
             var multiZip   = /^\s*\d{5}(\s*,\s*\d{5})+\s*$/.test(q);
 
-            if (!street && (zip || state || cityState || city || multiZip)) {
+            var input = document.getElementById('dbSearchInput');
+            var btn   = document.getElementById('dbSearchBtn');
+            function load() { input.value = q; btn.click(); }
+            // "Queens, New York City" and "Shelby County, Tennessee" name an area too, whatever their commas.
+            var place = !street && !/\d/.test(q) && (Places.fixed(q, COUNTY_NAMES) || /, [A-Z]{2}$/.test(Places.tidy(q)) ||
+                q.split(',').every(function (one) { return Places.fixed(one, COUNTY_NAMES); }));     // "Brooklyn, Queens"
+            if (!street && (zip || state || cityState || city || multiZip || place)) {
                 // Load the market: this is what dismisses the welcome overlay
-                var input = document.getElementById('dbSearchInput');
-                var btn   = document.getElementById('dbSearchBtn');
-                if (input && btn) { input.value = q; btn.click(); return; }
+                if (input && btn) { load(); return; }
+            }
+            // "Midtown, Memphis" is a neighborhood; "Broadway, Nashville" is a street, and stays an address.
+            if (!street && !/\d/.test(q) && q.indexOf(',') > 0) {
+                findPlace(q).then(function (p) { if (asked !== omniRun || was !== searchRun) return; if (p && (p.failed || p.zips && p.zips.length)) load(); else goToAddress(q); });
+                return;
             }
             goToAddress(q);   // an address: just fly there
         }

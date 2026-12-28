@@ -467,7 +467,7 @@ v2/assets/                   shared browser modules, several also loaded by func
                                dashboard-look.css    the dashboard's own colors, type and map-first layout
                                track.js           anonymous product counters (the fixed event list), three of them also per claimed listing
                                review-codes.js    review reasons shared by the queue and the portal
-                               dashboard-*.js     the market dashboard's script, in eight parts loaded in order
+                               dashboard-*.js     the market dashboard's script, in nine parts loaded in order
 v2/netlify/functions/        backend: auth, matching, scoring, screening, audits, appointments
 v2/netlify/functions/lib/    pure logic (scoring, query planning, auth, geocoding)
 supabase/migrations/         schema history, applied by hand through the SQL editor
@@ -641,6 +641,7 @@ node scripts/test-guided-search.mjs       # guided search: the same requests, re
 node scripts/test-language-search.mjs     # the search survives a language change, both ways: what comes back, what is never kept, used once, nothing counted twice
 node scripts/test-map-fit.mjs             # dashboard results zoom into the part of the map no panel covers
 node scripts/test-zip-rescore.mjs         # rescoring every ZIP after a scoring change: who is due, refused dates, the hand-off between runs
+node scripts/test-places.mjs              # a typed place as ZIPs, counts by ZIP, areas with too many listings to load
 node scripts/test-population.mjs          # one population count: new averages only with the new count, no specialty score moves on 720 ZIPs, no population data is never zero
 node scripts/test-population-dry-run.mjs  # the population dry run on invented data: a ZIP in two states, no older count, failed reads, every stop condition
 node scripts/test-zip-state.mjs           # one rule for which state a ZIP is in: misfiled ZIPs, state lines, no county row, failed reads
@@ -716,6 +717,9 @@ browser harness, but don't yet have dedicated scripts in `scripts/`.
 
 ### 2026-12-28
 
+- **Big cities are complete on the dashboard.** "Manhattan, NY" showed 68 listings and now shows 104,581. "New York, NY" showed an arbitrary 53,349 and now shows 285,830. An area with too many listings to draw one by one shows a circle for each ZIP with its full count, and the map key uses the same counts. Zooming in to a few ZIPs, or choosing a specialty, loads every listing asked for.
+- **Search by the names people use.** Boroughs, "NYC", counties ("Shelby County, TN", except in Connecticut) and neighborhoods ("Upper East Side", "Midtown, Memphis", "Hollywood, CA") now find their ZIPs. A neighborhood's ZIPs are listed on the map, because the map service gives only its center. "Houston TX" and "Houston, Texas" work without the exact form.
+- **A slow, earlier search can no longer replace a later one.**
 - **The site opens on a new homepage.** It asks what you need and where, offers nine kinds of care, and shows what a claimed listing can hold, in English and Spanish. Patient search moved to `/find`. What you type on the homepage is searched there and never shows in the address bar. Old links still work, and signed-in patients go straight to search.
 - **An address the homepage's search can't match shows its choices.** The message said to pick from a list that was not open. In Spanish, that message and four like it are now in Spanish.
 - **The help bubble beside the dashboard's score no longer makes the panel scroll sideways,** and an open one stays inside the panel.

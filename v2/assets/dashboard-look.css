@@ -185,6 +185,9 @@ body { background: #fff; color: var(--text); }
 /* a numbered circle: white, with a ring of the provider groups inside it */
 .pp-cluster, #map.quiet .pp-cluster { position: relative; border: 0; background: var(--ring, var(--pp-bar)); color: var(--text); opacity: 1; box-shadow: 0 0 0 1.5px #fff, 0 2px 8px rgba(11, 15, 40, .35); font: 700 14px/1 var(--sans) !important; z-index: 0; }
 .pp-cluster::before { content: ""; position: absolute; inset: 5px; z-index: -1; border-radius: 50%; background: #fff; }
+.pp-zc .pp-cluster { font-size: 12px !important; }     /* a ZIP's circle: sized by the room it has */
+.pp-zc .pp-cluster::before { inset: 4px; }
+.pp-zc .tiny::before { inset: 28%; }
 #map-key { width: 300px; } #map-notes { right: 330px !important; }
 @media (max-width: 999px) { #map-key { top: 112px; bottom: auto; max-height: 260px; } #map-notes { right: 12px !important; } }
 
@@ -208,6 +211,6 @@ body:not(.ctx-inbar) #ctx-text { white-space: normal; overflow-wrap: anywhere; }
 @media (max-width: 999px) { #map-dock:has(.leaflet-popup) #map-key { display: none; } }
 /* The note about a part of the area sits above the closed key, and its details scroll clear of the zoom buttons. */
 @media (max-width: 999px) {
-  #map-container:has(#load-warning:not([hidden])) #map-key { top: 168px; max-height: 220px; }
+  #map-container:has(#load-warning:not([hidden])) #map-key { --at: max(168px, calc(var(--notes, 0px) + 8px)); top: var(--at); max-height: min(220px, calc(100% - var(--at) - 8px)); }
   .lw-more { max-height: 128px; overflow-y: auto; }
 }
