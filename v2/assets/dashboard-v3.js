@@ -314,7 +314,8 @@ window.ppSpecialty = {
     tellSpecialty();
     if (loadedQ) rememberArea(false);
   },
-  remember: function () { if (loadedQ) rememberArea(false); },
+  // A #zip= link stays: it carries the care navigator's picks.
+  remember: function () { if (loadedQ && location.hash.indexOf('#zip=') !== 0) rememberArea(false); },
   forTerms: function (terms) {
     var key = function (a) { return a.map(function (t) { return t.trim().toLowerCase(); }).sort().join('|'); }, want = key(terms);
     var s = SPECIALTIES.filter(function (x) { return key(x[1].split(',')) === want; })[0];

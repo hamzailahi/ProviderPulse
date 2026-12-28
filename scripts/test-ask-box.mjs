@@ -72,5 +72,8 @@ ok(html.includes('What do you want to see, and where?'), 'and asks its question'
 const order = ['procedure-finder', 'specialty-words', 'dashboard-v3', 'ask-box', 'dashboard-ask'].map(x => html.indexOf(`assets/${x}.js`));
 ok(order.every((x, i) => x > 0 && (!i || x > order[i - 1])), 'its scripts load after what they use', order);
 ok(!/netlify\/functions|innerHTML|ask-market/.test(js), 'no function call and no HTML from typed words');
+const ui = readFileSync('v2/assets/dashboard-ui.js', 'utf8'), v3 = readFileSync('v2/assets/dashboard-v3.js', 'utf8');
+ok(/window\.ppEveryone = !\(params\.get\('only'\) === '1'/.test(ui), 'a link without only=1 shows everyone again, so Back does too');
+ok(/remember: function \(\) \{ if \(loadedQ && location\.hash\.indexOf\('#zip='\) !== 0\)/.test(v3), 'the key switch leaves a care navigator link as it is');
 console.log(`ask box: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

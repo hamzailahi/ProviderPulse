@@ -18,10 +18,12 @@
 
   /* ---------- who, and where ------------------------------------------------- */
   var NUMBERS = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, fifteen: 15, twenty: 20, 'twenty five': 25, thirty: 30, fifty: 50 };
-  var NUM = '(\\d+(?:\\.\\d+)?|' + Object.keys(NUMBERS).sort(function (a, b) { return b.length - a.length; }).join('|') + ')';
-  var UNIT = '(?:[\\s-]*(miles?|mi|kilomet(?:er|re)s?|kms?))\\b\\.?';
+  var NUM = '(\\d{1,3}(?:\\.\\d+)?|' + Object.keys(NUMBERS).sort(function (a, b) { return b.length - a.length; }).join('|') + ')';
+  var UNIT = '(?:[\\s-]*(miles?|mi|kilomet(?:er|re)s?|kms?))\\b\\.?(?!\\s+(?:rd|road|st|street|ave|avenue|blvd|boulevard|hwy|highway|ln|lane|pkwy|parkway)\\b)';     // not "8 Mile Rd", nor "48201 MI"
   var DIST = new RegExp('(?:\\b(?:with\\s?in|inside|in|up to|less than|under|about|around)\\s+)?(?:\\ba\\s+)?\\b' + NUM + UNIT + '(?:\\s+(?:radius|away|drive))?(?:\\s+(?:of|from|around|to|near))?', 'i');
-  var MINUTES = /(?:\b(?:with\s?in|about|under|less than)\s+)?\b(\d+)[\s-]*(minutes?|mins?|hours?|hrs?)\b(?:\s+(?:drive|away|walk|by car))?(?:\s+(?:of|from|to))?/i;
+  // Travel words must go with it: "24 hour pharmacy" is about opening hours.
+  var TIME = '(\\d+)[\\s-]*(minutes?|mins?|hours?|hrs?)\\b', GO = '(?:\\s+(?:drive|away|walk|by car))', FROM = '(?:\\s+(?:of|from|to))';
+  var MINUTES = new RegExp('\\b(?:with\\s?in|about|under|less than)\\s+' + TIME + GO + '?' + FROM + '?|\\b' + TIME + '(?:' + GO + FROM + '?|' + FROM + ')', 'i');
   var PREP = /\s(in and around|close to|next to|in|near|nearby|around|by|at|inside|across|serving)\s+(?=\S)/gi;
   var LEAD = /^(?:please|show|find|get|give|list|search|look|looking|see|map|i|we|want|need|to|me|us|all|every|any|some|the|a|an|for|of|best|top|good|where|are|is|there|who|how|many|what|can|you|my|a list)\s+/i;
   function lead(t) { var was; do { was = t; t = t.replace(LEAD, ''); } while (t !== was); return t; }
@@ -29,6 +31,9 @@
   // { what, place, miles, near, notes } from the line as typed. what or place is '' when it is not there.
   function split(line) {
     var t = clean(line).replace(/\s+(please|thanks|thank you)$/i, ''), out = { what: '', place: '', miles: 0, near: false, notes: [] }, m;
+    // "Carmel, IN 46032" and "Portland, OR 97201": states, not the words in and or. done() puts them back.
+    t = t.replace(/(,\s*)(in|or)(?=,?\s+\d{5}\b)/gi, function (x, a, w) { return a + HELD + w[1].toUpperCase(); });
+    if (/\s(in|near|around|at|by)\s.*\s(IN|OR),?\s+\d{5}\b/.test(t)) t = t.replace(/\s(IN|OR)(?=,?\s+\d{5}\b)/g, function (x, w) { return ' ' + HELD + w[1]; });
     if ((m = MINUTES.exec(t))) {
       out.notes.push('Travel time can\u2019t be searched, so \u201c' + clean(m[0]) + '\u201d was read as within ' + NEAR_MILES + ' miles.');
       t = t.slice(0, m.index) + ' near ' + t.slice(m.index + m[0].length);
@@ -70,6 +75,8 @@
     // at either end that we know as care, with a place left over.
     var w = t.split(' '), k, ok = function (c) { return (c.label || c.codes || c.all) && !c.unused.length && !c.read; };
     if (where(t)) { out.place = t; return done(out); }
+    var both = t.split(/\s+(?:and|or)\s+/i);
+    if (both.length === 2 && where(both[0]) && where(both[1])) { out.place = t; return done(out); }     // "Dallas and Austin"
     // A place we know at one end comes first, the longest: "cardiology New York City".
     for (k = 1; k < w.length; k++) {
       var tail = where(w.slice(k).join(' '));
@@ -88,10 +95,13 @@
     if (whole.label && !out.either) out.what = t; else out.place = t;
     return done(out);
   }
+  var HELD = '\u0001';
+  function freed(t) { return t.replace(/\u0001N/g, 'IN').replace(/\u0001R/g, 'OR'); }
   function done(o) {
     o.what = clean(lead(clean(o.what) + ' ')); o.place = clean(o.place);
     var two = o.place.split(/\s+(?:and|or)\s+|\s*[&\/+]\s*/i);
     if (two.length > 1 && !where(o.place) && where(two[0]) && where(two[two.length - 1])) { o.two = two; o.place = ''; }
+    o.what = freed(o.what); o.place = freed(o.place);
     if (/^(me|here|my (area|location|place)|us)$/i.test(o.place)) { o.here = true; o.place = ''; }
     return o;
   }
@@ -206,6 +216,8 @@
   // A care type's codes that its specialty scores too; the whole care type when it has no specialty.
   function doorCodes(d) { var mine = TaxonomyMap.codesForCare(d), l = DOORS[d] && TaxonomyMap.codesFor(DOORS[d]), both = l ? mine.filter(function (c) { return l.indexOf(c) >= 0; }) : mine; return both.length ? both : mine; }
 
+  // Words that name a kind of provider by themselves: "psychiatrists", and not the "oral" of "oral and maxillofacial surgeons".
+  var PERSON = /(ists?|ians?|eons?|doctors?|nurses?|practitioners?|assistants?|workers?|midwi(fe|ves)|ology|iatry|iatrics|therapy|surgery|dentistry)$/;
   // What the words mean: { label, codes?, type?, all?, read?, unused, notes, close? }.
   // label: one of our 44 specialties, or ''. codes: exact types, when the words name some of it only.
   function care(text) {
@@ -226,13 +238,13 @@
     var kept = odd.length ? clean(fixed.split(' ').filter(function (w) { return !norm(w).split(' ').some(function (x) { return odd.indexOf(x) >= 0; }); }).join(' ')) : fixed;
     var hit = kept && strange(kept).length === 0 && kept.split(' ').some(function (w) { return !FILLER.test(norm(w)); }) ? understood(kept) : null;
     if (hit && fixed !== t && t.split(' ').some(function (w) { w = bare(w); return spell(w) !== w && !SHORT.test(w); })) out.read = kept;
-    if (hit && ands.length > 1 && !hit.codes) {
+    if (hit && ands.length > 1) {
       // "Cardiologists and dermatologists" is two searches. "Ear, nose and throat" is one.
-      var parts = ands.map(function (a) { var h = understood(a); return h && h.label ? { said: a, label: h.label } : null; }).filter(Boolean), one = parts[0];
-      var other = parts.filter(function (x) { return x.label !== one.label; })[0], whole = Words.qNorm(hit.label);
+      var parts = ands.map(function (a) { var h = understood(a); return h && h.label && (!hit.codes || PERSON.test(a)) ? { said: a, label: h.label, type: h.type || '' } : null; }).filter(Boolean), one = parts[0];
+      var other = parts.filter(function (x) { return x.label !== one.label || x.type !== one.type; })[0], whole = Words.qNorm(hit.label) + ' ' + Words.qNorm(hit.type || '');
       if (other && !Words.qNorm(t).split(' ').every(function (w) { return (' ' + whole + ' ').indexOf(' ' + w + ' ') >= 0; })) {
         hit = understood(one.said);
-        out.notes.push('One specialty at a time: \u201c' + other.said + '\u201d was left out.'); out.close = [other.label];
+        out.notes.push('One specialty at a time: \u201c' + other.said + '\u201d was left out.'); out.close = [other.type ? other.said : other.label];
       }
     }
     if (hit && hit.fuzzy && !out.read) out.read = hit.label;

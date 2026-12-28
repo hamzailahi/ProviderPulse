@@ -328,7 +328,7 @@
                     // unknown label leaves the picker on All.
                     // type= is the exact types a search asked for, and only=1 a map of the pick alone.
                     if (window.ppSpecialty) window.ppSpecialty.preset(spec, (params.get('type') || '').split(',').filter(c => TaxonomyMap.has(c)));
-                    if (params.get('only') === '1' && window.ppSpecialty && (window.ppSpecialty.chosen() || window.ppSpecialty.types())) window.ppEveryone = false;
+                    window.ppEveryone = !(params.get('only') === '1' && window.ppSpecialty && (window.ppSpecialty.chosen() || window.ppSpecialty.types()));
                     const box = document.getElementById('addressInput');
                     if (box) box.value = q;
                     omniSearch(q);

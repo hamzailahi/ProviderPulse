@@ -12,6 +12,8 @@
     if (b) b.addEventListener(b === place ? 'input' : 'change', function () { fresh = false; runs++; box.value = ''; tell([]); });
   });
 
+  // Back, Forward or a link opened another search: the line and its note were the last one's.
+  window.addEventListener('hashchange', function () { fresh = false; runs++; box.value = ''; tell([]); });
   // lines: text, or [text, button]. The note stays while the search folds, until it is closed.
   function tell(lines) {
     while (say.firstChild) say.removeChild(say.firstChild);
@@ -39,6 +41,9 @@
     var fixed = Places.fixed(t, COUNTY_NAMES);
     if (fixed && fixed.ask) return { ask: fixed.ask, close: [] };
     known = AskBox.where(t, COUNTY_NAMES);
+    // "Collierville, TN 38017", with no house number: its ZIP says exactly where.
+    var zip = !known && /^\D+(\d{5})(?:-\d{4})?(?:,?\s+[a-z]{2})?$/i.exec(t);
+    if (zip && AskBox.where(zip[1])) known = zip[1];
     var address = /\d/.test(t) && !known, found = null;
     if (/^\d{5}(-\d{4})?$/.test(t) && !known) return { ask: q(t) + ' is not a US ZIP.', close: [] };
     if (address) {
@@ -59,6 +64,7 @@
     var name = known || Places.tidy(t), note = '', miles = s.miles, state = /^[A-Z]{2}$/.test(name);
     if (miles && (state || /^\d{5},/.test(name))) { note = 'Miles are measured from one place, so this is all of ' + (state ? Places.stateName(name) : 'those ZIPs') + '.'; miles = 0; }
     else if (!miles && (address || s.near && /^\d{5}$/.test(name))) { miles = AskBox.NEAR_MILES; if (!s.notes.length) note = (address ? 'Showing' : q('Near') + ' means') + ' within ' + miles + ' miles. Change the miles in the Place box.'; }
+    if (zip && known === zip[1]) note = 'This is ZIP ' + known + ', from ' + q(t) + '. ' + note;
     return { q: miles ? 'within ' + miles + (miles === 1 ? ' mile of ' : ' miles of ') + name : name, note: note };
   }
 

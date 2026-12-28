@@ -143,5 +143,6 @@ ok(TaxonomyMap.codesFor('Behavior therapy (ABA)').includes('106S00000X'), 'Behav
 ok(SPECIALTIES.SCORED.length === SPECIALTIES.length - 4 && SPECIALTIES.NOT_SCORED.every(l => SPECIALTIES.some(s => s[0] === l)), 'scored list is all but the four not-scored labels');
 ok(!SPECIALTIES.some(s => s[0] === 'Speech & hearing'), 'the old Speech & hearing label is gone everywhere');
 
+ok(resolveQuery('bone cancer').label === 'Cancer care / oncology' && resolveQuery('bone doctor').label === 'Orthopedics & sports injury', 'bone cancer is cancer care, a bone doctor is orthopedics');
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
