@@ -1765,7 +1765,7 @@ VIEWS.locations = function () {
 function baseMap(el, opts) {
   var map = L.map(el, { zoomControl: opts.interactive !== false, attributionControl: true, preferCanvas: true,
     dragging: opts.interactive !== false, scrollWheelZoom: false, doubleClickZoom: opts.interactive !== false });
-  L.tileLayer('https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}@2x.png?key=' + MAPTILER_KEY, {
+  L.tileLayer('https://api.maptiler.com/maps/streets-v2-light/{z}/{x}/{y}@2x.png?key=' + MAPTILER_KEY, {
     tileSize: 512, zoomOffset: -1, maxZoom: 19, attribution: '&copy; MapTiler &copy; OpenStreetMap contributors'
   }).addTo(map);
   mapsToDrop.push(map);

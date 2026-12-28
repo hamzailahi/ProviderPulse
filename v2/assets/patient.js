@@ -1717,10 +1717,10 @@ function mountMap() {
     var map = L.map(findEls.map, { zoomControl: false, preferCanvas: true })
       .setView(c ? [c.lat, c.lng] : [39.5, -98.35], c ? 11 : 4);
     L.control.zoom({ position: 'bottomright' }).addTo(map);
-    // The dashboard's pale "dataviz" style (2026-12-28), so the pins stand out:
-    // streets-v2 was bright green and blue. Never "dataviz-dark", which hid the
-    // roads and labels.
-    L.tileLayer('https://api.maptiler.com/maps/dataviz/{z}/{x}/{y}@2x.png?key=' + MAPTILER_KEY, {
+    // Light gray streets (2026-12-28, the user's choice), the same on the portal: the pins
+    // stand out and patients keep town names and highway numbers. streets-v2 was bright
+    // green and blue; the dashboard's "dataviz" drops the towns and highways.
+    L.tileLayer('https://api.maptiler.com/maps/streets-v2-light/{z}/{x}/{y}@2x.png?key=' + MAPTILER_KEY, {
       tileSize: 512, zoomOffset: -1, maxZoom: 19,
       attribution: '&copy; MapTiler &copy; OpenStreetMap contributors'
     }).addTo(map);

@@ -9,8 +9,9 @@ paths:
 
 ## Maps
 
-Leaflet everywhere, tiles from **MapTiler** (the pale `dataviz` style on the
-dashboard and, since 2026-12-28, patient search; `streets-v2` on the portal). The MapTiler key is public
+Leaflet everywhere, tiles from **MapTiler** (since 2026-12-28 the light gray
+`streets-v2-light` on patient search and the portal, which keeps town names and highway
+numbers; `dataviz`, which drops them, on the dashboard only). The MapTiler key is public
 by design and domain-restricted in the MapTiler console. History: CARTO, then
 Esri Canvas, then MapTiler (2026-09-16). A Google 3D view was tried and
 reverted the same day (2026-09-17).
