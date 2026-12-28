@@ -279,7 +279,7 @@
                             'NPI': c.npi, 'Name': c.name,
                             'Primary Practice Address': c.address,
                             'Primary Taxonomy': c.primary_taxonomy,
-                            'Taxonomy Code': c.taxonomy_code || '',
+                            'Taxonomy Code': c.taxonomy_code || '', 'Entity': c.entity_type || '',
                             'ZIP Code': c.zip, 'State': c.state,
                             'Latitude': c.latitude, 'Longitude': c.longitude,
                             '_src': c._src

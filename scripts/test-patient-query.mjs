@@ -1,5 +1,5 @@
 // Tests for what a patient's typed words resolve to (resolveQuery in
-// v2/assets/patient.js) and for the code-keyed specialty lookup behind the
+// v2/assets/specialty-words.js) and for the code-keyed specialty lookup behind the
 // search. No network. Run: node scripts/test-patient-query.mjs
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -11,11 +11,11 @@ const TaxonomyMap = require('../v2/assets/taxonomy-map.js');
 let pass = 0, fail = 0;
 const ok = (cond, name) => { if (cond) pass++; else { fail++; console.log('FAIL', name); } };
 
-// patient.js is a browser file; lift the matching code out of it unchanged.
-const src = readFileSync('v2/assets/patient.js', 'utf8');
-const code = src.slice(src.indexOf('var CONDITION_HINTS'), src.indexOf('function newSearch'));
 const ProcedureFinder = require('../v2/assets/procedure-finder.js');
-const lifted = new Function('SPECIALTIES', 'ProcedureFinder', 'TREATMENT_SITES', 'SUPPORT_ROLES', 'namedGroupTyped', code + ';return { resolveQuery, relatedFor, CONDITION_PATHS, DOOR_NAMES };')(SPECIALTIES, ProcedureFinder, SPECIALTIES.TREATMENT_SITES, SPECIALTIES.SUPPORT_ROLES, SPECIALTIES.namedGroupTyped);
+const lifted = require('../v2/assets/specialty-words.js');
+const src = readFileSync('v2/assets/specialty-words.js', 'utf8');
+// One copy: patient search reads this file and keeps no list of its own.
+ok(!/CONDITION_HINTS|function resolveQuery/.test(readFileSync('v2/assets/patient.js', 'utf8')), 'patient.js has no copy of the word lists');
 const resolveQuery = lifted.resolveQuery;
 const label = q => { const r = resolveQuery(q); return r ? r.label : null; };
 const doorOf = q => { const r = resolveQuery(q); return r ? r.door || null : null; };
@@ -64,7 +64,9 @@ const CASES = [
   ['dermotologist', 'Skin / dermatology'], ['cardiolgist', 'Heart / cardiology'], ['neurologyst', 'Brain & nerves / neurology'],
   ['pediatrican', 'Pediatrics (children)'], ['gastroenterolgy', 'Digestive / gastroenterology'], ['xyzzyplugh', null],
   // these stay specialties
-  ['pharmacist', 'Pharmacy'], ['laser hair removal', null], ['her heart', 'Heart / cardiology'], ['braces', null]
+  ['pharmacist', 'Pharmacy'], ['laser hair removal', null], ['her heart', 'Heart / cardiology'], ['braces', null],
+  ['std testing', 'Primary care / family doctor'], ['sti test', 'Primary care / family doctor'], ['flu shot', 'Primary care / family doctor'], ['pap smear', "Women's health / OB-GYN"], ['birth control', "Women's health / OB-GYN"],
+  ['wisdom teeth', 'Dental'], ['pink eye', 'Eye care'], ['uti', 'Urology'], ['panic attacks', 'Mental health & counseling'], ['heartburn', 'Digestive / gastroenterology'], ['bank', null], ['black', null]
 ];
 for (const [q, want] of CASES) ok(label(q) === want, `"${q}" -> ${want} (got ${label(q)})`);
 
@@ -143,5 +145,6 @@ ok(TaxonomyMap.codesFor('Behavior therapy (ABA)').includes('106S00000X'), 'Behav
 ok(SPECIALTIES.SCORED.length === SPECIALTIES.length - 4 && SPECIALTIES.NOT_SCORED.every(l => SPECIALTIES.some(s => s[0] === l)), 'scored list is all but the four not-scored labels');
 ok(!SPECIALTIES.some(s => s[0] === 'Speech & hearing'), 'the old Speech & hearing label is gone everywhere');
 
+ok(resolveQuery('bone cancer').label === 'Cancer care / oncology' && resolveQuery('bone doctor').label === 'Orthopedics & sports injury', 'bone cancer is cancer care, a bone doctor is orthopedics');
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

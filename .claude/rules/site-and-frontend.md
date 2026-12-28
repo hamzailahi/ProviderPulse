@@ -63,6 +63,8 @@ second copy. The `access_requests` table still holds v1's data.
 | `dashboard-key.js` | `index.html`, after `dashboard-where.js` (2026-12-27): the map key and the arrow that hides the words |
 | `population.js` | `index.html` + `require` (2026-12-23): `Population`, which population count is in use, and the one loader (`demographicRows` in `dashboard-core.js`) every page reads Census rows through. An unknown count is `undefined`, a ZIP with nobody counted is `null`, never 0 |
 | `zip-state.js` | `index.html` + `require` (2026-12-23): `ZipState`, the one rule for a ZIP's state (see the market model rules). Generated table: run `scripts/build-zip-states.mjs`, never edit it by hand |
+| `specialty-words.js` | `app.html`, `index.html`, after `procedure-finder.js` (2026-12-28): typed words as a specialty, door or procedure (`resolveQuery`, its hint lists, misspellings). Browser + `require` |
+| `ask-box.js`, `dashboard-ask.js`, `circle-merge.js` | `index.html` (2026-12-28): the one-line search and the big-city circles, see `places-and-big-areas.md`. The first and last are browser + `require` |
 | `map-results.js` | `index.html` + `require` (2026-12-23): `MapResults`, the dashboard map's five result colors, the nearby list's order and wording, and run dates in words; changes no score |
 | `dashboard-where.js` | `index.html`, after `dashboard-v3.js`: map colors, the key, the ZIP card, the nearby list, comparing two ZIPs, circle controls |
 | `answer-words.js` | `index.html` + `require` (2026-12-23): the Answer screen's words from one scored specialty (`build`, `result`, `reasons`, `sure`, `notScorable`); changes no score |

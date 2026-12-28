@@ -217,7 +217,7 @@ function track(kind, name) { try { if (window.Track) window.Track[kind]('dashboa
     var r = base.apply(this, arguments);
     Promise.resolve(r).then(function () {
       var sel = $('specialty-select');
-      if (sel && sel.value) applySpecialty(sel.value, true);
+      if (types) applyTypes(); else if (sel && sel.value) applySpecialty(sel.value, true);
       rememberArea(true);
       // An area with no population row never reaches renderVerdict, which left the
       // last area's score on screen, or none (72327, 2026-12-23). One ZIP is scored
@@ -251,6 +251,8 @@ function rememberArea(afterSearch) {
   var p = new URLSearchParams();
   p.set('q', q);
   if (sel && sel.value) p.set('spec', sel.value);
+  if (types) p.set('type', types.codes.join(','));
+  if ((types || sel && sel.value) && !window.ppEveryone) p.set('only', '1');
   if (curPlace && curPlace !== 'answer') p.set('place', curPlace);
   var next = '#' + p.toString();
   if (next === h) return;
@@ -294,13 +296,26 @@ function hasOption(sel, v) { return !!sel && Array.prototype.some.call(sel.optio
 window.ppSpecialty = {
   chosen: chosenSpec,
   // Set before a search, which then applies it; an unknown name means All.
-  preset: function (label) {
+  preset: function (label, codes) {
     var sel = $('specialty-select');
+    types = codes && codes.length ? { codes: codes, name: AskBox.nameOf(codes) } : null;
     label = hasOption(sel, label) ? label : '';
     if (sel) sel.value = label;
     focusSpec = label || null;
   },
-  apply: function (label) { applySpecialty(label, true); },     // quiet: an old link keeps its own address
+  apply: function (label) { types = null; applySpecialty(label, true); },     // quiet: an old link keeps its own address
+  // The exact types a typed search asked for ("kids dentists"): { codes, name }, or null.
+  types: function () { return types; },
+  // What a typed search asked for, on the place already loaded.
+  set: function (label, codes) {
+    this.preset(label, codes);
+    window.ppEveryone = !label && !types;
+    if (types) applyTypes(); else applySpecialty(label, true);
+    tellSpecialty();
+    if (loadedQ) rememberArea(false);
+  },
+  // A #zip= link stays: it carries the care navigator's picks.
+  remember: function () { if (loadedQ && location.hash.indexOf('#zip=') !== 0) rememberArea(false); },
   forTerms: function (terms) {
     var key = function (a) { return a.map(function (t) { return t.trim().toLowerCase(); }).sort().join('|'); }, want = key(terms);
     var s = SPECIALTIES.filter(function (x) { return key(x[1].split(',')) === want; })[0];
@@ -309,8 +324,21 @@ window.ppSpecialty = {
   medicaidNames: function (label) { return medicaidNamesFor(label); }
 };
 
+// Narrower than a specialty: the map shows these codes alone, and the answer is the specialty's.
+var types = null;
+function applyTypes() {
+  applyNavigatorTaxonomyFilter([types.name], types.codes, typeWords(types.name));
+  paintInsights();
+}
+function typeWords(n) { return MarketModel.lowerName(n); }
+document.addEventListener('change', function (e) {
+  if (!types || !(/tax-chk/.test(e.target.className) || e.target.id === 'chk-all')) return;
+  types = null; setTimeout(function () { rememberArea(false); }, 0);
+}, true);
+
 function applySpecialty(label, quiet) {
   label = label || '';
+  if (!quiet) types = null;
   focusSpec = label || null;       // the Answer follows the picker
   if (!quiet) window.ppEveryone = !label;   // a person asked for it, wherever they did, so the map shows it
   var sel = $('specialty-select');
@@ -389,6 +417,15 @@ function extraPinWords(n) {
     'Technologists, Technicians & Other Technical Service Providers': 'Technicians', 'Ambulatory Health Care Facilities': 'Clinics and centers', 'Nursing & Custodial Care Facilities': 'Nursing homes',
     'Suppliers': 'Pharmacies and suppliers', 'Transportation Services': 'Transport', 'Agencies': 'Home health and agencies', 'Residential Treatment Facilities': 'Residential treatment'
   };
+  // The same groups when the listing is an organization: a cardiology group practice carries a doctor's code.
+  var PLAIN_ORG = {
+    'Allopathic & Osteopathic Physicians': 'Physician practices', 'Behavioral Health & Social Service Providers': 'Mental health practices', 'Chiropractic Providers': 'Chiropractic practices', 'Dental Providers': 'Dental practices',
+    'Dietary & Nutritional Service Providers': 'Nutrition practices', 'Emergency Medical Service Providers': 'Emergency services', 'Eye and Vision Services Providers': 'Eye care practices', 'Nursing Service Providers': 'Nursing services',
+    'Nursing Service Related Providers': 'Aide and home support services', 'Pharmacy Service Providers': 'Pharmacist practices', 'Physician Assistants & Advanced Practice Nursing Providers': 'PA and nurse practitioner practices',
+    'Podiatric Medicine & Surgery Service Providers': 'Podiatry practices', 'Respiratory, Developmental, Rehabilitative and Restorative Service Providers': 'Physical therapy and rehab practices',
+    'Speech, Language and Hearing Service Providers': 'Speech and hearing practices', 'Technologists, Technicians & Other Technical Service Providers': 'Technical services'
+  };
+  function groupName(g) { return !g.individual && PLAIN_ORG[g.grouping] || PLAIN_GROUP[g.grouping] || g.grouping; }
   var LG_TOP = 5, expanded = {}, last = null;
   function section(title, list, counts, hidden) {
     var shown = list.filter(function (g) { return counts[g.key] || hidden.has(g.key); })
@@ -408,7 +445,7 @@ function extraPinWords(n) {
             if (typeof window.setGroupingVisible === 'function') window.setGroupingVisible(g.key, this.checked);
           } }),
           el('i', { class: 'lg-dot' + (g.individual ? '' : ' org'), style: 'background:' + g.color }),
-          el('span', { class: 'lg-name', title: 'Registry group: ' + g.grouping }, PLAIN_GROUP[g.grouping] || g.grouping),
+          el('span', { class: 'lg-name', title: 'Registry group: ' + g.grouping }, groupName(g)),
           el('span', { class: 'lg-count' }, (counts[g.key] || 0).toLocaleString()));
       }), more);
   }
@@ -428,7 +465,7 @@ function extraPinWords(n) {
       groups.appendChild(el('div', { class: 'lg-warn', role: 'status' },
         unknown.toLocaleString() + (unknown === 1 ? ' listing' : ' listings') + ' hidden: unknown specialty code'));
     }
-    groups.appendChild(el('div', { class: 'lg-src' }, 'These are the federal registry\'s own groups.'));
+    groups.appendChild(el('div', { class: 'lg-src' }, 'Groups are the federal registry\'s own. A person or an organization is what the NPI was issued to.'));
   };
   window.onGroupingCounts({}, 0, new Set());
 })();
@@ -531,10 +568,13 @@ window.renderVerdict = function (zip) {
       });
       return b;
     };
-    var best = pick(0.01) || pick(0);
+    // A circle is answered on the ZIP at its center.
+    var home = areaInfo && areaInfo.home && have(areaInfo.home) ? areaInfo.home : null;
+    var best = home || pick(0.01) || pick(0);
     if (!best) { lastScore = null; lastZip = null; paintInsights(); return; }
     if (best !== loadedQ) anchorNote = 'Scored on ' + best + ', the most populous ZIP in this area. For another one, click it on the map or pick it under Where.';
-    if (unread) anchorNote = 'Scored on ' + best + '. Some population figures did not load, so a larger ZIP may have been missed. Search again, or click a ZIP on the map.';
+    if (home) anchorNote = 'Scored on ' + home + ', the ZIP at the center of your circle.';
+    else if (unread) anchorNote = 'Scored on ' + best + '. Some population figures did not load, so a larger ZIP may have been missed. Search again, or click a ZIP on the map.';
     zip = best;
   }
   if (!lockedZip) areaHome = { zip: zip, note: anchorNote };
@@ -566,10 +606,9 @@ function mapListings(label) {
   var codes = {}, n = 0;
   TaxonomyMap.codesFor(label).forEach(function (c) { codes[c] = true; });
   Object.keys(groupedData).forEach(function (k) {
-    if (groupedData[k].lat === null || groupedData[k].lng === null) return;
     (groupedData[k].practices || []).forEach(function (p) {
       var e = codes[p['Taxonomy Code']] && TaxonomyMap.get(p['Taxonomy Code']);
-      if (e && e.showOnMap) n++;
+      if (e && e.showOnMap && p._src !== 'secondary') n++;
     });
   });
   return n;
@@ -579,7 +618,7 @@ function countsLine(d, h) {
   var n = search.state ? null : mapListings(h.specialty), e = (h.evidence && h.evidence.access) || {};
   if (n == null || h.clinicians == null) return null;
   var part = partLoaded ? 'at least ' : '';
-  return 'On the map: ' + part + fmtN(n) + (n === 1 ? ' listing' : ' listings') + ' at addresses in ' + mapPlaceWords() +
+  return 'On the map: ' + part + fmtN(n) + (n === 1 ? ' listing' : ' listings') + ' at addresses ' + inPlace() +
     '. Behind the score: ' + (d.catchment && d.catchment.truncated ? 'at least ' : '') + fmtN(h.clinicians) + (h.clinicians === 1 ? ' listing' : ' listings') + ' in ' + catchWords(d) +
     (e.basis === 'e2sfca' ? '. Its rate per 1,000 adults covers a wider area, about ' + e.catchment_minutes + ' minutes by car.' : '.');
 }
@@ -703,6 +742,58 @@ function fitCtxLine() {
 }
 window.addEventListener('resize', fitCtxLine);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitCtxLine);
+// "in Queens", and "within 5 miles of Upper East Side" as it is.
+function inWords(place) { return (/^within /i.test(place || placeWords()) ? ' ' : ' in ') + (place || ''); }
+
+/* A search bigger than the area scored (2026-12-28). "Already crowded" for New York City was
+   one ZIP in Queens and the 21 around it, and read as the whole city. The headline names the
+   scored place, and the city's own ZIPs are one press away. Null for a ZIP, a list of ZIPs, a
+   circle, or a place the score covers whole. */
+function widerSearch(d) {
+  if (!d || !d.catchment || !d.catchment.zips || lockedZip || search.state || !loadedQ || !areaHome || areaHome.zip !== d.zip || neighborZipSet.size) return null;
+  // "within 5 miles of Upper East Side" is a search of a neighborhood. Around a ZIP or an
+  // address the score is for that spot, and says so.
+  var ring = areaInfo && areaInfo.ring;
+  if (/\d/.test(ring ? Places.within(loadedQ) && Places.within(loadedQ).of : loadedQ)) return null;
+  if (searchCircle && !(ring && circleRadiusMiles === ring.miles)) return null;
+  var in1 = {}; d.catchment.zips.forEach(function (z) { in1[zip5(z)] = 1; });
+  var zips = bigArea ? bigArea.zips : areaInfo ? areaInfo.zips : [];
+  if (!zips.length) {
+    // A city found by its mailing name: a ZIP with under 2% of its listings is a stray.
+    var per = {}, total = 0;
+    Object.keys(groupedData).forEach(function (a) { groupedData[a].practices.forEach(function (r) { var z = zip5(r['ZIP Code']); per[z] = (per[z] || 0) + 1; total++; }); });
+    zips = Object.keys(per).filter(function (z) { return per[z] >= total * 0.02 && !strayAreaZips.has(z); });
+  }
+  if (ring) zips = zips.filter(function (z) { var c = areaInfo.at && areaInfo.at[z]; return c && Places.milesApart(ring.at, c) <= ring.miles; });
+  if (zips.every(function (z) { return in1[z]; })) return null;
+  var st = /^[A-Za-z]{2}$/.test(loadedQ) ? loadedQ.toUpperCase() : '';
+  if (ring) return { name: 'your circle', zips: zips };
+  return { name: st ? Places.stateName(st) : areaInfo && !areaInfo.state ? areaInfo.name : loadedQ, zips: zips };
+}
+var scoredNames = {};        // ZIP: its neighborhood, once the map service has said
+function scoredPlace(zip) {
+  if (scoredNames[zip] === undefined) {
+    scoredNames[zip] = '';
+    var c = bigArea && bigArea.counts.zips[zip];
+    (c && c.at ? Promise.resolve(c.at) : readRows('zip_geo?zip=eq.' + zip + '&select=lat,lon&limit=1').then(function (r) { return r && r.rows[0] && [r.rows[0].lat, r.rows[0].lon]; }))
+      .then(function (at) { return at ? geo(at[1] + ',' + at[0] + '.json?language=en') : null; })
+      .then(function (f) { if (!f) { delete scoredNames[zip]; return; } scoredNames[zip] = Places.localName(f); if (scoredNames[zip]) paintInsights(); }, function () { delete scoredNames[zip]; });
+  }
+  var n = scoredNames[zip], q = (areaInfo && areaInfo.name || loadedQ).toLowerCase(), parts = (n || '').split(', ').filter(function (x) { return x && q.split(',')[0] !== x.toLowerCase(); });
+  return parts.length ? parts.join(', ') + ' (' + zip + ')' : 'ZIP ' + zip;
+}
+function headAround(head, place) {
+  var t = head.replace(/\.$/, '');
+  if (/^None listed nearby/.test(t)) return 'None listed around ' + place;
+  if (/^Not enough data/.test(t)) return t + ' around ' + place;
+  if (/^It looks like an opening,/.test(t)) return t.replace('an opening,', 'an opening around ' + place + ',');
+  return t + (/,/.test(t) && !/^Yes/.test(t) ? ',' : '') + ' around ' + place;
+}
+function wideNote(d, wide, h) {
+  return el('div', { class: 'an-wide' }, el('p', {}, 'This is not all of ' + wide.name + '. The rest of it can differ.'),
+    h ? el('button', { type: 'button', class: 'an-btn', onclick: function () { window.ppWhere.whole(true); switchTab('where'); } }, 'See the best ZIPs in ' + wide.name.replace(/, [A-Z]{2}$/, '')) : null);
+}
+
 function paintCtx() {
   var none = !lastScore && !lastZip && !loadedQ && !search.state && !homePending;
   document.body.classList.toggle('no-area', none);
@@ -721,12 +812,13 @@ function paintCtx() {
   $('addressGoBtn').textContent = 'Search';
   while (text.firstChild) text.removeChild(text.firstChild);
   if (homePending && !loadedQ) text.appendChild(document.createTextNode('Opening your market'));
-  else if (!none) [el('b', {}, sharedSpec() || 'All specialties'), ' in ', el('b', {}, placeWords())].forEach(function (x) { text.appendChild(x instanceof Node ? x : document.createTextNode(x)); });
+  else if (!none) [el('b', {}, sharedSpec() || 'All specialties'), inWords(''), el('b', {}, placeWords())].forEach(function (x) { text.appendChild(x instanceof Node ? x : document.createTextNode(x)); });
   if (folded) fitCtxLine();
 }
 window.ppCtx = {
-  open: function () {
+  open: function (still) {
     formOpen = true; paintCtx();
+    if (still) return;        // dashboard-ask.js puts the reader where the answer is needed
     var i = $('addressInput'); if (loadedQ && !search.state) i.value = loadedQ;
     i.focus(); i.select();
   },
@@ -742,6 +834,7 @@ window.ppCtx = {
   form.addEventListener('keydown', function (e) { if (e.key === 'Escape' && formOpen) { window.ppCtx.close(); $('ctx-change').focus(); } });
   form.addEventListener('submit', function (e) {
     e.preventDefault();
+    if (window.ppAsk && window.ppAsk.submit()) return;
     var q = $('addressInput').value.trim();
     if (!q) { $('addressInput').focus(); return; }
     typing = false;
@@ -831,6 +924,7 @@ function paintFirst(p) {
 window.ppDash = {
   el: el, redraw: redraw, plain: plain, chooseSpec: chooseSpec, titleWord: titleWord, scoreZip: scoreZip, cityOf: cityOf, onSpecialty: onSpecialty,
   repaint: function () { paintInsights(); },
+  wide: function () { return lastScore && lastScore !== 'loading' ? widerSearch(lastScore) : null; }, loaded: function () { return search.state ? '' : loadedQ; }, homeNow: function () { homePending = false; },
   npi: function () { return profile && /^\d{10}$/.test(String(profile.npi || '')) ? profile.npi : ''; },
   // zip is the ZIP on screen even while it loads; d and h only once it is scored.
   now: function () {
@@ -1306,11 +1400,12 @@ var MARKS = { up: ['✓', 'Helps: '], down: ['−', 'Hurts: '], flat: ['•', 'N
 function paintModel(p, d, M) {
   var h = pickHeadline(M);
   if (!h) { paintNoOpening(p, d, M); return; }
-  var a = AnswerWords.build(d, h), notes = [autoPickNote(M, h), unscoredNote(M, h), anchorNote].filter(Boolean);
-  say(h.specialty + ' in ' + placeWords() + ': ' + a.head);
+  var a = AnswerWords.build(d, h), notes = [autoPickNote(M, h), unscoredNote(M, h), widerSearch(d) ? '' : anchorNote].filter(Boolean);
+  var wide = widerSearch(d), head = wide ? headAround(a.head, scoredPlace(d.zip)) : a.head;
+  say(h.specialty + inWords(placeWords()) + ': ' + head);
   p.appendChild(el('article', { class: 'ins-model an t-' + a.tone, 'data-zip': d.zip, 'data-spec': h.specialty, 'aria-labelledby': 'an-head' },
     el('div', { class: 'an-top' },
-      el('div', { class: 'an-res' }, el('h2', { id: 'an-head', tabindex: '-1' }, a.head), el('p', { class: 'an-sub' }, a.sub),
+      el('div', { class: 'an-res' }, el('h2', { id: 'an-head', tabindex: '-1' }, head), wide ? wideNote(d, wide, h) : null, el('p', { class: 'an-sub' }, a.sub),
         notes.map(function (n) { return el('p', { class: 'an-small ins-auto' }, n); })),
       el('div', { class: 'an-score' }, el('p', { class: 'an-num' }, el('b', {}, a.score == null ? '--' : String(a.score)), el('span', {}, 'of 100'), tip('the score', a.scoreLine)))),
     whyRow(a.reasons),
@@ -1344,11 +1439,13 @@ function paintModel(p, d, M) {
 function paintNoOpening(p, d, M) {
   var f = openingFinding(M.specialties, catchWords(d)), none = f[1] === 'No strong openings';
   if (openFolds.others === undefined) openFolds.others = true;
-  say(none ? 'No strong openings here' : f[2]);
+  var wide = widerSearch(d), here = wide ? 'around ' + scoredPlace(d.zip) : 'here';
+  say(none ? 'No strong openings ' + here : f[2]);
   p.appendChild(el('article', { class: 'ins-model an t-flat', 'data-zip': d.zip, 'data-spec': '', 'aria-labelledby': 'an-head' },
-    el('div', { class: 'an-res' }, el('h2', { id: 'an-head', tabindex: '-1' }, none ? 'No strong openings here.' : 'Choose a specialty to see its answer.'),
+    el('div', { class: 'an-res' }, el('h2', { id: 'an-head', tabindex: '-1' }, none ? 'No strong openings ' + here + (wide ? '' : '.') : 'Choose a specialty to see its answer.'),
+      wide ? wideNote(d, wide, null) : null,
       el('p', { class: 'an-sub' }, f[2]),
-      [unscoredNote(M, null), anchorNote].filter(Boolean).map(function (n) { return el('p', { class: 'an-small ins-auto' }, n); }))));
+      [unscoredNote(M, null), wide ? '' : anchorNote].filter(Boolean).map(function (n) { return el('p', { class: 'an-small ins-auto' }, n); }))));
   p.appendChild(el('div', { class: 'an-next' }, el('button', { type: 'button', class: 'an-btn main', onclick: chooseSpec }, 'Choose a specialty'),
     el('button', { type: 'button', class: 'an-btn', onclick: function () { switchTab('where'); } }, 'See the map')));
   p.appendChild(el('div', { class: 'an-folds' }, fold('others', 'Other specialties here', rankBody(d, M, null)),
@@ -1411,7 +1508,7 @@ function standBody(d) {
       (acc.per_1k != null && acc.national_per_1k != null
         ? ' That is ' + Number(acc.per_1k).toFixed(2) + ' per 1,000 adults' + (acc.basis === 'e2sfca' ? ' within about ' + acc.catchment_minutes + ' minutes by car' : '') + ', against ' + Number(acc.national_per_1k).toFixed(2) + ' nationally.' : '')));
   } else out.push(el('p', {}, myLabel ? myLabel + ' is searchable but not scored as a market.' : 'Your specialty could not be matched to one we score.'));
-  out.push(el('p', {}, 'On the map right now, in ' + mapPlaceWords() + ': ', el('b', {}, fmtN(comp.total)), ' others in your specialty' + (comp.verified === null ? '. Choose it as the specialty to see how many are verified.' : ', '),
+  out.push(el('p', {}, 'On the map right now, ' + inPlace() + ': ', el('b', {}, fmtN(comp.total)), ' others in your specialty' + (comp.verified === null ? '. Choose it as the specialty to see how many are verified.' : ', '),
     comp.verified === null ? null : el('b', {}, fmtN(comp.verified)), comp.verified === null ? null : ' verified on ProviderPulse.' + (comp.total && !comp.verified ? ' Being verified with insurance and hours listed sets you apart.' : '')));
   out.push(el('div', { class: 'ins-actions' },
     el('a', { class: 'ins-btn', href: '/portal#/competition' }, 'See competitors'),

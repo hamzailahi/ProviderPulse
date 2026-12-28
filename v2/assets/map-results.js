@@ -72,6 +72,20 @@
       return ra - rb || (ra < 2 ? (b.row.score || 0) - (a.row.score || 0) : a.mi - b.mi) || (a.zip < b.zip ? -1 : 1);
     });
   }
+  // The ZIPs of a whole city, best first, as they were on the day of the saved run.
+  function best(rows, live) {
+    return rows.map(function (r) {
+      var l = live && live[r.zip], got = l && typeof l === 'object' ? l : null, row = got || r;
+      return { zip: r.zip, mi: null, row: row, group: groupOf(row), state: got ? 'live' : 'saved' };
+    }).sort(function (a, b) { return BY[a.group].rank - BY[b.group].rank || (b.row.score || 0) - (a.row.score || 0) || (a.zip < b.zip ? -1 : 1); });
+  }
+  function bestSummary(list, spec, place, ran, zips) {
+    var name = M.lowerName(spec), tested = !!M.EVIDENCE[spec], open = list.filter(function (x) { return isOpening(x.group); }).length, none = zips - list.length;
+    return (open ? open.toLocaleString() + ' of the ' + list.length.toLocaleString() + ' ZIPs scored in ' + place + (open === 1 ? ' was ' : ' were ') + (tested ? (open === 1 ? 'an opening' : 'openings') : (open === 1 ? 'a possible opening, not tested,' : 'possible openings, not tested,')) + ' for ' + name
+      : 'None of the ' + list.length.toLocaleString() + ' ZIPs scored in ' + place + ' was an opening for ' + name) + ' on ' + ran + '.' +
+      (none > 0 ? ' ' + none.toLocaleString() + ' more ' + (none === 1 ? 'has' : 'have') + ' no saved result, most with under 1,000 adults.' : '');
+  }
+
   // Confirmed openings, then the ones still to check, then the rest.
   function rank(x) { return x.state === 'live' || x.state === 'stored' ? (isOpening(x.group) ? 0 : 2 + BY[x.group].rank) : 1; }
   function unchecked(x) { return x.state === 'todo' || x.state === 'loading' || x.state === 'failed'; }
@@ -99,5 +113,5 @@
     return a[1] === b[1] ? one(a) + (b[2] - a[2] === 1 ? ' and ' : ' to ') + b[2] + ', ' + a[0] : one(a) + ' to ' + one(b) + ', ' + a[0];
   }
 
-  return { GROUPS: GROUPS, BY: BY, groupOf: groupOf, isOpening: isOpening, wordsFor: wordsFor, fromLive: fromLive, reasonFor: reasonFor, nearby: nearby, unchecked: unchecked, summary: summary, runDates: runDates };
+  return { GROUPS: GROUPS, BY: BY, groupOf: groupOf, isOpening: isOpening, wordsFor: wordsFor, fromLive: fromLive, reasonFor: reasonFor, nearby: nearby, best: best, bestSummary: bestSummary, unchecked: unchecked, summary: summary, runDates: runDates };
 });

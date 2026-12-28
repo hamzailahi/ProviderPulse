@@ -6,6 +6,7 @@
 //   node scripts/build-big-cities.mjs            read the live tables, rewrite the file
 //   node scripts/build-big-cities.mjs --check    no network: the file is whole
 //
+// A city in PARTS is always in the file: its own name finds only some of it.
 // CANDIDATES are the 50 largest US cities and others with large hospitals. A big city
 // that is missing here still works: the page finds its ZIPs from its listings, slower.
 // Reads through the public key. A page that fails three times stops the run and leaves
@@ -21,6 +22,21 @@ export const CANDIDATES = ('Los Angeles, CA|Chicago, IL|Houston, TX|Phoenix, AZ|
   'Portland, OR|Memphis, TN|Baltimore, MD|Milwaukee, WI|Albuquerque, NM|Tucson, AZ|Fresno, CA|Sacramento, CA|Atlanta, GA|Mesa, AZ|Kansas City, MO|Raleigh, NC|Colorado Springs, CO|Omaha, NE|Miami, FL|' +
   'Virginia Beach, VA|Long Beach, CA|Oakland, CA|Minneapolis, MN|Bakersfield, CA|Tulsa, OK|Tampa, FL|Arlington, TX|Aurora, CO|Cleveland, OH|Pittsburgh, PA|Cincinnati, OH|Saint Louis, MO|Orlando, FL|' +
   'Rochester, NY|Salt Lake City, UT|Grand Rapids, MI|Birmingham, AL|Richmond, VA|Ann Arbor, MI|Madison, WI|Rochester, MN|Durham, NC|New Orleans, LA|Buffalo, NY').split('|');
+// Parts of a city whose mail carries their own name. Found on 2026-12-28 by asking the map
+// service which city holds the middle of each ZIP beside a city's own (4 miles out, then again
+// from each one found). A name is here only when it is a neighborhood: Beverly Hills, Gardena,
+// Scottsdale and Miami Beach are cities, whichever side of a line their ZIP's middle is on.
+export const PARTS = {
+  'Los Angeles, CA': ('Van Nuys|Venice|San Pedro|North Hollywood|N Hollywood|Encino|Sherman Oaks|Studio City|Tarzana|Woodland Hills|Reseda|Northridge|Granada Hills|Canoga Park|West Hills|Winnetka|Chatsworth|' +
+    'Porter Ranch|North Hills|Mission Hills|Panorama City|Pacoima|Arleta|Sun Valley|Sunland|Tujunga|Sylmar|Lake View Terrace|Lake Balboa|Valley Village|Valley Glen|Toluca Lake|Pacific Palisades|Playa Del Rey|Playa Vista|Wilmington|Harbor City').split('|'),
+  'San Diego, CA': ['La Jolla', 'San Ysidro'],
+  'Boston, MA': ['Allston', 'Brighton', 'Charlestown', 'Dorchester', 'Dorchester Center', 'East Boston', 'Hyde Park', 'Jamaica Plain', 'Mattapan', 'Roslindale', 'Roxbury', 'Roxbury Crossing', 'South Boston', 'West Roxbury'],
+  'Houston, TX': ['Kingwood'],
+  'Memphis, TN': ['Cordova'],
+  'Nashville, TN': ['Antioch', 'Madison', 'Hermitage', 'Old Hickory', 'Joelton']
+};
+// Cities of their own that share ZIPs with a bigger one: the ZIP goes to the name more of its organizations give.
+export const SEPARATE = { 'Miami, FL': ['Miami Beach', 'Coral Gables'] };
 const SHORT = { Saint: 'ST', Fort: 'FT', Mount: 'MT' };
 
 async function page(path, from) {
@@ -38,10 +54,16 @@ async function every(path) { const out = []; for (let at = 0; ; at += 1000) { co
 async function cityOf(name, cityZips) {
   const [city, st] = name.split(', '), up = city.toUpperCase(), first = city.split(' ')[0];
   const names = [up, ...(SHORT[first] ? [up.replace(first.toUpperCase(), SHORT[first])] : [])];
-  const named = {}, all = {}, people = {};
-  for (const r of await every(`clinics?city=in.(${names.map(n => encodeURIComponent('"' + n + '"')).join(',')})&state=eq.${st}&select=zip`)) {
-    const z = String(r.zip || '').slice(0, 5).padStart(5, '0'); named[z] = (named[z] || 0) + 1;
-  }
+  const all = {}, people = {};
+  const count = async list => {
+    const n = {};
+    for (const r of list.length ? await every(`clinics?city=in.(${list.map(n => encodeURIComponent('"' + n.toUpperCase() + '"')).join(',')})&state=eq.${st}&select=zip`) : []) {
+      const z = String(r.zip || '').slice(0, 5).padStart(5, '0'); n[z] = (n[z] || 0) + 1;
+    }
+    return n;
+  };
+  const named = await count([...names, ...(PARTS[name] || [])]), other = await count(SEPARATE[name] || []);
+  for (const z in other) if (other[z] >= (named[z] || 0)) delete named[z];
   const zips = Object.keys(named).filter(z => named[z] >= 3);
   for (let i = 0; i < zips.length; i += 12) for (const r of await every(`listing_counts_zip?zip=in.(${zips.slice(i, i + 12).join(',')})&select=zip,src,n&order=k`)) {
     const by = r.src === 'c' ? all : people; by[r.zip] = (by[r.zip] || 0) + r.n;
@@ -50,7 +72,7 @@ async function cityOf(name, cityZips) {
   // How many clinicians give this city: too slow to count by name, so each ZIP's share of
   // organizations that do stands in for its share of clinicians.
   const byName = zips.reduce((a, z) => a + (people[z] || 0) * Math.min(1, named[z] / (all[z] || 1)), 0), orgs = Object.values(named).reduce((a, b) => a + b, 0);
-  return { name, zips: mine, over: byName > OVER || orgs > OVER, clinicians: sum(people), organizations: sum(all) };
+  return { name, zips: mine, over: byName > OVER || orgs > OVER || !!PARTS[name], clinicians: sum(people), organizations: sum(all) };
 }
 
 export function problems(big) {
@@ -74,6 +96,7 @@ async function main() {
   const { cityZips } = require('../v2/assets/places.js');
   const got = []; let next = 0;
   await Promise.all(Array.from({ length: 5 }, async () => { while (next < CANDIDATES.length) { const c = CANDIDATES[next++]; got.push(await cityOf(c, cityZips)); } }));
+  if (process.env.BIG_CITIES_ALL) writeFileSync(process.env.BIG_CITIES_ALL, JSON.stringify(got));     // for looking at the smaller ones
   const big = got.filter(x => x.over).sort((a, b) => a.name < b.name ? -1 : 1);
   big.forEach(x => console.log(`${x.name}: ${x.zips.length} ZIPs, ${x.clinicians.toLocaleString()} clinicians, ${x.organizations.toLocaleString()} organizations`));
   const src = readFileSync(FILE, 'utf8'), a = '  // table:start\n', b = '  // table:end\n';

@@ -30,7 +30,7 @@ Search-first: what (a care-type door, a specialty or plain-language
 condition), where (a ZIP, a street address or the browser's location; 2026-10-25), how far (**5, 10, 25 or 50 miles**, default 10) and
 insurance. A specialty's listings are found by NUCC code (see NUCC codes
 phase 3), a door's by `TaxonomyMap.codesForCare` (2026-10-25). Typed words
-reach a door before any specialty (`DOOR_HINTS` in `patient.js`: "pharmacy"
+reach a door before any specialty (`DOOR_HINTS`, `specialty-words.js`: "pharmacy"
 is the Pharmacies door, "pharmacist" stays the Pharmacy specialty); the
 Doctors & clinics door (505 codes) opens the specialty list instead of
 searching. A procedure (`ProcedureFinder.match`, checked before doors) runs
@@ -212,7 +212,7 @@ it off, and so does a person picking a specialty or an exact type anywhere, or a
 particular providers. Links to a specialty and a provider's own home open on everyone. `renderMap`
 counts both buttons (`ppKeyTotals`) with the same filters as the pins; with nothing picked there
 is no switch, only the count. The note on the map is that same count (`countWhenDrawn`), not the
-rows read: students and listings with no coordinates are never drawn. The group list and "Color
+rows read: students are left out. The group list and "Color
 ZIPs by" are moved into it, not copied. A numbered circle's ring (`marker.ppColors`) shares out the
 groups inside it.
 
@@ -270,7 +270,7 @@ welcome panel (`paintWelcome`) says it is loading, found nothing or failed (2026
 that moment goes to the group, so the browser sends no click. The highlight is a separate line
 in the `hot` pane (`drawHot`), and a finger highlights only after its tap opens the card.
 
-**The map note** (`sayCount`) gives listings and addresses, because bubbles count addresses. An
+**The map note** (`sayCount`) gives people and addresses (`places-and-big-areas.md`). An
 address is one listing pin (same coordinates). Claimed practices' extra offices and the navigator's
 picks go through `addExtraPin`: on the map, never in `clusterLayer` or the note. `renderMap` rewrites the note only while it still shows a count.
 

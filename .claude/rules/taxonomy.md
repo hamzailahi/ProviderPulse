@@ -137,7 +137,9 @@ keyword matching and no default bucket**. Three phases, each gated:
    exists in both sections, so groups are keyed `I|name` / `O|name`, 30
    pairs). Individual groupings take a vivid palette and organizational ones
    a muted palette (square dots in the key), assigned by position in
-   `TaxonomyMap.groupings`, so a new NUCC release needs no code change. The
+   `TaxonomyMap.groupings`, so a new NUCC release needs no code change. The key's `I`/`O` comes from the listing's
+   table, not its code (2026-12-28; `groupingKey`), so a group can also stand in the other half, in its own color
+   (`PLAIN_ORG` names it there, such as "Physician practices"). The
    provider groups in the map key (plain names in `PLAIN_GROUP`, the official one in the tooltip;
    a grouping without one shows its official name; `dashboard-v3.js`, fed by `window.onGroupingCounts` after each
    `renderMap`) lists groupings present with a checkbox and a count of what
@@ -184,7 +186,7 @@ keyword matching and no default bucket**. Three phases, each gated:
    specialty (a navigator suggestion, a description with no match) falls
    back to name terms. The dashboard keeps `specialtyCodeSet` beside the
    name-keyed `selectedTaxonomies`; `#tax=` deep links stay name-based.
-   `resolveQuery` matches label words as **whole words** (a substring test
+   `resolveQuery` (in `specialty-words.js` since 2026-12-28) matches label words as **whole words** (a substring test
    sent "hearing" to ENT), lets a partial word match the start of a label
    word only when it is 4+ letters and not generic (`GENERIC_QUERY`:
    physician, hospital, doctor, ...), and matches the registry term only

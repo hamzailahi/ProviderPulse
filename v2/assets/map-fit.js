@@ -48,7 +48,19 @@
   }
   function near(area, p) { return miles(area.at, p) <= area.miles; }
 
-  var api = { free: free, padding: padding, middle: middle, near: near };
+  // The points holding this share of the listings, the ones nearest their middle first.
+  // list: [{ at, n }]. Null when there is nothing to leave out.
+  function bulk(list, share) {
+    if (list.length < 4) return null;
+    var total = list.reduce(function (t, x) { return t + x.n; }, 0), half = function (i) {
+      var s = list.slice().sort(function (a, b) { return a.at[i] - b.at[i]; }), run = 0;
+      for (var k = 0; k < s.length; k++) { run += s[k].n; if (run >= total / 2) return s[k].at[i]; }
+      return s[s.length - 1].at[i];
+    }, mid = [half(0), half(1)], run = 0;
+    return list.slice().sort(function (a, b) { return miles(mid, a.at) - miles(mid, b.at); }).filter(function (x) { var keep = run < total * share; run += x.n; return keep; }).map(function (x) { return x.at; });
+  }
+
+  var api = { bulk: bulk, free: free, padding: padding, middle: middle, near: near };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MapFit = api;
 })(typeof window !== 'undefined' ? window : this);

@@ -326,7 +326,9 @@
                     // The picker's value is re-applied after the load (the
                     // processData wrapper), so set it before searching. An
                     // unknown label leaves the picker on All.
-                    if (window.ppSpecialty) window.ppSpecialty.preset(spec);
+                    // type= is the exact types a search asked for, and only=1 a map of the pick alone.
+                    if (window.ppSpecialty) window.ppSpecialty.preset(spec, (params.get('type') || '').split(',').filter(c => TaxonomyMap.has(c)));
+                    window.ppEveryone = !(params.get('only') === '1' && window.ppSpecialty && (window.ppSpecialty.chosen() || window.ppSpecialty.types()));
                     const box = document.getElementById('addressInput');
                     if (box) box.value = q;
                     omniSearch(q);
@@ -475,7 +477,7 @@
                 if (statusEl) {
                     statusEl.textContent = pins.length
                         ? `Showing the ${pins.length} recommended provider${pins.length === 1 ? '' : 's'} — no other ${wantTax[0] || 'matching'} clinics in this ZIP`
-                        : `No ${label || wantTax[0] || 'matching'} listings found in ${mapPlaceWords()}`;
+                        : `No ${label || wantTax[0] || 'matching'} listings found ${inPlace()}`;
                 }
             } else {
                 selectedTaxonomies = matched;
@@ -494,7 +496,9 @@
             // Frame whatever ended up visible after filtering
             const pts = markers.map(m => m.getLatLng()).map(p => [p.lat, p.lng]);
             pins.forEach(p => pts.push([p.lat, p.lng]));
-            if (pts.length) fitMap(areaPoints(pts), { maxZoom: 13 });
+            if (areaInfo && areaInfo.ring && searchCircle) fitMap(searchCircle.getBounds(), { maxZoom: 13 });
+            else if (bigArea && !pins.length) fitMap(bigFit(), { maxZoom: 13 });
+            else if (pts.length) fitMap(areaPoints(pts), { maxZoom: 13 });
         }
 
         // A pin that is not one of the listings being counted (2026-12-23). It goes

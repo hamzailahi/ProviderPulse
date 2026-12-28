@@ -252,6 +252,14 @@
             return { key: (g.individual ? 'I|' : 'O|') + g.grouping, grouping: g.grouping, individual: g.individual,
                      color: pal[idx % pal.length] };
         });
+        // A person or an organization is what the federal registry says the NPI is, and that is the table
+        // the listing came from; the code only says the group. 693 of New York City's 696 cardiology
+        // organizations carry a doctor's code, and the key called them Physicians (2026-12-28). So each
+        // group can stand in both halves of the key, in one color.
+        GROUPINGS.slice().forEach(g => {
+            const key = (g.individual ? 'O|' : 'I|') + g.grouping;
+            if (!GROUPINGS.some(x => x.key === key)) GROUPINGS.push({ key, grouping: g.grouping, individual: !g.individual, color: g.color });
+        });
         const GROUPING_BY_KEY = Object.fromEntries(GROUPINGS.map(g => [g.key, g]));
         window.MAP_GROUPINGS = GROUPINGS;
         window.ppEveryone = true;                 // every provider, or only the chosen specialty (dashboard-key.js)
@@ -276,7 +284,10 @@
             p._tx = e;
             return e;
         }
-        function groupingKeyOf(p) { const e = taxEntry(p); return e ? (e.individual ? 'I|' : 'O|') + e.grouping : null; }
+        // person: true, false, or undefined where the row does not say (the code decides then).
+        function personOf(p) { return p._src === 'individual' ? true : p._src === 'clinic' ? false : p._src === 'secondary' && p['Entity'] ? p['Entity'] === '1' : undefined; }
+        function groupingKey(e, person) { return ((person === undefined ? e.individual : person) ? 'I|' : 'O|') + e.grouping; }
+        function groupingKeyOf(p) { const e = taxEntry(p); return e ? groupingKey(e, personOf(p)) : null; }
         function practiceColor(p) { const g = GROUPING_BY_KEY[groupingKeyOf(p)]; return g ? g.color : '#3b82f6'; }
         function hierarchyText(e) {
             return [e.grouping, e.classification, e.specialization].filter(Boolean).join(' › ');
@@ -350,12 +361,15 @@
             // Per-grouping counts of what passes every other filter, for the map key.
             const groupingCounts = {};
             let hiddenUnknown = 0;
+            unplacedCount = 0;
             const keyTotals = window.ppKeyTotals = { all: 0, picked: 0 };   // everyone, and the chosen specialty
             const big = bigView();                // an area shown by counts (dashboard-bigarea.js), or null
 
             for (let addr in groupedData) {
                 const node = groupedData[addr]; 
-                if (node.lat === null || node.lng === null) continue;
+                // A listing with no place on the map is counted all the same, where the search holds it.
+                const unplaced = node.lat === null || node.lng === null;
+                if (unplaced && (searchCircle || countyFilterBounds)) continue;
                 if (circleCenter && searchCircle && map.distance(circleCenter, L.latLng(node.lat, node.lng)) > circleRadiusMiles * 1609.34) continue;
                 // If searching by county name, restrict to providers within that county's bounds
                 if (countyFilterBounds && !countyFilterBounds.contains(L.latLng(node.lat, node.lng))) continue;
@@ -372,20 +386,23 @@
                     if (big && big.circles && p._src && !bigArea.shown.has(zip5(p['ZIP Code']))) return false;
                     const isPicked = (selectedTaxonomies.size === 0 || selectedTaxonomies.has(p['Primary Taxonomy'])) &&
                         (!p._src || !specialtyCodeSet || specialtyCodeSet.has(p['Taxonomy Code']));
-                    if (p._src) { const t = taxEntry(p); if (t && t.showOnMap) { keyTotals.all++; if (isPicked) keyTotals.picked++; } }
+                    // A second office is on the map, and its owner is counted once (2026-12-28).
+                    const again = p._src === 'secondary' && !(selectedSources.size === 1 && selectedSources.has('secondary'));
+                    if (p._src && !again) { const t = taxEntry(p); if (t && t.showOnMap) { keyTotals.all++; if (isPicked) keyTotals.picked++; } }
                     if (!window.ppEveryone && !isPicked) return false;
                     // Rows with no _src (navigator injections) are never hidden by grouping.
                     if (!p._src) return true;
                     const e = taxEntry(p);
                     if (!e) { hiddenUnknown++; return false; }
                     if (!e.showOnMap) return false;
-                    const gk = (e.individual ? 'I|' : 'O|') + e.grouping;
-                    if (!big || !big.circles) groupingCounts[gk] = (groupingCounts[gk] || 0) + 1;
+                    const gk = groupingKey(e, personOf(p));
+                    if (!big || !big.circles) groupingCounts[gk] = (groupingCounts[gk] || 0) + (again ? 0 : 1);
                     return !hiddenGroupings.has(gk);
                 });
                 if (filtered.length === 0) continue;
                 
                 currentlyVisiblePractices.push(...filtered);
+                if (unplaced) { unplacedCount += filtered.length; continue; }
 
                 const coordKey = `${node.lat.toFixed(5)}|${node.lng.toFixed(5)}`;
                 if (!coordGroups[coordKey]) coordGroups[coordKey] = { lat: node.lat, lng: node.lng, items: [] };
@@ -598,22 +615,42 @@
             countNote = { label: 'every', atLeast: partLoaded, text };
             document.getElementById('dbStatus').textContent = text;
         }
+        // People, not rows (2026-12-28): a doctor with three offices was three "listings".
+        // i: clinicians, o: organizations, s: second offices, whose owners may be based elsewhere.
+        function whoShown() {
+            const seen = { individual: new Set(), clinic: new Set() }, c = { i: 0, o: 0, s: 0 };
+            currentlyVisiblePractices.forEach((p, k) => { if (p._src === 'secondary') c.s++; else if (seen[p._src]) seen[p._src].add(p['NPI'] || 'row' + k); });
+            c.i = seen.individual.size; c.o = seen.clinic.size;
+            return c;
+        }
+        function whoWords(c) {
+            const say = (n, one) => `${n.toLocaleString()} ${one}${n === 1 ? '' : 's'}`;
+            if (!c.i && !c.o && c.s) return say(c.s, 'second office');
+            return [c.i || !c.o ? say(c.i, 'clinician') : '', c.o ? say(c.o, 'organization') : ''].filter(Boolean).join(' and ');
+        }
+        let unplacedCount = 0;               // listings renderMap counted and could not draw
+        const ofWhat = label => !label || label === 'every' ? '' : label === 'matching' ? ' of the types you chose' : ' in ' + label;
         function sayCount(said, atLeast) {
             if (bigArea && bigTally) {
+                sayOffices(0);
                 countNote = { label: said, atLeast: false, text: bigSay(said) };
                 document.getElementById('dbStatus').textContent = countNote.text;
                 return;
             }
             const narrowed = !window.ppEveryone && (!!specialtyCodeSet || selectedTaxonomies.size < taxonomies.size);
             const label = window.ppEveryone ? 'every' : said === 'every' && narrowed ? 'matching' : said;
-            const n = currentlyVisiblePractices.length, a = markers.filter(m => !m.extraPin).length, what = label === 'every' ? '' : (label || 'matching') + ' ';
-            const text = `${atLeast ? 'At least ' : ''}${n.toLocaleString()} ${what}listing${n === 1 ? '' : 's'}${label === 'every' && !hiddenGroupings.size ? ' of every kind' : ''} ` +
-                `${n && a ? `at ${a.toLocaleString()} address${a === 1 ? '' : 'es'}` : 'on the map'}, in ${mapPlaceWords()}`;
+            const c = whoShown(), a = markers.filter(m => !m.extraPin).length;
+            const text = `${atLeast ? 'At least ' : ''}${whoWords(c)}${ofWhat(label)}` +
+                `${currentlyVisiblePractices.length && a ? `, at ${a.toLocaleString()} address${a === 1 ? '' : 'es'}` : currentlyVisiblePractices.length ? ', none of them on the map' : ' on the map'}, ${inPlace()}`;
+            sayOffices(c.i || c.o ? c.s : 0, unplacedCount);
             countNote = { label: said, atLeast, text };
             document.getElementById('dbStatus').textContent = text;
         }
+        // "in Queens (63 ZIPs)", and "within 5 miles of 38017" as it is.
+        function inPlace(w) { w = w || mapPlaceWords(); return /^within /.test(w) ? w : 'in ' + w; }
         function mapPlaceWords() {
             const z = new Set([...zipsWithClinics, ...neighborZipSet].map(x => String(x).padStart(5, '0')));
+            if (areaInfo && areaInfo.ring) return searchCircle && circleRadiusMiles === areaInfo.ring.miles && !neighborZipSet.size ? areaInfo.name : 'this area';
             if (areaInfo && !neighborZipSet.size && areaInfo.zips.length > 1) return areaWords(areaInfo);
             return z.size === 1 ? 'ZIP ' + [...z][0] : z.size ? 'the ' + z.size.toLocaleString() + ' ZIPs loaded' : 'this area';
         }
