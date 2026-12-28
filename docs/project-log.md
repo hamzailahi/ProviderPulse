@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 638 changes over 87 working days, 2026-05-13 to 2026-12-28.
-- 2026-08-19 onward: from the README changelog (464 entries, written for a reader).
+- 643 changes over 87 working days, 2026-05-13 to 2026-12-28.
+- 2026-08-19 onward: from the README changelog (469 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 171 |
+| December 2026 | 176 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -28,6 +28,11 @@ Every change to the product, newest first, with the date it shipped. Generated f
 - **A signed-in patient's page fits a phone.** The header was wider than the screen and cut off the booking form. The name gives way to the logo there.
 - **The map key can be opened on a phone while a note is showing.** The note used to cover it.
 - **The three pictures on the provider page are new,** taken from today's screens with invented practices.
+- **Patient search has the dashboard's pale map,** so the pins stand out. On a phone the map credit moved to the top, clear of the List button.
+- **In Spanish, the highlight on "Buscar atención" fits its words,** and the page is exactly one screen tall on a computer.
+- **"Admin: view as" no longer covers a dashboard button on a computer.** The panel stops above it.
+- **Portal pages start right under the menu on a phone.** Short pages such as Appointments had empty space first.
+- **Cards that touched on Competition and My NPIs** have the usual gap.
 
 ## 2026-12-27
 

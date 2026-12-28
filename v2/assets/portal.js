@@ -1690,7 +1690,7 @@ VIEWS.npis = function () {
   paint();
   return h('section', { class: 'view' },
     pageHead('My NPIs', 'Add the NPIs of your other offices or clinicians, so they show as your practice in patient search. Each has its own listing.'),
-    S.npisEnabled ? h('div', { class: 'card sec' },
+    S.npisEnabled ? h('div', { class: 'card sec stack' },
       h('div', { class: 'card-h' }, h('div', {}, h('h2', {}, 'Add an NPI'),
         h('p', { class: 'muted small' }, 'We check it against the federal registry. If the registry names you' +
           ([p.first_name, p.last_name].filter(Boolean).length ? ' (' + titleCase([p.first_name, p.last_name].filter(Boolean).join(' ')) + ')' : '') +
@@ -1908,7 +1908,7 @@ function drawCompMap(el, c, opts) {
 function vsCard(c) {
   var line = h('p', { class: 'pad', style: 'margin:0' }, 'Counting at 5, 10 and 25 miles…');
   var share = h('p', { class: 'pad', style: 'margin:0;padding-top:0' }, '');
-  var card = h('div', { class: 'card' }, h('div', { class: 'card-h' }, h('h2', {}, 'You vs them')), line, share,
+  var card = h('div', { class: 'card stack' }, h('div', { class: 'card-h' }, h('h2', {}, 'You vs them')), line, share,
     h('p', { class: 'muted small pad', style: 'padding-top:0' }, 'Same-specialty listings by straight-line distance from your practice. Medicare share is traditional Medicare, CMS\'s 2024 file, for your own top codes against every clinician billing them in ZIPs within 10 miles.'));
   var big = c.miles >= 25 ? Promise.resolve(c) : loadCompetition(25, c.spec);
   big.then(function (b) {

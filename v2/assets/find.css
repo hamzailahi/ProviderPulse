@@ -579,8 +579,13 @@ dl.f dd { font-variant-numeric: tabular-nums; }
 .appfoot { display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px;
   background: #fff; border-top: 1px solid var(--pp-border); font: 400 15px/24px var(--sans); color: var(--pp-muted); }
 .appfoot a { display: inline-flex; }
-/* the 60px bar and the 45px footer */
-@media (min-width: 901px) { .find { height: calc(100vh - 105px); height: calc(100dvh - 105px); } }
+/* The results take what the bar, the Spanish note and the footer leave, so the page is
+   exactly one screen in both languages (2026-12-28). */
+@media (min-width: 901px) {
+  .wrap:has(.find:not([hidden])) { height: 100vh; height: 100dvh; min-height: 0; }
+  .wrap:has(.find:not([hidden])) > :not(main) { flex: none; }
+  .find { flex: 1 1 0; height: auto; min-height: 0; }
+}
 /* On phones the page scrolls: the results keep their full height, or the
    footer would sit on top of them. */
 @media (max-width: 900px) { main, .find-body { flex: 1 0 auto; } .find { flex: none; height: auto; } }

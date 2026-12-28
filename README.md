@@ -723,6 +723,11 @@ browser harness, but don't yet have dedicated scripts in `scripts/`.
 - **A signed-in patient's page fits a phone.** The header was wider than the screen and cut off the booking form. The name gives way to the logo there.
 - **The map key can be opened on a phone while a note is showing.** The note used to cover it.
 - **The three pictures on the provider page are new,** taken from today's screens with invented practices.
+- **Patient search has the dashboard's pale map,** so the pins stand out. On a phone the map credit moved to the top, clear of the List button.
+- **In Spanish, the highlight on "Buscar atención" fits its words,** and the page is exactly one screen tall on a computer.
+- **"Admin: view as" no longer covers a dashboard button on a computer.** The panel stops above it.
+- **Portal pages start right under the menu on a phone.** Short pages such as Appointments had empty space first.
+- **Cards that touched on Competition and My NPIs** have the usual gap.
 
 ### 2026-12-27
 

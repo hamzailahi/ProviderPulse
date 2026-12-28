@@ -43,6 +43,7 @@ one strong action per screen, no decoration that carries no meaning.
   and the key float over the map. Both can be put away, and results and popups are placed in
   the part left clear. A long note shows one short line, with the rest behind Details. On a
   phone the admin's "view as" is a strip at the top of the page and floats over nothing.
+  On a computer the dashboard's panel stops above it. Maps use the pale `dataviz` style, so pins carry the color.
 - **Nothing moves under the pointer.** Motion is short and stops for people who ask
   their device for less of it.
 - **Destructive buttons need a press and hold.**

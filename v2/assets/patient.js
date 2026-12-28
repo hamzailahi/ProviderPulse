@@ -920,7 +920,7 @@ function findView() {
     h('button', { type: 'button', role: 'tab', class: 'mode-tab' + (byName ? ' on' : ''), 'aria-selected': byName ? 'true' : 'false', onclick: function () { setMode('name'); } }, 'Find a doctor or clinic by name'),
     h('span', { class: 'mode-pill', 'aria-hidden': 'true' }));
   modeTabs.classList.add('has-pill');
-  requestAnimationFrame(function () { if (modeTabs.isConnected) placePill(modeTabs, true); });
+  requestAnimationFrame(function () { if (modeTabs.isConnected) { placePill(modeTabs, true); watchTabs(modeTabs); } });
   var dl = h('datalist', { id: 'specList' }, SPECIALTIES.map(function (x) { return h('option', { value: x[0] }); }));
   var fZip = h('input', { id: 'nearIn', value: s.origin ? s.origin.label : s.zip, maxlength: '120', autocomplete: 'off', placeholder: 'ZIP, address or my location',
     'aria-label': 'ZIP code or address', role: 'combobox', 'aria-autocomplete': 'list', 'aria-controls': 'nearList', 'aria-expanded': 'false' });
@@ -1331,6 +1331,7 @@ function pillBox(wrap) {
 function placePill(wrap, glide) {
   var pill = wrap.querySelector('.mode-pill'), to = pillBox(wrap);
   if (!pill || !to) return;
+  pill._at = JSON.stringify(to);
   var from = glide ? pillFrom : null;
   pillFrom = null;
   function set(b) { pill.style.left = b.l + 'px'; pill.style.right = b.r + 'px'; pill.style.top = b.t + 'px'; pill.style.height = b.h + 'px'; }
@@ -1344,8 +1345,23 @@ function placePill(wrap, glide) {
     : 'left 200ms ' + lead + ', right 340ms ' + trail + ' 50ms') + ', top 260ms ' + trail + ', height 260ms ' + trail;
   set(to);
 }
-// A resize or late web font can move the tabs: put the pill back, no glide.
-function repinPill() { var w = document.querySelector('.mode-tabs.has-pill'); if (w) placePill(w, false); }
+// A resize, a late web font or the Spanish words can change the tabs' size: measure
+// again and put the pill back, no glide. A pill already heading for the right box is
+// left alone, so its glide finishes.
+function repinPill() {
+  var w = document.querySelector('.mode-tabs.has-pill'), pill = w && w.querySelector('.mode-pill');
+  if (pill && pill._at !== JSON.stringify(pillBox(w))) placePill(w, false);
+}
+// i18n.js translates after the first paint, and once the fonts were in nothing measured
+// the tabs again: the pill kept the English width (live site, 2026-12-28). So the tabs
+// themselves are watched, whatever changes them.
+var tabWatch = null;
+function watchTabs(wrap) {
+  if (typeof ResizeObserver !== 'function') return;
+  if (tabWatch) tabWatch.disconnect();
+  tabWatch = new ResizeObserver(repinPill);
+  [wrap].concat([].slice.call(wrap.querySelectorAll('.mode-tab'))).forEach(function (e) { tabWatch.observe(e); });
+}
 window.addEventListener('resize', repinPill);
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(repinPill);
 
@@ -1701,12 +1717,15 @@ function mountMap() {
     var map = L.map(findEls.map, { zoomControl: false, preferCanvas: true })
       .setView(c ? [c.lat, c.lng] : [39.5, -98.35], c ? 11 : 4);
     L.control.zoom({ position: 'bottomright' }).addTo(map);
-    // Light, high-contrast streets at retina resolution. The previous dark
-    // "dataviz" style made roads and labels nearly invisible.
-    L.tileLayer('https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}@2x.png?key=' + MAPTILER_KEY, {
+    // The dashboard's pale "dataviz" style (2026-12-28), so the pins stand out:
+    // streets-v2 was bright green and blue. Never "dataviz-dark", which hid the
+    // roads and labels.
+    L.tileLayer('https://api.maptiler.com/maps/dataviz/{z}/{x}/{y}@2x.png?key=' + MAPTILER_KEY, {
       tileSize: 512, zoomOffset: -1, maxZoom: 19,
       attribution: '&copy; MapTiler &copy; OpenStreetMap contributors'
     }).addTo(map);
+    // On a phone the List button sits at the bottom of the screen, over the credit.
+    if (window.matchMedia && window.matchMedia('(max-width: 900px)').matches) map.attributionControl.setPosition('topright');
     findMap.map = map;
     findMap.layer = L.layerGroup().addTo(map);
     paintFind(true);

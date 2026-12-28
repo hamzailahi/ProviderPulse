@@ -258,10 +258,10 @@ main { flex: 1; display: flex; flex-direction: column; }
 .leaflet-bar a { background: var(--ground-2); color: var(--text); border-color: var(--hairline); }
 .leaflet-bar a:hover { background: var(--surface-2); }
 .leaflet-control-attribution {
-  background: color-mix(in srgb, var(--ground) 72%, transparent) !important;
-  color: var(--faint) !important; font-size: 10px;
+  background: rgba(255,255,255,.88) !important;
+  color: var(--pp-muted) !important; font-size: 11px;
 }
-.leaflet-control-attribution a { color: var(--muted) !important; }
+.leaflet-control-attribution a { color: var(--pp-muted) !important; }
 
 .mpop { display: flex; flex-direction: column; gap: 3px; min-width: 190px; }
 .mpop .tag {

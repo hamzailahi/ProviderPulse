@@ -66,7 +66,31 @@ t('reduced motion turns the menu animation off', /prefers-reduced-motion:reduce\
 // Tab pill glide (2026-12-17).
 t('the switch remembers the old tab before the view is rebuilt', /pillFrom = pillBox\(modeTabs\);\s*s\.mode = m;/.test(patient));
 t('the leading edge moves first, the trailing edge after', /rightward \? 'right 200ms ' \+ lead \+ ', left 340ms ' \+ trail \+ ' 50ms'/.test(patient));
-t('a resize or late font puts the pill back without a glide', /addEventListener\('resize', repinPill\)/.test(patient) && /placePill\(w, false\)/.test(patient));
+// The words turned Spanish after the pill was placed, and it kept the English width
+// (live site, 2026-12-28). Run the real functions on two pretend tabs.
+{
+  const from = patient.indexOf('var pillFrom = null;'), to = patient.indexOf('// One line under each door');
+  const seen = [], events = {}; let fire = null, fontsIn = null;
+  const tab = { offsetLeft: 0, offsetTop: 0, offsetWidth: 92, offsetHeight: 44 }, pill = { style: {}, offsetWidth: 0 };
+  const wrap = { isConnected: true, clientWidth: 400, querySelector: q => q === '.mode-pill' ? pill : tab, querySelectorAll: () => [tab, {}] };
+  const run = new Function('window', 'document', 'ResizeObserver', patient.slice(from, to) + 'return { placePill, watchTabs, repinPill };');
+  const f = run({ addEventListener: (k, fn) => { events[k] = fn; } },
+    { querySelector: () => wrap, fonts: { ready: { then: fn => { fontsIn = fn; } } } },
+    class { constructor(fn) { fire = fn; } observe(e) { seen.push(e); } disconnect() { seen.length = 0; } });
+  const width = () => wrap.clientWidth - parseFloat(pill.style.left) - parseFloat(pill.style.right);
+  f.placePill(wrap, true); f.watchTabs(wrap);
+  t('the pill starts at the tab\'s width', width() === 92);
+  tab.offsetWidth = 139; fire();
+  t('Spanish words: the pill is measured again', width() === 139);
+  tab.offsetWidth = 144; fontsIn();
+  t('a late font: the pill is measured again', width() === 144);
+  wrap.clientWidth = 300; tab.offsetWidth = 120; events.resize();
+  t('a resize: the pill is measured again', width() === 120);
+  pill.style.transition = 'gliding'; fire();
+  t('a pill already in the right place keeps its glide', pill.style.transition === 'gliding');
+  f.watchTabs(wrap);
+  t('the tabs and their row are watched, once each', seen.length === 3);
+}
 t('the pill is hidden from screen readers', /class: 'mode-pill', 'aria-hidden': 'true'/.test(patient));
 t('find.css draws the pill behind the tabs', /\.mode-pill \{ position: absolute; z-index: -1;/.test(find));
 

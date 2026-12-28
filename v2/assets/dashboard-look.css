@@ -164,6 +164,11 @@ body { background: #fff; color: var(--text); }
   .place, #place-answer.on, #place-facts.on, #place-ask.on, .no-area #place-answer.on, #place-where { z-index: 900; inset: 16px auto 16px 16px; right: auto; width: var(--words); box-sizing: border-box; border-radius: 16px; background: #fff; box-shadow: 0 6px 30px rgba(11, 15, 40, .22); }
   #place-where { display: block; overflow-y: auto; } #where-cards { width: auto; border: 0; padding: 16px; background: none; }
   .place { padding: 22px 22px 30px; }
+  /* "Admin: view as" sits bottom left: a smaller button in the corner, and the panel
+     stops above it instead of running under it */
+  body > #pp-admin { bottom: 6px; } body > #pp-admin > button { min-height: 32px; padding: 0 14px; } body > #pp-admin .menu { bottom: 40px; }
+  body:has(#pp-admin) #app-body-v2 .place { bottom: 44px; padding-bottom: 30px; }
+  body:has(#pp-admin) #app-body-v2 #place-where { padding-bottom: 0; } body:has(#pp-admin) #where-cards { padding-bottom: 16px; }
   body[data-place] #map-split, body:not(.no-area)[data-place] #map-split { display: block; right: auto; left: calc(var(--words) + 16px); margin: 0 0 0 -8px; }
   body.map-only #map-split { display: none !important; }
   #nl-toggle, #map-notes { left: calc(var(--words) + 50px); } #map-notes { right: 300px; }
@@ -174,7 +179,7 @@ body { background: #fff; color: var(--text); }
   #words-toggle:focus-visible { outline: 3px solid var(--pp-focus); outline-offset: 2px; }
   .map-only .place.on { visibility: hidden !important; }
   .map-only #words-toggle { left: 0; } .map-only #words-toggle::after { transform: translateX(-2px) rotate(225deg); }
-  .map-only #nl-toggle, .map-only #map-notes { left: 40px; } .map-only #map-legend { padding-left: 16px; }
+  .map-only #nl-toggle, .map-only #map-notes { left: 40px; } .map-only #map-legend { padding-left: 16px; } .map-only:has(#pp-admin) #map-legend { padding-left: 164px; }
 }
 @media (max-width: 999px) { #map-key { top: auto; bottom: 48px; right: auto; left: 10px; max-height: 70%; width: min(272px, 80%); } }
 /* a numbered circle: white, with a ring of the provider groups inside it */
