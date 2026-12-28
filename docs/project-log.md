@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 651 changes over 87 working days, 2026-05-13 to 2026-12-28.
-- 2026-08-19 onward: from the README changelog (477 entries, written for a reader).
+- 657 changes over 87 working days, 2026-05-13 to 2026-12-28.
+- 2026-08-19 onward: from the README changelog (483 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 184 |
+| December 2026 | 190 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -19,6 +19,12 @@ Every change to the product, newest first, with the date it shipped. Generated f
 
 ## 2026-12-28
 
+- **The dashboard has one search box for a whole request.** Type "cardiologists in Manhattan", "kids dentists near 38017" or "dermatologists within 5 miles of Upper East Side". It fills in Place, Specialty and Exact provider type below, so you can see how it was read and change it. Everyday words and common typos work ("shrink", "OB", "hart docter"). When part of a line is not understood, the rest is kept, the page says which part it was, and offers close matches. It uses no AI. The link reopens the same search.
+- **Patient search knows more words too,** because both searches now share one list: "shrink", "OB", "orthodontist", "bone doctor", "nurses" and "PCP" among them.
+- **Big-city maps are readable.** Circles that would touch become one until you zoom in, every circle shows its number, and the map opens closer to where the providers are. A phone's map is a little taller.
+- **The map counts people, not addresses.** It reads "1,286 clinicians and 256 organizations in heart / cardiology, at 417 addresses". Second offices are under Details and are no longer added to the count.
+- **Los Angeles includes Van Nuys, Venice, San Pedro, North Hollywood and Encino, and San Diego includes La Jolla.** Boston, Houston, Memphis and Nashville had smaller gaps of the same kind, now closed. Miami still leaves out Miami Beach and Coral Gables.
+- **A big city's answer names the place it covers.** Cardiology in New York City now reads "Already crowded around Elmhurst, Queens (11373)", says the rest of the city can differ, and has a button that lists the city's best ZIPs from the saved monthly results, with their date. No score changed.
 - **Big cities are complete on the dashboard.** "Manhattan, NY" showed 68 listings and now shows 104,581. "New York, NY" showed an arbitrary 53,349 and now shows 285,830. An area with too many listings to draw one by one shows a circle for each ZIP with its full count, and the map key uses the same counts. Zooming in to a few ZIPs, or choosing a specialty, loads every listing asked for.
 - **Search by the names people use.** Boroughs, "NYC", counties ("Shelby County, TN", except in Connecticut) and neighborhoods ("Upper East Side", "Midtown, Memphis", "Hollywood, CA") now find their ZIPs. A neighborhood's ZIPs are listed on the map, because the map service gives only its center. "Houston TX" and "Houston, Texas" work without the exact form.
 - **A slow, earlier search can no longer replace a later one.**

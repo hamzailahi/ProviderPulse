@@ -245,7 +245,7 @@ window.ppOutlines = function () { index.n = -1; homeKey = '?'; drawHot(); refres
 
 function drawKey() {
   var box = $('map-legend'), m = mode(), s = spec(), items = [], note = '', retry = null, head = '';
-  if (m === 'none') { head = bigTally ? 'Each circle is a ZIP. Its ring has the colors of its provider groups.' : 'Each dot is an address, in the color of its provider group.'; }
+  if (m === 'none') { head = bigTally ? 'A circle adds up the ZIPs under it. Its ring has the colors of their provider groups.' : 'Each dot is an address, in the color of its provider group.'; }
   else if (m === 'result') {
     if (!s) head = D.now().loading ? 'Loading the results…' : 'Choose a place and a specialty to color ZIPs by result.';
     else {
@@ -399,7 +399,7 @@ function rowEl(x, s) {
   var li = el('li', { class: 'nb-row' + (hotZip === z ? ' hot' : ''), 'data-zip': z },
     el('div', { class: 'nb-top' },
       el('button', { type: 'button', class: 'nb-zip', 'aria-label': 'See the answer for ' + z + ' ' + nameOf(z), onclick: function () { seeAnswer(z); } }, el('b', {}, z), nameOf(z) ? ' ' + nameOf(z) : ''),
-      el('span', { class: 'nb-mi' }, x.mi.toFixed(x.mi < 10 ? 1 : 0) + ' miles')),
+      el('span', { class: 'nb-mi' }, x.mi == null ? (r.score == null ? '' : 'Score ' + r.score) : x.mi.toFixed(x.mi < 10 ? 1 : 0) + ' miles')),
     el('p', { class: 'nb-res' }, wait ? null : swatch(x.group), el('b', {}, result)),
     el('p', { class: 'nb-why' }, why, x.state === 'failed' || x.state === 'todo' ? el('button', { type: 'button', class: 'rp-link', 'aria-label': 'Check ' + z + ' now', onclick: function () { delete asked[z]; score(z); D.repaint(); } }, 'Check it now') : null),
     el('div', { class: 'nb-ctl' },
@@ -440,11 +440,45 @@ function paint(p) {
   p.appendChild(nearbyCard(d, s));
   if (!picks.length) p.appendChild(compareCard(s));
 }
+/* The whole city, county or state that was searched (2026-12-28), from the saved monthly run. */
+var whole = false, area0 = null;
+function loadWhole(w, s) {
+  var key = s + '|' + w.name + '|' + w.zips.join();
+  if (area0 && area0.key === key) return;
+  var me = area0 = { key: key, status: 'loading', rows: [] }, groups = [];
+  shown = 10; openRows = {};
+  for (var i = 0; i < w.zips.length; i += 100) groups.push(w.zips.slice(i, i + 100));
+  ListingCounts.run(groups, function (g) {
+    return sbGet('zip_market_scores?specialty=eq.' + encodeURIComponent(s) + '&zip=in.(' + g.join(',') + ')&select=' + COLS + '&order=zip&limit=1000').then(function (rows) { rows.forEach(function (x) { x.specialty = s; x.zip = pad(x.zip); me.rows.push(x); }); });
+  }).then(function () { if (area0 !== me) return; me.status = 'ok'; me.fresh = true; D.repaint(); }, function () { if (area0 === me) { me.status = 'error'; D.repaint(); } });
+}
+function wholeCard(w, s, sel) {
+  loadWhole(w, s);
+  var a = area0, card = el('div', { class: 'ins-card nb whole' }, el('div', { class: 'nb-head' }, el('h2', { tabindex: '-1', id: 'nb-whole' }, 'Best ZIPs in ' + w.name), sel));
+  var note = function (t, b) { card.appendChild(el('p', { class: 'nb-sum', role: 'status' }, t, b)); return card; };
+  if (a.status === 'loading') return note('Loading the saved results for ' + w.name + '…');
+  if (a.status === 'error') return note('The saved results did not load. ', el('button', { type: 'button', class: 'rp-link', onclick: function () { area0 = null; D.repaint(); } }, 'Try again'));
+  if (!a.rows.length) return note('No saved results for ' + w.name + ' yet. They are run once a month for every ZIP with at least 1,000 adults.');
+  var state = {}; a.rows.forEach(function (r) { state[r.zip] = liveRow(r.zip, s); });
+  var list = R.best(a.rows, state), top = list.slice(0, shown), ran = R.runDates(a.rows);
+  note(R.bestSummary(R.best(a.rows), s, w.name, ran, w.zips.length));
+  card.appendChild(el('ol', { class: 'nb-list' }, top.map(function (x) { return rowEl(x, s); })));
+  if (list.length > shown) card.appendChild(el('button', { type: 'button', class: 'ins-btn quiet', onclick: function () { shown += 10; D.repaint(); } }, 'Show ' + Math.min(10, list.length - shown) + ' more of ' + list.length.toLocaleString()));
+  card.appendChild(el('p', { class: 'wi-note' }, 'Openings first, then the highest score. Saved results from ' + ran + '. Each covers one ZIP and the ZIPs around it, so neighbors share much of their score. Open a ZIP to score it again now.'));
+  var need = top.map(function (x) { return x.zip; }).filter(function (z) { return names[z] === undefined && !nameBusy[z]; });
+  if (need.length) wantNames(need).then(D.repaint);
+  if (a.fresh && curPlace === 'where') { a.fresh = false; setTimeout(function () { var f = lastFit; if (!f || asFitted(f)) fitMap(top.map(function (x) { var r = a.rows.filter(function (y) { return y.zip === x.zip; })[0]; return [r.lat, r.lng]; }), { maxZoom: 12 }); }, 0); }
+  return card;
+}
 function nearbyCard(d, s) {
-  loadNearby(d.zip, s);
+  var wide = D.wide();
+  if (!wide) whole = false;
+  if (!whole) loadNearby(d.zip, s);
   var w = near0, sel = el('select', { 'aria-label': 'How far to look', id: 'nb-miles', class: 'ins-spec' }, [10, 25, 50].map(function (m) { return el('option', { value: String(m) }, 'Within ' + m + ' miles'); }));
-  sel.value = String(radius);
-  sel.addEventListener('change', function () { radius = +sel.value; near0 = null; D.repaint(); });
+  if (wide) sel.appendChild(el('option', { value: 'all' }, 'All of ' + wide.name));
+  sel.value = whole ? 'all' : String(radius);
+  sel.addEventListener('change', function () { whole = sel.value === 'all'; shown = 10; if (whole) { D.repaint(); return; } radius = +sel.value; near0 = null; D.repaint(); });
+  if (whole) return wholeCard(wide, s, sel);
   var card = el('div', { class: 'ins-card nb' }, el('div', { class: 'nb-head' }, el('h2', {}, 'Nearby ZIPs'), sel));
   var note = function (t, b) { card.appendChild(el('p', { class: 'nb-sum', role: 'status' }, t, b)); return card; };
   if (w.status === 'loading') return note('Loading nearby ZIPs…');
@@ -526,9 +560,17 @@ function applyCircle() {
 function circleWords(t) {
   var z = D.now().zip;
   $('circle-where').textContent = t || (isPlacingCircle ? 'Click the map where the center should be. By keyboard: move the map with the arrow keys, then press Enter to use its middle.'
-    : searchCircle ? 'Centered on ' + (own ? 'the point you chose' : z) + '. Only listings already loaded are kept.' : z ? 'Around ' + z + ' unless you choose another center.' : 'Search a place first.');
+    : searchCircle ? 'Centered on ' + (own ? (areaInfo && areaInfo.ring ? 'the middle of your search' : 'the point you chose') : z) + '. Only listings already loaded are kept.' : z ? 'Around ' + z + ' unless you choose another center.' : 'Search a place first.');
   $('circleHomeBtn').hidden = !(searchCircle && own && z); $('circleHomeBtn').textContent = 'Center it on ' + z;
 }
+// A search drew the circle: the control shows its size.
+window.ppRingDrawn = function (miles) {
+  var s = $('circle-size'), v = String(miles);
+  own = true;
+  if (Array.prototype.some.call(s.options, function (o) { return o.value === v; })) s.value = v; else { s.value = 'custom'; $('radiusInput').value = v; }
+  $('circle-custom').hidden = s.value !== 'custom';
+  circleWords();
+};
 window.ppCircleChanged = function () {
   if (!searchCircle && !isPlacingCircle) { $('circle-size').value = ''; $('circle-custom').hidden = true; own = false; }
   circleWords();
@@ -553,6 +595,8 @@ window.ppKeepHome = function () { var p = homePoint(); if (!p) return; var q = m
 var lastSpec = null, lastHome = null;
 window.ppWhere = {
   paint: paint, nameOf: nameOf,
+  // "See the best ZIPs in Queens" on the Answer opens the list on the whole place.
+  whole: function (on) { whole = on; shown = 10; if (area0) area0.fresh = true; },
   changed: function () {
     var n = D.now(), s = n.h ? n.h.specialty : null;
     if (n.d) keep(n.d);

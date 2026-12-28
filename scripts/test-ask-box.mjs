@@ -1,0 +1,76 @@
+// The dashboard's one-line search (2026-12-28): how each typed line is read, with no network.
+// The scripts load as the page loads them, with no "module" in sight: a list that existed only
+// under Node once passed every check here and broke the box in the browser.
+// EXAMPLES are read top to bottom: what was typed, then who, the exact types, where, how far,
+// and what the page has to say about it. Change a line only when its new reading is better.
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+let pass = 0, fail = 0;
+const ok = (c, m, x) => { if (c) pass++; else { fail++; console.error('FAIL', m, x === undefined ? '' : x); } };
+const page = vm.createContext({ console: { log() {}, warn() {}, error() {} } });
+vm.runInContext('var window = this, self = this;', page);
+for (const f of ['taxonomy-map', 'specialties', 'procedure-finder', 'specialty-words', 'zip-state', 'big-cities', 'places', 'ask-box']) vm.runInContext(readFileSync(`v2/assets/${f}.js`, 'utf8'), page, { filename: f });
+const { AskBox, Places, SpecialtyWords, TaxonomyMap } = vm.runInContext('({ AskBox: AskBox, Places: Places, SpecialtyWords: SpecialtyWords, TaxonomyMap: TaxonomyMap })', page);
+
+const read = line => {
+  const s = AskBox.split(line), c = s.what ? AskBox.care(s.what) : {}, out = [c.all ? 'everyone' : c.label || '-'];
+  if (c.type) out[0] += ` [${c.type}]`;
+  out.push(s.place || '-');
+  if (s.miles) out.push(s.miles + ' mi'); else if (s.near) out.push('near');
+  if (c.read) out.push('read as ' + c.read);
+  if (c.unknown) out.push(`? ${c.unknown} > ${(c.close || []).join(', ') || 'nothing close'}`); else if ((c.close || []).length) out.push('or ' + c.close.join(', '));
+  if ((c.unused || []).length) out.push('unused ' + c.unused.join(', '));
+  if (s.here) out.push('near me'); if (s.two) out.push('two places'); if (s.either) out.push('place or care');
+  const notes = [...s.notes, ...(c.notes || [])]; if (notes.length) out.push(notes.length + ' note');
+  return out.join(' | ');
+};
+const EXAMPLES = readFileSync('scripts/fixtures/ask-box-examples.txt', 'utf8').split('\n').filter(l => l && l[0] !== '#').map(l => l.split(' => '));
+if (process.argv.includes('--print')) { for (const [l] of EXAMPLES) console.log(l + ' => ' + read(l)); process.exit(); }
+ok(EXAMPLES.length >= 60, 'at least 60 typed examples', EXAMPLES.length);
+for (const [line, want] of EXAMPLES) { const got = read(line); ok(got === want, line, `\n  want ${want}\n  got  ${got}`); }
+
+// Every specialty's own name, and every one-word care a patient types, is understood.
+for (const s of vm.runInContext('SPECIALTIES', page)) ok(AskBox.care(s[0]).label === s[0], 'its own name: ' + s[0], AskBox.care(s[0]));
+for (const [line] of EXAMPLES) {
+  const c = AskBox.care(AskBox.split(line).what || 'doctors');
+  if (c.unknown) ok(!c.label && !c.codes, 'never a guess beside "not understood": ' + line);
+  if (c.codes) ok(c.codes.length && c.codes.every(k => TaxonomyMap.has(k)), 'real codes: ' + line);
+}
+
+// Places that need the map service: only an answer that is the place typed.
+const f = (type, text, region, extra = {}) => ({ place_type: [type], text, place_name: `${text}, ${region}, United States`, center: [-90, 35], properties: { country_code: 'us', ...(extra.properties || {}) }, context: [{ id: 'region.1', text: region }], ...extra });
+const spring = [f('municipality', 'Springfield', 'Illinois'), f('municipality', 'Springfield', 'Missouri')];
+ok((AskBox.judge('Springfield', spring).ask || []).length === 2, 'one name in two states is asked about', AskBox.judge('Springfield', spring));
+ok(!AskBox.judge('Springfeild', spring).sure, 'a misspelt town is never taken as read');
+ok(AskBox.closePlaces('bronkx').some(n => /Bronx/.test(n)), 'Bronx for bronkx');
+ok(AskBox.closePlaces('Huoston').some(n => /Houston/.test(n)), 'Houston for Huoston', AskBox.closePlaces('Huoston'));
+
+// "within 5 miles of ..."
+const w = q => { const r = Places.within(q); return r && r.miles + ' of ' + r.of; };
+ok(w('within 5 miles of Upper East Side') === '5 of Upper East Side', 'the link form of a circle', w('within 5 miles of Upper East Side'));
+ok(w('within 1 mile of 38017') === '1 of 38017', 'one mile');
+ok(!w('Memphis, TN') && !w('38017') && !w('within reach of Memphis'), 'and nothing else');
+const at = [35, -90], grid = [];
+for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) grid.push({ zip: String(30000 + (i + 6) * 100 + j), lat: 35 + i * 0.05, lon: -90 + j * 0.06 });
+const ring = Places.ringZips(at, 5, grid);
+ok(ring[0] === '30600', 'the nearest ZIP first', ring[0]);
+ok(grid.filter(z => Places.milesApart(at, [z.lat, z.lon]) <= 8).every(z => ring.includes(z.zip)), 'every ZIP near the edge is asked for');
+ok(ring.length < grid.length, 'and not the whole state', ring.length);
+ok(Places.centerOf('Gramercy', [f('place', 'Elsewhere', 'New York')]) === null, 'a different place is no center');
+ok(Places.centerOf('304 Majestic Trail', [f('address', 'Majestic Trail', 'Tennessee', { address: '99' })]) === null, 'nor a different house');
+
+// The name of the ZIP a big city is scored on.
+const n = l => Places.localName(l.map(([k, t, d]) => ({ place_type: [k], text: t, properties: { place_designation: d } })));
+ok(n([['postal_code', '11373'], ['place', 'Elmhurst', 'quarter'], ['joint_municipality', 'Queens', 'suburb'], ['region', 'New York']]) === 'Elmhurst, Queens', 'Elmhurst, Queens');
+ok(n([['place', 'Newyork'], ['neighbourhood', 'Manhattan Community Board 7'], ['joint_municipality', 'Manhattan', 'suburb'], ['county', 'New York']]) === 'Manhattan', 'no "Newyork", no community board');
+ok(n([['county', 'Harris'], ['region', 'Texas']]) === '', 'and nothing rather than a guess');
+
+// The wiring: one box on top, the other three under it, no AI.
+const html = readFileSync('v2/index.html', 'utf8'), js = readFileSync('v2/assets/dashboard-ask.js', 'utf8');
+ok(html.indexOf('id="ask-in"') > 0 && html.indexOf('id="ask-in"') < html.indexOf('id="addressInput"'), 'the box is above Place');
+ok(html.includes('What do you want to see, and where?'), 'and asks its question');
+const order = ['procedure-finder', 'specialty-words', 'dashboard-v3', 'ask-box', 'dashboard-ask'].map(x => html.indexOf(`assets/${x}.js`));
+ok(order.every((x, i) => x > 0 && (!i || x > order[i - 1])), 'its scripts load after what they use', order);
+ok(!/netlify\/functions|innerHTML|ask-market/.test(js), 'no function call and no HTML from typed words');
+console.log(`ask box: ${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

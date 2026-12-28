@@ -35,10 +35,11 @@
     box.classList.toggle('some', some);
     function count(b, name, k) { b.textContent = name + ' '; b.appendChild(h('span', {}, (some ? 'At least ' : '') + k.toLocaleString())); }
     count(all, 'Everyone', n.all); count(plain, 'Everyone', n.all);
-    count(one, s ? s.replace(/ \/.*| \(.*/, '') : 'Chosen types', n.picked);
+    var t = window.ppSpecialty.types();
+    count(one, t ? t.name : s ? s.replace(/ \/.*| \(.*/, '') : 'Chosen types', n.picked);
     all.setAttribute('aria-pressed', String(!!window.ppEveryone || !picked)); one.setAttribute('aria-pressed', String(!window.ppEveryone && picked));
   }
-  function show(everyone) { window.ppEveryone = everyone; renderMap(); }
+  function show(everyone) { window.ppEveryone = everyone; renderMap(); window.ppSpecialty.remember(); }
   all.addEventListener('click', function () { show(true); });
   one.addEventListener('click', function () { show(false); });
   // Picking a specialty or an exact type is asking to see it.

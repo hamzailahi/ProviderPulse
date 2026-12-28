@@ -42,6 +42,7 @@
             // On a short map (a phone) the status line and the key may lie over an edge: keeping
             // clear of them too would leave a strip and zoom out to half a state.
             if (size.y < 420) boxes[2] = boxes[4] = null;
+            else if (size.x < 500) boxes[3] = boxes[4] = null;      // a phone: the two in its lower corners
             return MapFit.free(size.x, size.y, boxes.filter(Boolean));
         }
         // A popup moves the map until it is clear of the words and the open key. Read each
@@ -510,11 +511,13 @@
             const allAreCities = commaParts.length > 1 && !isSingleCityST && commaParts.every(p => p.length > 2 && !p.match(/^\d+$/));
             // Listings carry two-letter codes from abroad too ("ZA"), so a code that
             // is no state would load a few and answer for whichever ZIP they named.
-            const code = /^[A-Z]{2}$/.test(searchUpper) ? searchUpper : isSingleCityST ? commaParts[1].toUpperCase() : '';
+            const code = Places.within(typed) ? '' : /^[A-Z]{2}$/.test(searchUpper) ? searchUpper : isSingleCityST ? commaParts[1].toUpperCase() : '';
             if (code && !ZipState.isState(code)) { statusEl.textContent = `${code} is not a US state. Check the two letters, or search by city or ZIP.`; return; }
             if (allAreZips) { await searchMultipleZips(commaParts, run); return; }
 
             try {
+                const ring = Places.within(typed);
+                if (ring) { await openWithin(ring, run); return; }
                 // A borough, a county or a city too big for the map is a list of ZIPs, and so is
                 // "Midtown, Memphis". A state is counted first; a small one loads as before.
                 const named = !/^\d{5}$/.test(searchTerm) && !(code && !isSingleCityST);
@@ -778,8 +781,21 @@
         // One short line, with the rest behind a Details button (2026-12-28): Houston's
         // whole text covered a third of a phone's map.
         let loadNote = { text: '', line: '' };
+        // Second offices are on the map and are not counted again, and Details says so (2026-12-28).
+        let officesShown = 0, offMap = 0;
+        function sayOffices(n, off) { off = off || 0; if (n !== officesShown || off !== offMap) { officesShown = n; offMap = off; showLoadNote(); } }
+        function officeWords(n) { return `The map also has ${n.toLocaleString()} second office${n === 1 ? '' : 's'}: another address of a clinician or an organization, here or based elsewhere. They are at the addresses counted, and nobody is counted twice for them.`; }
         function setLoadWarning(msg, line) {
-            loadNote = { text: msg || '', line: line || '' };
+            loadNote = { text: msg || '', line: line || '' }; officesShown = offMap = 0;
+            showLoadNote();
+        }
+        function showLoadNote() {
+            let msg = loadNote.text, line = loadNote.line;
+            if (officesShown || offMap) {
+                if (!line && msg) line = msg;
+                line = line || (officesShown ? `Plus ${officesShown.toLocaleString()} second office${officesShown === 1 ? '' : 's'}` : `${offMap.toLocaleString()} not on the map`);
+                msg = [msg === line ? '' : msg, officesShown ? officeWords(officesShown) : '', offMap ? `${offMap.toLocaleString()} listing${offMap === 1 ? ' is' : 's are'} counted but not drawn: the registry\u2019s address could not be placed on the map.` : ''].filter(Boolean).join(' ');
+            }
             let w = document.getElementById('load-warning');
             if (!w) {
                 w = document.createElement('div');
@@ -1070,7 +1086,8 @@
             });
 
             // Auto-zoom map
-            if (latLngs.length > 0) fitMap(areaPoints(latLngs));
+            if (bigArea && latLngs.length) fitMap(bigFit(), { maxZoom: 13 });
+            else if (latLngs.length > 0) fitMap(areaPoints(latLngs));
             farPinNote();
 
             renderMap();

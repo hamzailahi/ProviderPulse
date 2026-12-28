@@ -101,7 +101,7 @@ ok(read('index.html').indexOf('assets/population.js') < read('index.html').index
 
 // A city search takes the ZIP with the most people, and none when no count is known.
 const v3 = read('assets/dashboard-v3.js'), body = v3.slice(v3.indexOf('    var unread = false;'), v3.indexOf('    if (!best) {'));
-const choose = demo => new Function('demo', 'per', 'total', body + 'return [best, unread];')(demo, { 38017: 50, 38018: 50 }, 100);
+const choose = demo => new Function('demo', 'per', 'total', 'let areaInfo = null;' + body + 'return [best, unread];')(demo, { 38017: 50, 38018: 50 }, 100);
 ok(choose({ 38017: { 'Total Population': 10 }, 38018: { 'Total Population': 20 } }).join() === '38018,false' && choose({ 38017: { 'Total Population': null } })[0] === null, 'the most people, never a ZIP with none');
 ok(choose({ 38017: { 'Total Population': 10 }, 38018: {} }).join() === '38017,true', 'a count that did not load is noticed');
 ok(pickZip(new Map([['1', 5], ['2', 5]]), () => null) === null, 'as the dry run has it');

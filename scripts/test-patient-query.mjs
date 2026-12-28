@@ -1,5 +1,5 @@
 // Tests for what a patient's typed words resolve to (resolveQuery in
-// v2/assets/patient.js) and for the code-keyed specialty lookup behind the
+// v2/assets/specialty-words.js) and for the code-keyed specialty lookup behind the
 // search. No network. Run: node scripts/test-patient-query.mjs
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -11,11 +11,11 @@ const TaxonomyMap = require('../v2/assets/taxonomy-map.js');
 let pass = 0, fail = 0;
 const ok = (cond, name) => { if (cond) pass++; else { fail++; console.log('FAIL', name); } };
 
-// patient.js is a browser file; lift the matching code out of it unchanged.
-const src = readFileSync('v2/assets/patient.js', 'utf8');
-const code = src.slice(src.indexOf('var CONDITION_HINTS'), src.indexOf('function newSearch'));
 const ProcedureFinder = require('../v2/assets/procedure-finder.js');
-const lifted = new Function('SPECIALTIES', 'ProcedureFinder', 'TREATMENT_SITES', 'SUPPORT_ROLES', 'namedGroupTyped', code + ';return { resolveQuery, relatedFor, CONDITION_PATHS, DOOR_NAMES };')(SPECIALTIES, ProcedureFinder, SPECIALTIES.TREATMENT_SITES, SPECIALTIES.SUPPORT_ROLES, SPECIALTIES.namedGroupTyped);
+const lifted = require('../v2/assets/specialty-words.js');
+const src = readFileSync('v2/assets/specialty-words.js', 'utf8');
+// One copy: patient search reads this file and keeps no list of its own.
+ok(!/CONDITION_HINTS|function resolveQuery/.test(readFileSync('v2/assets/patient.js', 'utf8')), 'patient.js has no copy of the word lists');
 const resolveQuery = lifted.resolveQuery;
 const label = q => { const r = resolveQuery(q); return r ? r.label : null; };
 const doorOf = q => { const r = resolveQuery(q); return r ? r.door || null : null; };

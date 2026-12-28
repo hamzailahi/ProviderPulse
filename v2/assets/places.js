@@ -51,6 +51,64 @@
     return s.state && s.base ? s.base + ', ' + s.state : s.base;
   }
 
+  // "Tennessee" is TN. "New York" is the city, as people mean it.
+  function stateCode(q) { var b = words(q); return NYC_NAMES[b] ? '' : STATE[b] || ''; }
+  function stateName(code) {
+    var n = Object.keys(STATE).filter(function (k) { return STATE[k] === code; })[0];
+    return n ? n.replace(/(^| )(?!of )[a-z]/g, function (c) { return c.toUpperCase(); }) : code;
+  }
+  // The names of a point, small then large: "Elmhurst, Queens". Community boards and districts are not what people say.
+  function localName(features) {
+    var small = '', big = '', borough = '', bare = function (t) { return String(t || '').toLowerCase().replace(/[^a-z]/g, ''); };
+    // The map has points called "Newyork" and the like: a region's own name is no neighborhood.
+    var wide = (features || []).filter(function (f) { return /^(region|county|country|subregion)$/.test((f.place_type || [])[0]); }).map(function (f) { return bare(f.text); });
+    (features || []).forEach(function (f) {
+      var k = (f.place_type || [])[0], t = String(f.text || ''), d = (f.properties || {}).place_designation || '';
+      if (/\d|community board|district/i.test(t)) return;
+      if (!small && (k === 'neighbourhood' || k === 'place') && t.length > 2 && ((f.properties || {}).place_designation || wide.indexOf(bare(t)) < 0) && !/^(city|town|village)$/.test(d)) small = t;
+      if (!borough && k === 'joint_municipality') borough = t;
+      if (!big && k === 'municipality') big = t;
+    });
+    big = borough || big;
+    return [small, big !== small ? big : ''].filter(Boolean).join(', ');
+  }
+  // The state a map service answer is in.
+  function regionOf(f) {
+    var r = (f.context || []).filter(function (c) { return /^region\./.test(c.id); })[0];
+    return r ? STATE[words(r.text)] || (words(r.text) === 'columbia' ? 'DC' : '') : '';
+  }
+  // "within 5 miles of Upper East Side": { miles, of }, or null. The search box writes places this way.
+  function within(q) {
+    var m = /^\s*within (\d+(?:\.\d+)?) (?:miles?|mi) (?:of|from) (.+?)\s*$/i.exec(String(q || ''));
+    return m && +m[1] > 0 ? { miles: Math.min(+m[1], 200), of: m[2] } : null;
+  }
+
+  // The point a "within 5 miles of" search is measured from: the map service's answer, when
+  // it is the place that was typed. An address needs its house number and most of its words.
+  function centerOf(q, features) {
+    var typed = words(q).split(' '), no = /^\d+$/.test(typed[0]) && typed.length > 1 ? typed[0] : '', s = split(q), base = words(s.base);
+    var f = (features || []).filter(function (x) {
+      if (!Array.isArray(x.center) || (x.properties || {}).country_code !== 'us') return false;
+      var all = words(x.place_name).split(' '), st = regionOf(x);
+      if (s.state && st && st !== s.state) return false;
+      if (no) return (x.address === no || all.indexOf(no) >= 0) && typed.slice(1).filter(function (w) { return all.indexOf(w) >= 0; }).length * 2 >= typed.length - 1;
+      return words(x.text) === base || words(x.text) === base.replace(/^the /, '') || neighborhoodOf(q, [x]);
+    })[0];
+    return f ? [f.center[1], f.center[0]] : null;
+  }
+  // The ZIPs that can hold a listing within so many miles of a point. A ZIP reaches past
+  // its middle by about the distance to its sixth nearest neighbor's, never under 3 miles.
+  function ringZips(at, reach, centers) {
+    var all = centers.map(function (c) { return { zip: pad(c.zip), at: [Number(c.lat), Number(c.lon == null ? c.lng : c.lon)] }; });
+    return all.filter(function (z) {
+      var mi = miles(at, z.at);
+      if (mi <= reach + 3) return true;
+      if (!(mi <= reach + 25)) return false;
+      var d = all.map(function (o) { return miles(z.at, o.at); }).sort(function (a, b) { return a - b; });
+      return mi <= reach + (d.length > 6 ? d[6] : 25);
+    }).sort(function (a, b) { return miles(at, a.at) - miles(at, b.at); }).map(function (z) { return z.zip; });
+  }
+
   // What needs no map service. counties: { fips: name }.
   function fixed(q, counties) {
     var s = split(q), b = words(s.base).replace(/ (nyc|new york city|new york)$/, function (m, x) { return BOROUGHS[words(s.base).slice(0, -m.length)] ? '' : m; });
@@ -100,7 +158,7 @@
     var f = (features || [])[0], s = split(q), p = f && f.properties || {};
     if (!f || !(f.relevance >= 1) || !Array.isArray(f.center) || p.country_code !== 'us') return null;
     if (!/^(place|neighbourhood|municipal_district)$/.test((f.place_type || [])[0]) || !/^(suburb|quarter|neighbourhood)$/.test(p.place_designation || '')) return null;
-    var region = (f.context || []).filter(function (c) { return /^region\./.test(c.id); })[0], st = region && (STATE[words(region.text)] || (words(region.text) === 'columbia' ? 'DC' : ''));
+    var st = regionOf(f);
     if (s.state && st && st !== s.state) return null;
     var own = words(f.text).split(' '), typed = words(s.base).split(' ');
     var around = words((f.context || []).map(function (c) { return c.text; }).join(' ')).split(' ').concat(['city', 'nyc']);
@@ -148,5 +206,5 @@
     return Object.keys(named).filter(function (z) { return named[z] >= 3 && named[z] >= 0.1 * (all[z] || 0); }).sort();
   }
 
-  return { find: find, fixed: fixed, tidy: tidy, split: split, cityZips: cityZips, neighborhoodOf: neighborhoodOf, closeZips: closeZips, mainZips: mainZips };
+  return { find: find, fixed: fixed, within: within, centerOf: centerOf, ringZips: ringZips, milesApart: miles, stateCode: stateCode, stateName: stateName, localName: localName, regionOf: regionOf, tidy: tidy, split: split, cityZips: cityZips, neighborhoodOf: neighborhoodOf, closeZips: closeZips, mainZips: mainZips };
 });

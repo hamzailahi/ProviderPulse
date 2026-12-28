@@ -91,7 +91,7 @@
         }
 
         // ---- opening an area -----------------------------------------------------------
-        const areaWords = info => `${info.name} (${info.zips.length.toLocaleString()} ZIP${info.zips.length === 1 ? '' : 's'})`;
+        const areaWords = info => info.ring ? info.name : `${info.name} (${info.zips.length.toLocaleString()} ZIP${info.zips.length === 1 ? '' : 's'})`;
         const listWords = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
         // What the person should know about how the place was read.
         function placeNote(info) {
@@ -105,7 +105,7 @@
             if (!big) return [note, line];
             const d = new Date(big.counts.asOf), day = isNaN(d) ? '' : ' as of ' + d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', timeZone: 'UTC' });
             const lost = big.zips.reduce((n, z) => n + (big.counts.zips[z].at ? 0 : bigCount(big, null, [z])), 0);
-            return [[`The circles and the map key count every listing${day}. They leave out organizations' second offices, which are added once you zoom in or choose a specialty.`,
+            return [[`The circles and the map key count every listing${day}. Where ZIPs are close together one circle counts several, and it splits as you zoom in. They leave out organizations' second offices, which are added once you zoom in or choose a specialty.`,
                 lost ? `${lost.toLocaleString()} listing${lost === 1 ? ' is' : 's are'} in ZIPs with no known place on the map: counted in the key, with no circle.` : '', note].filter(Boolean).join(' '),
                 line || `Full counts${day}`];
         }
@@ -139,12 +139,14 @@
                 hideCover();
                 oneCity = !info.state && !info.many;
                 await processData(listingRows(rows, dem));
+                if (now()) drawRing(info);
                 return true;
             }
 
             const big = { counts, zips, codes: null, picked: [], full: new Map(), shown: new Set(), asked: '', failedAt: 0 };
             // A specialty already chosen: its listings are what was asked for, so they come first.
-            const spec = window.ppSpecialty && window.ppSpecialty.chosen(), codes = spec ? new Set(TaxonomyMap.codesFor(spec)) : null;
+            const spec = window.ppSpecialty && window.ppSpecialty.chosen(), types = window.ppSpecialty && window.ppSpecialty.types && window.ppSpecialty.types();
+            const codes = types ? new Set(types.codes) : spec ? new Set(TaxonomyMap.codesFor(spec)) : null;
             const wanted = codes ? bigCount(big, codes) : 0;
             if (wanted && wanted <= AREA_HOLD) {
                 const rows = await loadListings(zips, codes, counts, n => { if (now()) statusEl.textContent = `Loaded ${n.toLocaleString()} of about ${wanted.toLocaleString()} listings...`; });
@@ -166,7 +168,36 @@
                 Object.keys(d).forEach(k => { if (!NOT_FIGURES.has(k)) row[k] = d[k]; });
                 return row;
             }));
+            if (now()) drawRing(info);
             return true;
+        }
+
+        function drawRing(info) {
+            if (!info.ring) return;
+            drawCircle(info.ring.at, info.ring.miles);
+            if (window.ppRingDrawn) window.ppRingDrawn(info.ring.miles);
+            sayCount((countNote && countNote.label) || 'every', partLoaded);
+        }
+        // "within 5 miles of Upper East Side": the ZIPs that reach into the circle load, and the
+        // circle keeps the listings inside it. The answer is for the ZIP at its center.
+        async function openWithin(ring, run) {
+            const statusEl = document.getElementById('dbStatus'), now = () => run === searchRun, zip = /^\d{5}$/.test(ring.of) ? ring.of : '';
+            statusEl.textContent = `Finding ${ring.of}...`;
+            const box = (at, mi) => { const a = mi / 69, o = a / Math.cos(at[0] * Math.PI / 180); return `lat=gte.${(at[0] - a).toFixed(4)}&lat=lte.${(at[0] + a).toFixed(4)}&lon=gte.${(at[1] - o).toFixed(4)}&lon=lte.${(at[1] + o).toFixed(4)}`; };
+            let at = null, failed = false;
+            if (zip) { const r = await readRows(`zip_geo?zip=eq.${zip}&select=lat,lon&limit=1`); failed = !r; if (r && r.rows[0]) at = [Number(r.rows[0].lat), Number(r.rows[0].lon)]; }
+            if (!at && !failed) { const f = await geo(encodeURIComponent(ring.of) + '.json?country=us&limit=5&language=en&autocomplete=false'); failed = !f; at = zip ? null : Places.centerOf(ring.of, f); }
+            if (!now()) return;
+            if (!at) { statusEl.textContent = failed ? 'The map service did not answer in time. Try again.' : `We can\u2019t search around \u201c${ring.of}\u201d: the map service did not find it.`; return; }
+            const [near, home] = await Promise.all([
+                (async () => { const all = []; for (let o = 0; o < 10000; o += 1000) { const r = await readRows(`zip_geo?${box(at, ring.miles + 27)}&select=zip,lat,lon&order=zip&limit=1000&offset=${o}`); if (!r) return null; all.push(...r.rows); if (r.rows.length < 1000) break; } return all; })(),
+                zip || geo(`${at[1]},${at[0]}.json?types=postal_code&limit=1`).then(f => f && f[0] && /^\d{5}$/.test(f[0].text) ? f[0].text : '')]);
+            if (!now()) return;
+            const zips = near && Places.ringZips(at, ring.miles, near);
+            if (!zips) { statusEl.textContent = 'The directory did not answer in time. Try again.'; return; }
+            if (!zips.length) { statusEl.textContent = 'No providers found'; return; }
+            const info = { name: `within ${ring.miles.toLocaleString()} mile${ring.miles === 1 ? '' : 's'} of ${ring.of}`, at: Object.fromEntries(near.map(z => [zip5(z.zip), [Number(z.lat), Number(z.lon)]])), zips, many: true, home: home || zips[0], ring: { at, miles: ring.miles } };
+            if (!await openArea(info, null, run)) statusEl.textContent = 'The directory did not answer in time. Try again, or search a ZIP.';
         }
 
         // A named place. false: it is not one, and the city field should be searched.
@@ -247,7 +278,7 @@
         // Circles, and the key's numbers: from the same counts whether a ZIP is a circle or pins.
         function drawBig(view, groupingCounts, keyTotals) {
             const drawn = [], srcs = [['c', 'clinic'], ['i', 'individual']].filter(x => selectedSources.has(x[1]));
-            let n = 0;
+            let n = 0; const who = { c: 0, i: 0 };
             const lone = window.ppEveryone ? null : view.codes;
             if (view.circles) keyTotals.picked = 0;
             keyTotals.all = 0;
@@ -267,7 +298,7 @@
                         groupingCounts[e.key] = (groupingCounts[e.key] || 0) + c[s][k];
                         if (hiddenGroupings.has(e.key)) continue;
                         const col = (GROUPING_BY_KEY[e.key] || {}).color || '#3b82f6';
-                        colors[col] = (colors[col] || 0) + c[s][k]; here += c[s][k];
+                        colors[col] = (colors[col] || 0) + c[s][k]; here += c[s][k]; who[s] += c[s][k];
                     }
                 });
                 n += here;
@@ -275,55 +306,62 @@
                 if (!c.at) return;     // areaNote says how many
                 drawn.push({ zip: z, at: c.at, n: here, colors });
             });
-            // Once they are loaded, the listings say how many: second offices are among them.
-            if (view.circles && bigHas(view.codes)) keyTotals.picked = bigArea.picked.filter(r => r['Primary Practice Address'].trim() && selectedSources.has(r._src) && view.codes.has(r['Taxonomy Code']) && (kindOf(r['Taxonomy Code']) || {}).on).length;
-            bigTally = view.circles ? { n, circles: drawn.length, per: Object.fromEntries(drawn.map(d => [d.zip, d.n])) } : null;
+            // Once they are loaded, the listings say how many, without second offices.
+            if (view.circles && bigHas(view.codes)) keyTotals.picked = bigArea.picked.filter(r => r._src !== 'secondary' && r['Primary Practice Address'].trim() && selectedSources.has(r._src) && view.codes.has(r['Taxonomy Code']) && (kindOf(r['Taxonomy Code']) || {}).on).length;
+            bigTally = view.circles ? { n, i: who.i, o: who.c, circles: drawn.length, per: Object.fromEntries(drawn.map(d => [d.zip, d.n])) } : null;
             bigArea.drawn = drawn.sort((a, b) => b.n - a.n);
             placeCircles();
         }
-        // One circle for each ZIP, sized by its count and by the room around it at this zoom:
-        // Manhattan's ZIPs are a few pixels apart from far out. The biggest are placed first; a
-        // ZIP with no room left is a dot at the edge of its neighbor, never hidden under it.
+        // One circle for each ZIP, and one for several where theirs would touch at this zoom
+        // (2026-12-28): Manhattan's one-building ZIPs covered the big circles and most had no
+        // room for a number. Every circle now shows its count, and splits as the map zooms in.
         function placeCircles() {
             markers = markers.filter(m => { if (m.zipCircle) map.removeLayer(m); return !m.zipCircle; });
-            const list = bigArea.drawn || [], max = list.length ? list[0].n : 1, put = [], z = map.getZoom();
+            const zoom = map.getZoom(), list = CircleMerge.merge((bigArea.drawn || []).map(d => { const p = map.project(d.at, zoom); return { x: p.x, y: p.y, n: d.n, colors: d.colors, zips: [d.zip], pts: [d.at] }; }));
             list.forEach((d, i) => {
-                const at = map.project(d.at, z);
-                let r = 7 + 17 * Math.sqrt(d.n / max), close = null;
-                put.forEach(o => { const gap = Math.hypot(o.x - at.x, o.y - at.y) - o.r; if (gap + 2 < r) { r = gap + 2; close = o; } });
-                if (r < 5) {
-                    r = 5;
-                    const dx = at.x - close.x, dy = at.y - close.y, far = Math.hypot(dx, dy) || 1;
-                    if (far < close.r + 2) { at.x = close.x + dx / far * (close.r + 2); at.y = close.y + dy / far * (close.r + 2); }
-                }
-                put.push({ x: at.x, y: at.y, r });
-                const m = L.marker(map.unproject(at, z), { icon: zipCircle(d, Math.round(r * 2)), zIndexOffset: i * 10, keyboard: true, alt: `ZIP ${d.zip}: ${d.n.toLocaleString()} listings. Zoom in.` });
-                m.bindTooltip(`ZIP ${d.zip}: ${d.n.toLocaleString()} listing${d.n === 1 ? '' : 's'}`, { direction: 'top', offset: [0, -10], opacity: 0.9 });
-                m.on('click', () => centerMap(d.at, Math.max(map.getZoom() + 2, 14)));
-                m.zipCircle = d.zip;
+                const one = d.zips.length === 1, name = one ? 'ZIP ' + d.zips[0] : d.zips.length.toLocaleString() + ' ZIPs', count = `${d.n.toLocaleString()} listing${d.n === 1 ? '' : 's'}`;
+                const m = L.marker(map.unproject([d.x, d.y], zoom), { icon: zipCircle(d, Math.round(d.r * 2)), zIndexOffset: i * 10, keyboard: true, alt: `${name}: ${count}. Zoom in.` });
+                m.bindTooltip(`${name}: ${count}`, { direction: 'top', offset: [0, -10], opacity: 0.9 });
+                m.on('click', () => openCircle(d));
+                m.zipCircle = d.zips.join();
                 m.addTo(map);
                 markers.push(m);
             });
         }
+        // A ZIP opens on its listings. Several open far enough to come apart.
+        function openCircle(d) {
+            const z = map.getZoom();
+            if (d.zips.length === 1) { centerMap(d.pts[0], Math.max(z + 2, 14)); return; }
+            fitMap(d.pts, { maxZoom: 15 });
+            if (map.getZoom() <= z) centerMap(map.unproject([d.x, d.y], z), Math.min(z + 2, 18));
+        }
         function zipCircle(d, size) {
-            const said = size >= 44 ? d.n.toLocaleString() : d.n < 1000 ? String(d.n) : (d.n < 10000 ? (Math.floor(d.n / 100) / 10) : Math.floor(d.n / 1000)) + 'k';
-            const words = size >= 26 && said.length * 6.4 <= size - 7;
             let from = 0;
             const ring = Object.keys(d.colors).sort((a, b) => d.colors[b] - d.colors[a]).map(c => { const to = from + d.colors[c] / d.n * 100, p = `${c} ${from.toFixed(1)}% ${to.toFixed(1)}%`; from = to; return p; }).join(',');
             return L.divIcon({ className: 'pp-cl pp-zc', iconSize: [size, size],
-                html: `<div class="pp-cluster${size < 26 ? ' tiny' : ''}" style="width:${size}px;height:${size}px;--ring:conic-gradient(${ring})">${words ? said : ''}</div>` });
+                html: `<div class="pp-cluster" style="width:${size}px;height:${size}px;--ring:conic-gradient(${ring})">${CircleMerge.words(d.n)}</div>` });
+        }
+        // Where the map opens: on the ZIPs that hold nine listings in ten, when that is closer
+        // than the whole area. The rest is a short drag away, and its circles are drawn.
+        function bigFit() {
+            const all = bigPoints(), z = bigArea.counts.zips;
+            // With a specialty on, on the ZIPs that hold it.
+            const s = window.ppSpecialty, spec = s && s.chosen(), types = s && s.types();
+            const codes = window.ppEveryone ? null : types ? new Set(types.codes) : spec ? new Set(TaxonomyMap.codesFor(spec)) : null, num = k => (codes && codes.size ? ListingCounts.of(z[k], codes, 'c') + ListingCounts.of(z[k], codes, 'i') : z[k].n);
+            const list = bigArea.zips.filter(k => z[k].at).map(k => ({ at: z[k].at, n: num(k) })).filter(x => x.n);
+            return areaPoints(MapFit.bulk(list, map.getSize().x < 500 ? 0.75 : 0.85) || all);
         }
 
         // The line on the map. It says what a circle is, and how to see the listings.
         function bigSay(label) {
             const view = bigView(), t = bigTally, where = mapPlaceWords();
-            const what = !window.ppEveryone && view.codes ? (label && label !== 'every' ? label : 'matching') + ' ' : '';
-            const has = t.n.toLocaleString() + ' ' + what + 'listing' + (t.n === 1 ? '' : 's');
-            if (bigArea.busy) return `Loading the listings: ${has} in ${where}…`;
+            const what = !window.ppEveryone && !!view.codes;
+            const has = whoWords({ i: t.i, o: t.o, s: 0 }) + (what ? ofWhat(label === 'every' ? 'matching' : label) : '');
+            if (bigArea.busy) return `Loading the listings: ${has} ${inPlace(where)}…`;
             const shown = [...bigArea.shown];
-            if (shown.length) return `Every listing in ${shown.length === 1 ? 'ZIP ' + shown[0] : 'the ' + shown.length + ' ZIPs ' + (bigArea.someInView ? 'nearest the middle' : 'in view')} is on the map. The other ZIPs in ${where} are circles with their counts.`;
+            if (shown.length) return `Every listing in ${shown.length === 1 ? 'ZIP ' + shown[0] : 'the ' + shown.length + ' ZIPs ' + (bigArea.someInView ? 'nearest the middle' : 'in view')} is on the map. The other ZIPs ${inPlace(where)} are counted in the circles.`;
             const tooMany = what && t.n > AREA_HOLD;
-            return `${has} in ${searchCircle ? 'the ZIPs centered inside your circle' : where}. Each circle is a ZIP with its full count. Zoom in${tooMany || what ? '' : ' or choose a specialty'} to see the listings.`;
+            return `${has} ${searchCircle ? 'in the ZIPs centered inside your circle' : inPlace(where)}.${window.innerWidth <= 768 ? '' : ' A circle adds up the ZIPs under it.'} Zoom in${tooMany || what || window.innerWidth <= 768 ? '' : ' or choose a specialty'} to see the listings.`;
         }
 
         // ---- loading listings when they are asked for ----------------------------------------

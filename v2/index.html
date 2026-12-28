@@ -58,9 +58,12 @@
     <script src="assets/taxonomy-map.js"></script>
     <script src="assets/specialties.js"></script>
     <script src="assets/procedure-search.js"></script>
+    <script src="assets/procedure-finder.js"></script>
+    <script src="assets/specialty-words.js"></script> <!-- typed words as a specialty, shared with patient search -->
     <script src="assets/code-list.js"></script>
     <script src="assets/area-zips.js"></script>
     <script src="assets/map-fit.js"></script>
+    <script src="assets/circle-merge.js"></script> <!-- circles that would touch become one -->
     <script src="assets/outlines.js"></script> <!-- ZIP outlines, read in the background -->
     <script src="assets/name-search.js"></script>
     <script src="assets/name-lookup.js"></script>
@@ -94,6 +97,11 @@
         </div>
         <form id="ctx-form" autocomplete="off">
             <h1 id="ctx-hero">Is this a good place to open or expand?</h1>
+            <div class="ask-row">
+                <div class="ask-field"><label for="ask-in">What do you want to see, and where?</label>
+                    <input type="text" id="ask-in" maxlength="200" placeholder="Cardiologists in Manhattan" enterkeyhint="search" autocapitalize="off" spellcheck="false" aria-describedby="ask-say" /></div>
+                <button type="submit" id="addressGoBtn">Search</button>
+            </div>
             <div class="ctx-fields">
                 <div class="ctx-field"><label for="addressInput">Place</label>
                     <input type="text" id="addressInput" placeholder="ZIP, city, state or address" /></div>
@@ -108,12 +116,12 @@
                     </div>
                     </div>
                 </div>
-                <button type="submit" id="addressGoBtn">Show the answer</button>
                 <button type="button" id="ctx-close" hidden>Close</button>
             </div>
             <div id="addressStatus" role="status" hidden></div>
         </form>
     </section>
+    <div id="ask-say" role="status" hidden></div> <!-- how the line was read: dashboard-ask.js -->
     <p id="an-live" class="sr-only" role="status"></p>
 
     <main id="app-body-v2">
@@ -388,6 +396,8 @@
     <script src="assets/map-results.js"></script>
     <script src="assets/dashboard-v3.js"></script>
     <script src="assets/dashboard-where.js"></script> <!-- the map's colors and key, nearby ZIPs, compare -->
+    <script src="assets/ask-box.js"></script> <!-- "kids dentists near 38017" as a specialty and a place -->
+    <script src="assets/dashboard-ask.js"></script>
     <script src="assets/dashboard-key.js"></script> <!-- the key floating on the map -->
 <script src="assets/admin-switch.js"></script>
 </body>

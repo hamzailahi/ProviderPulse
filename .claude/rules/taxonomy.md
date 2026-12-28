@@ -184,7 +184,7 @@ keyword matching and no default bucket**. Three phases, each gated:
    specialty (a navigator suggestion, a description with no match) falls
    back to name terms. The dashboard keeps `specialtyCodeSet` beside the
    name-keyed `selectedTaxonomies`; `#tax=` deep links stay name-based.
-   `resolveQuery` matches label words as **whole words** (a substring test
+   `resolveQuery` (in `specialty-words.js` since 2026-12-28) matches label words as **whole words** (a substring test
    sent "hearing" to ENT), lets a partial word match the start of a label
    word only when it is 4+ letters and not generic (`GENERIC_QUERY`:
    physician, hospital, doctor, ...), and matches the registry term only

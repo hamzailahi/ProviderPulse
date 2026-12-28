@@ -23,6 +23,7 @@
             var input = document.getElementById('dbSearchInput');
             var btn   = document.getElementById('dbSearchBtn');
             function load() { input.value = q; btn.click(); }
+            if (Places.within(q)) { load(); return; }
             // "Queens, New York City" and "Shelby County, Tennessee" name an area too, whatever their commas.
             var place = !street && !/\d/.test(q) && (Places.fixed(q, COUNTY_NAMES) || /, [A-Z]{2}$/.test(Places.tidy(q)) ||
                 q.split(',').every(function (one) { return Places.fixed(one, COUNTY_NAMES); }));     // "Brooklyn, Queens"
