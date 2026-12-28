@@ -174,7 +174,8 @@ search state that a reload should keep goes in both `keepSearch` and `bringBack`
 (`map-fit.js`) works out the part of the map that the two buttons and the notes leave
 clear. The map refits when a note grows within 5 seconds, unless the reader has moved it.
 A `ResizeObserver` calls `invalidateSize`, since Leaflet first measured half the real
-height. Every note over the map goes in `#map-notes`. `asFitted(f)` says whether the reader has
+height. Every note over the map goes in `#map-notes`: `setLoadWarning(text, line)` shows the short line and
+puts the text under Details. `asFitted(f)` says whether the reader has
 moved the map, by its top left corner: a map that only grew keeps that corner. A single-ZIP
 search is fitted with about 8 miles around it (`withNeighbors`). On a wide screen the words and
 the open key lie over the map, so `freeMapArea` counts both, and `popupRoom` pans a popup clear
@@ -418,7 +419,7 @@ data is joined **by NPI at render time as an overlay; `clinics` is never
 mutated.**
 
 Marker rings, in priority order: amber 20px = recommended by the navigator;
-teal **solid** 17px = claimed at its NPPES-verified address; teal **hollow**
+blue **solid** 17px = claimed at its NPPES-verified address; blue **hollow**
 15px = claimed at a **self-reported** address; none = plain NPPES listing.
 
 ### Practice locations (`provider_locations`, migrations 006/007)

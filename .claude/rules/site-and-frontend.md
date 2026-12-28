@@ -50,13 +50,13 @@ second copy. The `access_requests` table still holds v1's data.
 
 | File | Used by |
 |---|---|
-| `tokens.css` | every page: palette, both themes, reset, `.sr-only`, `.hidden`; since 2026-10-30 the design system from the user's canvas ("ProviderPulse Design System", a claude.ai Design artifact): `--pp-*` tokens (teal places and actions, indigo clinicians, Inter body with Source Serif 4 headings from Google Fonts linked in every page's head, 8px radius, two shadows, a 4px spacing scale) and `pp-` components (button, chip, badge, input, card, tab). Every page is light only (`data-theme="light"`). Pages adopt it one at a time, layered last in their own sheet (a "Design system pass" block at the end of find.css, patient.css, portal.css, forms.css, dashboard-v3.css; dashboard-v3.css's palette was remapped in place); no emoji icons, and the dashboard's `dbStatus` results carry none either (`live-dashboard-audit` treats a line not ending in "..." as done). Sign-in has a pitch panel whose copy follows `body[data-role]`; the portal Overview has Next steps (`nextStepsCard`; the accuracy-check step is remembered in localStorage `pp.portal.selfcheck`, per NPI) |
+| `tokens.css` | every page: palette, both themes, reset, `.sr-only`, `.hidden`; since 2026-10-30 the design system from the user's canvas ("ProviderPulse Design System", a claude.ai Design artifact): `--pp-*` tokens (recolored 2026-12-27: `--pp-brand` blue for places and actions, `--pp-person` navy for clinicians, `--pp-bar` navy bar, `--pp-sun` yellow for Search; Geist from Google Fonts linked in every page's head, 8px radius, pill buttons, two shadows, a 4px spacing scale) and `pp-` components (button, chip, badge, input, card, tab). Every page is light only (`data-theme="light"`). Pages adopt it one at a time, layered last in their own sheet (a "Design system pass" block at the end of find.css, patient.css, portal.css, forms.css, dashboard-v3.css; dashboard-v3.css's palette was remapped in place); no emoji icons, and the dashboard's `dbStatus` results carry none either (`live-dashboard-audit` treats a line not ending in "..." as done). Sign-in has a pitch panel whose copy follows `body[data-role]`; the portal Overview has Next steps (`nextStepsCard`; the accuracy-check step is remembered in localStorage `pp.portal.selfcheck`, per NPI) |
 | `patient.css`, `find.css`, `patient.js` | `app.html` |
 | `i18n.js` | `app.html` only, loaded after `patient.js` (2026-12-15, UX plan 2.5; Claude wrote the Spanish; shipped as beta and the beta label was dropped the same evening, the user's choice, so a native speaker's review is welcome but no longer a gate). An "Español" pill in the header sets localStorage `pp.lang`; in Spanish a note under the header says names, addresses and registry specialties stay in English; in Spanish a MutationObserver translates text nodes and `placeholder` / `aria-label` / `title` by exact match against `ES` (English to Spanish), then `PATTERNS` for text with numbers in it, and a " · " line part by part. No entry: stays English (names, addresses, registry specialty names, input values). Adding UI text to `patient.js` means adding its Spanish here; `test-i18n.mjs` requires every care type and all 44 specialties. Usted form; no em dashes |
 | `portal.css`, `portal.js` | `portal.html`. Fax numbers (migration 047) show on the provider side only (the user's choice, 2026-11-16): each Competition row carries the NPPES phone and fax (`contactLine`), and My listing's "From the NPPES registry" box reads the listing's own phone and fax from `clinics` / `provider_individuals` by NPI (`loadRegistryContact`; a failed read says "Could not load", never "None on file", and is not cached). The patient app shows no fax. The dashboard popup (`enrichWithNPPES` in `index.html`) reads the stored phone and fax first (`storedContact`, null on failure so the live lookup still runs), then fills gaps from the live registry. Overview carries the Medicare footprint card (2026-10-25): the provider's top 8 codes in `cms_procedures_full` by NPI beside the same codes in every ZIP within 10 miles (others billing them, share, doctor fee and facility fee apart, `ProcedureFinder.footprint`); a failed nearby lookup shows only their own figures and is not cached |
 | `dashboard.css`, `dashboard-v3.css`, `dashboard-v3.js` | `index.html` (v3 files layer the redesign over the original dashboard) |
 | `dashboard-places.css` | `index.html` (2026-12-23): the four places, the place line, the Answer screen and the phone layout |
-| `dashboard-look.css` | `index.html`, loaded last (2026-12-27, the owner's request): this page's own colors and type (navy bar, blue where other pages are teal, yellow for Search and Change, Geist) and the map-first layout. It resets the `--pp-*` tokens for this page only |
+| `dashboard-look.css` | `index.html`, loaded last (2026-12-27, the owner's request): the dashboard's bar, buttons and map-first layout. Its colors come from `tokens.css` like every page's (2026-12-28) |
 | `dashboard-key.js` | `index.html`, after `dashboard-where.js` (2026-12-27): the map key and the arrow that hides the words |
 | `population.js` | `index.html` + `require` (2026-12-23): `Population`, which population count is in use, and the one loader (`demographicRows` in `dashboard-core.js`) every page reads Census rows through. An unknown count is `undefined`, a ZIP with nobody counted is `null`, never 0 |
 | `zip-state.js` | `index.html` + `require` (2026-12-23): `ZipState`, the one rule for a ZIP's state (see the market model rules). Generated table: run `scripts/build-zip-states.mjs`, never edit it by hand |
@@ -163,7 +163,8 @@ sign-in wall: search, results, the detail sheet and phone numbers work
 signed out (all public data and `auth:false` functions). The routes in
 `SIGNED_IN_ROUTES` (`account`, `documents`, `book`, `appointments`, `ask`)
 open `signInSheet()` instead; a guest's unmatched text gets "pick a
-specialty" rather than the AI helper. The header swaps Appointments and
+specialty" rather than the AI helper. An empty box, for anyone, is asked for beside
+the box (`needWhat`) and opens no sheet. The header swaps Appointments and
 the account button for a Sign in pill. A guest's search is **not** written
 to `demand_log` (`patient-match`'s log mode needs a token; the ZIP backfill
 request is public and still sent). `#/join` and `#/login` go to `/join` and
@@ -200,7 +201,8 @@ patient form.
   synthesize a verdict.
 - The pictures in `v2/assets/img/` are screenshots of the real screens with
   invented data, taken at 390px wide. Retake them when those screens change and
-  keep the "Sample data" captions.
+  keep the "Sample data" captions. Leave a count the live site does not make yet as
+  "Not counted yet".
 
 The patient app links to the page from its header (a bar above the header row on
 phones, where there is no room) and its footer.

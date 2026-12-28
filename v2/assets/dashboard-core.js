@@ -82,8 +82,7 @@
                 n += g.practices.filter(p => { const t = taxEntry(p); return t && t.showOnMap; }).length;
             });
             if (!n) return;
-            const w = document.getElementById('load-warning'), was = w && !w.hidden ? w.textContent + ' ' : '';
-            setLoadWarning(was + `${n.toLocaleString()} listing${n === 1 ? ' is' : 's are'} plotted far from the rest of this city, so the map does not zoom out to ${n === 1 ? 'it' : 'them'}. ${n === 1 ? 'It is' : 'They are'} still counted.`);
+            setLoadWarning((loadNote.text ? loadNote.text + ' ' : '') + `${n.toLocaleString()} listing${n === 1 ? ' is' : 's are'} plotted far from the rest of this city, so the map does not zoom out to ${n === 1 ? 'it' : 'them'}. ${n === 1 ? 'It is' : 'They are'} still counted.`, loadNote.line || `${n === 1 ? 'One listing is' : 'Some listings are'} plotted far from this city.`);
         }
         function fitMap(bounds, opts) {
             map.fitBounds(bounds, Object.assign({ maxZoom: 12, animate: false }, opts, MapFit.padding(map.getSize(), freeMapArea())));
@@ -549,7 +548,7 @@
                 let strayNote = '';
                 oneCity = filter.startsWith('or=(city.');
                 if (oneCity) ({ rows: clinicData, note: strayNote } = await dropStrayZips(clinicData));
-                setLoadWarning([loadWarningFor(clinicData), strayNote].filter(Boolean).join(' '));
+                setLoadWarning([loadWarningFor(clinicData, oneCity), strayNote].filter(Boolean).join(' '), loadLineFor(clinicData, oneCity, strayNote));
 
                 // Fetch demographics for these ZIPs from demographics_raw table in batches
                 const zips = [...new Set(clinicData.map(c => c.zip).filter(z => z && !strayAreaZips.has(String(z).split('-')[0].trim())))];
@@ -752,25 +751,53 @@
         const SOURCE_WORDS = { clinics: 'organizations', provider_individuals: 'individual clinicians', clinic_secondary_locations: 'secondary practice addresses' };
         // A notice on the map that stays until the next search: the status line is
         // rewritten by the filters right after a load, so a warning there vanished.
-        function setLoadWarning(msg) {
+        // One short line, with the rest behind a Details button (2026-12-28): Houston's
+        // whole text covered a third of a phone's map.
+        let loadNote = { text: '', line: '' };
+        function setLoadWarning(msg, line) {
+            loadNote = { text: msg || '', line: line || '' };
             let w = document.getElementById('load-warning');
             if (!w) {
                 w = document.createElement('div');
                 w.id = 'load-warning';
-                w.setAttribute('role', 'status');
+                const say = document.createElement('p'), btn = document.createElement('button'), more = document.createElement('p');
+                say.className = 'lw-line'; say.setAttribute('role', 'status');
+                btn.type = 'button'; btn.className = 'lw-btn'; btn.textContent = 'Details';
+                btn.setAttribute('aria-controls', 'load-more');
+                more.className = 'lw-more'; more.id = 'load-more'; more.hidden = true;
+                more.tabIndex = 0; more.setAttribute('role', 'region'); more.setAttribute('aria-label', 'Details');
+                btn.setAttribute('aria-expanded', 'false');
+                btn.addEventListener('click', () => {
+                    more.hidden = !more.hidden;
+                    btn.setAttribute('aria-expanded', String(!more.hidden));
+                    btn.textContent = more.hidden ? 'Details' : 'Hide details';
+                    if (lastFit) lastFit.at = 0;     // reading the note never moves the map
+                });
+                w.append(say, btn, more);
                 (document.getElementById('map-notes') || document.getElementById('map-container') || document.body).appendChild(w);
             }
-            w.textContent = msg || '';
+            const [say, btn, more] = w.children;
+            say.textContent = line || msg || '';
+            more.textContent = line ? msg : '';
+            btn.hidden = !line;
+            if (!line || !msg) { more.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.textContent = 'Details'; }
             w.hidden = !msg;
         }
-        function loadWarningFor(rows) {
+        // The short line: what is missing and the one thing to do about it.
+        function loadLineFor(rows, city, stray) {
+            if ((rows.failed || []).length) return 'Some listings did not load. Try a ZIP.';
+            if ((rows.capped || []).length) return city ? 'Only part of this city. Search a ZIP.' : 'Only part of this area. Search a city or ZIP.';
+            return stray ? 'Some listings here carry a far-off ZIP.' : '';
+        }
+        // Someone who searched a city already is told to search a ZIP, not a city again.
+        function loadWarningFor(rows, city) {
             const parts = [];
             const f = [...new Set(rows.failed || [])].map(t => SOURCE_WORDS[t] || t);
             const c = [...new Set(rows.capped || [])].map(t => SOURCE_WORDS[t] || t);
             if (f.length && window.Track) { try { Track.error('dashboard', 'load_partial'); } catch (e) {} }
             if (f.length) parts.push('Some listings did not load in time (' + f.join(', ') + '), so the map and counts are incomplete. Try again, or search a ZIP.');
             const list = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1];
-            if (c.length) parts.push('This area has more ' + list(c) + ' than the map can hold, so it shows the first ' + PROVIDER_SOURCE_CAP.toLocaleString() + (c.length > 1 ? ' of each' : '') + '. Search a city or ZIP for full coverage.');
+            if (c.length) parts.push('This area has more ' + list(c) + ' than the map can hold, so it shows the first ' + PROVIDER_SOURCE_CAP.toLocaleString() + (c.length > 1 ? ' of each' : '') + '. Search a ' + (city ? 'ZIP' : 'city or ZIP') + ' for full coverage.');
             return parts.join(' ');
         }
 
@@ -831,7 +858,7 @@
                 );
 
                 if (!clinicData.length) { statusEl.textContent = clinicData.failed.length ? 'The directory did not answer in time. Try again.' : 'No providers found'; return; }
-                setLoadWarning(loadWarningFor(clinicData));
+                setLoadWarning(loadWarningFor(clinicData), loadLineFor(clinicData));
 
                 const allZips = [...new Set(clinicData.map(c => c.zip).filter(z => z && !strayAreaZips.has(String(z).split('-')[0].trim())))];
                 const demByZip = await demographicsByZip(allZips);
@@ -875,7 +902,7 @@
                 if (!clinicData.length) { statusEl.textContent = clinicData.failed.length ? 'The directory did not answer in time. Try again.' : 'No providers found'; return; }
                 const trimmed = await dropStrayZips(clinicData);
                 clinicData = trimmed.rows;
-                setLoadWarning([loadWarningFor(clinicData), trimmed.note].filter(Boolean).join(' '));
+                setLoadWarning([loadWarningFor(clinicData, true), trimmed.note].filter(Boolean).join(' '), loadLineFor(clinicData, true, trimmed.note));
 
                 const allZips = [...new Set(clinicData.map(c => c.zip).filter(z => z && !strayAreaZips.has(String(z).split('-')[0].trim())))];
                 const demByZip = await demographicsByZip(allZips);

@@ -43,8 +43,8 @@ Actions for that reason.
   account with its own email and password) checks `ADMIN_EMAILS`, a separate
   Netlify list; an admin is also staff. `auth-login` / `auth-refresh` return
   `admin`, the session stores it, and `assets/admin-switch.js` (on `app.html`,
-  `portal.html`, `index.html`, `admin-review.html`) shows a "View as" menu
-  for admin sessions only (since 2026-12-17 it grows out of its button: `transform-origin` from layout offsets, which ignore the menu's own scale; reduced motion opens it instantly). The menu only moves between pages; each page's
+  `portal.html`, `index.html`, `admin-review.html`, `status.html`) shows a "View as" menu
+  for admin sessions only (since 2026-12-17 it grows out of its button: `transform-origin` from layout offsets, which ignore the menu's own scale; reduced motion opens it instantly). Up to 900px wide it is a strip at the top of the page, never over it. The menu only moves between pages; each page's
   server checks still decide access, so editing the stored session gains a
   menu and nothing else. The patient app treats an admin session as a guest
   (`loadSession`), since the admin has no patient profile. `admin-review`
