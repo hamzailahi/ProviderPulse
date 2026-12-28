@@ -56,11 +56,23 @@
     return /\b(bay|metro|tri-?state) area$/i.test(t) ? t : clean(t.replace(/\s+(?:neighbou?rhood|area|vicinity)$/i, ''));
   }
 
+  // Services of two words or more, held together so the place starts after the whole name (2026-12-28).
+  // "Wound care germantown tn" was read as one long place, and "sleep study memphis" as "study memphis".
+  var SERVICES = new RegExp('\\b(?:' + ['wound (?:care|healing|clinic|center)', '(?:sleep|hearing|nerve conduction) stud(?:y|ies)', 'root canals?', 'hair (?:loss|removal|transplant)', 'laser hair removal', 'contact lens(?:es)?',
+    'iv (?:therapy|infusions?|drips?|hydration)', 'x[ -]?rays?', 'blood (?:work|draws?|tests?|pressure|sugar)', 'lab ?work', '(?:sports?|school|dot|annual|yearly|camp|immigration) (?:physicals?|exams?)', 'physical exams?', 'anger management',
+    'compression (?:socks|stockings|hose)', 'gastric (?:bypass|sleeve)', 'weight loss(?: surgery)?', 'radiation (?:therapy|treatments?)', 'pulmonary rehab', 'pelvic floor(?: therapy)?', 'minute clinics?', 'dry needling', 'covid (?:tests?|testing|shots?|vaccines?)',
+    'drug (?:tests?|testing|screens?|screening)', 'memory care', 'pressure ulcers?', 'bed sores?', 'hospital beds?', 'burn (?:care|center|clinic|unit)s?', 'hyperbaric (?:chamber|oxygen|medicine|therapy)(?: therapy)?', 'stem cell(?: therapy)?', 'tubal ligation'].join('|') + ')(?![\\w-])', 'gi');
+  function together(t) { return t.replace(SERVICES, function (m) { return m.replace(/ /g, '~'); }); }
+  function apart(t) { return t.replace(/~/g, ' '); }
+  // What follows the name of a care and belongs to it, never to the place: "teeth cleaning", "knee replacement".
+  var AFTER = /^(clinics?|tests?|testing|exams?|centers?|offices?|practices?|treatments?|services?|care|hospitals?|specialists?|removal|biops(?:y|ies)|transplants?|screenings?|cleanings?|implants?|whitening|repairs?|replacements?|evaluations?|assessments?|supplies|tanks?|education|class|classes|surgery|therapy|shots?|scans?|refills?|fillings?|extractions?|fittings?|injections?|rehab|machines?|monitoring|consultations?|aids?|labs?)$/i;
+
   // { what, place, miles, near, notes, dropped } from the line as typed. what or place is '' when it is not there.
   function split(line) {
     var free = without(clean(line).replace(/\s+(please|thanks|thank you)$/i, '').replace(/\bwalk[\s-]?in\b/gi, 'walk-in')), t = free.t, m;
     var out = { what: '', place: '', miles: 0, near: false, notes: [], dropped: free.dropped };
     if (!t) { t = clean(line); out.dropped = []; }
+    t = together(t);
     // "near me in Brooklyn" is Brooklyn.
     t = t.replace(/\b(?:near|around|close to|by) me,?\s+(?=(?:in|near|around|at)\s+\S)|\bnearby\s+(?=in\s)/i, '');
     // "Carmel, IN 46032" and "Portland, OR 97201": states, not the words in and or. done() puts them back.
@@ -112,9 +124,9 @@
     // "Podiatrists midtown memphis": everything after the last word about care is the place, the whole of it.
     for (k = w.length; k > 0 && !careWord(w[k - 1]); ) k--;
     // "Pain clinic little rock", "vision test sioux falls"; "center city" is a place.
-    if (k) while (k < w.length - 1 && /^(clinics?|tests?|testing|exams?|centers?|offices?|practices?|treatments?|services?|care|hospitals?|specialists?)$/i.test(w[k]) && !/^city$/i.test(w[k + 1])) k++;
+    if (k) while (k < w.length - 1 && AFTER.test(w[k]) && !/^city$/i.test(w[k + 1])) k++;
     var rest = clean(w.slice(k).join(' ').replace(/^(?:(?:for|of|and|or|a|an|to)\s+)+(?=\S)/i, '')), headed = k && rest && !FILLER.test(norm(rest)) && care(w.slice(0, k).join(' '));
-    if (headed && (headed.label || headed.codes || headed.all)) { out.what = w.slice(0, k).join(' '); out.place = rest; return done(out); }
+    if (headed && (headed.label || headed.codes || headed.all || headed.choose)) { out.what = w.slice(0, k).join(' '); out.place = rest; return done(out); }
     // A place we know at one end comes first, the longest: "cardiology New York City".
     for (k = 1; k < w.length; k++) {
       var tail = where(w.slice(k).join(' '));
@@ -139,7 +151,7 @@
     o.what = clean(lead(clean(o.what) + ' ')); o.place = clean(o.place);
     var two = o.place.split(/\s+(?:and|or)\s+|\s*[&\/+]\s*/i);
     if (two.length > 1 && !where(o.place) && where(two[0]) && where(two[two.length - 1])) { o.two = two; o.place = ''; }
-    o.what = freed(o.what); o.place = placeOnly(freed(o.place));
+    o.what = apart(freed(o.what)); o.place = placeOnly(apart(freed(o.place)));
     // "No insurance in Memphis" is asking for low-cost care, not only describing it.
     var free = o.dropped.filter(function (x) { return /insurance|uninsured/.test(x) && !/^(takes?|accept)/.test(x); })[0];
     if (free && (!o.what || BROAD.test(norm(o.what)))) { o.what = 'no insurance'; o.dropped = o.dropped.filter(function (x) { return x !== free; }); }
@@ -197,6 +209,7 @@
   // Professions that share one of our specialties with others: typed by name, the exact type is meant.
   // classification (and specialization) in the NUCC table; label: the specialty the answer is about.
   var NARROW = [
+    [/\bhyperbaric/, 'Urgent care & emergency', ['207PE0005X', '2083P0011X'], 'Hyperbaric medicine'],
     [/\b(kids?|child|children|childrens|pediatric)\b.*\b(dent\w*)|\bpedodont/, 'Dental', ['1223P0221X'], 'Pediatric Dentistry'],
     [/\bnurse practitioners?\b|\bnps?\b/, 'Primary care / family doctor', '363L', 'Nurse practitioners'],
     [/\b(heart|cardiac|cardiothoracic|thoracic|open heart) (surg|bypass)/, 'Heart / cardiology', ['208G00000X'], 'Heart and chest surgeons'],
@@ -215,7 +228,10 @@
   var DOORS = { 'Urgent care': 'Urgent care & emergency', 'Emergency rooms & hospitals': 'Urgent care & emergency', Pharmacies: 'Pharmacy', 'Labs & imaging': 'Imaging & lab', 'Mental health & addiction': 'Mental health & counseling', Dental: 'Dental',
     'Therapy & rehab': 'Physical & occupational therapy', 'Home & senior care': 'Home health & in-home care', 'Medical equipment & supplies': 'Medical equipment & supplies' };
   // Words that could be several of our specialties, or none: asked about, never picked.
-  var UNSURE = [[/^(back|spine|neck) ?(doctors?|specialists?|clinics?|care)?$/, ['Orthopedics & sports injury', 'Pain management', 'Chiropractic']],
+  var UNSURE = [[/^(laser )?hair (removal|transplants?)$/, ['Skin / dermatology', 'Plastic & reconstructive surgery']], [/^botox( injections?)?$/, ['Skin / dermatology', 'Plastic & reconstructive surgery', 'Brain & nerves / neurology']],
+    [/^(biops(y|ies))$/, ['Skin / dermatology', 'General surgery', 'Imaging & lab']], [/^testosterone( (clinics?|therapy|replacement|shots?))*$/, ['Urology', 'Diabetes & hormones']],
+    [/^(steroid|cortisone) (injections?|shots?)$/, ['Orthopedics & sports injury', 'Pain management']], [/^burn (care|centers?|clinics?|units?)$/, ['Urgent care & emergency', 'Plastic & reconstructive surgery']], [/^weight loss( (clinics?|centers?|doctors?))?$/, ['Nutrition & dietitian', 'Primary care / family doctor', 'General surgery']],
+    [/^(back|spine|neck) ?(doctors?|specialists?|clinics?|care)?$/, ['Orthopedics & sports injury', 'Pain management', 'Chiropractic']],
     [/^(med ?spas?|medical spas?|aesthetics?|cosmetic\w*)$/, ['Skin / dermatology', 'Plastic & reconstructive surgery']],
     [/^braces$/, ['Dental', 'Medical equipment & supplies']],
     [/^(surgical centers?|surgery centers?)$/, ['General surgery']],
@@ -277,7 +293,7 @@
   // What the words mean: { label, codes?, type?, all?, read?, unused, notes, close? }.
   // label: one of our 44 specialties, or ''. codes: exact types, when the words name some of it only.
   function care(text) {
-    var out = { label: '', unused: [], notes: [] }, raw = clean(text).toLowerCase();
+    var out = { label: '', unused: [], notes: [] }, raw = clean(apart(String(text || ''))).toLowerCase();
     if (!raw) return out;
     var t = raw;
     var cheap = Words.resolveQuery(t);
@@ -296,9 +312,10 @@
     if (alone && alone.label) { out.unused.push(clean(tail[0])); t = head; }
     if (norm(t).split(' ').length > 1) t = clean(t.replace(EXTRA, function (m) { out.unused.push(clean(m)); return ' '; })) || t;
     t = clean(lead(clean(t) + ' '));
+    t = clean(t.replace(/\bx rays?\b/g, 'xray').replace(/\biv (therapy|infusions?|drips?|hydration)\b/g, 'infusion center').replace(/\bminute clinics?\b/g, 'urgent care'));
     if (!t) return out;
     var ands = t.split(/\s*(?:,|\/|\band\b|&|\bor\b|\+)\s*/).filter(Boolean);
-    for (var u = 0; u < UNSURE.length; u++) if (UNSURE[u][0].test(norm(t))) { out.unknown = clean(text); out.close = UNSURE[u][1].slice(); return out; }
+    for (var u = 0; u < UNSURE.length; u++) if (UNSURE[u][0].test(norm(t))) { out.unknown = clean(text); out.close = UNSURE[u][1].slice(); out.choose = true; return out; }
     var bare = function (w) { return w.replace(/[^a-z0-9-]/g, ''); }, odd = strange(t), fixed = t;
     fixed = t.split(' ').map(function (w) { var b = bare(w); return TYPOS[b] || odd.indexOf(b) >= 0 && spell(b) !== b ? spell(b) : w; }).join(' ');
     odd = strange(fixed);
@@ -317,6 +334,10 @@
     }
     if (hit && hit.fuzzy && !out.read) out.read = hit.label;
     if (hit) {
+      if (/\b(wounds?|bed ?sores?|pressure ulcers?)\b/.test(t) && hit.label === 'Primary care / family doctor') {
+        out.notes.push('The registry lists very little under wound care itself. Wound practices most often register as primary care, so this shows all of primary care.');
+        out.close = ['Foot & ankle / podiatry', 'General surgery'];
+      }
       out.label = hit.label; if (hit.codes) { out.codes = hit.codes; out.type = hit.type; } if (hit.all) out.all = true;
       if (hit.note) out.notes.push(hit.note);
       odd.forEach(function (w) { out.unused.push(w); });
@@ -367,15 +388,16 @@
     return Words.CONDITION_HINTS.concat(Words.DOOR_HINTS).some(function (h) { var m = h[0].exec(w); return !!m && m.index === 0 && (m[0].trim().length === w.length || ENDS.test(w.slice(m[0].length))); });
   }
   function strange(t) {
-    return norm(t).split(' ').filter(function (w) { return !(FILLER.test(w) || KNOWN_SET[w] || ALSO[w] || TYPOS[w] || Words.GENERIC_QUERY.test(w) || vocab(w) || hinted(w)); });
+    return norm(t.replace(SERVICES, ' ')).split(' ').filter(function (w) { return !(!w || FILLER.test(w) || AFTER.test(w) || KNOWN_SET[w] || ALSO[w] || TYPOS[w] || Words.GENERIC_QUERY.test(w) || vocab(w) || hinted(w)); });
   }
   // A word about care, spelled right or not: the place starts after the last one.
   function careWord(w) {
+    if (/~/.test(w)) return true;
     w = norm(w);
     return !w || w.split(' ').some(function (x) { return KNOWN_SET[x] || TYPOS[x] || Words.GENERIC_QUERY.test(x) || hinted(x) || ALSO[x] || spell(x) !== x; });
   }
   // The first words of our hints' phrases: "blood work", "walk-in clinic".
-  var ALSO = {}; 'walk blood work std stds sti stis testing shot shots smear pap surgeon rash infection infections pressure sugar control stones aids apnea'.split(' ').forEach(function (w) { ALSO[w] = 1; });
+  var ALSO = {}; 'walk botox steroid biopsy testosterone vestibular aquatic pelvic std stds sti stis testing shot shots smear pap surgeon rash infection infections pressure sugar control stones aids apnea'.split(' ').forEach(function (w) { ALSO[w] = 1; });
   // Every word in the registry's names, our specialties, the procedures and the hints' phrases.
   var words = null;
   function vocab(w) {

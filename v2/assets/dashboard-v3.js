@@ -770,17 +770,15 @@ function widerSearch(d) {
   if (ring) return { name: 'your circle', zips: zips };
   return { name: st ? Places.stateName(st) : areaInfo && !areaInfo.state ? areaInfo.name : loadedQ, zips: zips };
 }
-var scoredNames = {};        // ZIP: its neighborhood, once the map service has said
+var scoredNames = {};        // ZIP: its organizations' rows ({ city }), once they have loaded
 function scoredPlace(zip) {
   if (scoredNames[zip] === undefined) {
-    scoredNames[zip] = '';
-    var c = bigArea && bigArea.counts.zips[zip];
-    (c && c.at ? Promise.resolve(c.at) : readRows('zip_geo?zip=eq.' + zip + '&select=lat,lon&limit=1').then(function (r) { return r && r.rows[0] && [r.rows[0].lat, r.rows[0].lon]; }))
-      .then(function (at) { return at ? geo(at[1] + ',' + at[0] + '.json?language=en') : null; })
-      .then(function (f) { if (!f) { delete scoredNames[zip]; return; } scoredNames[zip] = Places.localName(f); if (scoredNames[zip]) paintInsights(); }, function () { delete scoredNames[zip]; });
+    scoredNames[zip] = null;
+    readRows('clinics?zip=in.(' + zip + (zip[0] === '0' ? ',' + zip.replace(/^0+/, '') : '') + ')&select=city&limit=1000')
+      .then(function (r) { if (!r || !r.rows) { delete scoredNames[zip]; return; } scoredNames[zip] = r.rows; paintInsights(); }, function () { delete scoredNames[zip]; });
   }
-  var n = scoredNames[zip], q = (areaInfo && areaInfo.name || loadedQ).toLowerCase(), parts = (n || '').split(', ').filter(function (x) { return x && q.split(',')[0] !== x.toLowerCase(); });
-  return parts.length ? parts.join(', ') + ' (' + zip + ')' : 'ZIP ' + zip;
+  var n = Places.zipName(zip, scoredNames[zip], BigCities.ZIPS);
+  return n ? n + ' (' + zip + ')' : 'ZIP ' + zip;
 }
 function headAround(head, place) {
   var t = head.replace(/\.$/, '');

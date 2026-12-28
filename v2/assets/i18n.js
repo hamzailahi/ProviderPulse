@@ -536,7 +536,7 @@
     'The practice sees your name, this time and your reason. Once they confirm, they can also see the health details on your profile to prepare for the visit.': 'El consultorio ve su nombre, esta hora y su motivo. Cuando confirme, también podrá ver los datos de salud de su perfil para preparar la visita.',
     'diabetes': 'la diabetes', 'heart health': 'la salud del corazón', 'recovery': 'la recuperación', 'mental health': 'la salud mental', 'pregnancy': 'el embarazo',
     'cancer care': 'el cáncer', 'back pain': 'el dolor de espalda', 'joint pain': 'el dolor de articulaciones', 'breathing': 'la respiración', 'memory care': 'la memoria',
-    'sexual health': 'la salud sexual', 'kidney care': 'los riñones', 'autism': 'el autismo', 'stroke recovery': 'la recuperación de un derrame cerebral', 'weight': 'el peso', 'arthritis': 'la artritis',
+    'sexual health': 'la salud sexual', 'wound care': 'el cuidado de heridas', 'kidney care': 'los riñones', 'autism': 'el autismo', 'stroke recovery': 'la recuperación de un derrame cerebral', 'weight': 'el peso', 'arthritis': 'la artritis',
     'Medicare specialty': 'Especialidad en Medicare',
     'Enrolled in Medicare': 'Inscrito en Medicare',
     'Offers telehealth to Medicare patients': 'Ofrece telesalud a pacientes de Medicare',

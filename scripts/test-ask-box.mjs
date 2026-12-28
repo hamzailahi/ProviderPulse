@@ -60,10 +60,14 @@ ok(Places.centerOf('Gramercy', [f('place', 'Elsewhere', 'New York')]) === null, 
 ok(Places.centerOf('304 Majestic Trail', [f('address', 'Majestic Trail', 'Tennessee', { address: '99' })]) === null, 'nor a different house');
 
 // The name of the ZIP a big city is scored on.
-const n = l => Places.localName(l.map(([k, t, d]) => ({ place_type: [k], text: t, properties: { place_designation: d } })));
-ok(n([['postal_code', '11373'], ['place', 'Elmhurst', 'quarter'], ['joint_municipality', 'Queens', 'suburb'], ['region', 'New York']]) === 'Elmhurst, Queens', 'Elmhurst, Queens');
-ok(n([['place', 'Newyork'], ['neighbourhood', 'Manhattan Community Board 7'], ['joint_municipality', 'Manhattan', 'suburb'], ['county', 'New York']]) === 'Manhattan', 'no "Newyork", no community board');
-ok(n([['county', 'Harris'], ['region', 'Texas']]) === '', 'and nothing rather than a guess');
+const rows = o => Object.entries(o).flatMap(([city, n]) => Array.from({ length: n }, () => ({ city }))), called = (zip, o) => Places.zipName(zip, o && rows(o), { 'Houston, TX': '77002 77084' });
+ok(called('11373', { ELMHURST: 60, 'NEW YORK': 5 }) === 'Elmhurst, Queens', 'the name most organizations use, with the borough', called('11373', { ELMHURST: 60 }));
+ok(called('11208', { BROOKLYN: 90 }) === 'Brooklyn' && called('10025', { 'NEW YORK': 90 }) === 'Manhattan' && called('10453', { BRONX: 9 }) === 'The Bronx', 'a borough by its own name');
+ok(called('10065', null) === 'Manhattan' && called('77084', null) === 'Houston', 'and the borough or city before the rows load, or when they do not');
+ok(called('91607', { 'VALLEY VILLAGE': 5, 'NORTH HOLLYWOOD': 3, 'N HOLLYWOOD': 2 }) === '', 'no name that over half use: none is guessed');
+ok(called('91601', { 'NORTH HOLLYWOOD': 3, 'N HOLLYWOOD': 2, 'LOS ANGELES': 3 }) === 'North Hollywood' && called('63101', { 'ST. LOUIS': 3, 'SAINT LOUIS': 3 }) === 'Saint Louis', 'two spellings are one name');
+ok(called('38017', { COLLIERVILLE: 2 }) === '', 'two organizations are too few to tell');
+ok(!/localName|geo\(/.test(/function scoredPlace[\s\S]*?\n}/.exec(readFileSync('v2/assets/dashboard-v3.js', 'utf8'))[0]), 'the map service never names a ZIP in an answer');
 
 // The wiring: one box on top, the other three under it, no AI.
 const html = readFileSync('v2/index.html', 'utf8'), js = readFileSync('v2/assets/dashboard-ask.js', 'utf8');

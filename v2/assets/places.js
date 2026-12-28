@@ -57,20 +57,24 @@
     var n = Object.keys(STATE).filter(function (k) { return STATE[k] === code; })[0];
     return n ? n.replace(/(^| )(?!of )[a-z]/g, function (c) { return c.toUpperCase(); }) : code;
   }
-  // The names of a point, small then large: "Elmhurst, Queens". Community boards and districts are not what people say.
-  function localName(features) {
-    var small = '', big = '', borough = '', bare = function (t) { return String(t || '').toLowerCase().replace(/[^a-z]/g, ''); };
-    // The map has points called "Newyork" and the like: a region's own name is no neighborhood.
-    var wide = (features || []).filter(function (f) { return /^(region|county|country|subregion)$/.test((f.place_type || [])[0]); }).map(function (f) { return bare(f.text); });
-    (features || []).forEach(function (f) {
-      var k = (f.place_type || [])[0], t = String(f.text || ''), d = (f.properties || {}).place_designation || '';
-      if (/\d|community board|district/i.test(t)) return;
-      if (!small && (k === 'neighbourhood' || k === 'place') && t.length > 2 && ((f.properties || {}).place_designation || wide.indexOf(bare(t)) < 0) && !/^(city|town|village)$/.test(d)) small = t;
-      if (!borough && k === 'joint_municipality') borough = t;
-      if (!big && k === 'municipality') big = t;
-    });
-    big = borough || big;
-    return [small, big !== small ? big : ''].filter(Boolean).join(', ');
+  // What to call one ZIP in a sentence (2026-12-28): the name that most of its organizations write in
+  // their own address, with the borough in New York. "Elmhurst, Queens", "Sylmar", "Brooklyn". The map
+  // service's name for the middle of a ZIP can be a block, a shop or a typo ("The Hole", "Apple
+  // store", "Booklyn"), so it is never used. rows: [{ city }] of the ZIP's organizations, or null.
+  var ZIP_BOROUGH = [[/^10[0-2]/, 'Manhattan'], [/^103/, 'Staten Island'], [/^104/, 'The Bronx'], [/^112/, 'Brooklyn'], [/^(1100[45]|111|113|114|116)/, 'Queens']];
+  function mailName(city) {
+    var t = String(city || '').toUpperCase().replace(/[^A-Z ]+/g, ' ').replace(/\s+/g, ' ').trim()
+      .replace(/^(ST|FT|MT|N|S|E|W) (?=\S)/, function (m, a) { return { ST: 'SAINT', FT: 'FORT', MT: 'MOUNT', N: 'NORTH', S: 'SOUTH', E: 'EAST', W: 'WEST' }[a] + ' '; });
+    return t.toLowerCase().replace(/(^| )[a-z]/g, function (c) { return c.toUpperCase(); }).replace(/^(Jbsa|Dfw)\b/, function (c) { return c.toUpperCase(); }).replace(/ (Of|And|The)(?= )/g, function (c) { return c.toLowerCase(); });
+  }
+  function zipName(zip, rows, big) {
+    var n = {}, all = 0, top = '', boro = (ZIP_BOROUGH.filter(function (b) { return b[0].test(zip); })[0] || [])[1] || '';
+    (rows || []).forEach(function (r) { var c = mailName(r.city); if (c) { n[c] = (n[c] || 0) + 1; all++; if (!top || n[c] > n[top]) top = c; } });
+    // Under three organizations, or no name that more than half of them use: we can't tell.
+    if (all < 3 || n[top] <= all / 2) top = '';
+    if (boro) return !top || /^(New York( City)?|Manhattan|Bronx|The Bronx|Brooklyn|Queens|Staten Island)$/.test(top) ? boro : top + ', ' + boro;
+    if (top) return top;
+    return Object.keys(big || {}).filter(function (c) { return big[c].indexOf(zip) >= 0; }).map(function (c) { return c.split(',')[0]; })[0] || '';
   }
   // The state a map service answer is in.
   function regionOf(f) {
@@ -206,5 +210,5 @@
     return Object.keys(named).filter(function (z) { return named[z] >= 3 && named[z] >= 0.1 * (all[z] || 0); }).sort();
   }
 
-  return { find: find, fixed: fixed, within: within, centerOf: centerOf, ringZips: ringZips, milesApart: miles, stateCode: stateCode, stateName: stateName, localName: localName, regionOf: regionOf, tidy: tidy, split: split, cityZips: cityZips, neighborhoodOf: neighborhoodOf, closeZips: closeZips, mainZips: mainZips };
+  return { find: find, fixed: fixed, within: within, centerOf: centerOf, ringZips: ringZips, milesApart: miles, stateCode: stateCode, stateName: stateName, zipName: zipName, regionOf: regionOf, tidy: tidy, split: split, cityZips: cityZips, neighborhoodOf: neighborhoodOf, closeZips: closeZips, mainZips: mainZips };
 });
