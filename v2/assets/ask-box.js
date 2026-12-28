@@ -24,13 +24,45 @@
   // Travel words must go with it: "24 hour pharmacy" is about opening hours.
   var TIME = '(\\d+)[\\s-]*(minutes?|mins?|hours?|hrs?)\\b', GO = '(?:\\s+(?:drive|away|walk|by car))', FROM = '(?:\\s+(?:of|from|to))';
   var MINUTES = new RegExp('\\b(?:with\\s?in|about|under|less than)\\s+' + TIME + GO + '?' + FROM + '?|\\b' + TIME + '(?:' + GO + FROM + '?|' + FROM + ')', 'i');
-  var PREP = /\s(in and around|close to|next to|in|near|nearby|around|by|at|inside|across|serving)\s+(?=\S)/gi;
+  var PREP = /\s(in and around|close to|next to|in|near|nearby|around|by|at|inside|across|serving|on)\s+(?=\S)/gi;
   var LEAD = /^(?:please|show|find|get|give|list|search|look|looking|see|map|i|we|want|need|to|me|us|all|every|any|some|the|a|an|for|of|best|top|good|where|are|is|there|who|how|many|what|can|you|my|a list)\s+/i;
   function lead(t) { var was; do { was = t; t = t.replace(LEAD, ''); } while (t !== was); return t; }
 
-  // { what, place, miles, near, notes } from the line as typed. what or place is '' when it is not there.
+  // Words this search cannot use (2026-12-28). They come out of the line before it is read, so they
+  // never hide a specialty or a place, and the page names each one.
+  var PLANS = '(?:medicaid|medicare|tenncare|tricare|aetna|cigna|humana|united ?healthcare|blue cross(?: blue shield)?|bcbs|kaiser|ambetter|molina|amerigroup)';
+  var TONGUE = '(?:spanish|english|chinese|mandarin|cantonese|russian|arabic|french|creole|haitian|korean|hindi|urdu|bengali|punjabi|polish|portuguese|vietnamese|tagalog|italian|greek|hebrew|yiddish|german|japanese|farsi|asl|sign language)';
+  var DAYS = '(?:now|late|early|today|tonight|tomorrow|(?:on )?(?:the )?(?:weekends?|evenings?|nights?|(?:mon|tues|wednes|thurs|fri|satur|sun)days?)|24 hours|24/7)';
+  var PHRASES = new RegExp('\\b(?:' + [
+    '(?:(?:that|who|which|and)\\s+)?(?:also\\s+)?(?:are\\s+|is\\s+)?(?:takes?|taking|accepts?|accepting)\\s+(?:new patients?|walk-ins|cash|(?:' + PLANS + '|and|or)(?:\\s+(?:' + PLANS + '|and\\b|or\\b))*(?: insurance)?|(?:\\w+\\s+){0,2}insurance)',
+    '(?:with|on|under)\\s+' + PLANS, 'new patients welcome',
+    '(?:with )?no insurance', 'without insurance', 'uninsured',
+    '(?:(?:that|who|which)\\s+)?(?:(?:is|are)\\s+)?open(?:\\s+' + DAYS + ')+', '24/7', '24[\\s-]?hours?', 'same[\\s-]day(?: appointments?)?',
+    '(?:(?:that|who)\\s+)?(?:speaks?|speaking)\\s+' + TONGUE, TONGUE + '[\\s-]speaking', 'bilingual',
+    '\\w+[\\s-](?:friendly|owned)', '(?:top|best|highly|highest|well)[\\s-](?:rated|reviewed|recommended)', 'with (?:good|great|the best) reviews',
+    'asap', 'as soon as possible', 'right away', 'urgently', 'this week',
+    'for (?:my |our |a |an |the )?(?:dad|father|mom|mother|husband|wife|parents?|grandma|grandpa|grandmother|grandfather|seniors?|elderly|adults?|men|teens?|couples?|family|myself|me)'
+  ].join('|') + ')(?![\\w-])', 'gi');
+  function without(t) {
+    var dropped = [];
+    t = clean(t.replace(PHRASES, function (m) { dropped.push(clean(m).toLowerCase()); return ' '; }));
+    return { t: t, dropped: dropped };
+  }
+  // "this neighborhood tribeca", "the area of Tribeca", "downtown area Memphis", "Tribeca area".
+  function placeOnly(t) {
+    var was;
+    do { was = t; t = clean(t.replace(/^(?:(?:this|that|the|my|our)\s+)?(?:(?:downtown\s+)?(?:neighbou?rhood|area|vicinity)(?:\s+(?:of|in|called|around|near))?|(?:city|town|borough|village)\s+of)\s+(?=\S)/i, '').replace(/^(?:me|here)[\s,]+(?=\S)/i, '')); } while (t !== was);
+    t = t.replace(/^the\s+(?=(?:upper|lower|east|west|north|south|mid\w*|downtown|uptown|financial|mission|castro|french)\b)/i, '');     // and "the Bronx" as it is
+    return /\b(bay|metro|tri-?state) area$/i.test(t) ? t : clean(t.replace(/\s+(?:neighbou?rhood|area|vicinity)$/i, ''));
+  }
+
+  // { what, place, miles, near, notes, dropped } from the line as typed. what or place is '' when it is not there.
   function split(line) {
-    var t = clean(line).replace(/\s+(please|thanks|thank you)$/i, ''), out = { what: '', place: '', miles: 0, near: false, notes: [] }, m;
+    var free = without(clean(line).replace(/\s+(please|thanks|thank you)$/i, '').replace(/\bwalk[\s-]?in\b/gi, 'walk-in')), t = free.t, m;
+    var out = { what: '', place: '', miles: 0, near: false, notes: [], dropped: free.dropped };
+    if (!t) { t = clean(line); out.dropped = []; }
+    // "near me in Brooklyn" is Brooklyn.
+    t = t.replace(/\b(?:near|around|close to|by) me,?\s+(?=(?:in|near|around|at)\s+\S)|\bnearby\s+(?=in\s)/i, '');
     // "Carmel, IN 46032" and "Portland, OR 97201": states, not the words in and or. done() puts them back.
     t = t.replace(/(,\s*)(in|or)(?=,?\s+\d{5}\b)/gi, function (x, a, w) { return a + HELD + w[1].toUpperCase(); });
     if (/\s(in|near|around|at|by)\s.*\s(IN|OR),?\s+\d{5}\b/.test(t)) t = t.replace(/\s(IN|OR)(?=,?\s+\d{5}\b)/g, function (x, w) { return ' ' + HELD + w[1]; });
@@ -61,12 +93,12 @@
     var at = null; PREP.lastIndex = 0;
     while ((m = PREP.exec(t))) { at = { i: m.index, n: m[0].length, w: m[1].toLowerCase() }; PREP.lastIndex = m.index + 1; }
     if (at) {
-      out.what = t.slice(0, at.i); out.place = t.slice(at.i + at.n); out.near = out.near || !/^(in|at|inside|across)$/.test(at.w);
+      out.what = t.slice(0, at.i); out.place = t.slice(at.i + at.n); out.near = out.near || !/^(in|at|inside|across|on)$/.test(at.w);
       // "near 38017 in TN", "at Harlem in Manhattan": an earlier one may start the place.
       var first; PREP.lastIndex = 0;
       while ((first = PREP.exec(t)) && first.index < at.i) {
         var mid = clean(t.slice(first.index + first[0].length, at.i));
-        if (/^\d{5}$/.test(mid) || where(mid)) { out.what = t.slice(0, first.index); out.place = mid + (/^\d{5}$/.test(mid) ? '' : ', ' + out.place); out.near = out.near || !/^(in|at|inside|across)$/i.test(first[1]); break; }
+        if (/^\d{5}$/.test(mid) || where(mid)) { out.what = t.slice(0, first.index); out.place = mid + (/^\d{5}$/.test(mid) ? '' : ', ' + out.place); out.near = out.near || !/^(in|at|inside|across|on)$/i.test(first[1]); break; }
         PREP.lastIndex = first.index + 1;
       }
       return done(out);
@@ -77,6 +109,12 @@
     if (where(t)) { out.place = t; return done(out); }
     var both = t.split(/\s+(?:and|or)\s+/i);
     if (both.length === 2 && where(both[0]) && where(both[1])) { out.place = t; return done(out); }     // "Dallas and Austin"
+    // "Podiatrists midtown memphis": everything after the last word about care is the place, the whole of it.
+    for (k = w.length; k > 0 && !careWord(w[k - 1]); ) k--;
+    // "Pain clinic little rock", "vision test sioux falls"; "center city" is a place.
+    if (k) while (k < w.length - 1 && /^(clinics?|tests?|testing|exams?|centers?|offices?|practices?|treatments?|services?|care|hospitals?|specialists?)$/i.test(w[k]) && !/^city$/i.test(w[k + 1])) k++;
+    var rest = clean(w.slice(k).join(' ').replace(/^(?:(?:for|of|and|or|a|an|to)\s+)+(?=\S)/i, '')), headed = k && rest && !FILLER.test(norm(rest)) && care(w.slice(0, k).join(' '));
+    if (headed && (headed.label || headed.codes || headed.all)) { out.what = w.slice(0, k).join(' '); out.place = rest; return done(out); }
     // A place we know at one end comes first, the longest: "cardiology New York City".
     for (k = 1; k < w.length; k++) {
       var tail = where(w.slice(k).join(' '));
@@ -101,7 +139,10 @@
     o.what = clean(lead(clean(o.what) + ' ')); o.place = clean(o.place);
     var two = o.place.split(/\s+(?:and|or)\s+|\s*[&\/+]\s*/i);
     if (two.length > 1 && !where(o.place) && where(two[0]) && where(two[two.length - 1])) { o.two = two; o.place = ''; }
-    o.what = freed(o.what); o.place = freed(o.place);
+    o.what = freed(o.what); o.place = placeOnly(freed(o.place));
+    // "No insurance in Memphis" is asking for low-cost care, not only describing it.
+    var free = o.dropped.filter(function (x) { return /insurance|uninsured/.test(x) && !/^(takes?|accept)/.test(x); })[0];
+    if (free && (!o.what || BROAD.test(norm(o.what)))) { o.what = 'no insurance'; o.dropped = o.dropped.filter(function (x) { return x !== free; }); }
     if (/^(me|here|my (area|location|place)|us)$/i.test(o.place)) { o.here = true; o.place = ''; }
     return o;
   }
@@ -118,10 +159,10 @@
     'dietitian dietitians nutritionist nutritionists nutrition genetic genetics infectious disease sleep dialysis x ray xray scan imaging laboratory specialist specialists immunologist allergist allergists throat nose sports injury vein wound laser provider providers').split(' ');
   var KNOWN_SET = {}; KNOWN.forEach(function (w) { KNOWN_SET[w] = 1; });
   var TYPOS = { hart: 'heart', docter: 'doctor', docters: 'doctors', dr: 'doctor', drs: 'doctors', docs: 'doctors', doc: 'doctor', dentest: 'dentist', kidny: 'kidney', theripist: 'therapist', theripy: 'therapy', opthamologist: 'ophthalmologist', opthomologist: 'ophthalmologist',
-    gyno: 'gynecologist', gynos: 'gynecologists', obgyns: 'obgyn', derm: 'dermatology', derms: 'dermatology', cardio: 'cardiology', ortho: 'orthopedic', childrens: 'children', kid: 'kids', peds: 'pediatrics', physio: 'physical therapy', pts: 'physical therapists', pt: 'physical therapist', ot: 'occupational therapist',
-    physiotherapist: 'physical therapist', physiotherapists: 'physical therapists', physiotherapy: 'physical therapy', psych: 'psychiatry', chiro: 'chiropractor', chiros: 'chiropractors' };
+    gyno: 'gynecologist', gynos: 'gynecologists', obgyns: 'obgyn', derm: 'dermatology', derms: 'dermatology', cardio: 'cardiology', ortho: 'orthopedics', childrens: 'children', kid: 'kids', peds: 'pediatrics', physio: 'physical therapy', pts: 'physical therapists', pt: 'physical therapist', ot: 'occupational therapist',
+    physiotherapist: 'physical therapist', physiotherapists: 'physical therapists', physiotherapy: 'physical therapy', psych: 'mental health', onc: 'oncology', uro: 'urology', pulm: 'pulmonology', endo: 'endocrinology', neuro: 'neurology', gastro: 'gastroenterology', rheum: 'rheumatology', nephro: 'nephrology', chiro: 'chiropractor', chiros: 'chiropractors' };
   // Common short names are not misspellings: they are read without a note.
-  var SHORT = /^(dr|drs|docs?|gynos?|obgyns|derms?|cardio|ortho|childrens|kid|peds|physio\w*|pts?|ot|psych|chiros?)$/;
+  var SHORT = /^(dr|drs|docs?|gynos?|obgyns|derms?|cardio|ortho|childrens|kid|peds|physio\w*|pts?|ot|psych|chiros?|onc|uro|pulm|endo|neuro|gastro|rheum|nephro)$/;
   // Optimal string alignment: two letters swapped are one mistake.
   function distance(a, b) {
     var d = [], i, j;
@@ -136,7 +177,7 @@
   // One word put right, or itself. Two different words equally close is no answer.
   function spell(w) {
     if (TYPOS[w]) return TYPOS[w];
-    if (KNOWN_SET[w] || !allowed(w)) return w;
+    if (KNOWN_SET[w] || Words.REAL_WORDS[w] || !allowed(w)) return w;
     var best = w, bestD = allowed(w) + 1, tie = false;
     KNOWN.forEach(function (k) {
       if (k[0] !== w[0] || Math.abs(k.length - w.length) > 2) return;
@@ -148,8 +189,10 @@
 
   // Broad words: every kind of provider.
   var BROAD = /^(everyone|everything|everybody|(all )?(kinds of |types of )?(doctors?|physicians?|providers?|clinicians?|clinics?|practices?|specialists?|healthcare|health care|medical|medical (care|clinics?|practices?|providers?|offices?)|doctors? offices?|health (care )?providers?|doctors and clinics|specialties|specialities))$/;
-  // Things this search cannot filter by. They are taken out and named.
-  var EXTRA = [/\b(that|who|which|with|accepting|accepts?|taking|takes?|open|speaking|speaks?|for (seniors|adults|men|teens)|covered by|without|under|rated)\b.*$/, /\b(female|male|spanish(-| )speaking|cheap|cheapest|affordable|best|nearest|closest|new|local|top rated|top|good|private|independent)\b/g];
+  // Words about a clinician that we hold no data on, or do not filter by. They are taken out and named.
+  var EXTRA = /\b(female|male|wom[ae]n(?!'?s| health| clinics?| care)|lady|black|african[\s-]american|white|caucasian|asian|hispanic|latin[aox]|indian|native american|arab|middle eastern|jewish|muslim|christian|catholic|gay|lesbian|lgbtq?|queer|spanish|cheap|cheapest|affordable|inexpensive|best|nearest|closest|new|local|top|good|great|nice|experienced|young|old[\s-]school|old|private|independent)\b/g;
+  // "Dentist who is good with kids": what follows is said and not used, when the words before it are care by themselves.
+  var CLAUSE = /\s(?:that|who|which|with|without|under|rated)\s.*$/;
 
   // Professions that share one of our specialties with others: typed by name, the exact type is meant.
   // classification (and specialization) in the NUCC table; label: the specialty the answer is about.
@@ -174,6 +217,7 @@
   // Words that could be several of our specialties, or none: asked about, never picked.
   var UNSURE = [[/^(back|spine|neck) ?(doctors?|specialists?|clinics?|care)?$/, ['Orthopedics & sports injury', 'Pain management', 'Chiropractic']],
     [/^(med ?spas?|medical spas?|aesthetics?|cosmetic\w*)$/, ['Skin / dermatology', 'Plastic & reconstructive surgery']],
+    [/^braces$/, ['Dental', 'Medical equipment & supplies']],
     [/^(surgical centers?|surgery centers?)$/, ['General surgery']],
     [/^(therapy|rehab)$/, ['Mental health & counseling', 'Physical & occupational therapy', 'Speech & language therapy']]];
   var visible = function (code) { var e = TaxonomyMap.has(code) && TaxonomyMap.get(code); return !!e && e.showOnMap; };
@@ -187,6 +231,7 @@
   }
   var DROP = { physician: 1, doctor: 1, clinic: 1, center: 1, specialist: 1, medicine: 1, the: 1, of: 1, and: 1, provider: 1, 'for': 1, office: 1 };
   function key(t, everyday) { return norm(t).split(' ').map(function (w) { var s = stem(w); return everyday && EVERYDAY[s] || s; }).filter(function (w) { return w && !DROP[w]; }).sort().join(' '); }
+  var FIELD = /(olog(y|ists?)|iatr(y|ics?|ists?|icians?)|dont(ics|ists?))$/;
   var official = null;
   function officialTypes(t) {
     if (!official) {
@@ -195,9 +240,20 @@
         if (!visible(c)) return;
         var e = TaxonomyMap.get(c), put = function (n) { var k = key(n); if (k) { official[k] = official[k] || []; if (official[k].indexOf(c) < 0) official[k].push(c); } };
         put(e.displayName); if (e.specialization) put(e.specialization);
+        if (e.classification === 'Registered Nurse' && e.specialization) put(e.specialization + ' nurse');
       });
     }
-    return official[key(t)] || official[key(t, true)] || null;
+    var k = key(t), hits = official[k] || official[key(t, true)] || [], said = norm(t).split(' ').filter(function (w) { return !DROP[stem(w)]; });
+    // Only words that clearly name the type (2026-12-28). "Ortho" is not the orthopedic nurse whose
+    // record says "Orthopedic": a type's own full name, or a doctor's or dentist's field by its name.
+    var full = norm(t).replace(/ (doctor|physician|specialist)s?$/, '');
+    hits = hits.filter(function (c) {
+      var e = TaxonomyMap.get(c);
+      if (key(e.displayName) === k && !(said.length === 1 && e.specialization && key(e.specialization) === k && !FIELD.test(said[0]))) return true;
+      if (e.classification === 'Registered Nurse') return /\bnurses?\b/.test(t);
+      return /Osteopathic|^Dental/.test(e.grouping) && (said.length > 1 || FIELD.test(said[0] || '') || norm(e.specialization) === full);
+    });
+    return hits.length ? hits : null;
   }
   function nameOf(codes) {
     var names = codes.map(function (c) { return TaxonomyMap.get(c).displayName; }), one = names[0];
@@ -225,8 +281,20 @@
     if (!raw) return out;
     var t = raw;
     var cheap = Words.resolveQuery(t);
-    if (cheap && cheap.lowcost) { out.label = cheap.label; out.notes.push('Cost can\u2019t be searched here, so this is all of primary care.'); return out; }
-    if (norm(t).split(' ').length > 1) EXTRA.forEach(function (x) { t = t.replace(x, function (m) { out.unused.push(clean(m)); return ' '; }); });
+    var gone = without(t);
+    if (gone.t && gone.dropped.length && !BROAD.test(norm(gone.t))) { t = gone.t; out.unused = gone.dropped; cheap = Words.resolveQuery(t); }
+    if (cheap && cheap.lowcost) {
+      // "Low cost dentist" is a dentist.
+      var low = Words.LOWCOST_HINT.exec(t)[0], paid = clean(t.replace(low, ' ')), of = paid && !/^(free|community)/.test(low) && strange(paid).length === 0 && understood(paid);
+      if (!of || !of.label) { out.label = cheap.label; out.notes.push('Cost can\u2019t be searched here, so this is all of primary care.'); return out; }
+      t = paid; out.unused.push(low);
+    }
+    // "Cardiologist St Francis Hospital" is a cardiologist: a hospital's name must not hide who was asked for.
+    var ward = /^(.*?\b(?:\w+(?:ist|ian|rician)s?|doctors?|surgeons?|nurses?|midwi\w+|ob ?gyns?))\s+(?:(?:at|in|from)\s+)?(.*\bhospitals?)$/.exec(t), staff = ward && strange(ward[1]).length === 0 && !BROAD.test(norm(ward[1])) && understood(ward[1]);
+    if (staff && staff.label) { out.unused.push(clean(ward[2])); t = ward[1]; }
+    var tail = CLAUSE.exec(t), head = tail && clean(lead(t.slice(0, tail.index) + ' ')), alone = head && strange(head).length === 0 && understood(head);
+    if (alone && alone.label) { out.unused.push(clean(tail[0])); t = head; }
+    if (norm(t).split(' ').length > 1) t = clean(t.replace(EXTRA, function (m) { out.unused.push(clean(m)); return ' '; })) || t;
     t = clean(lead(clean(t) + ' '));
     if (!t) return out;
     var ands = t.split(/\s*(?:,|\/|\band\b|&|\bor\b|\+)\s*/).filter(Boolean);
@@ -291,7 +359,7 @@
     return { label: r.label, fuzzy: r.fuzzy };
   }
   // Typed words that mean nothing to us: said, never dropped in silence.
-  var FILLER = /^(and|or|the|of|a|an|for|to|with|my|new|office|offices|center|centers|group|practice|practices|care|medical|health|services?|people|someone|in|on|at|near|all|every|any|both|help|test|tests|testing|treatment|exam|exams|checkup)$/;
+  var FILLER = /^(and|or|the|of|a|an|for|to|with|my|new|office|offices|center|centers|group|practice|practices|care|medical|health|services?|people|someone|in|on|at|near|all|every|any|both|help|test|tests|testing|treatment|exam|exams|checkup|who|that|has|have|is|does|do|treats?|look|place|places|get|i|need|want)$/;
   // A word counts when it is one of ours, or starts like one and ends as such words do:
   // "diabetes" is diabet + es, and "Denton" is not dent + on.
   var ENDS = /^('?s|e|es|al|ally|ic|ics|ist|ists|ing|ed|y|ies|er|ers|or|ors|ety|ity|ness|ion|ions|ive|cy|t|a|ia|sis|itis|titis|tis|tists?|therapy|tic|ics|iac|ology|ologists?|ological|ologic|gist|gists|gy|ry|ries|ure|ures|oma|omas|ar|ular|ure|ment|ant|ory|ation|ations|ary|ated|ious|us|ous|c|n|ne|r|rs|rist|rists|rium|rial|racy|rate|er's|ters?|ist's|ial|ian|ians|cist|cists|cies|ancy|ency|osis|otic|opathy|opath|opaths|iatry|iatrists?|iatric|iatrics|iatricians?|iatrician|ogists?|ogy|ography|ogram|ologies|ionists?|ionals?|ometry|ometrists?|ometric|almology|almologists?|ontists?|ontics?|ontal|ontia|omy|ectomy|ects?|ulence|ment|ive|ism|ier|ier's|less|gical|vascular|ovascular|ogenic|actors?|actic)$/;
@@ -299,8 +367,15 @@
     return Words.CONDITION_HINTS.concat(Words.DOOR_HINTS).some(function (h) { var m = h[0].exec(w); return !!m && m.index === 0 && (m[0].trim().length === w.length || ENDS.test(w.slice(m[0].length))); });
   }
   function strange(t) {
-    return norm(t).split(' ').filter(function (w) { return !(FILLER.test(w) || KNOWN_SET[w] || TYPOS[w] || Words.GENERIC_QUERY.test(w) || vocab(w) || hinted(w)); });
+    return norm(t).split(' ').filter(function (w) { return !(FILLER.test(w) || KNOWN_SET[w] || ALSO[w] || TYPOS[w] || Words.GENERIC_QUERY.test(w) || vocab(w) || hinted(w)); });
   }
+  // A word about care, spelled right or not: the place starts after the last one.
+  function careWord(w) {
+    w = norm(w);
+    return !w || w.split(' ').some(function (x) { return KNOWN_SET[x] || TYPOS[x] || Words.GENERIC_QUERY.test(x) || hinted(x) || ALSO[x] || spell(x) !== x; });
+  }
+  // The first words of our hints' phrases: "blood work", "walk-in clinic".
+  var ALSO = {}; 'walk blood work std stds sti stis testing shot shots smear pap surgeon rash infection infections pressure sugar control stones aids apnea'.split(' ').forEach(function (w) { ALSO[w] = 1; });
   // Every word in the registry's names, our specialties, the procedures and the hints' phrases.
   var words = null;
   function vocab(w) {
@@ -353,6 +428,28 @@
       return { name: n, d: d, max: k.length >= 7 ? 2 : k.length >= 5 ? 1 : 0 };
     }).filter(function (x) { return x.d <= x.max; }).sort(function (a, b) { return a.d - b.d; }).map(function (x) { return x.name; });
   }
+  // "Midtown Memphis" holds a place we know: offered when the whole is not found, never taken unasked.
+  function bigger(t, counties) {
+    var w = clean(t).split(' '), k, a;
+    for (k = 1; k < w.length; k++) if ((a = where(w.slice(k).join(' '), counties) || where(w.slice(0, -k).join(' '), counties)) && !/^[A-Z]{2}$/.test(a)) return a;
+    return '';
+  }
+  // A neighborhood's name alone, in several cities ("Upper West Side" is in Buffalo too): all of
+  // them, the largest cities first, and how many are in a large city: with one, that is the one meant.
+  function twins(t, features) {
+    var out = [], big = {};
+    local().forEach(function (n) { big[norm(n.split(',')[0])] = 1; });
+    (features || []).forEach(function (f) {
+      var p = f.properties || {}, name = String(f.place_name || '').replace(/, United States$/, '');
+      if (norm(f.text) !== norm(t) || p.country_code !== 'us' || !/^(suburb|quarter|neighbourhood)$/.test(p.place_designation || '') || out.indexOf(name) >= 0) return;
+      out.push(name);
+    });
+    var rank = function (n) { return big[norm(n.split(',')[1])] ? 0 : 1; };
+    out.large = out.filter(function (n) { return !rank(n); }).length;
+    var list = out.map(function (n, i) { return [n, rank(n), i]; }).sort(function (a, b) { return a[1] - b[1] || a[2] - b[2]; }).map(function (x) { return x[0]; });
+    list.large = out.large;
+    return list;
+  }
   // What to say about features from the map service: sure (the name as typed is a real place),
   // ask (several share it), or close (its nearest names).
   function judge(t, features) {
@@ -374,5 +471,5 @@
     return sure.length ? { sure: true, name: !s.state && towns.length && towns[0].state ? towns[0].name : '' } : { close: close.slice(0, 3) };
   }
 
-  return { split: split, spell: spell, strange: strange, care: care, where: where, closePlaces: closePlaces, judge: judge, nameOf: nameOf, distance: distance, NEAR_MILES: NEAR_MILES, MAX_MILES: MAX_MILES };
+  return { split: split, spell: spell, strange: strange, care: care, where: where, closePlaces: closePlaces, bigger: bigger, twins: twins, judge: judge, nameOf: nameOf, distance: distance, NEAR_MILES: NEAR_MILES, MAX_MILES: MAX_MILES };
 });

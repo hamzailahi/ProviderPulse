@@ -36,7 +36,7 @@
 
   // { q } to search, or { ask, close } when the place is not one we can be sure of.
   async function settle(s) {
-    var t = s.place, known = '';
+    var t = s.place, known = '', also = [];
     if (/^l\.?\s?a\.?$/i.test(t)) return { ask: q(t) + ' can be two places.', close: ['Los Angeles, CA', 'Louisiana'] };
     var fixed = Places.fixed(t, COUNTY_NAMES);
     if (fixed && fixed.ask) return { ask: fixed.ask, close: [] };
@@ -51,10 +51,15 @@
       if (found && !Places.centerOf(t, found)) return { ask: 'We couldn\u2019t find ' + q(t) + '. Check the address, or use its ZIP.', close: [] };
     } else if (!known) {
       found = await lookUp(t);
-      if (found && !Places.neighborhoodOf(t, found)) {
+      var twins = AskBox.twins(t, found);
+      if (twins.length > 1 && twins.large === 1) { t = twins[0]; also = twins.slice(1, 4); }
+      else if (twins.length > 1) return { ask: 'There is more than one ' + t + '.', close: twins.slice(0, 4), which: true };
+      if (!also.length && found && !Places.neighborhoodOf(t, found)) {
         var j = AskBox.judge(t, found);
         if (j.ask) return { ask: 'There is more than one ' + t + '.', close: j.ask.slice(0, 4), which: true };
         if (!j.sure) {
+          var all = AskBox.bigger(t, COUNTY_NAMES);
+          if (all) return { ask: 'We couldn\u2019t find ' + q(t) + '.', close: [AskBox.closePlaces(all)[0] || all], lead: 'Search all of it instead: ' };
           var near = AskBox.closePlaces(t).concat(j.close).filter(function (n, i, a) { return a.findIndex(function (m) { return bare(m) === bare(n); }) === i; });
           return { ask: 'We couldn\u2019t find a place called ' + q(t) + '.', close: near.slice(0, 3), unknown: true };
         }
@@ -65,7 +70,7 @@
     if (miles && (state || /^\d{5},/.test(name))) { note = 'Miles are measured from one place, so this is all of ' + (state ? Places.stateName(name) : 'those ZIPs') + '.'; miles = 0; }
     else if (!miles && (address || s.near && /^\d{5}$/.test(name))) { miles = AskBox.NEAR_MILES; if (!s.notes.length) note = (address ? 'Showing' : q('Near') + ' means') + ' within ' + miles + ' miles. Change the miles in the Place box.'; }
     if (zip && known === zip[1]) note = 'This is ZIP ' + known + ', from ' + q(t) + '. ' + note;
-    return { q: miles ? 'within ' + miles + (miles === 1 ? ' mile of ' : ' miles of ') + name : name, note: note };
+    return { q: miles ? 'within ' + miles + (miles === 1 ? ' mile of ' : ' miles of ') + name : name, note: note, also: also, name: name };
   }
 
   async function run(line) {
@@ -81,7 +86,8 @@
     }
     var c = AskBox.care(s.what), notes = s.notes.concat(c.notes || []);
     if (c.read) notes.unshift('Read ' + q(s.what) + ' as ' + q(c.read) + '.');
-    if ((c.unused || []).length) notes.push('Not used: ' + c.unused.map(q).join(', ') + '.');
+    c.unused = s.dropped.concat(c.unused || []);
+    if (c.unused.length) notes.push('Not used: ' + c.unused.map(q).join(', ') + '.');
     var other = !c.unknown && (c.close || []).length ? mean(c.close, function (n) { again(n, s.place, s); }, 'Search instead for: ') : '';
     var label = c.label || '', codes = c.codes || null;
 
@@ -90,7 +96,7 @@
     if (!p || !p.q) {
       var now = here();
       if (!c.unknown && (s.what || !p)) { if (now) S.set(label, codes); else { S.preset(label, codes); window.ppEveryone = !label && !codes; } }
-      var need = p ? [p.ask + ' ' + (now ? 'The map still shows ' + now + '. ' : ''), mean(p.close, function (n) { again(s.what, n, s); }, p.which ? 'Which one: ' : '')]
+      var need = p ? [p.ask + ' ' + (now ? 'The map still shows ' + now + '. ' : ''), mean(p.close, function (n) { again(s.what, n, s); }, p.lead || (p.which ? 'Which one: ' : ''))]
         : s.here ? 'We don\u2019t use your location here. Type a city or ZIP.' + (now ? ' The map still shows ' + now + '.' : '')
         : now ? 'No place in the line, so this is still ' + now + '.' : 'Where? Add a city or ZIP.';
       tell([need].concat(notes, [other]));
@@ -100,7 +106,7 @@
       (p || s.here || !c.unknown ? place : box).focus();
       return;
     }
-    tell(notes.concat([other, p.note]));
+    tell(notes.concat([other, p.note, p.also.length ? mean(p.also, function (n) { again(s.what, n, s); }, 'This is ' + p.name + '. There is also: ') : '']));
     place.value = p.q;
     D.homeNow();
     if (p.q === here()) { S.set(label, codes); window.ppCtx.close(); return; }

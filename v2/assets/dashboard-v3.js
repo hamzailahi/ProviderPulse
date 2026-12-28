@@ -417,6 +417,15 @@ function extraPinWords(n) {
     'Technologists, Technicians & Other Technical Service Providers': 'Technicians', 'Ambulatory Health Care Facilities': 'Clinics and centers', 'Nursing & Custodial Care Facilities': 'Nursing homes',
     'Suppliers': 'Pharmacies and suppliers', 'Transportation Services': 'Transport', 'Agencies': 'Home health and agencies', 'Residential Treatment Facilities': 'Residential treatment'
   };
+  // The same groups when the listing is an organization: a cardiology group practice carries a doctor's code.
+  var PLAIN_ORG = {
+    'Allopathic & Osteopathic Physicians': 'Physician practices', 'Behavioral Health & Social Service Providers': 'Mental health practices', 'Chiropractic Providers': 'Chiropractic practices', 'Dental Providers': 'Dental practices',
+    'Dietary & Nutritional Service Providers': 'Nutrition practices', 'Emergency Medical Service Providers': 'Emergency services', 'Eye and Vision Services Providers': 'Eye care practices', 'Nursing Service Providers': 'Nursing services',
+    'Nursing Service Related Providers': 'Aide and home support services', 'Pharmacy Service Providers': 'Pharmacist practices', 'Physician Assistants & Advanced Practice Nursing Providers': 'PA and nurse practitioner practices',
+    'Podiatric Medicine & Surgery Service Providers': 'Podiatry practices', 'Respiratory, Developmental, Rehabilitative and Restorative Service Providers': 'Physical therapy and rehab practices',
+    'Speech, Language and Hearing Service Providers': 'Speech and hearing practices', 'Technologists, Technicians & Other Technical Service Providers': 'Technical services'
+  };
+  function groupName(g) { return !g.individual && PLAIN_ORG[g.grouping] || PLAIN_GROUP[g.grouping] || g.grouping; }
   var LG_TOP = 5, expanded = {}, last = null;
   function section(title, list, counts, hidden) {
     var shown = list.filter(function (g) { return counts[g.key] || hidden.has(g.key); })
@@ -436,7 +445,7 @@ function extraPinWords(n) {
             if (typeof window.setGroupingVisible === 'function') window.setGroupingVisible(g.key, this.checked);
           } }),
           el('i', { class: 'lg-dot' + (g.individual ? '' : ' org'), style: 'background:' + g.color }),
-          el('span', { class: 'lg-name', title: 'Registry group: ' + g.grouping }, PLAIN_GROUP[g.grouping] || g.grouping),
+          el('span', { class: 'lg-name', title: 'Registry group: ' + g.grouping }, groupName(g)),
           el('span', { class: 'lg-count' }, (counts[g.key] || 0).toLocaleString()));
       }), more);
   }
@@ -456,7 +465,7 @@ function extraPinWords(n) {
       groups.appendChild(el('div', { class: 'lg-warn', role: 'status' },
         unknown.toLocaleString() + (unknown === 1 ? ' listing' : ' listings') + ' hidden: unknown specialty code'));
     }
-    groups.appendChild(el('div', { class: 'lg-src' }, 'These are the federal registry\'s own groups.'));
+    groups.appendChild(el('div', { class: 'lg-src' }, 'Groups are the federal registry\'s own. A person or an organization is what the NPI was issued to.'));
   };
   window.onGroupingCounts({}, 0, new Set());
 })();

@@ -19,7 +19,7 @@ const read = line => {
   if (s.miles) out.push(s.miles + ' mi'); else if (s.near) out.push('near');
   if (c.read) out.push('read as ' + c.read);
   if (c.unknown) out.push(`? ${c.unknown} > ${(c.close || []).join(', ') || 'nothing close'}`); else if ((c.close || []).length) out.push('or ' + c.close.join(', '));
-  if ((c.unused || []).length) out.push('unused ' + c.unused.join(', '));
+  const left = s.dropped.concat(c.unused || []); if (left.length) out.push('unused ' + left.join(', '));
   if (s.here) out.push('near me'); if (s.two) out.push('two places'); if (s.either) out.push('place or care');
   const notes = [...s.notes, ...(c.notes || [])]; if (notes.length) out.push(notes.length + ' note');
   return out.join(' | ');
@@ -75,5 +75,16 @@ ok(!/netlify\/functions|innerHTML|ask-market/.test(js), 'no function call and no
 const ui = readFileSync('v2/assets/dashboard-ui.js', 'utf8'), v3 = readFileSync('v2/assets/dashboard-v3.js', 'utf8');
 ok(/window\.ppEveryone = !\(params\.get\('only'\) === '1'/.test(ui), 'a link without only=1 shows everyone again, so Back does too');
 ok(/remember: function \(\) \{ if \(loadedQ && location\.hash\.indexOf\('#zip='\) !== 0\)/.test(v3), 'the key switch leaves a care navigator link as it is');
+// Real English words are never "corrected" into a word about care (2026-12-28).
+for (const word of ['black', 'back', 'bank', 'female', 'white', 'spanish', 'open', 'good', 'bone', 'hand', 'heat', 'kinds', 'brain']) ok(AskBox.spell(word) === word, 'left as typed: ' + word, AskBox.spell(word));
+ok(AskBox.spell('docter') === 'doctor' && AskBox.spell('cardiolgist') === 'cardiologist', 'misspellings still are');
+for (const s of ['ortho', 'neuro', 'cardio', 'gastro', 'derm', 'peds', 'onc', 'psych', 'uro', 'pulm', 'endo', 'orthopedic', 'hypertension', 'sports']) ok(!AskBox.care(s).codes, 'the whole specialty, or none: ' + s, AskBox.care(s));
+ok(AskBox.care('orthopedic nurse').type === 'Orthopedic Registered Nurse', 'and the nurse when one is named', AskBox.care('orthopedic nurse'));
+const hood = c => ({ place_type: ['place'], text: 'Upper West Side', place_name: `Upper West Side, ${c}, United States`, properties: { country_code: 'us', place_designation: 'quarter' } });
+ok(AskBox.twins('upper west side', [hood('Buffalo'), hood('Manhattan'), hood('Youngstown')]).join('|') === 'Upper West Side, Manhattan|Upper West Side, Buffalo|Upper West Side, Youngstown', 'a neighborhood in three cities is asked about, the largest first', AskBox.twins('upper west side', [hood('Buffalo'), hood('Manhattan')]));
+ok(AskBox.twins('upper west side', [hood('Buffalo'), hood('Manhattan')]).large === 1 && AskBox.twins('upper west side', [hood('Chicago'), hood('Manhattan')]).large === 2, 'one large city is taken and named, two are asked about');
+ok(AskBox.twins('upper west side manhattan', [hood('Manhattan'), hood('Buffalo')]).length === 0, 'and not once its city is typed');
+ok(AskBox.bigger('midtown memphis') === 'memphis' && AskBox.bigger('houston medical center') === 'houston' && !AskBox.bigger('tribeca'), 'the city a longer name holds is offered');
+ok(/lead: 'Search all of it instead/.test(js), 'and never searched unasked');
 console.log(`ask box: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

@@ -64,7 +64,9 @@ const CASES = [
   ['dermotologist', 'Skin / dermatology'], ['cardiolgist', 'Heart / cardiology'], ['neurologyst', 'Brain & nerves / neurology'],
   ['pediatrican', 'Pediatrics (children)'], ['gastroenterolgy', 'Digestive / gastroenterology'], ['xyzzyplugh', null],
   // these stay specialties
-  ['pharmacist', 'Pharmacy'], ['laser hair removal', null], ['her heart', 'Heart / cardiology'], ['braces', null]
+  ['pharmacist', 'Pharmacy'], ['laser hair removal', null], ['her heart', 'Heart / cardiology'], ['braces', null],
+  ['std testing', 'Primary care / family doctor'], ['sti test', 'Primary care / family doctor'], ['flu shot', 'Primary care / family doctor'], ['pap smear', "Women's health / OB-GYN"], ['birth control', "Women's health / OB-GYN"],
+  ['wisdom teeth', 'Dental'], ['pink eye', 'Eye care'], ['uti', 'Urology'], ['panic attacks', 'Mental health & counseling'], ['heartburn', 'Digestive / gastroenterology'], ['bank', null], ['black', null]
 ];
 for (const [q, want] of CASES) ok(label(q) === want, `"${q}" -> ${want} (got ${label(q)})`);
 

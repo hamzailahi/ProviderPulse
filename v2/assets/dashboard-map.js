@@ -252,6 +252,14 @@
             return { key: (g.individual ? 'I|' : 'O|') + g.grouping, grouping: g.grouping, individual: g.individual,
                      color: pal[idx % pal.length] };
         });
+        // A person or an organization is what the federal registry says the NPI is, and that is the table
+        // the listing came from; the code only says the group. 693 of New York City's 696 cardiology
+        // organizations carry a doctor's code, and the key called them Physicians (2026-12-28). So each
+        // group can stand in both halves of the key, in one color.
+        GROUPINGS.slice().forEach(g => {
+            const key = (g.individual ? 'O|' : 'I|') + g.grouping;
+            if (!GROUPINGS.some(x => x.key === key)) GROUPINGS.push({ key, grouping: g.grouping, individual: !g.individual, color: g.color });
+        });
         const GROUPING_BY_KEY = Object.fromEntries(GROUPINGS.map(g => [g.key, g]));
         window.MAP_GROUPINGS = GROUPINGS;
         window.ppEveryone = true;                 // every provider, or only the chosen specialty (dashboard-key.js)
@@ -276,7 +284,10 @@
             p._tx = e;
             return e;
         }
-        function groupingKeyOf(p) { const e = taxEntry(p); return e ? (e.individual ? 'I|' : 'O|') + e.grouping : null; }
+        // person: true, false, or undefined where the row does not say (the code decides then).
+        function personOf(p) { return p._src === 'individual' ? true : p._src === 'clinic' ? false : p._src === 'secondary' && p['Entity'] ? p['Entity'] === '1' : undefined; }
+        function groupingKey(e, person) { return ((person === undefined ? e.individual : person) ? 'I|' : 'O|') + e.grouping; }
+        function groupingKeyOf(p) { const e = taxEntry(p); return e ? groupingKey(e, personOf(p)) : null; }
         function practiceColor(p) { const g = GROUPING_BY_KEY[groupingKeyOf(p)]; return g ? g.color : '#3b82f6'; }
         function hierarchyText(e) {
             return [e.grouping, e.classification, e.specialization].filter(Boolean).join(' › ');
@@ -384,7 +395,7 @@
                     const e = taxEntry(p);
                     if (!e) { hiddenUnknown++; return false; }
                     if (!e.showOnMap) return false;
-                    const gk = (e.individual ? 'I|' : 'O|') + e.grouping;
+                    const gk = groupingKey(e, personOf(p));
                     if (!big || !big.circles) groupingCounts[gk] = (groupingCounts[gk] || 0) + (again ? 0 : 1);
                     return !hiddenGroupings.has(gk);
                 });

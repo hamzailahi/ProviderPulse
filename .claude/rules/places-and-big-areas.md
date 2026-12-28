@@ -60,12 +60,23 @@ matches as buttons, and the other part is kept.
 - Exact types ("kids dentists") are `ppSpecialty.types()`: codes that narrow the map while the answer stays the
   specialty's. A change in any picker clears them. The link holds them as `type=`, and `only=1` means the
   map shows the pick alone.
+- An exact type needs its full name, or a doctor's or dentist's field by name (`officialTypes`). "Ortho" matched the
+  orthopedic nurse, whose record says only "Orthopedic"; short and general words mean the whole specialty.
+- `REAL_WORDS` (`specialty-words.js`) holds the English words near enough to ours to be "corrected". `spell` and
+  `fuzzySpecialty` skip them. Adding a specialty word can need more: rebuild the list from the SCOWL lists up to size 50.
+  "hart" is the one exception the user asked for (`TYPOS`).
+- `PHRASES`, `EXTRA` and `CLAUSE` take out what we cannot search by (insurance, hours, languages, cost, race, gender),
+  and the page names each. They must never swallow the rest of the line.
+- The longer place is tried first. `bigger` finds the city inside it and only offers it. `twins` handles a neighborhood
+  name in several cities: one large city is used and named, several are asked about.
 - "within 5 miles of X" stays in the Place box, in `#q=` and in `Places.within`. `openWithin` loads the ZIPs that reach
   the circle and draws it. "near" a ZIP or an address means 10 miles; near a named area means that area.
 
 **Counts are people.** `whoShown` counts clinicians and organizations once each. Second offices are on the map, at
 the addresses counted, and `sayOffices` puts their number under Details. Listings with no place on the map
 are counted and said there too, so the note, the key and `listing_counts_zip` agree.
+Person or organization comes from the table a listing is in (`personOf`, `groupingKey` in `dashboard-map.js`), never from
+its code: most organizations carry a clinician's code. A group can stand in both halves of the key, in one color.
 
 **A search bigger than the scored area.** `widerSearch(d)` in `dashboard-v3.js` compares the search's ZIPs with
 `catchment.zips`. When some lie outside, the headline names the scored place (`headAround`, `Places.localName`), and

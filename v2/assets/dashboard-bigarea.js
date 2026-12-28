@@ -26,7 +26,7 @@
             return code => {
                 if (code in seen) return seen[code];
                 const e = TaxonomyMap.has(code) ? TaxonomyMap.get(code) : null;
-                return seen[code] = e && { name: e.displayName, on: e.showOnMap, key: (e.individual ? 'I|' : 'O|') + e.grouping };
+                return seen[code] = e && { name: e.displayName, on: e.showOnMap, key: groupingKey(e), c: groupingKey(e, false), i: groupingKey(e, true) };
             };
         })();
 
@@ -295,8 +295,8 @@
                         if (!view.circles) continue;
                         if (mine) keyTotals.picked += c[s][k];
                         if (lone && !mine) continue;
-                        groupingCounts[e.key] = (groupingCounts[e.key] || 0) + c[s][k];
-                        if (hiddenGroupings.has(e.key)) continue;
+                        groupingCounts[e[s]] = (groupingCounts[e[s]] || 0) + c[s][k];
+                        if (hiddenGroupings.has(e[s])) continue;
                         const col = (GROUPING_BY_KEY[e.key] || {}).color || '#3b82f6';
                         colors[col] = (colors[col] || 0) + c[s][k]; here += c[s][k]; who[s] += c[s][k];
                     }

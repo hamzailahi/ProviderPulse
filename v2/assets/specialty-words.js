@@ -16,6 +16,21 @@
 // Plain-language words a patient types, mapped onto a SPECIALTIES label. Word
 // boundaries throughout: "ear" must not fire on "near", "ent" on "patient".
 var CONDITION_HINTS = [
+  // Everyday words (2026-12-28), before the broad ones below: "std testing", "pap smear", "wisdom teeth".
+  [/\b(stds?|stis?|sexually transmitted|chlamydia|gonorrh\w*|syphilis|herpes)\b/, 'Primary care / family doctor'],
+  [/\b(flu shots?|vaccines?|vaccinations?|immuni[sz]ations?|strep( throat)?|tb test|cholesterol|high blood sugar)\b/, 'Primary care / family doctor'],
+  [/\b(pap smears?|birth control|iuds?|contracepti\w*|yeast infections?|fertility|infertility|ivf)\b/, "Women's health / OB-GYN"],
+  [/\b(cavit(y|ies)|wisdom teeth|invisalign|dentures)\b/, 'Dental'],
+  [/\b(pink eye|cataracts?|glaucoma|retinas?|lasik)\b/, 'Eye care'],
+  [/\b(utis?|urinary tract infections?|vasectom\w*|erectile|uro)\b/, 'Urology'],
+  [/\b(heartburn|constipation|hemorrhoids?|diarrhea|ulcers?)\b/, 'Digestive / gastroenterology'],
+  [/\b(psych|panic attacks?|grief|couples therapy|marriage counsel\w*|ocd|eating disorders?|anorexia|bulimia)\b/, 'Mental health & counseling'],
+  [/\b(vertigo|dizz(y|iness)|concussions?|dementia|alzheimer\w*|parkinson\w*)\b/, 'Brain & nerves / neurology'],
+  [/\b(ingrown toenails?|toenails?|plantar fasciitis)\b/, 'Foot & ankle / podiatry'],
+  [/\b(hives|hay fever)\b/, 'Allergy & immunology'],
+  [/\bpain (clinic|center|doctor|specialist)s?\b/, 'Pain management'],
+  // Short forms: the whole specialty.
+  [/\bonc\b/, 'Cancer care / oncology'], [/\bpulm\b/, 'Lung, breathing & sleep'], [/\bendo\b/, 'Diabetes & hormones'], [/\brheum\b/, 'Arthritis / rheumatology'], [/\bpeds\b/, 'Pediatrics (children)'],
   // Before Ear, nose & throat and Mental health, which would otherwise catch these.
   [/\b(hearing|audiolog|deaf|tinnitus)/, 'Hearing & audiology'],
   [/\b(speech|stutter|language delay|swallow)/, 'Speech & language therapy'],
@@ -28,9 +43,9 @@ var CONDITION_HINTS = [
   [/\b(eye|vision|glasses|contacts|optom|ophthal|opthal|optham)/, 'Eye care'],
   [/\b(chiropract|spine adjust)/, 'Chiropractic'],
   [/\b(physical therap|rehab|occupational therap)/, 'Physical & occupational therapy'],
-  [/\b(knee|shoulder|hip|fracture|sprain|sports injur|ortho|broken bone)/, 'Orthopedics & sports injury'],
+  [/\b(knee|shoulder|hip|fracture|sprain|sports injur|hand surg|spine|spinal|ortho|broken bone)/, 'Orthopedics & sports injury'],
   [/\b(kid|child|baby|infant|toddler|pediatr)/, 'Pediatrics (children)'],
-  [/\b(pregnan|prenatal|ob\b|obs\b|obgyn|ob-gyn|gyne|obstetric|midwi|women'?s health|period|menopaus|perimenopaus|hot flash|hormone replacement|hrt\b)/, "Women's health / OB-GYN"],
+  [/\b(pregnan|prenatal|ob\b|obs\b|obgyn|ob-gyn|gyne|obstetric|midwi|women'?s? (health|clinics?|care|doctors?|cent(er|re)s?)|period|menopaus|perimenopaus|hot flash|hormone replacement|hrt\b)/, "Women's health / OB-GYN"],
   [/\b(asthma|copd|lung|breath|sleep apnea|snor|pulmon)/, 'Lung, breathing & sleep'],
   [/\b(stomach|gut|acid reflux|reflux|ibs|colon|gastro|digest|crohn)/, 'Digestive / gastroenterology'],
   [/\b(kidney|renal|nephro|dialysis)/, 'Kidney / nephrology'],
@@ -50,7 +65,7 @@ var CONDITION_HINTS = [
   [/\b(nursing home|assisted living|memory care|skilled nursing|long.term care)/, 'Nursing & assisted living'],
   [/\b(home health|in.home care|home care|caregiver)/, 'Home health & in-home care'],
   [/\b(nurses?|rns?|lpns?|lvns?)\b/, 'Nursing (RN, LPN)'],
-  [/\b(physician'?s? assistant|pa|pa-c)\b/, 'Physician assistant'],
+  [/\b(physician'?s? assistants?|pas?|pa-c)\b/, 'Physician assistant'],
   [/\b(case manag|care coordinat|care manag|community health worker|health coach)/, 'Care coordination & community health'],
   [/\b(hospice|palliative|end.of.life)/, 'Hospice & palliative care'],
   [/\b(genetic|dna test|brca)/, 'Genetics & genetic counseling'],
@@ -149,6 +164,10 @@ function resolveQuery(text) {
 // label and registry words of 6+ letters plus the person form ("cardiology"
 // -> "cardiologist", "pediatrics" -> "pediatrician"); a typed word of 7+
 // letters within two edits of one, and closer to it than to any other, wins.
+// A real English word is never a misspelling (2026-12-28): "black therapist" was read as "back
+// therapist". Only the words near enough to one of ours to be taken for it, from the SCOWL lists
+// up to size 50 (Copyright 2000-2011 Kevin Atkinson, free to use and copy with this notice).
+var REAL_WORDS = {}; ('acupuncturists aetiology alleges allegro allergens analyse analysed analyser analyses analysis analysts analyze anapest arthritic arthritics assented asserted assessed assigned assistance assistants assisting assists assorted babbles babe babes babied babier babiest backs balk bandies bane banes bank bargain bark bask bathing baubles beaching beating beck behaving behavioral behaviour berthing black bleaching bleating blondes bobbies bode bodes bole boles bond bonds boned boner boners bong bongs boniest bonkers bonnets bonus bonuses bony boobies bore bores borne botnets bounces bovines boxes bracing braid brained brains brainy braking bran braving brawn braying breaching breading breaking breasting broaching bronzes bruin buck busbies bygones cadre cage cake came cancel cancels cancers cane canker cankers cannery cannier canter canters cape card cardio cared cares caret carp cars cart carve case catcher cave chanced chancel chancery chances chancier chanter childless chili chill chilled chiropractics clerics clinical clinician commodity communing communion communism communist communists concern concert consoling constructor coordinate coordinated coordinates coordinating coordinators core councilor councilors counsel counseled counselings counselling counsellor counsellors counsels countering critics cure debtors decease deftest denial denials densest dentine denting desists detests diabetic diabetics dialyses dialyzes diameter diameters digressive directive disable diseased diseases dispense disperse displease dispose distaste diverse docs doctoral doctored dotcoms durably dutiable ekes emergence emergent eves ewes exes eyed faculty fancily fatality feat feed feel fees felt fest fleet font food fool foots fort fragility fret futility genera generally generals generate generic generics genesis geneticist genital gynaecologist gynaecologists gynaecology haematologist haematologists haematology haring harking harming harmonies harmony harping heading headings healing healthy heaping hear heard hearings hears hearten hearts hearty heat heath heating heaving hedging heeding heeling hefting helping hematologists hemming herding herring herrings hoarding hoaxing hoes hole holes homages homed homer homers homey homeys homiest hone hones hope hopes hormonal hose hoses hospices hospitable hospitably hospitalise hospitalised hospitalises hospitality hospitalize hostile hove imagine imagined imagines imagining imbuing impaling infection infections infectiously inflections injections injure injured injures inquiry interdict interdicts interest interests internet interning interns kidders kidnaps kindness kinds kiss kits lager lamer languages lasers later laxer layer leaving levying licking lifting lilting limning limping linings linking lisping listing livening livings long longs loser lounges lugs lunge lunges managed managers manages manatee mangers mangier manlier massacre massaged massages massive medicate medicinal medicines menages menial menials mentally menthol message messages metal middies midriff midwifed midwifery missives nerved nervier nerviest nerving nervous nervy neuroses node noes noise noising none noose nope nosed noses nosh nosy note nudging numbing nursed nursery nutritional nutritious nutritive nutting obstetric occupation occupations orthodontia orthodontic orthodontics orthopaedic orthopaedics orthopaedist orthopaedists orthopedists paediatric paediatrician paediatricians paediatrics paid pail pains paint pair palliate palliating palliation palliatives pathologists pawn physically physicals physicist physicists physics physiotherapist physiotherapists physiotherapy plain plaster plastics primacy primarily primate primers privacy privier prosier prouder provender provide provided provident provides psych psychologies racy radiologists rays reconstructing reconstruction registers rheum roistered scab scad scam scans scant scar scat screech sculled seaports seep sharing sheep shelled shilled shin shoring shorts shrank shriek shrieks shrikes shrilled shrills shrimps shrine shrines shrives shrunk shticks skein skid skidded skillet skillets skim skimmed skimped skins skip skipped skirted skis skit skulked sleek sleeper sleeps sleepy sleet smelled snorts socialist socialists sorcery sorts span specialise specialised specialises speciality specialize specializes specials speeches spelled spieled spilled spin spirits spores sport sported sporty spots spouts springs sprints sprouts spurts stalled steep stifled stilled stiller stilted stomached stomachs strings sturgeon sturgeons sullies summery suppler supplest supplied supplier suppliers supports supposes surfers surplices swan sweep swelled swilled swirled therapies thereby threat threats throats throaty thyroids unguent urgency urgently vain veil veins woken woman woodmen woolens workmen worsens would wounded wounder wounds woven').split(' ').forEach(function (w) { REAL_WORDS[w] = 1; });
 var fuzzyWords = null;
 function editDistance(a, b) {
   var prev = [], cur, i, j;
@@ -176,7 +195,7 @@ function fuzzySpecialty(t) {
   t.split(' ').forEach(function (word) {
     // Generic words never count ("physician" is two edits from "physical"),
     // and a typo keeps its first letter.
-    if (word.length < 7 || GENERIC_QUERY.test(word)) return;
+    if (word.length < 7 || GENERIC_QUERY.test(word) || REAL_WORDS[word]) return;
     fuzzyWords.forEach(function (fw) {
       if (fw[0].charAt(0) !== word.charAt(0)) return;
       var d = editDistance(word, fw[0]);
@@ -210,6 +229,7 @@ var CONDITION_PATHS = [
   [/\b(dialysis|di[aá]lisis|ckd|esrd|kidneys|(kidney|renal) (disease|failure|stones?|infection|pain|problems?|trouble|transplant|cysts?|damage|function))/, 'kidney care', [['t', 'Dialysis centers'], ['d', 'Labs & imaging'], ['s', 'Nutrition & dietitian']]],
   [/\b(autism|autistic)/, 'autism', [['s', 'Speech & language therapy'], ['s', 'Physical & occupational therapy'], ['s', 'Pediatrics (children)'], ['s', 'Mental health & counseling']]],
   [/\b(stroke)/, 'stroke recovery', [['d', 'Therapy & rehab'], ['s', 'Speech & language therapy'], ['s', 'Heart / cardiology'], ['d', 'Home & senior care']]],
+  [/\b(stds?|stis?|sexually transmitted|chlamydia|gonorrh\w*|syphilis|herpes)\b/, 'sexual health', [['d', 'Labs & imaging'], ['d', 'Urgent care'], ['s', "Women's health / OB-GYN"], ['s', 'Infectious disease']]],
   [/\b(weight loss|obesity|overweight)/, 'weight', [['s', 'Primary care / family doctor'], ['s', 'Diabetes & hormones'], ['s', 'Mental health & counseling']]],
   [/\b(arthritis|lupus|gout)/, 'arthritis', [['s', 'Physical & occupational therapy'], ['p', 'Joint injection'], ['s', 'Orthopedics & sports injury']]]
 ];
@@ -240,6 +260,6 @@ function relatedFor(text, searched) {
 }
 
 return { resolveQuery: resolveQuery, relatedFor: relatedFor, isPlainName: isPlainName, specialtyByLabel: specialtyByLabel, doorHit: doorHit,
-  editDistance: editDistance, qNorm: qNorm, CONDITION_HINTS: CONDITION_HINTS, DOOR_HINTS: DOOR_HINTS, GENERIC_QUERY: GENERIC_QUERY,
-  CONDITION_PATHS: CONDITION_PATHS, DOOR_DOCTORS: DOOR_DOCTORS, DOOR_NAMES: DOOR_NAMES, NAMED_GROUPS: TREATMENT_SITES.concat(SUPPORT_ROLES) };
+  editDistance: editDistance, REAL_WORDS: REAL_WORDS, qNorm: qNorm, CONDITION_HINTS: CONDITION_HINTS, DOOR_HINTS: DOOR_HINTS, GENERIC_QUERY: GENERIC_QUERY,
+  LOWCOST_HINT: LOWCOST_HINT, CONDITION_PATHS: CONDITION_PATHS, DOOR_DOCTORS: DOOR_DOCTORS, DOOR_NAMES: DOOR_NAMES, NAMED_GROUPS: TREATMENT_SITES.concat(SUPPORT_ROLES) };
 });

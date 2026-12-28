@@ -477,7 +477,7 @@
                     'NPI': c.npi || '', 'Name': c.name || '',
                     'Primary Practice Address': c.address || '',
                     'Primary Taxonomy': c.primary_taxonomy || '',
-                    'Taxonomy Code': c.taxonomy_code || '',
+                    'Taxonomy Code': c.taxonomy_code || '', 'Entity': c.entity_type || '',
                     'ZIP Code': c.zip || '', 'State': c.state || '', 'City': c.city || '',
                     'Latitude': c.latitude || '', 'Longitude': c.longitude || '', '_src': c._src
                 };
@@ -623,7 +623,7 @@
         const PROVIDER_SOURCES = [
             { table: 'clinics', select: PROVIDER_ROW_SELECT, src: 'clinic' },
             { table: 'provider_individuals', select: PROVIDER_ROW_SELECT, src: 'individual' },
-            { table: 'clinic_secondary_locations', select: 'npi:parent_npi,name,address,city,state,zip,primary_taxonomy,taxonomy_code,latitude,longitude', src: 'secondary' }
+            { table: 'clinic_secondary_locations', select: 'npi:parent_npi,entity_type,name,address,city,state,zip,primary_taxonomy,taxonomy_code,latitude,longitude', src: 'secondary' }
         ];
 
         async function fetchProviderRows(filterFn, onProgress, opts) {

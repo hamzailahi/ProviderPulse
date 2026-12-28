@@ -50,5 +50,15 @@ const list = R.best([row('1', 'saturated', 70), row('2', 'prime', 60), row('3', 
 ok(list.map(x => x.zip).join() === '3,2,4,1', 'openings first, then by score', list.map(x => x.zip));
 const say = R.bestSummary(list, 'Heart / cardiology', 'Queens', 'December 23, 2026', 6);
 ok(/^2 of the 4 ZIPs scored in Queens were openings/.test(say) && /December 23, 2026/.test(say) && /2 more have no saved result/.test(say), 'counted in words, with the date', say);
+
+// The key and the note agree on who is a person (2026-12-28): the table a listing came from says it, never its code.
+const mapJs = readFileSync('v2/assets/dashboard-map.js', 'utf8'), bigJs = readFileSync('v2/assets/dashboard-bigarea.js', 'utf8');
+const kind = new Function(/function personOf[^\n]+/.exec(mapJs)[0] + /function groupingKey\([^\n]+/.exec(mapJs)[0] + 'return (e, p) => groupingKey(e, personOf(p));')();
+const doc = { individual: true, grouping: 'Physicians' }, center = { individual: false, grouping: 'Clinics' };
+ok(kind(doc, { _src: 'clinic' }) === 'O|Physicians', 'a group practice with a doctor\'s code is an organization');
+ok(kind(center, { _src: 'individual' }) === 'I|Clinics', 'and a person with a clinic\'s code is a person');
+ok(kind(doc, { _src: 'secondary', Entity: '2' }) === 'O|Physicians' && kind(doc, { _src: 'secondary', Entity: '1' }) === 'I|Physicians', 'a second office follows its owner');
+ok(kind(doc, {}) === 'I|Physicians', 'with nothing said, the code decides');
+ok(/groupingCounts\[e\[s\]\]/.test(bigJs) && !/groupingCounts\[e\.key\]/.test(bigJs), 'the circles count the same way');
 console.log(`circles: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

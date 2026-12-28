@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 657 changes over 87 working days, 2026-05-13 to 2026-12-28.
-- 2026-08-19 onward: from the README changelog (483 entries, written for a reader).
+- 661 changes over 87 working days, 2026-05-13 to 2026-12-28.
+- 2026-08-19 onward: from the README changelog (487 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 190 |
+| December 2026 | 194 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -20,6 +20,10 @@ Every change to the product, newest first, with the date it shipped. Generated f
 ## 2026-12-28
 
 - **The dashboard has one search box for a whole request.** Type "cardiologists in Manhattan", "kids dentists near 38017" or "dermatologists within 5 miles of Upper East Side". It fills in Place, Specialty and Exact provider type below, so you can see how it was read and change it. Everyday words and common typos work ("shrink", "OB", "hart docter"). When part of a line is not understood, the rest is kept, the page says which part it was, and offers close matches. It uses no AI. The link reopens the same search.
+- **The search box reads messier lines.** Short words ("ortho", "psych", "endo") mean the whole specialty, and an exact type is chosen only when it is clearly named. A real English word is never "corrected" ("Black" had become "back"). "Spanish speaking", "takes medicaid", "open now", "affordable", and words about a clinician's race or gender are named as not used, and the specialty is still found.
+- **The search box tries the whole place first.** "Midtown Memphis" is searched as Midtown. When a longer name is not found, the page offers the bigger city as a button and never uses it by itself. A neighborhood name found in several cities takes the only large one and says so ("Upper West Side" had meant Buffalo), or asks when there are several.
+- **The map key and the note agree on who is a person.** Both now go by what the federal registry says each listing is, so a cardiology group practice counts under Organizations as "Physician practices" and no longer under Individuals as "Physicians".
+- **Patient search knows everyday needs** such as "std testing", "flu shot", "pap smear", "birth control", "wisdom teeth" and "pink eye".
 - **Patient search knows more words too,** because both searches now share one list: "shrink", "OB", "orthodontist", "bone doctor", "nurses" and "PCP" among them.
 - **Big-city maps are readable.** Circles that would touch become one until you zoom in, every circle shows its number, and the map opens closer to where the providers are. A phone's map is a little taller.
 - **The map counts people, not addresses.** It reads "1,286 clinicians and 256 organizations in heart / cardiology, at 417 addresses". Second offices are under Details and are no longer added to the count.
