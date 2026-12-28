@@ -214,6 +214,8 @@ function track(kind, name) { try { if (window.Track) window.Track[kind]('dashboa
   window.processData = function () {
     track('step', 'search_run');
     searchDone();
+    // Nothing asked for is everyone (2026-12-28): the last search's types stayed, "29 of 401 selected".
+    if (!types && !($('specialty-select') || {}).value) specialtyCodeSet = null;
     var r = base.apply(this, arguments);
     Promise.resolve(r).then(function () {
       var sel = $('specialty-select');
@@ -721,6 +723,7 @@ function placeWords() {
   if (search.state && !early()) return search.q;
   if (!lastZip) return loadedQ;
   if (anchorNote && loadedQ) return loadedQ + ' (scored on ZIP ' + lastZip + ')';
+  if (Places.knownAs(lastZip)) return Places.nameZip(lastZip, Places.knownAs(lastZip));
   var c = search.state ? '' : cityOf(lastZip) || (window.ppWhere && window.ppWhere.nameOf(lastZip)) || '', st = (lastScore && lastScore.state) || '';
   return (c ? c + (st ? ', ' + st + ' ' : ' ') : 'ZIP ') + lastZip + (!c && st ? ', ' + st : '');
 }
@@ -766,9 +769,9 @@ function widerSearch(d) {
   }
   if (ring) zips = zips.filter(function (z) { var c = areaInfo.at && areaInfo.at[z]; return c && Places.milesApart(ring.at, c) <= ring.miles; });
   if (zips.every(function (z) { return in1[z]; })) return null;
-  var st = /^[A-Za-z]{2}$/.test(loadedQ) ? loadedQ.toUpperCase() : '';
+  var st = Places.stateCode(loadedQ);
   if (ring) return { name: 'your circle', zips: zips };
-  return { name: st ? Places.stateName(st) : areaInfo && !areaInfo.state ? areaInfo.name : loadedQ, zips: zips };
+  return { name: st ? Places.proper(st) : areaInfo && !areaInfo.state ? areaInfo.name : loadedQ, zips: zips };
 }
 var scoredNames = {};        // ZIP: its organizations' rows ({ city }), once they have loaded
 function scoredPlace(zip) {
@@ -777,8 +780,7 @@ function scoredPlace(zip) {
     readRows('clinics?zip=in.(' + zip + (zip[0] === '0' ? ',' + zip.replace(/^0+/, '') : '') + ')&select=city&limit=1000')
       .then(function (r) { if (!r || !r.rows) { delete scoredNames[zip]; return; } scoredNames[zip] = r.rows; paintInsights(); }, function () { delete scoredNames[zip]; });
   }
-  var n = Places.zipName(zip, scoredNames[zip], BigCities.ZIPS);
-  return n ? n + ' (' + zip + ')' : 'ZIP ' + zip;
+  return Places.nameZip(zip, Places.zipName(zip, scoredNames[zip], BigCities.ZIPS));
 }
 function headAround(head, place) {
   var t = head.replace(/\.$/, '');
@@ -833,12 +835,13 @@ window.ppCtx = {
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     if (window.ppAsk && window.ppAsk.submit()) return;
-    var q = $('addressInput').value.trim();
+    var q = Places.proper($('addressInput').value, COUNTY_NAMES);
     if (!q) { $('addressInput').focus(); return; }
     typing = false;
     // Same place: the specialty has already been applied, so there is nothing to load.
     if (q === loadedQ && !search.state) { window.ppCtx.close(); $('ctx-change').focus(); return; }
     if (!loadedQ) openPlace('answer');
+    $('addressInput').value = q;
     omniSearch(q);
     if (search.state === 'loading') $('addressGoBtn').focus();   // puts a phone's keyboard away; it moves to Change when the form folds
   });

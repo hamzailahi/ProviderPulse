@@ -51,6 +51,11 @@ area loads whole in pieces sized from the counts. Over it, `bigArea` is set:
 
 ## The one-line search (2026-12-28)
 
+**Job names** (`JOBS` in `ask-box.js`): "pediatricians" is a list of exact physician codes, not the
+specialty, with buttons for the nurse practitioners and the whole specialty. **Names shown** come from
+`Places.proper`; a neighborhood only from `KNOWN_AS` or the mail rule. A whole state opens on counts
+first (`FIRST_HOLD`), then loads its listings.
+
 `ask-box.js` (pure) splits a line into who and where (`split`), reads the who (`care`) and says what is not a
 sure place (`where`, `judge`, `closePlaces`). `dashboard-ask.js` fills the three boxes and runs the ordinary search.
 It must never have a search of its own, call a function, or guess: a part not understood is named, with close

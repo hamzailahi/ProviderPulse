@@ -121,6 +121,7 @@ jobs:
       - name: One rule for which state a ZIP is in
         run: |
           node scripts/build-zip-states.mjs --check
+          node scripts/build-outlines.mjs --check
           node scripts/test-zip-state.mjs
           node scripts/test-population.mjs
       - name: A provider count that did not load is not zero

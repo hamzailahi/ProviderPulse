@@ -174,10 +174,6 @@
         // county name lookup: "FIPS" -> "Name, ST"
         let countyNameMap = {};
 
-        const STATE_FILES = {'AL':'al_alabama','AK':'ak_alaska','AZ':'az_arizona','AR':'ar_arkansas','CA':'ca_california','CO':'co_colorado','CT':'ct_connecticut','DE':'de_delaware','DC':'dc_district_of_columbia','FL':'fl_florida','GA':'ga_georgia','HI':'hi_hawaii','ID':'id_idaho','IL':'il_illinois','IN':'in_indiana','IA':'ia_iowa','KS':'ks_kansas','KY':'ky_kentucky','LA':'la_louisiana','ME':'me_maine','MD':'md_maryland','MA':'ma_massachusetts','MI':'mi_michigan','MN':'mn_minnesota','MS':'ms_mississippi','MO':'mo_missouri','MT':'mt_montana','NE':'ne_nebraska','NV':'nv_nevada','NH':'nh_new_hampshire','NJ':'nj_new_jersey','NM':'nm_new_mexico','NY':'ny_new_york','NC':'nc_north_carolina','ND':'nd_north_dakota','OH':'oh_ohio','OK':'ok_oklahoma','OR':'or_oregon','PA':'pa_pennsylvania','RI':'ri_rhode_island','SC':'sc_south_carolina','SD':'sd_south_dakota','TN':'tn_tennessee','TX':'tx_texas','UT':'ut_utah','VT':'vt_vermont','VA':'va_virginia','WA':'wa_washington','WV':'wv_west_virginia','WI':'wi_wisconsin','WY':'wy_wyoming','PR':'pr_puerto_rico'};
-        const loadedStates = new Set();
-        let activeFetches = 0;
-        const BASE_URL = 'https://raw.githubusercontent.com/OpenDataDE/State-zip-code-GeoJSON/master/';
 
         function safeParseNum(val) { return parseFloat(String(val).replace(/[$,\s]/g, '')) || 0; }
         function debounce(func, wait) { let timeout; return function(...args) { clearTimeout(timeout); timeout = setTimeout(() => func.apply(this, args), wait); }; }
@@ -492,7 +488,7 @@
 
         document.getElementById('dbSearchBtn').addEventListener('click', async () => {
             // "Houston TX" and "Houston, Texas" are "Houston, TX" (assets/places.js).
-            const typed = document.getElementById('dbSearchInput').value.trim(), searchTerm = /\d/.test(typed) ? typed : Places.tidy(typed);
+            const typed = document.getElementById('dbSearchInput').value.trim(), searchTerm = /\d/.test(typed) ? typed : Places.stateCode(typed) || Places.tidy(typed);     // Texas is TX
             const searchUpper = searchTerm.toUpperCase();
             const statusEl = document.getElementById('dbStatus');
             if (!searchTerm) { statusEl.textContent = 'Enter ZIP, State, or City'; return; }
@@ -1023,7 +1019,7 @@
                 
                 // Track the State for bulletproof boundary loading
                 const stateCode = String(row['State'] || '').trim().toUpperCase();
-                if (stateCode && STATE_FILES[stateCode]) {
+                if (STATE_FIPS[stateCode]) {
                     activeStatesInCSV.add(stateCode);
                 }
 
@@ -1058,7 +1054,7 @@
                     onEachFeature: attachZipHover 
                 }).addTo(map);
             }
-            loadedStates.clear(); outlineRun++;
+            outlinesDrawn.clear(); outlineRun++; outlineArea = [];
 
             // Init county layer
             if (countyGeoJSONLayer) {
@@ -1079,11 +1075,10 @@
             cityArea = oneCity ? mid : null;
             outlinesNear = mid && mid.at;
 
-            // Load strictly what's in the CSV - prevents 50-state download crashes
-            activeStatesInCSV.forEach(stateCode => {
-                loadState(stateCode);
-                if (showCounties) loadCountyState(stateCode);
-            });
+            if (showCounties) activeStatesInCSV.forEach(loadCountyState);
+            // The ZIP outlines of this area, and of what the map then shows.
+            outlineArea = bigArea ? bigArea.zips.slice() : [...zipsWithClinics];
+            loadOutlines(outlineArea);
 
             // Auto-zoom map
             if (bigArea && latLngs.length) fitMap(bigFit(), { maxZoom: 13 });
@@ -1109,85 +1104,53 @@
             loadRegisteredProviders();
         }
 
-        // One state's outlines, read by a background worker (assets/outlines.js) and kept for
-        // the next search. A browser without workers reads them on the page, as before.
-        // One retry: the 2026-10-20 audit saw Texas's download cut off mid-stream, which
-        // left the state with no ZIP outlines to click.
-        const outlineJobs = {};
-        let outlineRun = 0, outlinesNear = null;
-        function stateOutlines(code, url) {
-            const c = map.getCenter(), near = outlinesNear || [c.lat, c.lng], had = outlineJobs[code];
-            if (had && had.over === 'done') { had.parts = Outlines.parts(had.parts.flat(), near); return had; }
-            if (had) return had;
-            let wake = [];
-            const job = outlineJobs[code] = { parts: [], over: '', more: () => new Promise(res => wake.push(res)) };
-            const tell = () => { const w = wake; wake = []; w.forEach(f => f()); };
-            const end = how => { job.over = how; if (how !== 'done') delete outlineJobs[code]; tell(); };
-            const onPage = () => Outlines.read(url).then(d => { job.parts = Outlines.parts(d.features || [], near); end('done'); }, e => end(String((e && e.message) || e)));
-            const start = tries => {
-                let w;
-                try { w = new Worker('assets/outlines.js'); } catch (e) { onPage(); return; }
-                const again = why => { w.terminate(); if (job.parts.length) end(why); else if (tries) setTimeout(() => start(tries - 1), 1500); else end(why); };
-                w.onmessage = e => {
-                    if (e.data.part) { job.parts.push(e.data.part); tell(); }
-                    else if (e.data.done) { w.terminate(); end('done'); }
-                    else again(e.data.error);
-                };
-                w.onerror = e => { e.preventDefault(); w.terminate(); if (job.parts.length) end('worker stopped'); else onPage(); };
-                w.postMessage({ url, near });
-            };
-            start(1);
-            return job;
+        // ZIP outlines (2026-12-28): small files by the first three digits (assets/outlines.js).
+        // Drawn: the files of the searched area's ZIPs, then those the map's view reaches. A file
+        // is kept for the next search. Each part is drawn on its own, with a pause for the page
+        // between them, and a part for an area that has been searched away from is dropped.
+        const outlineFiles = {}, outlinesDrawn = new Map();      // file: its drawing, as a promise
+        let outlineIndex = null, outlineRun = 0, outlinesNear = null, outlineArea = [], outlineJobs = 0, outlineTurn = Promise.resolve();
+        function outlineFile(p) {
+            return outlineFiles[p] || (outlineFiles[p] = Outlines.read(`assets/outlines/${p}.json`).then(d => d.map(Outlines.unpack)).catch(e => { delete outlineFiles[p]; throw e; }));
         }
-
-        // Dedicated state loader bypassing map movement logic
-        function loadState(code) {
-            if (loadedStates.has(code)) return Promise.resolve();
-            loadedStates.add(code);
-            const filename = STATE_FILES[code];
-            if (!filename) return Promise.resolve();
-            
-            activeFetches++;
-            document.getElementById('zip-loading').style.display = 'inline-block';
-
-            // PR uses Census cartographic boundary file since OpenDataDE doesn't have PR
-            if (code === 'PR') {
-                return fetch('https://raw.githubusercontent.com/uscensusbureau/citysdk/master/v2/GeoJSON/500k/2019/PR/zcta520.json')
-                    .then(r => {
-                        if (!r.ok) throw new Error('not found');
-                        return r.json();
-                    })
-                    .then(data => { zipGeoJSONLayer.addData(data); })
-                    .catch(() => console.warn('PR ZIP boundaries not available'))
-                    .finally(() => {
-                        activeFetches--;
-                        if (activeFetches === 0) document.getElementById('zip-loading').style.display = 'none';
-                    });
+        function outlineBoxes() {
+            return outlineIndex || (outlineIndex = Outlines.read('assets/outlines/index.json').catch(e => { outlineIndex = null; throw e; }));
+        }
+        // zips: a list. view: Leaflet bounds, or nothing. Resolves once they are all on the map.
+        async function loadOutlines(zips, view) {
+            if (!zipGeoJSONLayer) return;
+            const run = outlineRun, c = map.getCenter(), near = (!view && outlinesNear) || [c.lat, c.lng];
+            const says = document.getElementById('zip-loading');
+            outlineJobs++; says.style.display = 'inline-block';
+            try {
+                const index = await outlineBoxes();
+                if (run !== outlineRun) return;
+                const files = Outlines.wanted(index, zips, view && [view.getWest(), view.getSouth(), view.getEast(), view.getNorth()], near);
+                files.filter(p => !outlinesDrawn.has(p)).forEach(p => outlinesDrawn.set(p, outlineFile(p).then(list => {
+                    const mine = outlineTurn.then(() => drawOutlines(list, near, run));      // one file at a time
+                    outlineTurn = mine.catch(() => {});
+                    return mine;
+                }).catch(e => { if (run === outlineRun) outlinesDrawn.delete(p); console.warn('ZIP outlines did not load for ' + p, e); })));
+                await Promise.all(files.map(p => outlinesDrawn.get(p)));
+            } catch (e) { console.warn('ZIP outlines did not load', e); }
+            finally { if (--outlineJobs === 0) says.style.display = 'none'; }
+        }
+        async function drawOutlines(list, near, run) {
+            for (const part of Outlines.parts(list, near)) {
+                if (run !== outlineRun) return;
+                zipGeoJSONLayer.addData({ type: 'FeatureCollection', features: part });
+                if (window.ppOutlines) window.ppOutlines();
+                await new Promise(res => setTimeout(res, 15));
             }
-
-            // Each part is drawn on its own, with a pause for the page between them. A part
-            // for an area that has been searched away from is dropped.
-            const run = outlineRun, job = stateOutlines(code, `${BASE_URL}${filename}_zip_codes_geo.min.json`);
-            const draw = async () => {
-                for (let i = 0; run === outlineRun; i++) {
-                    while (i >= job.parts.length && !job.over) await job.more();
-                    if (i >= job.parts.length) { if (job.over !== 'done') throw new Error(job.over); break; }
-                    if (run !== outlineRun) return;
-                    zipGeoJSONLayer.addData({ type: 'FeatureCollection', features: job.parts[i] });
-                    if (i === 0 && window.ppOutlines) window.ppOutlines();
-                    await new Promise(res => setTimeout(res, 20));
-                }
-                if (run === outlineRun && window.ppOutlines) window.ppOutlines();
-            };
-            return draw()
-                .catch(err => console.warn(`Boundary load failed for ${code}`, err))
-                .finally(() => {
-                    activeFetches--;
-                    if (activeFetches === 0) {
-                        document.getElementById('zip-loading').style.display = 'none';
-                    }
-                });
         }
+        // What the map shows needs its outlines too, once an area is loaded and the view is close
+        // enough to tell ZIPs apart (the same limit as the colors, dashboard-where.js).
+        function outlinesInView() {
+            if (!zipGeoJSONLayer || !outlineArea.length) return;
+            const b = map.getBounds();
+            if (b.getNorth() - b.getSouth() <= 4 && b.getEast() - b.getWest() <= 6) loadOutlines([], b);
+        }
+        map.on('moveend', outlinesInView);
 
         // County boundary loader using us-atlas TopoJSON (single file, all US counties)
         // Loads once, filters client-side by state FIPS. cdn.jsdelivr.net is already used in this file.

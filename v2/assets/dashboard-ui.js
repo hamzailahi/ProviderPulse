@@ -477,7 +477,7 @@
                 if (statusEl) {
                     statusEl.textContent = pins.length
                         ? `Showing the ${pins.length} recommended provider${pins.length === 1 ? '' : 's'} — no other ${wantTax[0] || 'matching'} clinics in this ZIP`
-                        : `No ${label || wantTax[0] || 'matching'} listings found ${inPlace()}`;
+                        : `No ${isJob(label) ? label : (label || wantTax[0] || 'matching') + ' listings'} found ${inPlace()}`;
                 }
             } else {
                 selectedTaxonomies = matched;

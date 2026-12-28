@@ -1,15 +1,15 @@
-/* outlines.js: a state's ZIP outlines, read away from the page (2026-12-27).
+/* outlines.js: ZIP outlines in small files (2026-12-28).
  *
- * Texas is 22 MB to download, 80 MB unpacked and 3.5 million points. Reading and
- * drawing it in one go froze the dashboard for ten seconds or more. This file runs
- * as a background worker: it downloads, unpacks and thins the outlines there, and
- * hands them over in small parts, the ones nearest the search first. The page adds
- * a part at a time and stays usable in between (dashboard-core.js, loadState).
- * Triple use: a worker, window.Outlines in the browser, module.exports under Node.
+ * One state used to be one file: Texas is 22 MB to download, 80 MB unpacked, and a Houston
+ * search waited for all of it. assets/outlines/ holds one small file for each first three
+ * digits of a ZIP (about 40 KB), and index.json the box each file covers, so a search loads
+ * the files its own ZIPs and the map's view need. scripts/build-outlines.mjs writes them.
+ * dashboard-core.js (loadOutlines) draws them a part at a time.
+ * Dual-exported: window.Outlines in the browser, module.exports under Node.
  */
 (function (root) {
   'use strict';
-  var OFF = 0.0001;    // degrees, about 10 meters: under 2 pixels at street level
+  var OFF = 0.0002;    // degrees, about 20 meters: a pixel or two at the closest zooms people use
   var PART = 80;       // outlines handed over at a time
 
   // A closed line without the points that change its shape by less than OFF.
@@ -51,16 +51,48 @@
     for (var i = 0; i < list.length; i += size || PART) out.push(list.slice(i, i + (size || PART)).map(function (x) { return x.f; }));
     return out;
   }
-  function read(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }); }
+  // A line as a short text: each point is the step from the last one, in 1/100,000 of a degree.
+  function text(ring) {
+    var out = '', x = 0, y = 0;
+    var put = function (v) { v = v < 0 ? ~(v << 1) : v << 1; while (v >= 32) { out += String.fromCharCode((32 | (v & 31)) + 63); v >>= 5; } out += String.fromCharCode(v + 63); };
+    ring.forEach(function (p) { var a = Math.round(p[0] * 1e5), b = Math.round(p[1] * 1e5); put(a - x); put(b - y); x = a; y = b; });
+    return out;
+  }
+  function line(t) {
+    var out = [], i = 0, x = 0, y = 0;
+    var next = function () { var v = 0, s = 0, c; do { c = t.charCodeAt(i++) - 63; v |= (c & 31) << s; s += 5; } while (c >= 32); return v & 1 ? ~(v >> 1) : v >> 1; };
+    while (i < t.length) { x += next(); y += next(); out.push([x / 1e5, y / 1e5]); }
+    return out;
+  }
+  // One ZIP in assets/outlines/<first three digits>.json: [ZIP, lat, lng, [[line, hole, ...], ...]].
+  function pack(f) {
+    var g = f.geometry, p = f.properties;
+    return [p.ZCTA5CE10, parseFloat(p.INTPTLAT10) || 0, parseFloat(p.INTPTLON10) || 0, (g.type === 'Polygon' ? [g.coordinates] : g.coordinates).map(function (poly) { return poly.map(text); })];
+  }
+  function unpack(a) {
+    var polys = a[3].map(function (poly) { return poly.map(line); });
+    return { type: 'Feature', properties: { ZCTA5CE10: a[0], INTPTLAT10: String(a[1] || ''), INTPTLON10: String(a[2] || '') }, geometry: polys.length === 1 ? { type: 'Polygon', coordinates: polys[0] } : { type: 'MultiPolygon', coordinates: polys } };
+  }
+  // The files a search needs: those of its own ZIPs, and those whose box meets the map's view.
+  // index: { '770': [west, south, east, north] }. view: the same four numbers, or null.
+  // The nearest file to near ([lat, lng]) comes first.
+  function wanted(index, zips, view, near) {
+    var pick = {};
+    (zips || []).forEach(function (z) { var p = ('00000' + z).slice(-5).slice(0, 3); if (index[p]) pick[p] = 1; });
+    if (view) Object.keys(index).forEach(function (p) { var b = index[p]; if (b[0] <= view[2] && b[2] >= view[0] && b[1] <= view[3] && b[3] >= view[1]) pick[p] = 1; });
+    var away = function (p) {
+      if (!near) return 0;
+      var b = index[p], x = Math.max(b[0] - near[1], 0, near[1] - b[2]) * Math.cos(near[0] * Math.PI / 180), y = Math.max(b[1] - near[0], 0, near[0] - b[3]);
+      return x * x + y * y;
+    };
+    return Object.keys(pick).sort(function (a, b) { return away(a) - away(b) || (a < b ? -1 : 1); });
+  }
+  // One retry: a download can be cut off part way.
+  function read(url, tries) {
+    return fetch(url).then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .catch(function (e) { if (tries === 0) throw e; return new Promise(function (go) { setTimeout(go, 1200); }).then(function () { return read(url, 0); }); });
+  }
 
-  var api = { thin: thin, thinFeature: thinFeature, parts: parts, read: read };
-  if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
-  if (typeof importScripts !== 'function') { root.Outlines = api; return; }
-  root.onmessage = function (e) {
-    read(e.data.url).then(function (data) {
-      // Thinned part by part, so the nearest reach the map before the rest are done.
-      parts(data.features || [], e.data.near).forEach(function (p) { root.postMessage({ part: p.map(thinFeature) }); });
-      root.postMessage({ done: true });
-    }).catch(function (err) { root.postMessage({ error: String((err && err.message) || err) }); });
-  };
+  var api = { thin: thin, thinFeature: thinFeature, parts: parts, read: read, line: line, pack: pack, unpack: unpack, wanted: wanted };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Outlines = api;
 })(typeof self !== 'undefined' ? self : this);

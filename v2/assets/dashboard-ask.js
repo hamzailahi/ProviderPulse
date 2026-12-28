@@ -28,6 +28,7 @@
   function mean(list, pick, lead) {
     return list.length ? [lead || 'Did you mean: ', list.map(function (n) { return el('button', { type: 'button', class: 'ask-chip', onclick: function () { pick(n); } }, n); })] : '';
   }
+  function typeName(n) { return MarketModel.lowerName(n); }
   function bare(n) { return n.split(',')[0].toLowerCase().replace(/^the | county$/g, ''); }
   function here() { return D.loaded(); }
 
@@ -53,10 +54,10 @@
       found = await lookUp(t);
       var twins = AskBox.twins(t, found);
       if (twins.length > 1 && twins.large === 1) { t = twins[0]; also = twins.slice(1, 4); }
-      else if (twins.length > 1) return { ask: 'There is more than one ' + t + '.', close: twins.slice(0, 4), which: true };
+      else if (twins.length > 1) return { ask: 'There is more than one ' + Places.proper(t) + '.', close: twins.slice(0, 4), which: true };
       if (!also.length && found && !Places.neighborhoodOf(t, found)) {
         var j = AskBox.judge(t, found);
-        if (j.ask) return { ask: 'There is more than one ' + t + '.', close: j.ask.slice(0, 4), which: true };
+        if (j.ask) return { ask: 'There is more than one ' + Places.proper(t) + '.', close: j.ask.slice(0, 4), which: true };
         if (!j.sure) {
           var all = AskBox.bigger(t, COUNTY_NAMES);
           if (all) return { ask: 'We couldn\u2019t find ' + q(t) + '.', close: [AskBox.closePlaces(all)[0] || all], lead: 'Search all of it instead: ' };
@@ -66,8 +67,9 @@
         if (j.name) t = j.name;
       }
     }
-    var name = known || Places.tidy(t), note = '', miles = s.miles, state = /^[A-Z]{2}$/.test(name);
-    if (miles && (state || /^\d{5},/.test(name))) { note = 'Miles are measured from one place, so this is all of ' + (state ? Places.stateName(name) : 'those ZIPs') + '.'; miles = 0; }
+    var name = known || Places.proper(t, COUNTY_NAMES, found), note = '', miles = s.miles, state = /^[A-Z]{2}$/.test(name) || !!Places.stateCode(name);
+    if (state) name = Places.proper(name);
+    if (miles && (state || /^\d{5},/.test(name))) { note = 'Miles are measured from one place, so this is all of ' + (state ? name : 'those ZIPs') + '.'; miles = 0; }
     else if (!miles && (address || s.near && /^\d{5}$/.test(name))) { miles = AskBox.NEAR_MILES; if (!s.notes.length) note = (address ? 'Showing' : q('Near') + ' means') + ' within ' + miles + ' miles. Change the miles in the Place box.'; }
     if (zip && known === zip[1]) note = 'This is ZIP ' + known + ', from ' + q(t) + '. ' + note;
     return { q: miles ? 'within ' + miles + (miles === 1 ? ' mile of ' : ' miles of ') + name : name, note: note, also: also, name: name };
@@ -78,7 +80,7 @@
     tell([]);
     if (s.two) { tell(['One place at a time.', mean(s.two, function (n) { again(s.what, n, s); }, 'Choose: ')]); return; }
     if (s.place) {
-      if (!AskBox.where(s.place, COUNTY_NAMES)) tell(['Finding ' + s.place + '\u2026']);
+      if (!AskBox.where(s.place, COUNTY_NAMES)) tell(['Finding ' + Places.proper(s.place, COUNTY_NAMES) + '\u2026']);
       p = await settle(s);
       if (me !== runs) return;
       // One word that could be a place or a misspelt specialty, and is no place.
@@ -88,7 +90,7 @@
     if (c.read) notes.unshift('Read ' + q(s.what) + ' as ' + q(c.read) + '.');
     c.unused = s.dropped.concat(c.unused || []);
     if (c.unused.length) notes.push('Not used: ' + c.unused.map(q).join(', ') + '.');
-    var other = !c.unknown && (c.close || []).length ? mean(c.close, function (n) { again(n, s.place, s); }, 'Search instead for: ') : '';
+    var other = !c.unknown && (c.close || []).length ? mean(c.close, function (n) { again(n, s.place, s); }, c.offer ? 'This shows ' + typeName(c.type) + ' only. See instead: ' : 'Search instead for: ') : '';
     var label = c.label || '', codes = c.codes || null;
 
     if (c.unknown) notes.unshift(['We didn\u2019t understand ' + q(c.unknown) + (p && p.q ? ', so this shows everyone. ' : '. '), mean(c.close || [], function (n) { again(n, s.place, s); })]);
@@ -112,6 +114,7 @@
     if (p.q === here()) { S.set(label, codes); window.ppCtx.close(); return; }
     S.preset(label, codes);
     window.ppEveryone = !label && !codes;
+    var find = document.getElementById('searchInput'); if (find) find.value = '';      // a name looked for in the last area
     if (!here()) openPlace('answer');
     omniSearch(p.q);
   }

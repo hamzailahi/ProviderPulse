@@ -61,7 +61,7 @@ const wide = { matches: true }, w = world(wide), dock = w.dock, seen = [];
 for (const p of ['answer', 'facts', 'where', 'ask', 'answer']) { w.go(p); seen.push(w.dock.parentNode.id); }
 ok(seen.every(x => x === 'app-body-v2') && w.log.moves === 1 && w.dock === dock, 'wide: one map fills the screen under every place, moved there once (2026-12-27)', seen);
 wide.matches = false; w.go('answer'); ok(w.dock.parentNode.id === 'place-where', 'narrower: back to Where'); const n = w.log.moves; w.go('facts'); ok(w.log.moves === n, 'and it stays there');
-ok(!/processData|fetchProviderRows|loadState\(/.test(fnSrc(ui, 'openPlace') + fnSrc(core, 'resizeMapKeepingView')) && !/processData|fetchProviderRows|omniSearch/.test(where.slice(where.indexOf('placeOpened:'), where.indexOf('var drawnLive'))), 'changing place loads no listings');
+ok(!/processData|fetchProviderRows|loadOutlines\(/.test(fnSrc(ui, 'openPlace') + fnSrc(core, 'resizeMapKeepingView')) && !/processData|fetchProviderRows|omniSearch/.test(where.slice(where.indexOf('placeOpened:'), where.indexOf('var drawnLive'))), 'changing place loads no listings');
 const look = readLook();
 ok(/min-width: 1000px/.test(ui) && /@media \(min-width: 1000px\) \{[\s\S]{0,2400}#place-answer\.on, #place-facts\.on, #place-ask\.on/.test(look), 'the script and the layout switch at the same width');
 
@@ -116,7 +116,7 @@ ok(/getPane\('hot'\)\.style\.pointerEvents = 'none'/.test(where) && /\.zip-tip \
 ok(/if \(finger\) return;/.test(where) && /if \(finger\) heat\(zip\)/.test(where), 'a tap changes nothing until its card opens');
 
 {
-  let go, asks = 0; const names = {}, want = new Function('names', 'nameBusy', 'sbGet', 'D', fnSrc(where, 'wantNames') + ';return wantNames')(names, {}, () => { asks++; return new Promise(r => { go = r; }); }, { titleWord: t => t.toUpperCase() });
+  let go, asks = 0; const names = {}, want = new Function('names', 'nameBusy', 'sbGet', 'Places', 'BigCities', fnSrc(where, 'wantNames') + ';return wantNames')(names, {}, () => { asks++; return new Promise(r => { go = r; }); }, { mailName: t => t.toUpperCase(), zipName: () => '' }, { ZIPS: {} });
   want(['38018']); const second = want(['38018']).then(() => names['38018']); go([{ city: 'Cordova' }]);
   ok(await second === 'CORDOVA' && asks === 1, 'a quick click waits for the place name the hover asked for');
 }
@@ -135,7 +135,7 @@ ok(['Result', 'Residents 65 and over', 'Uninsured', 'Household income', 'Househo
 ok(/Compare two ZIPs/.test(where) && /id: 'cmp-zip'/.test(where) && /picks\.length > 2\) picks\.shift/.test(where) && !/compare-tray/.test(html + all + css), 'comparing takes two ZIPs in one card; the tray is gone');
 ok(/With 1 more|Score with 1 more clinician/.test(where) && /nl-toggle/.test(v3) && /closePanelBtn/.test(html), 'one more clinician, Find a provider and Clear ZIP are kept');
 ok(!/<details[^>]*id="opt-more"[^>]*open/.test(html) && !/id="filter-rail"[^>]*class="[^"]*open/.test(html), 'both panels start closed');
-ok(/let showCounties = false/.test(core) && /if \(showCounties\) loadCountyState/.test(core) && /activeStatesInCSV\.forEach\(loadCountyState\)/.test(health) && /loadedCountyStates\.delete\(code\)/.test(core), 'county lines start off, load when asked for, and a failure can be tried again');
+ok(/let showCounties = false/.test(core) && /if \(showCounties\) activeStatesInCSV\.forEach\(loadCountyState\)/.test(core) && /activeStatesInCSV\.forEach\(loadCountyState\)/.test(health) && /loadedCountyStates\.delete\(code\)/.test(core), 'county lines start off, load when asked for, and a failure can be tried again');
 ok(/e\.key === 'Enter'/.test(mp) && /isPlacingCircle/.test(mp.slice(mp.indexOf("addEventListener('keydown'"))), 'a circle\'s center can be set by keyboard');
 ok(/if \(isPlacingCircle\) return;/.test(parts[2]), 'placing it does not open a ZIP');
 const texts = html.replace(/<!--[\s\S]*?-->/g, '').replace(/<(script|style)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ');
@@ -187,9 +187,9 @@ ok(/>20k</.test(ico(20456)) && /title="20,456 addresses/.test(ico(20456)) && />9
 
 // ---- pins: grouped before they are drawn, and each address counted once -------
 {
-  const made = [], group = o => { const g = { o, _topClusterLevel: { _recursivelyAddChildrenToMap: 1 }, clearLayers() { this.cleared = 1; }, addTo() { o.chunkProgress(0, 0); return this; }, _addLayer: 1 }; made.push(g); return g; };
+  const made = [], group = o => { const g = { o, _topClusterLevel: { _recursivelyAddChildrenToMap: 1 }, clearLayers() { this.cleared = 1; }, addTo() { o.chunkProgress(0, 0); return this; }, _addLayer: 1 }; made.push(g); g.on = () => {}; return g; };
   const win = { L: {} }, gone = [], src = mp.slice(mp.indexOf('let pinsWait = false'), mp.indexOf('        function renderMap() {'));
-  const api = new Function('window', 'L', 'map', 'clusterIcon', src + 'return { clusterReady, clearPins, start() { pinsGoingIn = true; } }')(win, { markerClusterGroup: group }, { removeLayer: g => gone.push(g) }, () => {});
+  const api = new Function('window', 'L', 'map', 'clusterIcon', src + 'return { clusterReady, clearPins, start() { pinsGoingIn = true; } }')(win, { markerClusterGroup: group }, { removeLayer: g => gone.push(g), on() {} }, () => {});
   api.clusterReady(); api.start(); made[0].o.chunkProgress(200, 900); api.clearPins();
   ok(gone[0] === made[0] && !win.clusterLayer && made[0]._addLayer !== 1 && made[0]._topClusterLevel._recursivelyAddChildrenToMap !== 1, 'a layer still being filled is dropped, so no address is counted twice');
   api.clusterReady(); api.start(); made[1].o.chunkProgress(900, 900); api.clearPins();

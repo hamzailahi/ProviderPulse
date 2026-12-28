@@ -10,7 +10,7 @@
         //     One input now routes by what was typed.
         var omniRun = 0;
         function omniSearch(raw) {
-            var q = String(raw || '').trim();
+            var q = Places.proper(raw, COUNTY_NAMES);     // the place's own name, everywhere it is shown
             if (!q) return;
             var asked = ++omniRun, was = searchRun;      // a search made during a lookup wins
             var street     = /^\d+\s+\S/.test(q);                       // "304 Majestic Trail"

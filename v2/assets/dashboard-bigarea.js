@@ -109,6 +109,7 @@
                 lost ? `${lost.toLocaleString()} listing${lost === 1 ? ' is' : 's are'} in ZIPs with no known place on the map: counted in the key, with no circle.` : '', note].filter(Boolean).join(' '),
                 line || `Full counts${day}`];
         }
+        const FIRST_HOLD = 2000;
         function hideCover() {
             document.getElementById('welcome-overlay').style.opacity = '0';
             setTimeout(() => document.getElementById('welcome-overlay').style.display = 'none', 500);
@@ -148,7 +149,9 @@
             const spec = window.ppSpecialty && window.ppSpecialty.chosen(), types = window.ppSpecialty && window.ppSpecialty.types && window.ppSpecialty.types();
             const codes = types ? new Set(types.codes) : spec ? new Set(TaxonomyMap.codesFor(spec)) : null;
             const wanted = codes ? bigCount(big, codes) : 0;
-            if (wanted && wanted <= AREA_HOLD) {
+            // A whole state's cardiologists take half a minute: the counts and colors come first then,
+            // and the listings as they do when a specialty is chosen on an open map (bigAsk).
+            if (wanted && wanted <= FIRST_HOLD) {
                 const rows = await loadListings(zips, codes, counts, n => { if (now()) statusEl.textContent = `Loaded ${n.toLocaleString()} of about ${wanted.toLocaleString()} listings...`; });
                 if (!now()) return true;
                 if (!rows.failed.length) { big.codes = codes; big.picked = rows.map(bigRow); }
@@ -468,13 +471,13 @@
             const statusEl = document.getElementById('dbStatus');
             const ranges = ZipState.ranges(code);
             if (!ranges.length) return false;
-            statusEl.textContent = `Counting the providers in ${code}...`;
-            const counts = await ListingCounts.load(ListingCounts.rangeFilters(ranges), countPage, (n, all) => { if (run === searchRun && all) statusEl.textContent = `Counting the providers in ${code}: ${Math.min(99, Math.round(n / all * 100))}%...`; });
+            statusEl.textContent = `Counting the providers in ${Places.proper(code)}...`;
+            const counts = await ListingCounts.load(ListingCounts.rangeFilters(ranges), countPage, (n, all) => { if (run === searchRun && all) statusEl.textContent = `Counting the providers in ${Places.proper(code)}: ${Math.min(99, Math.round(n / all * 100))}%...`; });
             if (run !== searchRun) return true;
             if (!counts) return false;
             Object.keys(counts.zips).forEach(z => { if (ZipState.stateOf(z) !== code) { counts.n -= counts.zips[z].n; delete counts.zips[z]; } });
             if (counts.n <= AREA_HOLD) return false;
-            return openArea({ name: code, zips: Object.keys(counts.zips), state: true }, counts, run);
+            return openArea({ name: Places.proper(code), zips: Object.keys(counts.zips), state: true }, counts, run);
         }
         // A search that filled a table: the same place by counts, from the ZIPs of its organizations.
         async function openCapped(name, rows, run) {
