@@ -15,7 +15,32 @@
 
 // Plain-language words a patient types, mapped onto a SPECIALTIES label. Word
 // boundaries throughout: "ear" must not fire on "near", "ent" on "patient".
-var CONDITION_HINTS = [
+var SERVICE_HINTS = [
+  // Services people type by name (2026-12-28), before the single words inside them: "radiation
+  // therapy" is not a therapist, and a "sports physical" is not physical therapy. Read before the
+  // specialties' own names for the same reason.
+  // Most wound practices register as primary care; the registry's own wound types are nearly empty.
+  [/\b(wounds?( care| healing| clinic| center| doctor)?|bed ?sores?|pressure ulcers?)\b/, 'Primary care / family doctor'],
+  [/\b((sports?|school|dot|annual|yearly|camp|pre.?employment|immigration) (physicals?|exams?)|physical exams?|covid|coronavirus|travel (vaccines?|clinic|medicine))\b/, 'Primary care / family doctor'],
+  [/\b(radiation (therapy|treatments?|oncolog\w*)|radiotherapy)\b/, 'Cancer care / oncology'],
+  [/\b((pelvic( floor)?|vestibular|lymph(o)?edema|balance|aquatic|post.?op) (therap\w+|rehab)|lymph(o)?edema)\b/, 'Physical & occupational therapy'],
+  [/\bnerve conduction\b/, 'Brain & nerves / neurology'],
+  [/\bpulmonary rehab/, 'Lung, breathing & sleep'],
+  [/\b(nutrition\w*|diet\w*) (counsel\w*|therap\w*)\b/, 'Nutrition & dietitian'],
+  [/\bgenetic counsel\w*/, 'Genetics & genetic counseling'],
+  [/\b(gastric (bypass|sleeve)|bariatric\w*|weight loss surg\w*|lap ?band)\b/, 'General surgery'],
+  [/\b(abortions?|tubal ligation|hysterectom\w*)\b/, "Women's health / OB-GYN"],
+  [/\b(hair loss|alopecia|wart removal|warts?|moles?|tattoo removal)\b/, 'Skin / dermatology'],
+  [/\b(contact lens(es)?|eyeglasses)\b/, 'Eye care'],
+  [/\broot canals?\b/, 'Dental'],
+  [/\banger management\b/, 'Mental health & counseling'],
+  [/\b(cupping|dry needling|reiki)\b/, 'Acupuncture, massage & naturopathy'],
+  [/\b(compression (socks|stockings|hose)|walkers|crutches|hospital beds?)\b/, 'Medical equipment & supplies'],
+  [/\b(drug (tests?|testing|screens?|screening))\b/, 'Imaging & lab'],
+  [/\b(stitches|sutures)\b/, 'Urgent care & emergency'],
+  [/\bmemory care\b/, 'Nursing & assisted living']
+];
+var CONDITION_HINTS = SERVICE_HINTS.concat([
   // Everyday words (2026-12-28), before the broad ones below: "std testing", "pap smear", "wisdom teeth".
   [/\b(stds?|stis?|sexually transmitted|chlamydia|gonorrh\w*|syphilis|herpes)\b/, 'Primary care / family doctor'],
   [/\b(flu shots?|vaccines?|vaccinations?|immuni[sz]ations?|strep( throat)?|tb test|cholesterol|high blood sugar)\b/, 'Primary care / family doctor'],
@@ -74,7 +99,7 @@ var CONDITION_HINTS = [
   [/\b(hospitalist|anesthes)/, 'Hospital-based clinicians'],
   [/\b(pharmac|prescription refill)/, 'Pharmacy'],
   [/\b(check ?up|physical|primary care|family doctor|general doctor|pcps?\b|gps?\b|internists?\b|flu|cold|fever|annual)/, 'Primary care / family doctor']
-];
+]);
 
 // Care types ("doors", approved 2026-10-25): what a patient needs rather than
 // who provides it. Each is a set of NUCC codes in taxonomy-map.js
@@ -138,6 +163,7 @@ function resolveQuery(text) {
   if (LOWCOST_HINT.test(raw)) { s = specialtyByLabel('Primary care / family doctor'); return { label: s[0], terms: s[1].split(','), lowcost: true }; }
   for (i = 0; i < DOOR_NAMES.length; i++) if (qNorm(DOOR_NAMES[i]) === t) return doorHit(DOOR_NAMES[i]);
   for (i = 0; i < DOOR_HINTS.length; i++) if (DOOR_HINTS[i][0].test(raw)) return doorHit(DOOR_HINTS[i][1]);
+  for (i = 0; i < SERVICE_HINTS.length; i++) if (SERVICE_HINTS[i][0].test(raw)) { s = specialtyByLabel(SERVICE_HINTS[i][1]); return { label: s[0], terms: s[1].split(',') }; }
   for (i = 0; i < SPECIALTIES.length; i++) {
     s = SPECIALTIES[i];
     if (qNorm(s[0]) === t || qNorm(s[2]) === t) return { label: s[0], terms: s[1].split(',') };
@@ -221,6 +247,7 @@ var CONDITION_PATHS = [
   [/\b(depress|anxi|ptsd|bipolar|panic)/, 'mental health', [['d', 'Mental health & addiction'], ['s', 'Primary care / family doctor'], ['d', 'Community & support services']]],
   [/\b(pregnan|prenatal|expecting a baby)/, 'pregnancy', [['s', 'Nutrition & dietitian'], ['d', 'Labs & imaging'], ['s', 'Pediatrics (children)'], ['s', 'Mental health & counseling']]],
   [/\b(cancer|tumou?r|chemo)/, 'cancer care', [['d', 'Labs & imaging'], ['p', 'Mammogram'], ['p', 'Colonoscopy'], ['d', 'Pharmacies'], ['d', 'Home & senior care'], ['s', 'Hospice & palliative care']]],
+  [/\b(wounds?|bed ?sores?|pressure ulcers?)\b/, 'wound care', [['s', 'Foot & ankle / podiatry'], ['s', 'General surgery'], ['d', 'Home & senior care'], ['d', 'Medical equipment & supplies']]],
   [/\b(back pain|neck pain|sciatica)/, 'back pain', [['s', 'Physical & occupational therapy'], ['s', 'Chiropractic'], ['s', 'Orthopedics & sports injury'], ['p', 'Spine injection']]],
   [/\b(knee|hip|shoulder) pain/, 'joint pain', [['s', 'Physical & occupational therapy'], ['p', 'Joint injection'], ['s', 'Arthritis / rheumatology'], ['p', 'Knee replacement']]],
   [/\b(asthma|copd|emphysema|short of breath|breathing)/, 'breathing', [['s', 'Allergy & immunology'], ['p', 'Sleep study'], ['d', 'Pharmacies'], ['d', 'Medical equipment & supplies']]],

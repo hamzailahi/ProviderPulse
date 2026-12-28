@@ -67,6 +67,10 @@ matches as buttons, and the other part is kept.
   "hart" is the one exception the user asked for (`TYPOS`).
 - `PHRASES`, `EXTRA` and `CLAUSE` take out what we cannot search by (insurance, hours, languages, cost, race, gender),
   and the page names each. They must never swallow the rest of the line.
+- A service typed without "in" ("wound care germantown tn"): `SERVICES` holds names of two words or more together, and `AFTER`
+  lists the words that finish a service ("study", "removal", "repair"), so none of them ends up in the place. What a service
+  means goes in `SERVICE_HINTS`, read before our specialties' own names. Wound care is primary care, with a note: the registry
+  has very few listings under its own wound types.
 - The longer place is tried first. `bigger` finds the city inside it and only offers it. `twins` handles a neighborhood
   name in several cities: one large city is used and named, several are asked about.
 - "within 5 miles of X" stays in the Place box, in `#q=` and in `Places.within`. `openWithin` loads the ZIPs that reach
@@ -79,6 +83,9 @@ Person or organization comes from the table a listing is in (`personOf`, `groupi
 its code: most organizations carry a clinician's code. A group can stand in both halves of the key, in one color.
 
 **A search bigger than the scored area.** `widerSearch(d)` in `dashboard-v3.js` compares the search's ZIPs with
-`catchment.zips`. When some lie outside, the headline names the scored place (`headAround`, `Places.localName`), and
+`catchment.zips`. When some lie outside, the headline names the scored place (`headAround`, `Places.zipName`), and
 "See the best ZIPs in ..." opens Where on the whole area (`wholeCard`), from `zip_market_scores` with its run date.
+`zipName` uses the mailing name that more than half of the ZIP's organizations write, with the borough in New York ("Elmhurst, Queens",
+"Sylmar"). Under three organizations, or with no such name, it is the borough or city ("Brooklyn (11208)"). The map service's
+name for a ZIP's middle is never used there: it gave "Booklyn", "Apple store" and "Skid Row".
 Never average ZIP scores into one for a city. A single ZIP, or a circle around one, keeps its plain headline.

@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 661 changes over 87 working days, 2026-05-13 to 2026-12-28.
-- 2026-08-19 onward: from the README changelog (487 entries, written for a reader).
+- 663 changes over 87 working days, 2026-05-13 to 2026-12-28.
+- 2026-08-19 onward: from the README changelog (489 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 194 |
+| December 2026 | 196 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -19,6 +19,8 @@ Every change to the product, newest first, with the date it shipped. Generated f
 
 ## 2026-12-28
 
+- **Answers name places people know.** An answer about part of a big city now uses a neighborhood only when most organizations in that ZIP use it in their own address ("Elmhurst, Queens (11373)", "Sylmar (91342)"). Everywhere else it gives the borough or city and the ZIP, such as "Brooklyn (11208)" or "Houston (77084)". Map-service names such as "Booklyn", "Apple store", "Skid Row" and "Batlimore" are gone.
+- **The search box reads services typed without "in".** "Wound care germantown tn", "sleep study memphis" and "blood work 38017" find the care and the place. About 130 such lines are now tested. "Radiation therapy" is cancer care and "sports physical" is primary care, in patient search too. Wound care shows primary care and says why: the registry lists very little under wound care itself.
 - **The dashboard has one search box for a whole request.** Type "cardiologists in Manhattan", "kids dentists near 38017" or "dermatologists within 5 miles of Upper East Side". It fills in Place, Specialty and Exact provider type below, so you can see how it was read and change it. Everyday words and common typos work ("shrink", "OB", "hart docter"). When part of a line is not understood, the rest is kept, the page says which part it was, and offers close matches. It uses no AI. The link reopens the same search.
 - **The search box reads messier lines.** Short words ("ortho", "psych", "endo") mean the whole specialty, and an exact type is chosen only when it is clearly named. A real English word is never "corrected" ("Black" had become "back"). "Spanish speaking", "takes medicaid", "open now", "affordable", and words about a clinician's race or gender are named as not used, and the specialty is still found.
 - **The search box tries the whole place first.** "Midtown Memphis" is searched as Midtown. When a longer name is not found, the page offers the bigger city as a button and never uses it by itself. A neighborhood name found in several cities takes the only large one and says so ("Upper West Side" had meant Buffalo), or asks when there are several.

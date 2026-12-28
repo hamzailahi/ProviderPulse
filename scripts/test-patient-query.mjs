@@ -64,7 +64,11 @@ const CASES = [
   ['dermotologist', 'Skin / dermatology'], ['cardiolgist', 'Heart / cardiology'], ['neurologyst', 'Brain & nerves / neurology'],
   ['pediatrican', 'Pediatrics (children)'], ['gastroenterolgy', 'Digestive / gastroenterology'], ['xyzzyplugh', null],
   // these stay specialties
-  ['pharmacist', 'Pharmacy'], ['laser hair removal', null], ['her heart', 'Heart / cardiology'], ['braces', null],
+  ['pharmacist', 'Pharmacy'], ['laser hair removal', null],
+  // services by name (2026-12-28)
+  ['wound care', 'Primary care / family doctor'], ['bed sore', 'Primary care / family doctor'], ['sports physical', 'Primary care / family doctor'], ['physical therapy', 'Physical & occupational therapy'],
+  ['radiation therapy', 'Cancer care / oncology'], ['pelvic floor therapy', 'Physical & occupational therapy'], ['nutrition counseling', 'Nutrition & dietitian'], ['root canal', 'Dental'], ['hair loss', 'Skin / dermatology'],
+  ['contact lenses', 'Eye care'], ['gastric bypass', 'General surgery'], ['abortion clinic', "Women's health / OB-GYN"], ['anger management', 'Mental health & counseling'], ['her heart', 'Heart / cardiology'], ['braces', null],
   ['std testing', 'Primary care / family doctor'], ['sti test', 'Primary care / family doctor'], ['flu shot', 'Primary care / family doctor'], ['pap smear', "Women's health / OB-GYN"], ['birth control', "Women's health / OB-GYN"],
   ['wisdom teeth', 'Dental'], ['pink eye', 'Eye care'], ['uti', 'Urology'], ['panic attacks', 'Mental health & counseling'], ['heartburn', 'Digestive / gastroenterology'], ['bank', null], ['black', null]
 ];
