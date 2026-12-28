@@ -52,7 +52,27 @@
     'That took too long.': 'Tardó demasiado.',
     'Your session timed out.': 'Su sesión expiró.',
 
+    // Homepage (home.html, 2026-12-27)
+    'Find the right care near you': 'Encuentre la atención adecuada cerca de usted',
+    'Search doctors, clinics and pharmacies anywhere in the country. It\'s free, and you don\'t need an account.': 'Busque médicos, clínicas y farmacias en todo el país. Es gratis y no necesita una cuenta.',
+    'Primary care in Collierville, TN': 'Atención primaria en Collierville, TN',
+    'Real listings, December 2026. Map: USGS.': 'Listados reales, diciembre de 2026. Mapa: USGS.',
+    'Or start with a kind of care': 'O empiece por un tipo de atención',
+    'Know before you call': 'Infórmese antes de llamar',
+    'Is it close?': '¿Está cerca?',
+    'Results show the distance, the address and the place on a map.': 'Los resultados muestran la distancia, la dirección y el lugar en un mapa.',
+    'Do they take my insurance?': '¿Aceptan mi seguro?',
+    'Practices that claimed their listing can say which plans they take.': 'Los consultorios que reclamaron su listado pueden indicar qué planes aceptan.',
+    'Can I get in?': '¿Me pueden atender?',
+    'They can also say if they\'re accepting new patients, and some take bookings online.': 'También pueden indicar si aceptan pacientes nuevos, y algunos permiten reservar en línea.',
+    'Family doctor, 0.4 miles away': 'Médico de familia, a 0.4 millas',
+    'Verified': 'Verificado',
+    'Languages': 'Idiomas',
+    'English and Spanish': 'Inglés y español',
+    'An invented practice, to show what a claimed listing can hold.': 'Un consultorio inventado, para mostrar lo que puede incluir un listado reclamado.',
+
     // Start screen and search
+    'Let\'s fix the search': 'Corrijamos la búsqueda',
     'ProviderPulse: find care near you': 'ProviderPulse: encuentre atención médica cerca de usted',
     'Find care': 'Buscar atención',
     'Find a doctor or clinic by name': 'Buscar un médico o una clínica por nombre',
@@ -539,6 +559,14 @@
   var MESES = { January: 'enero', February: 'febrero', March: 'marzo', April: 'abril', May: 'mayo', June: 'junio', July: 'julio',
     August: 'agosto', September: 'septiembre', October: 'octubre', November: 'noviembre', December: 'diciembre' };
   var PATTERNS = [
+    // A search that could not run, often one typed on the homepage (2026-12-28)
+    [/^We couldn't find "(.+)" exactly\. Pick a match from the list under the box, check the address, or enter a 5-digit ZIP\.$/,
+      function (m) { return 'No encontramos "' + m[1] + '" exactamente. Elija una opción de la lista debajo de la casilla, revise la dirección o escriba un código postal de 5 dígitos.'; }],
+    [/^We couldn't find "(.+)"\. Check the address, or enter a 5-digit ZIP\.$/, function (m) { return 'No encontramos "' + m[1] + '". Revise la dirección o escriba un código postal de 5 dígitos.'; }],
+    [/^We couldn't find ZIP (\d+)\. Check it and try again\.$/, function (m) { return 'No encontramos el código postal ' + m[1] + '. Revíselo e intente de nuevo.'; }],
+    [/^"(.+)" is not a ZIP code\. Enter 5 digits, or a street address\.$/, function (m) { return '"' + m[1] + '" no es un código postal. Escriba 5 dígitos o una dirección.'; }],
+    [/^We couldn't tell which kind of care "(.+)" means\. Pick a specialty below, or sign in to describe it to our helper\.$/,
+      function (m) { return 'No pudimos saber qué tipo de atención significa "' + m[1] + '". Elija una especialidad abajo o inicie sesión para describirlo a nuestro asistente.'; }],
     [/^Confirmed by the practice on ([A-Z][a-z]+) (\d{1,2}), (\d{4})$/, function (m) { return MESES[m[1]] ? 'Confirmado por la consulta el ' + m[2] + ' de ' + MESES[m[1]] + ' de ' + m[3] : m[0]; }],
     [/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?:–(Mon|Tue|Wed|Thu|Fri|Sat|Sun))? (\d{1,2}:\d{2} [AP]M) to (\d{1,2}:\d{2} [AP]M)$/,
       function (m) { return DIAS[m[1]] + (m[2] ? '–' + DIAS[m[2]] : '') + ' ' + m[3] + ' a ' + m[4]; }],

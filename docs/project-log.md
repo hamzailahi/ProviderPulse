@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 643 changes over 87 working days, 2026-05-13 to 2026-12-28.
-- 2026-08-19 onward: from the README changelog (469 entries, written for a reader).
+- 648 changes over 87 working days, 2026-05-13 to 2026-12-28.
+- 2026-08-19 onward: from the README changelog (474 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 176 |
+| December 2026 | 181 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -19,6 +19,11 @@ Every change to the product, newest first, with the date it shipped. Generated f
 
 ## 2026-12-28
 
+- **The site opens on a new homepage.** It asks what you need and where, offers nine kinds of care, and shows what a claimed listing can hold, in English and Spanish. Patient search moved to `/find`. What you type on the homepage is searched there and never shows in the address bar. Old links still work, and signed-in patients go straight to search.
+- **An address the homepage's search can't match shows its choices.** The message said to pick from a list that was not open. In Spanish, that message and four like it are now in Spanish.
+- **The help bubble beside the dashboard's score no longer makes the panel scroll sideways,** and an open one stays inside the panel.
+- **The portal's five next steps line up:** five across where they fit, one under the other where they don't.
+- **The two cards on the portal's Market page no longer touch.**
 - **Every page now has the dashboard's look.** Patient search, the provider portal, sign-in, the provider page, and the status, review and "page not found" pages share the navy bar, blue actions, the Geist font and rounded buttons. Search is yellow. Map pins are blue for places and navy for clinicians.
 - **The portal's menu is a navy side bar** on a computer. On a phone it stays a row under the top bar.
 - **Pressing Search with an empty box asks what you need,** right beside the box, in English and Spanish. It used to open a "Sign in to continue" panel.

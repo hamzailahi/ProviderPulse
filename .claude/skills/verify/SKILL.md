@@ -12,7 +12,7 @@ Several of the worst bugs here passed every test. Look at the real thing.
 1. **Tests** for what changed, listed in `.claude/rules/testing.md`.
 2. **Pages**, for any change under `v2/`:
    `node .claude/skills/verify/page-check.mjs <outdir> [page ...]`, about 20 seconds.
-   Pages: patient, providers, signin, join, portal, dashboard, status, review,
+   Pages: home, patient, providers, signin, join, portal, dashboard, status, review,
    notfound. Use a folder outside the repo. Every data call fails on purpose, so a
    page saying "none" or "0" here is a bug: it should say it could not load.
 3. **Open the screenshots** of the pages the change touches. Compare them with

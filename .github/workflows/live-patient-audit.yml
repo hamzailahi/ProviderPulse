@@ -1,6 +1,6 @@
 name: Live patient app audit
 
-# Manual, read only. Drives the deployed patient app (/) in headless Chromium
+# Manual, read only. Drives the deployed patient app (/find) in headless Chromium
 # (scripts/live/patient-audit.mjs): signed out and with a placeholder patient,
 # on desktop and a phone (one pass on slow 4G), real searches against live
 # data, detail sheets, axe-core accessibility checks, phone layout checks and

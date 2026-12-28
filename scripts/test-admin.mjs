@@ -60,7 +60,7 @@ ok(/if \(!s\.admin\) VIEWS = VIEWS\.filter\(function \(v\) \{ return v\[0\] !== 
 { const npis = require('../v2/netlify/functions/provider-npis.js');
   const r = await npis.handler({ httpMethod: 'POST', headers: { authorization: 'Bearer tokView' }, body: JSON.stringify({ npi: '1234567893' }) });
   ok(r.statusCode === 404, 'a viewer cannot add an NPI (no listing of its own)'); }
-for (const p of ['app.html', 'portal.html', 'index.html', 'admin-review.html'])
+for (const p of ['home.html', 'app.html', 'portal.html', 'index.html', 'admin-review.html'])
   ok(readFileSync('v2/' + p, 'utf8').includes('assets/admin-switch.js'), p + ' loads the switch');
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

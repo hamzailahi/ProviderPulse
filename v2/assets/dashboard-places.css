@@ -89,8 +89,8 @@ body[data-place="where"] #map-split { right: var(--cards-w); }
 .pp-i { width: 32px; height: 32px; margin: -4px 0; padding: 0; display: grid; place-items: center; border: 0; background: none; cursor: help; }
 .pp-i i { width: 18px; height: 18px; border: 1.5px solid var(--pp-border-strong); border-radius: 50%; display: grid; place-items: center; font: 600 12px/1 var(--sans); color: var(--muted); }
 .pp-i:hover i, .pp-i:focus i { border-color: var(--pp-brand); color: var(--pp-brand-strong); }
-.pp-pop { position: absolute; z-index: 960; top: calc(100% + 4px); left: 0; width: max-content; max-width: min(320px, 78vw); padding: 10px 12px; border-radius: 8px; background: #14232A; color: #fff; font: 400 14px/20px var(--sans); text-align: left; visibility: hidden; }
-.pp-tip.on .pp-pop { visibility: visible; }
+.pp-pop { position: absolute; z-index: 960; top: calc(100% + 4px); left: 0; width: max-content; max-width: min(320px, 78vw); padding: 10px 12px; border-radius: 8px; background: #14232A; color: #fff; font: 400 14px/20px var(--sans); text-align: left; display: none; }   /* display, not visibility: a hidden one must not widen its panel (2026-12-28) */
+.pp-tip.on .pp-pop { display: block; }
 
 #app-body-v2 { contain: layout; }   /* the map's fixed column is measured from here, below the bars */
 #map-dock { flex: 1; min-width: 0; height: 100%; container: dock / inline-size; }

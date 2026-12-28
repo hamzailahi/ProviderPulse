@@ -74,7 +74,7 @@ function library(u) {
 
 // 'admin' opens the portal's read-only demo practice and the dashboard; 'es' is a signed-out visitor in Spanish.
 const PAGES = [
-  ['patient', '/'], ['patient-es', '/', 'es'], ['providers', '/providers'], ['signin', '/signin'], ['join', '/join?role=provider'],
+  ['home', '/'], ['home-es', '/', 'es'], ['patient', '/find'], ['patient-es', '/find', 'es'], ['providers', '/providers'], ['signin', '/signin'], ['join', '/join?role=provider'],
   ['portal', '/portal', 'admin'], ['dashboard', '/dashboard', 'admin'], ['dashboard-noportal', '/dashboard', 'staff'], ['status', '/status', 'admin'],
   ['review', '/admin-review.html', 'admin'], ['notfound', '/no-such-page'],
 ].filter(([n]) => !only.length || only.includes(n) || only.includes(n.split('-')[0]));
@@ -145,6 +145,25 @@ async function check([size, name, url, role]) {
       }
       await page.setViewportSize(v);
       await page.waitForTimeout(150);
+    }
+    // The five next steps share one row or stand one under the other, never one alone (2026-12-28).
+    if (name === 'portal' && size === 'desktop') {
+      const v = page.viewportSize();
+      for (const width of [1440, 1100, 900]) {
+        await page.setViewportSize({ width, height: v.height });
+        await page.waitForTimeout(150);
+        const tops = await page.evaluate(() => [...document.querySelectorAll('.ns-step')].map(e => Math.round(e.getBoundingClientRect().top)));
+        const rows = new Set(tops).size;
+        if (!tops.length) found.push('no next steps to check');
+        else if (rows !== 1 && rows !== tops.length) found.push(`next steps uneven at ${width} wide: ${tops.length} in ${rows} rows`);
+      }
+      await page.setViewportSize(v);
+      await page.waitForTimeout(150);
+    }
+    // A closed help bubble takes no room, so it cannot make its panel scroll sideways (2026-12-28).
+    if (name === 'dashboard') {
+      const bad = await page.evaluate(() => [...document.querySelectorAll('.pp-tip:not(.on) .pp-pop')].filter(e => getComputedStyle(e).display !== 'none').length);
+      if (bad) found.push(bad + ' closed help bubble(s) still take up room');
     }
     await page.screenshot({ path: path.join(out, `${name}-${size}.png`) });
   } catch (e) { found.push('did not open: ' + e.message.split('\n')[0]); }

@@ -14,7 +14,8 @@ Leaflet everywhere, tiles from **MapTiler** (since 2026-12-28 the light gray
 numbers; `dataviz`, which drops them, on the dashboard only). The MapTiler key is public
 by design and domain-restricted in the MapTiler console. History: CARTO, then
 Esri Canvas, then MapTiler (2026-09-16). A Google 3D view was tried and
-reverted the same day (2026-09-17).
+reverted the same day (2026-09-17). The homepage's map is a still picture
+(`assets/img/home-map.webp`, USGS map, real listings, December 2026), not a live one.
 
 Leaflet panes carry their own z-index. Any overlay that must sit above a map
 needs the map container isolated (`z-index:0; isolation:isolate`), and sheets

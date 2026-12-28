@@ -136,7 +136,7 @@ for (const [page, file, re] of uses) {
 { const steps = Object.values(read('v2/assets/portal.js').match(/ROUTE_STEP = \{([^}]*)\}/)[1].match(/'([a-z_]+)'/g)).map(s => s.slice(1, -1));
   ok(steps.every(n => Track.allowed('portal', 'step', n)), 'the portal route counters are listed'); }
 ok(/Track\.step\('app', 'lang_spanish'\)/.test(read('v2/assets/i18n.js')) && /Track\.error\('dashboard', 'load_partial'\)/.test(DASH), 'the Spanish switch and dashboard warning counters are listed names');
-for (const [page, file] of [['app', 'v2/app.html'], ['portal', 'v2/portal.html'], ['dashboard', 'v2/index.html'], ['auth', 'v2/auth.html'], ['register', 'v2/register-provider.html'], ['admin', 'v2/admin-review.html'], ['notfound', 'v2/404.html'], ['status', 'v2/status.html']])
+for (const [page, file] of [['app', 'v2/app.html'], ['home', 'v2/home.html'], ['portal', 'v2/portal.html'], ['dashboard', 'v2/index.html'], ['auth', 'v2/auth.html'], ['register', 'v2/register-provider.html'], ['admin', 'v2/admin-review.html'], ['notfound', 'v2/404.html'], ['status', 'v2/status.html']])
   ok(/assets\/track\.js/.test(read(file)), file + ' loads the counters');
 { const src = read('v2/assets/track.js');
   ok(/doNotTrack/.test(src) && /globalPrivacyControl/.test(src), 'Do Not Track and Global Privacy Control turn counting off');

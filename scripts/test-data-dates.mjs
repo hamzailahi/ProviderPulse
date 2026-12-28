@@ -73,7 +73,7 @@ ok(calls.length >= 12, `${calls.length} jobs record a date`);
 ok(calls.every(([, k]) => KEYS.includes(k)), 'every job uses a known key');
 ok(KEYS.every(k => calls.some(([, c]) => c === k)), 'every source has a job that records it');
 for (const [f] of calls) ok(/^permissions:\n\s+contents: write/m.test(readFileSync(join(wf, f), 'utf8')), `${f} may push`);
-for (const p of ['app.html', 'portal.html', 'index.html', 'auth.html', 'register-provider.html', '404.html', 'admin-review.html'])
+for (const p of ['home.html', 'app.html', 'portal.html', 'index.html', 'auth.html', 'register-provider.html', '404.html', 'admin-review.html'])
   ok(/assets\/data-dates\.js/.test(readFileSync(join('v2', p), 'utf8')), `${p} loads the panel`);
 
 console.log(`${pass} passed, ${fail} failed`);

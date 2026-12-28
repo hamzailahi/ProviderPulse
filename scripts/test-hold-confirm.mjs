@@ -94,5 +94,8 @@ t('the leading edge moves first, the trailing edge after', /rightward \? 'right 
 t('the pill is hidden from screen readers', /class: 'mode-pill', 'aria-hidden': 'true'/.test(patient));
 t('find.css draws the pill behind the tabs', /\.mode-pill \{ position: absolute; z-index: -1;/.test(find));
 
+// The Market page's score card keeps its gap from the card after it (2026-12-28).
+t('the Market score card is spaced like the others', /VIEWS\.market = [\s\S]{0,1500}class: 'card stack/.test(portal));
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
