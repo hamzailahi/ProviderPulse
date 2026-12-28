@@ -519,7 +519,7 @@ function nextStepsCard() {
   var C = 188.5, NS = 'http://www.w3.org/2000/svg';
   var ring = document.createElementNS(NS, 'svg');
   ring.setAttribute('width', 72); ring.setAttribute('height', 72); ring.setAttribute('viewBox', '0 0 72 72'); ring.setAttribute('aria-hidden', 'true');
-  [['#E3F3F1', 0], ['#0F766E', C * (1 - done / N)]].forEach(function (c, i) {
+  [['#FFFFFF', 0], ['#2F4DEB', C * (1 - done / N)]].forEach(function (c, i) {
     var el = document.createElementNS(NS, 'circle');
     el.setAttribute('cx', 36); el.setAttribute('cy', 36); el.setAttribute('r', 30); el.setAttribute('fill', 'none');
     el.setAttribute('stroke', c[0]); el.setAttribute('stroke-width', 8);
@@ -1784,7 +1784,7 @@ function drawLocMap(el, locs) {
     if (!pts.length) { map.setView([39.5, -98.35], 4); return; }
     var b = [];
     pts.forEach(function (l) {
-      L.circleMarker([l.latitude, l.longitude], { radius: 9, color: '#fff', weight: 3, fillColor: l.verified ? '#0d9488' : '#6366f1', fillOpacity: 1 })
+      L.circleMarker([l.latitude, l.longitude], { radius: 9, color: '#fff', weight: 3, fillColor: l.verified ? '#2F4DEB' : '#0B0F28', fillOpacity: 1 })
         .bindTooltip((l.label || 'Location') + (l.verified ? ' · registered address' : ' · ' + TRUST.selfAddress.label.toLowerCase())).addTo(map);
       b.push([l.latitude, l.longitude]);
     });
@@ -1891,9 +1891,9 @@ function drawCompMap(el, c, opts) {
   loadLeaflet().then(function (ok) {
     if (!ok || !el.isConnected) return;
     var map = baseMap(el, opts || {});
-    L.circle([c.center.lat, c.center.lng], { radius: c.miles * 1609.34, color: '#4f46e5', weight: 1.5, dashArray: '6 6', fillOpacity: 0.03, interactive: false }).addTo(map);
+    L.circle([c.center.lat, c.center.lng], { radius: c.miles * 1609.34, color: '#2F4DEB', weight: 1.5, dashArray: '6 6', fillOpacity: 0.03, interactive: false }).addTo(map);
     c.list.forEach(function (x) {
-      L.circleMarker([x.lat, x.lng], { radius: x.registered ? 7 : 5, color: '#fff', weight: 2, fillColor: x.registered ? '#0d9488' : '#2563eb', fillOpacity: 0.9 })
+      L.circleMarker([x.lat, x.lng], { radius: x.registered ? 7 : 5, color: '#fff', weight: 2, fillColor: x.registered ? '#2F4DEB' : '#0B0F28', fillOpacity: 0.9 })
         .bindTooltip(x.name + ' · ' + x.miles.toFixed(1) + ' mi').addTo(map);
     });
     youMarker(c.center.lat, c.center.lng).bindTooltip('You').addTo(map);

@@ -30,8 +30,12 @@
     box.hidden = !Object.keys(groupedData).length;
     // A switch only when there is something to switch to; otherwise the count, as words.
     who.hidden = !picked; plain.hidden = picked;
-    all.textContent = plain.textContent = 'Everyone ' + n.all.toLocaleString();
-    one.textContent = (s ? s.replace(/ \/.*| \(.*/, '') : 'Chosen types') + ' ' + n.picked.toLocaleString();
+    // Part of the area is missing: the same "at least" the note beside the map says.
+    var some = typeof partLoaded !== 'undefined' && partLoaded;
+    box.classList.toggle('some', some);
+    function count(b, name, k) { b.textContent = name + ' '; b.appendChild(h('span', {}, (some ? 'At least ' : '') + k.toLocaleString())); }
+    count(all, 'Everyone', n.all); count(plain, 'Everyone', n.all);
+    count(one, s ? s.replace(/ \/.*| \(.*/, '') : 'Chosen types', n.picked);
     all.setAttribute('aria-pressed', String(!!window.ppEveryone || !picked)); one.setAttribute('aria-pressed', String(!window.ppEveryone && picked));
   }
   function show(everyone) { window.ppEveryone = everyone; renderMap(); }

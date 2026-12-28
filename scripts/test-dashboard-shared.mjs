@@ -110,4 +110,15 @@ ok(kids.indexOf("'Medicaid: '") < kids.indexOf("'Medicare: '") && kids.indexOf('
 ok(/Medicaid billing did not load/.test(kids) && /No Medicaid billing by/.test(kids) && /did not load for this area/.test(kids), 'a failed load and none billed read differently');
 ok(/lead that section with Medicaid/.test(v3) && /for pediatrics lead with Medicaid/.test(ma), 'reports and Ask AI follow the same order');
 
+// ---- the note on the map: one short line, the rest under Details (2026-12-28) ----
+{ const src = readFileSync('v2/assets/dashboard-core.js', 'utf8');
+  const [line, text] = ['loadLineFor', 'loadWarningFor'].map(n => new Function('PROVIDER_SOURCE_CAP', 'SOURCE_WORDS', fnSrc(src, n, '\n        }\n') + ';return ' + n)(25000, { clinics: 'practices', provider_individuals: 'clinicians' }));
+  const big = Object.assign([], { capped: ['clinics', 'provider_individuals'], failed: [] }), down = Object.assign([], { capped: [], failed: ['clinics'] }), whole = Object.assign([], { capped: [], failed: [] });
+  ok(line(big, true) === 'Only part of this city. Search a ZIP.' && !/city or ZIP/.test(text(big, true)) && /Search a ZIP for full coverage/.test(text(big, true)), 'someone who searched a city is told to search a ZIP');
+  ok(/Search a city or ZIP/.test(line(big)) && /Search a city or ZIP/.test(text(big)), 'a state search may still pick a city');
+  ok(/did not load/.test(line(down, true)) && !/part of/.test(line(down, true)), 'a failed load is said as one');
+  ok(line(whole, true) === '' && text(whole, true) === '', 'a whole area has no note');
+  ok([line(big), line(big, true), line(down, true), line(whole, true, 'x')].every(l => l && l.length <= 60), 'the short line stays short');
+  const key = readFileSync('v2/assets/dashboard-key.js', 'utf8'); ok(/some = typeof partLoaded !== 'undefined' && partLoaded/.test(key) && /some \? 'At least ' : ''/.test(key), 'the key says "At least" whenever the note does'); }
+
 console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

@@ -171,5 +171,17 @@ const note = p => (p.$('.ins-note') || { textContent: null }).textContent;
   { const s = await sheet(doc); ok(s.shown && /^Not in Medicare's monthly file of clinicians\..*File released2026-10-30$/.test(s.text()) && s.asked() === 0, 'a clinician not in the file: said, with the release date'); spanish('Not in Medicare\'s monthly file of clinicians. That\'s common for newer practices and providers who don\'t bill Medicare.'); }
   { const s = await sheet(doc, { rows: 'down' }); ok(s.shown && /We could not load Medicare's file just now/.test(s.text()) && s.p.has('Try again'), 'our own read failing is not "not in the file"'); spanish('We could not load Medicare\'s file just now.'); } }
 
+// ---- Search pressed with an empty box (2026-12-28) -------------------------------------
+for (const session of [false, true]) for (const typed of ['', '   ']) {
+  const who = session ? 'signed in' : 'signed out', p = await page({ listings: KIDNEY, claimed: {}, session }), box = p.$('.what input'), msg = p.$('.what-msg');
+  ok(msg.textContent === '', who + ': no message before Search');
+  box.value = typed; p.$('#nearIn').value = '38017'; p.$('.sgo').click(); await settle();
+  ok(/^Tell us what you need/.test(msg.textContent) && !p.$('.sheet') && !/ask/.test(p.location.hash), who + ': an empty box asks what is needed, and opens no panel');
+  ok(msg.getAttribute('role') === 'alert' && box.getAttribute('aria-invalid') === 'true' && box.getAttribute('aria-describedby') === msg.id && p.doc.activeElement === box, 'said aloud, tied to the box, and the box is ready to type in');
+  ok(!p.requests.some(r => /rest\/v1\/(clinics|provider_individuals)/.test(r)), 'nothing is searched');
+  spanish(msg.textContent); box.value = 'k'; box.fire('input'); ok(msg.textContent === '' && box.getAttribute('aria-invalid') === 'false', 'typing clears it');
+  await p.form('Kidney / nephrology', '38017', 10, ''); ok(names(p).length > 0 && msg.textContent === '', 'and the search then runs');
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

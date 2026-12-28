@@ -1,8 +1,8 @@
 /* Enhanced listings (2026-12-22): the larger search card and the fuller page,
    used by the patient app and by the portal's preview. Every rule is scoped to
    an en- class or .res.enhanced, so a standard listing is untouched. */
-.en-label { font: 600 13px/18px var(--sans); color: var(--pp-teal-strong); margin-bottom: 4px; }
-.res.enhanced { border-top: 3px solid var(--pp-teal); }
+.en-label { font: 600 13px/18px var(--sans); color: var(--pp-brand-strong); margin-bottom: 4px; }
+.res.enhanced { border-top: 3px solid var(--pp-brand); }
 .res.enhanced .res-main { display: block; }
 .res.enhanced .actions { margin-top: 14px; flex-wrap: wrap; }
 .en-bio { font: 400 15px/22px var(--sans); color: var(--pp-text); margin: 10px 0 0; overflow-wrap: anywhere;
@@ -20,12 +20,12 @@
 .en-week th { width: 46%; }
 .en-week td { font-variant-numeric: tabular-nums; }
 .en-week .now th, .en-week .now td { font-weight: 600; }
-.en-today { margin-left: 8px; font: 600 13px/18px var(--sans); color: var(--pp-teal-strong); }
+.en-today { margin-left: 8px; font: 600 13px/18px var(--sans); color: var(--pp-brand-strong); }
 .en-locs { list-style: none; margin: 0; padding: 0; font: 400 15px/22px var(--sans); color: var(--pp-text); }
 .en-locs li { padding: 10px 0; border-top: 1px solid #E8EDEF; overflow-wrap: anywhere; }
 .en-locs li:first-child { border-top: 0; padding-top: 0; }
 .en-loc-acts { display: flex; flex-wrap: wrap; gap: 4px 18px; }
-.en-loc-acts > * { display: inline-flex; align-items: center; min-height: 44px; font: 600 14px/20px var(--sans); color: var(--pp-teal-strong); text-decoration: underline; text-underline-offset: 3px; }
+.en-loc-acts > * { display: inline-flex; align-items: center; min-height: 44px; font: 600 14px/20px var(--sans); color: var(--pp-brand-strong); text-decoration: underline; text-underline-offset: 3px; }
 .en-plans { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 16px; font: 400 15px/22px var(--sans); color: var(--pp-text); }
 /* Contact actions come last on the page and stay in reach: they stick to the
    foot of the sheet until the reader gets to them. */

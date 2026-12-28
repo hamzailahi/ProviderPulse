@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 629 changes over 86 working days, 2026-05-13 to 2026-12-27.
-- 2026-08-19 onward: from the README changelog (455 entries, written for a reader).
+- 638 changes over 87 working days, 2026-05-13 to 2026-12-28.
+- 2026-08-19 onward: from the README changelog (464 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 162 |
+| December 2026 | 171 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -16,6 +16,18 @@ Every change to the product, newest first, with the date it shipped. Generated f
 | July 2026 | 37 |
 | June 2026 | 22 |
 | May 2026 | 31 |
+
+## 2026-12-28
+
+- **Every page now has the dashboard's look.** Patient search, the provider portal, sign-in, the provider page, and the status, review and "page not found" pages share the navy bar, blue actions, the Geist font and rounded buttons. Search is yellow. Map pins are blue for places and navy for clinicians.
+- **The portal's menu is a navy side bar** on a computer. On a phone it stays a row under the top bar.
+- **Pressing Search with an empty box asks what you need,** right beside the box, in English and Spanish. It used to open a "Sign in to continue" panel.
+- **The note on a big city's map is one short line.** Details opens the rest. Someone who searched a city is told to search a ZIP, not a city again.
+- **The map key says "At least"** when the map holds only part of the area, the same as the note.
+- **"Admin: view as" no longer covers buttons on a phone.** It is a strip at the top of every page that shows it.
+- **A signed-in patient's page fits a phone.** The header was wider than the screen and cut off the booking form. The name gives way to the logo there.
+- **The map key can be opened on a phone while a note is showing.** The note used to cover it.
+- **The three pictures on the provider page are new,** taken from today's screens with invented practices.
 
 ## 2026-12-27
 

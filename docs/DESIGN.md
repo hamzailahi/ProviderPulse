@@ -10,15 +10,15 @@ one strong action per screen, no decoration that carries no meaning.
 
 ## Look
 
-- **Teal is for places and actions, indigo for clinicians.** Green, amber and red mean
-  something (good, caution, danger) and are never used as decoration.
-- **The market dashboard has its own look** (2026-12-27): a navy bar, blue where other pages
-  use teal, yellow only for Search and Change, and Geist for all text. It resets the tokens in
-  `dashboard-look.css`. Do not carry it to another page without the owner's go-ahead.
+- **Every page has one look** (2026-12-28). Blue is for places and actions, navy for clinicians,
+  the top bar and the portal's side menu. Green, amber and red mean something (good, caution,
+  danger) and are never used as decoration.
+- **Yellow is only for the main search button**, the dashboard's Change, and the "you are here"
+  mark on a map. A screen never has two yellow buttons.
+- **Buttons are fully rounded.** Boxes and cards keep 8px corners.
 - **Color never works alone.** Pair it with a word, an icon or a shape.
-- **Source Serif 4 for page headings, Inter for everything else** (not on the dashboard). Body text is 16px;
-  small text is 14px.
-- **Space in steps of 4px**, corners at 8px, and only the two shadows in the token file.
+- **Geist for all text**, with Inter as the fallback. Body text is 16px; small text is 14px.
+- **Space in steps of 4px**, and only the two shadows in the token file.
 - Use the tokens and the shared `pp-` parts. A raw color code in a page is a mistake.
 - The patient site, portal and dashboard are light only.
 
@@ -27,7 +27,8 @@ one strong action per screen, no decoration that carries no meaning.
 - Plain words and short sentences. Say what a thing means for the reader.
 - Buttons say what happens: "Show the answer", not "Submit".
 - Use the same name for the same thing on every page.
-- An error says what went wrong and what to do next. It never blames the reader.
+- An error says what went wrong and what to do next. It never blames the reader. A missing answer
+  is asked for beside its box, not in a panel over the page.
 - Give numbers a unit, a place and, where it matters, a date.
 - No em dashes. Vary sentence structure.
 
@@ -40,7 +41,8 @@ one strong action per screen, no decoration that carries no meaning.
 - **Show progress on anything slow,** and show what is ready while the rest loads.
 - **Nothing covers the map or the main button.** On the dashboard from 1,000px wide the words
   and the key float over the map. Both can be put away, and results and popups are placed in
-  the part left clear.
+  the part left clear. A long note shows one short line, with the rest behind Details. On a
+  phone the admin's "view as" is a strip at the top of the page and floats over nothing.
 - **Nothing moves under the pointer.** Motion is short and stops for people who ask
   their device for less of it.
 - **Destructive buttons need a press and hold.**

@@ -1004,9 +1004,16 @@ function findView() {
       useOrigin(fit[0]); return true;
     });
   }
+  var whatMsg = h('p', { class: 'what-msg', id: 'whatMsg', role: 'alert' });
+  fWhat.setAttribute('aria-describedby', 'whatMsg');
+  function needWhat(on) {
+    whatMsg.textContent = on ? 'Tell us what you need, such as a dentist, back pain or an MRI.' : '';
+    fWhat.setAttribute('aria-invalid', String(on));
+  }
+  fWhat.addEventListener('input', function () { needWhat(false); });
   function submit(e) {
     if (e) e.preventDefault();
-    closeNear();
+    closeNear(); needWhat(false);
     return resolveNear().then(function (ok) { if (ok) go(); });
   }
   function go() {
@@ -1017,6 +1024,8 @@ function findView() {
     if (s.guided) s.related = null;
     if (s.mode === 'name') { s.text = text; runNameSearch(); return; }
     if (!text && s.terms.length) { runProviderSearch(); return; }
+    // An empty box is a question we have not asked yet, not a reason to sign in (2026-12-28).
+    if (!text) { needWhat(true); fWhat.focus(); return; }
     var hit = resolveQuery(text);
     if (!hit) { state.askDraft = text; location.hash = '#/ask'; return; }
     if (hit.door === DOOR_DOCTORS) { location.hash = '#/specialties'; return; }
@@ -1050,6 +1059,7 @@ function findView() {
 
   var form = h('form', { class: 'sbar', onsubmit: submit },
     h('label', { class: 'sfield what' }, h('span', { class: 'slbl' }, byName ? 'Name or NPI' : 'What do you need?'), fWhat, byName ? null : dl),
+    whatMsg,
     h('div', { class: 'sfield zip' }, h('label', { class: 'slbl', for: 'nearIn' }, 'Near'), h('div', { class: 'near-row' }, fZip, locBtn), nearList),
     byName ? null : h('label', { class: 'sfield miles' }, h('span', { class: 'slbl' }, 'Distance'), fMiles),
     h('label', { class: 'sfield payer' }, h('span', { class: 'slbl' }, 'Insurance'), fPayer),
@@ -1709,10 +1719,10 @@ function mountMap() {
 }
 
 // Pins (2026-10-24): the cards on screen get numbered pins that match their
-// card, teal for a place and indigo for a clinician (the cards' left edge);
+// card, blue for a place and navy for a clinician (the cards' left edge);
 // results further down the list are small dots. All one blue before, with
 // nothing tying a pin to a card (live audit).
-var PIN = { place: '#0f766e', person: '#4f46e5' };
+var PIN = { place: '#2F4DEB', person: '#0B0F28' };
 function dotStyle(p, hot) {
   return { radius: hot ? 9 : 4.5, color: '#ffffff', weight: hot ? 3 : 1.5, fillColor: PIN[kindOf(p)], fillOpacity: hot ? 1 : 0.75 };
 }
@@ -1729,10 +1739,10 @@ function paintMarkers(list, refit) {
   findMap.markers = {};
   if (s.center && s.mode !== 'name') {
     L.circle([s.center.lat, s.center.lng], {
-      radius: s.miles * 1609.34, color: '#4f46e5', weight: 1.5, dashArray: '6 6',
-      fillColor: '#4f46e5', fillOpacity: 0.04, interactive: false
+      radius: s.miles * 1609.34, color: '#2F4DEB', weight: 1.5, dashArray: '6 6',
+      fillColor: '#2F4DEB', fillOpacity: 0.04, interactive: false
     }).addTo(findMap.layer);
-    L.circleMarker([s.center.lat, s.center.lng], { radius: 5, color: '#fff', weight: 2, fillColor: '#111827', fillOpacity: 1, interactive: false })
+    L.circleMarker([s.center.lat, s.center.lng], { radius: 6, color: '#0B0F28', weight: 2, fillColor: '#FFC83D', fillOpacity: 1, interactive: false })
       .addTo(findMap.layer);
   }
   // Dots first, then numbered pins, nearest last so they sit on top.

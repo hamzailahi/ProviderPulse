@@ -75,6 +75,7 @@
     'What kind of care do you need?': '¿Qué tipo de atención necesita?',
     'Pick a kind of care, or describe what you need in your own words. We show every match within your distance; verified practices can also call you back.': 'Elija un tipo de atención o describa lo que necesita con sus propias palabras. Mostramos todos los resultados dentro de la distancia elegida; las consultas verificadas también pueden devolverle la llamada.',
     'Pick a kind of care, or describe what you need in your own words. We show every match within your distance.': 'Elija un tipo de atención o describa lo que necesita con sus propias palabras. Mostramos todos los resultados dentro de la distancia elegida.',
+    'Tell us what you need, such as a dentist, back pain or an MRI.': 'Díganos qué necesita, por ejemplo, un dentista, dolor de espalda o una resonancia magnética.',
     'Choose a specialty, or describe what you need.': 'Elija una especialidad o describa lo que necesita.',
     'Enter a ZIP code or an address, or use your location.': 'Escriba un código postal o una dirección, o use su ubicación.',
     'Enter your ZIP code or address, or use your location, then press Search.': 'Escriba su código postal o dirección, o use su ubicación, y luego presione Buscar.',

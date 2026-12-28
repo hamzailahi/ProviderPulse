@@ -12,7 +12,7 @@
 
 Live at **https://providerpulse-v2.netlify.app**
 
-*Last updated 2026-12-27. See the [Changelog](#changelog) for what changed and when.*
+*Last updated 2026-12-28. See the [Changelog](#changelog) for what changed and when.*
 
 ## Contents
 
@@ -711,6 +711,18 @@ The appointment and briefing flows are verified by hand and in the
 browser harness, but don't yet have dedicated scripts in `scripts/`.
 
 ## Changelog
+
+### 2026-12-28
+
+- **Every page now has the dashboard's look.** Patient search, the provider portal, sign-in, the provider page, and the status, review and "page not found" pages share the navy bar, blue actions, the Geist font and rounded buttons. Search is yellow. Map pins are blue for places and navy for clinicians.
+- **The portal's menu is a navy side bar** on a computer. On a phone it stays a row under the top bar.
+- **Pressing Search with an empty box asks what you need,** right beside the box, in English and Spanish. It used to open a "Sign in to continue" panel.
+- **The note on a big city's map is one short line.** Details opens the rest. Someone who searched a city is told to search a ZIP, not a city again.
+- **The map key says "At least"** when the map holds only part of the area, the same as the note.
+- **"Admin: view as" no longer covers buttons on a phone.** It is a strip at the top of every page that shows it.
+- **A signed-in patient's page fits a phone.** The header was wider than the screen and cut off the booking form. The name gives way to the logo there.
+- **The map key can be opened on a phone while a note is showing.** The note used to cover it.
+- **The three pictures on the provider page are new,** taken from today's screens with invented practices.
 
 ### 2026-12-27
 

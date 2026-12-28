@@ -114,7 +114,7 @@ function renderAuditReport(audit, findings) {
 <style>
   /* System fonts only: a webfont would not load inside the buyer's network. */
   :root{--ink:#12181f;--mut:#5b6876;--line:#dfe4ea;--ok:#1a7f5a;--warn:#a8621b;
-        --crit:#b03030;--unk:#6b7683;--a1:#0d9488;--a2:#4f46e5}
+        --crit:#b03030;--unk:#6b7683;--a1:#2F4DEB;--a2:#0B0F28}
   *{box-sizing:border-box}
   body{margin:0;padding:40px 44px 64px;color:var(--ink);background:#fff;
        font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
