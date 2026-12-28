@@ -837,12 +837,12 @@ function profileMeasures(messages) {
 // What the user sees while a tool runs.
 function stepLabel(name, input) {
   const i = input || {};
-  const spec = i.specialty ? ' for ' + String(i.specialty).toLowerCase() : '';
+  const spec = i.specialty ? ' for ' + MarketModel.lowerName(i.specialty) : '';
   switch (name) {
     case 'get_market_insights': return `Scoring ${i.zip}${spec}`;
-    case 'run_scenario': return `Modelling ${i.clinicians || 1} new ${String(i.specialty || '').toLowerCase()} in ${i.zip}`;
+    case 'run_scenario': return `Modelling ${i.clinicians || 1} new ${MarketModel.lowerName(i.specialty)} in ${i.zip}`;
     case 'compare_markets': return `Comparing ${(i.zips || []).join(', ')}${spec}`;
-    case 'find_providers': return `Finding ${String(i.specialty || 'primary care').toLowerCase()} listings ${i.use_map_area ? 'across the map' : 'within ' + i.radius_miles + ' mi of ' + i.zip}`;
+    case 'find_providers': return `Finding ${MarketModel.lowerName(i.specialty || 'primary care')} listings ${i.use_map_area ? 'across the map' : 'within ' + i.radius_miles + ' mi of ' + i.zip}`;
     case 'get_procedures': return `Reading ${String(i.source || 'procedure').replace(/_/g, ' ')} procedures${i.query ? ' for "' + String(i.query).slice(0, 40) + '"' : ''} ${i.use_map_area ? 'across the map' : 'around ' + i.zip}`;
     case 'get_area_profile': return `Reading demographics, health and procedures for ${i.area === 'nearest' ? 'the ZIPs nearest ' + i.zip : 'every ZIP on the map'}`;
     case 'query_database': return `Querying ${i.table || 'the database'}`;

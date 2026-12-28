@@ -147,6 +147,11 @@
     'General surgery': [2874, 0.14, 0.17, 0],
     'Hospice & palliative care': [2874, 0.10, 0.17, -1]
   };
+  // A specialty's name inside a sentence: small letters, but initials stay as they are
+  // ("behavior therapy (ABA)", "women's health / OB-GYN"). Never toLowerCase() a specialty.
+  function lowerName(label) {
+    return String(label || '').replace(/[A-Za-z][A-Za-z']*/g, function (w) { return /[A-Z].*[A-Z]/.test(w) ? w : w.toLowerCase(); });
+  }
   function evidenceText(label) {
     var e = EVIDENCE[label];
     if (!e) return 'No hospital-outcome back-test exists for this specialty yet.';
@@ -634,11 +639,11 @@
         (scope === 'state' ? ', from ' + ageShare(parts) + ' alone.' : ', led by ' + what + '.');
     }
     if (k === 'access' && e.basis === 'e2sfca') {
-      return e.per_1k + ' ' + label.toLowerCase() + ' clinicians per 1,000 adults within about ' + e.catchment_minutes + ' minutes\' drive (shared with every community that drives there) vs ' + e.national_per_1k + ' nationally.';
+      return e.per_1k + ' ' + lowerName(label) + ' clinicians per 1,000 adults within about ' + e.catchment_minutes + ' minutes\' drive (shared with every community that drives there) vs ' + e.national_per_1k + ' nationally.';
     }
     if (k === 'access') {
-      if (!e.clinicians) return 'No ' + label.toLowerCase() + ' clinicians in the catchment.';
-      return e.per_1k + ' ' + label.toLowerCase() + ' clinicians per 1,000 adults vs ' + e.national_per_1k + ' nationally.';
+      if (!e.clinicians) return 'No ' + lowerName(label) + ' clinicians in the catchment.';
+      return e.per_1k + ' ' + lowerName(label) + ' clinicians per 1,000 adults vs ' + e.national_per_1k + ' nationally.';
     }
     if (k === 'pay') return 'Payer mix ranks at the ' + ord(v) + ' percentile of ZIPs in the state (insured rate ' + ord(e.insured_pct) +
       (e.income_pct != null ? (e.income_basis === 'acs' ? ', household income ' : ', $75k+ households ') + ord(e.income_pct) : '') + ').';
@@ -738,7 +743,7 @@
   }
 
   var API = {
-    VERSION: VERSION, WEIGHTS: WEIGHTS, YIELD: YIELD, payerYield: payerYield, payerYieldAge: payerYieldAge, ageTilt: ageTilt, payerMix: payerMix, ACCESS_SHARE: ACCESS_SHARE, TRAVEL_TIERS: TRAVEL_TIERS, NEED_SHARE: NEED_SHARE, PAY_SHARE: PAY_SHARE, UNVALIDATED: UNVALIDATED, EVIDENCE: EVIDENCE, evidenceText: evidenceText, OPENING_LABELS: OPENING_LABELS, openings: openings, weightsFor: weightsFor, PROFILES: PROFILES, ARCHETYPES: ARCHETYPES, LABELS: LABELS, labelFor: labelFor, SHORTAGE_DISCIPLINE: SHORTAGE_DISCIPLINE,
+    VERSION: VERSION, WEIGHTS: WEIGHTS, YIELD: YIELD, payerYield: payerYield, payerYieldAge: payerYieldAge, ageTilt: ageTilt, payerMix: payerMix, ACCESS_SHARE: ACCESS_SHARE, TRAVEL_TIERS: TRAVEL_TIERS, NEED_SHARE: NEED_SHARE, PAY_SHARE: PAY_SHARE, UNVALIDATED: UNVALIDATED, EVIDENCE: EVIDENCE, evidenceText: evidenceText, lowerName: lowerName, OPENING_LABELS: OPENING_LABELS, openings: openings, weightsFor: weightsFor, PROFILES: PROFILES, ARCHETYPES: ARCHETYPES, LABELS: LABELS, labelFor: labelFor, SHORTAGE_DISCIPLINE: SHORTAGE_DISCIPLINE,
     score: score, needVs: needVs, needScope: needScope, classify: classify, pct: pct, rankIn: rankIn, measureIds: measureIds, MEASURE_NAME: MEASURE_NAME,
     FACILITY_TYPES: FACILITY_TYPES, facilities: facilities, facilityCodes: facilityCodes
   };

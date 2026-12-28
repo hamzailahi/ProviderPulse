@@ -32,7 +32,23 @@
     return { paddingTopLeft: [Math.round(a.l + px), Math.round(a.t + py)], paddingBottomRight: [Math.round(size.x - a.r + px), Math.round(size.y - a.b + py)] };
   }
 
-  var api = { free: free, padding: padding };
+  // The middle of a city's pins and how far out still counts as the city: four times
+  // the distance that holds nine pins in ten, and never under 50 miles. A pin beyond
+  // that is almost always a listing plotted in the wrong place (two Houston listings sit
+  // in the Northeast, which zoomed the map out to the whole country, 2026-12-27).
+  function miles(a, b) {
+    var r = Math.PI / 180, x = Math.pow(Math.sin((b[0] - a[0]) * r / 2), 2) + Math.cos(a[0] * r) * Math.cos(b[0] * r) * Math.pow(Math.sin((b[1] - a[1]) * r / 2), 2);
+    return 7917.6 * Math.asin(Math.min(1, Math.sqrt(x)));
+  }
+  function middle(pts) {
+    if (!pts.length) return null;
+    var mid = function (i) { var v = pts.map(function (p) { return p[i]; }).sort(function (a, b) { return a - b; }); return v[v.length >> 1]; };
+    var at = [mid(0), mid(1)], d = pts.map(function (p) { return miles(at, p); }).sort(function (a, b) { return a - b; });
+    return { at: at, miles: Math.max(50, 4 * d[Math.floor((d.length - 1) * 0.9)]) };
+  }
+  function near(area, p) { return miles(area.at, p) <= area.miles; }
+
+  var api = { free: free, padding: padding, middle: middle, near: near };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.MapFit = api;
 })(typeof window !== 'undefined' ? window : this);

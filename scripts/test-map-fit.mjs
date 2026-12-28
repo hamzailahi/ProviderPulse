@@ -34,4 +34,21 @@ ok(page.includes('id="map-notes"') && /#map-notes/.test(css), 'the notes have on
 const all = ['core', 'ui', 'health', 'v3'].map(n => read(`assets/dashboard-${n}.js`)).join('\n');
 ok((all.match(/\bmap\.(flyToBounds|fitBounds)\(/g) || []).length === 1 && /function fitMap\(/.test(core), 'one place zooms the map to results', all.match(/\bmap\.(flyToBounds|fitBounds)\(/g));
 ok(/invalidateSize/.test(core), 'the map measures itself again when its box changes');
+// A city's fit leaves out pins far from its middle, and nothing else.
+const town = Array.from({ length: 400 }, (_, i) => [29.76 + (i % 20 - 10) * 0.03, -95.37 + (Math.floor(i / 20) - 10) * 0.03]), ny = [40.7, -74], area = MapFit.middle(town.concat([ny, [42.3, -71]]));
+ok(town.every(p => MapFit.near(area, p)) && !MapFit.near(area, ny) && !MapFit.near(area, [42.3, -71]), 'two pins in the Northeast are far, the whole city is near', area);
+ok(MapFit.near(MapFit.middle([[35.04, -89.66]]), [35.4, -89.9]), 'a tiny place still keeps a pin 30 miles out');
+ok(MapFit.middle([]) === null, 'no pins, no middle');
+ok(/oneCity = filter\.startsWith\('or=\(city\.'\)/.test(core) && /cityArea = oneCity \? mid : null/.test(core), 'only a one-city search leaves pins out of the zoom');
+ok(!/load-warning'\) \|\| \{\}\)\.textContent/.test(all), 'a note about far pins never turns a count into "at least"');
+
+// ZIP outlines: thinned and ordered in a background worker (assets/outlines.js).
+const O = createRequire(import.meta.url)('../v2/assets/outlines.js');
+const ring = Array.from({ length: 2001 }, (_, i) => { const a = (i % 2000) / 2000 * 2 * Math.PI; return [-95 + 0.1 * Math.cos(a), 29 + 0.1 * Math.sin(a)]; }), t = O.thin(ring);
+const off = p => Math.min(...t.slice(1).map((b, i) => { const a = t[i], dx = b[0] - a[0], dy = b[1] - a[1], k = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(p[0] - a[0] - k * dx, p[1] - a[1] - k * dy); }));
+ok(t.length < 200 && Math.max(...ring.map(off)) <= 0.0001 + 1e-9, 'a thinned outline is never more than 0.0001 degrees off', t.length);
+ok(String(t[0]) === String(t[t.length - 1]) && O.thin([[0, 0], [0, 1], [1, 1], [0, 0]]).length === 4, 'it stays closed, and a small shape is left alone');
+const zip = (z, a, b) => ({ properties: { ZCTA5CE10: z, INTPTLAT10: a, INTPTLON10: b } }), pt = O.parts([zip('1', '+40', '-80'), zip('2', '', ''), zip('3', '+29.7', '-95.3'), zip('4', '+30', '-96')], [29.76, -95.37], 2);
+ok(pt.map(x => x.map(f => f.properties.ZCTA5CE10).join()).join('|') === '3,4|1,2', 'nearest outlines first, one with no center last', pt);
+ok(/w\.postMessage\(\{ url, near \}\)/.test(core) && page.indexOf('assets/outlines.js') < page.indexOf('dashboard-core.js'), 'the page starts the worker');
 console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

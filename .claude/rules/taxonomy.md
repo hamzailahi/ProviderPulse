@@ -138,7 +138,8 @@ keyword matching and no default bucket**. Three phases, each gated:
    pairs). Individual groupings take a vivid palette and organizational ones
    a muted palette (square dots in the key), assigned by position in
    `TaxonomyMap.groupings`, so a new NUCC release needs no code change. The
-   provider groups in Map options (`dashboard-v3.js`, fed by `window.onGroupingCounts` after each
+   provider groups in the map key (plain names in `PLAIN_GROUP`, the official one in the tooltip;
+   a grouping without one shows its official name; `dashboard-v3.js`, fed by `window.onGroupingCounts` after each
    `renderMap`) lists groupings present with a checkbox and a count of what
    passes every other filter, largest first, the top 5 per section with "Show N more" for the rest (an unchecked grouping always shows; the symbol legend folds under "What the symbols mean"; 2026-11-24, the user's ask for a shorter key); unchecking calls `setGroupingVisible`. Popups
    and single-pin tooltips show Grouping › Classification › Specialization
@@ -299,3 +300,6 @@ plans. **Every surface reads from this one endpoint.** `patient-match` compares
 a patient's payer to a provider's list by exact string, so two vocabularies
 would make every insurance match silently fail. It degrades to a national list
 if the table is missing.
+
+**A specialty's name inside a sentence** goes through `MarketModel.lowerName` (2026-12-27),
+never `toLowerCase()`, which wrote "behavior therapy (aba)" and "ob-gyn".

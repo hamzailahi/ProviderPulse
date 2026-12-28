@@ -9,8 +9,17 @@
         const FACT_PANELS = { demographics: 'dashboard-panel', health: 'health-panel', procedures: 'procedures-panel', care: 'care-panel' };
         let curPlace = '', lastFacts = 'demographics', lastAsk = 'ai';
 
+        // The words can be put away for the map alone (the arrow, dashboard-key.js).
+        // Opening a place or searching brings them back.
+        function showWords(on) {
+            if (document.body.classList.contains('map-only') === !on) return;
+            resizeMapKeepingView(() => document.body.classList.toggle('map-only', !on));
+            const b = document.getElementById('words-toggle');
+            if (b) { b.setAttribute('aria-expanded', String(on)); b.setAttribute('aria-label', on ? 'Hide the panel' : 'Show the panel'); }
+        }
         function openPlace(name) {
             if (!document.getElementById('place-' + name)) return;
+            showWords(true);
             const moved = curPlace !== name;
             curPlace = name;
             document.body.dataset.place = name;
@@ -31,13 +40,14 @@
         // One map, moved between places and never rebuilt (2026-12-23). On a wide
         // screen it stands beside Answer and Area facts. Everywhere else it waits in
         // Where, hidden with visibility, so it keeps its size.
-        const WIDE_MAP = window.matchMedia('(min-width: 1200px)');
+        const WIDE_MAP = window.matchMedia('(min-width: 1000px)');
         function homeMap() {
             const dock = document.getElementById('map-dock');
             if (!dock) return;
-            const host = document.getElementById('place-' + (WIDE_MAP.matches && (curPlace === 'answer' || curPlace === 'facts') ? curPlace : 'where'));
+            // Wide: the map fills the screen under every place. Narrow: it waits in Where.
+            const host = document.getElementById(WIDE_MAP.matches ? 'app-body-v2' : 'place-where');
             if (dock.parentNode === host) return;
-            resizeMapKeepingView(() => { if (host.id === 'place-where') host.insertBefore(dock, host.firstChild); else host.appendChild(dock); });
+            resizeMapKeepingView(() => { host.insertBefore(dock, host.firstChild); });
         }
         WIDE_MAP.addEventListener('change', homeMap);
         // --- THE MAP'S SIZE (2026-12-26, the owner's request) ---
@@ -46,12 +56,17 @@
         // browser as a share of the screen, one for Where (map on the left) and one for
         // Answer and Area facts (map on the right). dashboard-places.css holds the limits.
         (function mapSize() {
-            const split = document.getElementById('map-split'), body = document.getElementById('app-body-v2'), KEY = 'pp.dash.map.v1';
+            const split = document.getElementById('map-split'), body = document.getElementById('app-body-v2'), KEY = 'pp.dash.map.v2';
             if (!split || !body) return;
             let share = {};
             try { const s = JSON.parse(localStorage.getItem(KEY)) || {}; ['side', 'where'].forEach(k => { if (s[k] > 0 && s[k] < 1) share[k] = s[k]; }); } catch (e) { /* the usual size */ }
             const which = () => curPlace === 'where' ? 'where' : 'side';
-            const width = () => document.getElementById('map-dock').getBoundingClientRect().width / (body.clientWidth || 1);
+            // On a wide screen the map lies under the words (2026-12-27), so its share is what the words leave.
+            const width = () => {
+                const all = body.clientWidth || 1, on = WIDE_MAP.matches && document.querySelector('.place.on');
+                return on ? 1 - (on.getBoundingClientRect().right - body.getBoundingClientRect().left) / all
+                    : document.getElementById('map-dock').getBoundingClientRect().width / all;
+            };
             function apply() {
                 if (share.side) body.style.setProperty('--map-side', (share.side * 100).toFixed(2) + '%'); else body.style.removeProperty('--map-side');
                 if (share.where) body.style.setProperty('--cards', ((1 - share.where) * 100).toFixed(2) + '%'); else body.style.removeProperty('--cards');
@@ -77,13 +92,13 @@
             split.addEventListener('pointermove', e => {
                 if (!settle) return;
                 const r = body.getBoundingClientRect(), x = (e.clientX - grab - r.left) / r.width;
-                set(which() === 'where' ? x : 1 - x);
+                set(1 - x);     // the map is on the right in every place
             });
             const end = () => { if (!settle) return; const done = settle; settle = null; document.body.classList.remove('sizing'); done(); save(); tell(); };
             split.addEventListener('pointerup', end); split.addEventListener('pointercancel', end); split.addEventListener('lostpointercapture', end);
             split.addEventListener('dblclick', reset);
             split.addEventListener('keydown', e => {
-                const right = which() === 'where' ? 1 : -1, v = { ArrowRight: right * 0.03, ArrowLeft: -right * 0.03, Home: -1, End: 1 }[e.key];
+                const right = -1, v = { ArrowRight: right * 0.03, ArrowLeft: -right * 0.03, Home: -1, End: 1 }[e.key];
                 if (e.key === 'Enter') { e.preventDefault(); reset(); return; }
                 if (v === undefined) return;
                 e.preventDefault(); change(() => set(width() + v));
@@ -93,7 +108,7 @@
             apply();
         })();
         // Can the reader see the map now?
-        function mapShowing() { const d = document.getElementById('map-dock'); return !!d && d.parentNode.id === 'place-' + curPlace; }
+        function mapShowing() { const d = document.getElementById('map-dock'); return !!d && (d.parentNode.id === 'app-body-v2' || d.parentNode.id === 'place-' + curPlace); }
         function switchTab(tab, fromNav) {
             const place = TAB_PLACE[tab];
             if (!place) return;
@@ -372,6 +387,9 @@
             // the picker, and no types leave it as it was.
             const S = window.ppSpecialty, spec = S && wantTax.length ? S.forTerms(wantTax) : '';
             if (S && wantTax.length) S.preset(spec);
+            // A link to particular providers, or to types we have no specialty for, asks to see
+            // those alone. Any other opens on everyone, with the specialty one press away.
+            if (wantTax.length && (!spec || (window._recommendedPins || []).length || (window._recommendedNPIs || new Set()).size)) window.ppEveryone = false;
             // Say what is happening straight away. Without this the visitor sees an
             // apparently idle page for several seconds and assumes the link did nothing.
             if (statusEl) statusEl.textContent = 'Opening your results for ' + zip + '…';
@@ -429,8 +447,7 @@
             // empty map.
             if (!wanted.length) {
                 renderMap();
-                const el = document.getElementById('dbStatus');
-                if (el) el.textContent = '' + Object.keys(groupedData).length + ' locations loaded';
+                sayCount('every', partLoaded);
                 return;
             }
             const matched = specialtyCodeSet ? namesWithCodes(specialtyCodeSet) : new Set();
@@ -470,13 +487,13 @@
             renderMap();
             if (matched.size && statusEl) {
                 // Listings, not kinds of listing (2026-12-23), at how many addresses, and where.
-                sayCount(label, !!(document.getElementById('load-warning') || {}).textContent);
+                sayCount(label, partLoaded);
             }
 
             // Frame whatever ended up visible after filtering
             const pts = markers.map(m => m.getLatLng()).map(p => [p.lat, p.lng]);
             pins.forEach(p => pts.push([p.lat, p.lng]));
-            if (pts.length) fitMap(withNeighbors(pts), { maxZoom: 13 });
+            if (pts.length) fitMap(areaPoints(pts), { maxZoom: 13 });
         }
 
         // A pin that is not one of the listings being counted (2026-12-23). It goes
@@ -672,7 +689,7 @@
             const fmt  = v => v != null ? Math.round(v).toLocaleString() : '--';
             const fmtD = v => v != null ? '$' + Number(v).toFixed(2) : '--';
 
-            let html = '';
+            const tables = [];
             let totalShown = 0;
 
             const sortedSpecs = Object.keys(bySpec).sort();
@@ -700,10 +717,10 @@
                 if (!procs.length) return;
                 totalShown += procs.length;
 
-                const color = "#115E59";   // one ink for every specialty (design system, 2026-11-03)
+                const color = "#1D2F9E";   // one ink for every specialty (design system, 2026-11-03)
                 const maxBenes = procs[0]?.tot_benes || 1;
 
-                html += `
+                tables.push(`
                 <div style="margin-bottom:18px;">
                     <div style="font-size:11px;font-weight:600;color:${color};text-transform:uppercase;
                         letter-spacing:0.05em;margin-bottom:6px;padding-bottom:4px;
@@ -747,10 +764,10 @@
                         </tbody>
                     </table>
                     </div>
-                </div>`;
+                </div>`);
             });
 
-            if (!html) {
+            if (!tables.length) {
                 el.innerHTML = procEmptyHtml('medicare', filter);
                 paintCross(filter);
                 return;
@@ -762,11 +779,21 @@
                 : procSpecNote() + `<div style="font-size:10px;color:var(--text-muted);margin-bottom:10px;">${totalShown.toLocaleString()} procedures across ${Object.keys(bySpec).length} specialties · 2024 Medicare FFS Part B</div>` +
                   (procPartial ? `<div style="font-size:10px;color:var(--orange);margin-bottom:10px;">${escHtml(procPartial)}</div>` : '');
 
-            el.innerHTML = summary + html +
+            // A big city has thousands of rows, and adding them in one go held the page up. The
+            // first specialties go in now and the rest a few at a time. A list that has been
+            // replaced in the meantime is no longer on the page, so its rest is dropped.
+            el.innerHTML = summary + '<div class="proc-tables">' + tables.splice(0, 4).join('') + '</div>' +
                 `<div style="font-size:10px;color:var(--text-muted);margin-top:8px;">
                     Pts = unique Medicare patients · Svcs = total services · Avg Billed = avg submitted charge ·
                     Avg Allowed = avg Medicare allowed amount · Avg Paid = avg Medicare payment
                 </div>`;
+            const list = el.querySelector('.proc-tables');
+            const more = () => {
+                if (!tables.length || !list.isConnected) return;
+                list.insertAdjacentHTML('beforeend', tables.splice(0, 4).join(''));
+                setTimeout(more, 30);
+            };
+            setTimeout(more, 30);
             if (filter) paintCross(filter);
         }
         async function fetchProceduresData(zips) {

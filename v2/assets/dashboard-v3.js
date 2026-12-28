@@ -118,6 +118,21 @@ function specFor(desc) {
   return { label: desc, terms: [head] };
 }
 
+(function signOut() {
+  var b = $('sign-out');
+  if (!b) return;
+  b.addEventListener('click', function () {
+    b.disabled = true;
+    // The stored session, refreshed if it is about to expire: the one read when the page
+    // opened may be out of date. This browser is signed out even if the server is slow.
+    var server = authHeaders().then(function (h) { return h.Authorization ? fetch('/.netlify/functions/auth-logout', { method: 'POST', headers: h, keepalive: true }) : null; }).catch(function () {});
+    Promise.race([server, new Promise(function (r) { setTimeout(r, 5000); })]).then(function () {
+      ['pp.session.v1', 'pp.patient.v1'].forEach(function (k) { [sessionStorage, localStorage].forEach(function (s) { try { s.removeItem(k); } catch (e) {} }); });
+      location.replace('/signin');
+    });
+  });
+})();
+
 /* ---------- 1. back to my market ------------------------------------------ */
 var homeBtn = null;
 (function homeButton() {
@@ -297,6 +312,7 @@ window.ppSpecialty = {
 function applySpecialty(label, quiet) {
   label = label || '';
   focusSpec = label || null;       // the Answer follows the picker
+  if (!quiet) window.ppEveryone = !label;   // a person asked for it, wherever they did, so the map shows it
   var sel = $('specialty-select');
   if (sel && sel.value !== label) sel.value = label;
   if (!quiet && typeof taxonomies !== 'undefined' && taxonomies.size) rememberArea(false);
@@ -313,14 +329,14 @@ function filterMap(label) {
     if (typeof updateDropdownLabel === 'function') updateDropdownLabel();
     if (typeof updateLegend === 'function') updateLegend();
     renderMap();
-    if ($('dbStatus')) sayCount('every');
+    if ($('dbStatus')) sayCount('every', partLoaded);
     return;
   }
   var s = null;
   for (var i = 0; i < SPECIALTIES.length; i++) if (SPECIALTIES[i][0] === label) s = SPECIALTIES[i];
   var terms = s ? s[1].split(',') : [label];
   // By NUCC code (the reviewed table); a label that is not a specialty matches by name.
-  applyNavigatorTaxonomyFilter(terms, window.TaxonomyMap ? TaxonomyMap.codesFor(label) : [], s ? label.toLowerCase() : 'matching');
+  applyNavigatorTaxonomyFilter(terms, window.TaxonomyMap ? TaxonomyMap.codesFor(label) : [], s ? MarketModel.lowerName(label) : 'matching');
 }
 
 function extraPinWords(n) {
@@ -363,6 +379,16 @@ function extraPinWords(n) {
   // Each section lists its largest groupings first and shows the top LG_TOP;
   // the rest sit behind "Show N more" (remembered per section while the page
   // is open). An unchecked grouping always shows, so it can be checked again.
+  // Everyday names; the registry's own name is in the tooltip.
+  var PLAIN_GROUP = {
+    'Allopathic & Osteopathic Physicians': 'Physicians', 'Behavioral Health & Social Service Providers': 'Mental health and social work', 'Chiropractic Providers': 'Chiropractors',
+    'Dental Providers': 'Dental', 'Dietary & Nutritional Service Providers': 'Dietitians', 'Emergency Medical Service Providers': 'Emergency crews', 'Eye and Vision Services Providers': 'Eye care',
+    'Nursing Service Providers': 'Nurses', 'Nursing Service Related Providers': 'Aides and home support', 'Other Service Providers': 'Other services', 'Pharmacy Service Providers': 'Pharmacists',
+    'Physician Assistants & Advanced Practice Nursing Providers': 'PAs and nurse practitioners', 'Podiatric Medicine & Surgery Service Providers': 'Podiatrists',
+    'Respiratory, Developmental, Rehabilitative and Restorative Service Providers': 'Physical therapy and rehab', 'Speech, Language and Hearing Service Providers': 'Speech and hearing',
+    'Technologists, Technicians & Other Technical Service Providers': 'Technicians', 'Ambulatory Health Care Facilities': 'Clinics and centers', 'Nursing & Custodial Care Facilities': 'Nursing homes',
+    'Suppliers': 'Pharmacies and suppliers', 'Transportation Services': 'Transport', 'Agencies': 'Home health and agencies', 'Residential Treatment Facilities': 'Residential treatment'
+  };
   var LG_TOP = 5, expanded = {}, last = null;
   function section(title, list, counts, hidden) {
     var shown = list.filter(function (g) { return counts[g.key] || hidden.has(g.key); })
@@ -382,7 +408,7 @@ function extraPinWords(n) {
             if (typeof window.setGroupingVisible === 'function') window.setGroupingVisible(g.key, this.checked);
           } }),
           el('i', { class: 'lg-dot' + (g.individual ? '' : ' org'), style: 'background:' + g.color }),
-          el('span', { class: 'lg-name', title: g.grouping }, g.grouping),
+          el('span', { class: 'lg-name', title: 'Registry group: ' + g.grouping }, PLAIN_GROUP[g.grouping] || g.grouping),
           el('span', { class: 'lg-count' }, (counts[g.key] || 0).toLocaleString()));
       }), more);
   }
@@ -433,8 +459,8 @@ if (window.DataDates) DataDates.load().then(function (d) { dates = (d && d.sourc
 
 // Search progress and trouble. Loaders write only to #dbStatus, over the map, so
 // a search that failed looked like nothing on any other place (2026-12-23).
-var search = { q: '', state: '', msg: '' }, loadedQ = '', formOpen = false, scoredThis = false;     // state: '' | loading | failed | none
-function searchDone() { scoredThis = false; areaHome = null; search.state = ''; loadedQ = search.q || loadedQ; formOpen = false; }
+var search = { q: '', state: '', msg: '' }, loadedQ = '', formOpen = false, typing = false, scoredThis = false;     // state: '' | loading | failed | none
+function searchDone() { var box = $('addressInput'); if (box && search.q && document.activeElement !== box) box.value = search.q; scoredThis = false; areaHome = null; search.state = ''; loadedQ = search.q || loadedQ; formOpen = typing && document.activeElement === box; }   // never folds under someone typing
 (function watchSearch() {
   var btn = $('dbSearchBtn'), st = $('dbStatus');
   if (!btn || !st) return;
@@ -442,7 +468,7 @@ function searchDone() { scoredThis = false; areaHome = null; search.state = ''; 
     var q = String($('dbSearchInput').value || '').trim();
     if (!q) return;
     search = { q: q, state: 'loading', msg: '' };
-    formOpen = false; homePending = false; paintWelcome();
+    formOpen = false; homePending = false; showWords(true); paintWelcome();
     // A ZIP is scored at once. Until 2026-12-23 the answer waited for the map's
     // listings to load first, which it does not use.
     if (/^\d{5}$/.test(q)) { anchorNote = ''; scoreZip(q); } else paintInsights();
@@ -543,7 +569,7 @@ function mapListings(label) {
 function countsLine(d, h) {
   var n = search.state ? null : mapListings(h.specialty), e = (h.evidence && h.evidence.access) || {};
   if (n == null || h.clinicians == null) return null;
-  var part = (($('load-warning') || {}).textContent || '') ? 'at least ' : '';
+  var part = partLoaded ? 'at least ' : '';
   return 'On the map: ' + part + fmtN(n) + (n === 1 ? ' listing' : ' listings') + ' at addresses in ' + mapPlaceWords() +
     '. Behind the score: ' + (d.catchment && d.catchment.truncated ? 'at least ' : '') + fmtN(h.clinicians) + (h.clinicians === 1 ? ' listing' : ' listings') + ' in ' + catchWords(d) +
     (e.basis === 'e2sfca' ? '. Its rate per 1,000 adults covers a wider area, about ' + e.catchment_minutes + ' minutes by car.' : '.');
@@ -646,18 +672,44 @@ function placeWords() {
   var c = search.state ? '' : cityOf(lastZip) || (window.ppWhere && window.ppWhere.nameOf(lastZip)) || '', st = (lastScore && lastScore.state) || '';
   return (c ? c + (st ? ', ' + st + ' ' : ' ') : 'ZIP ') + lastZip + (!c && st ? ', ' + st : '');
 }
+// The folded line sits in the top bar when there is room between the places and the
+// account links, and in its own row under the bar when there is not.
+// "Room" is room for all of it: a cut line hid the ZIP (2026-12-27).
+function fitCtxLine() {
+  var bar = $('topbar-v2'), nav = $('places'), cl = document.body.classList;
+  if (!bar || !nav || !cl.contains('ctx-folded')) return;
+  var last = nav.lastElementChild.getBoundingClientRect().right, edge = bar.getBoundingClientRect().right - 20;
+  Array.prototype.forEach.call(bar.querySelectorAll('#back-portal, .right > *'), function (e) { var b = e.getBoundingClientRect(); if (b.width && b.left < edge) edge = b.left - 16; });
+  var room = Math.floor(edge - last - 24);
+  cl.add('ctx-inbar');            // measured on one line; in its own row it may wrap
+  var words = document.createRange(); words.selectNodeContents($('ctx-text'));
+  var need = Math.ceil(words.getBoundingClientRect().width) + 14 + $('ctx-change').offsetWidth;
+  cl.toggle('ctx-inbar', window.innerWidth >= 1000 && room >= need);
+  document.body.style.setProperty('--ctx-right', Math.round(window.innerWidth - edge) + 'px');
+  document.body.style.setProperty('--ctx-room', room + 'px');
+}
+window.addEventListener('resize', fitCtxLine);
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitCtxLine);
 function paintCtx() {
   var none = !lastScore && !lastZip && !loadedQ && !search.state && !homePending;
   document.body.classList.toggle('no-area', none);
   var line = $('ctx-line'), form = $('ctx-form'), text = $('ctx-text'), ch = $('ctx-change');
   if (!line || !form) return;
-  line.hidden = none;
-  form.hidden = !(none || formOpen);
-  ch.setAttribute('aria-expanded', String(formOpen)); ch.textContent = formOpen ? 'Close' : 'Change';
-  $('addressGoBtn').textContent = none ? 'Show the answer' : 'Go';
+  // After a search it folds to one line in the top bar, so the map gets the room (2026-12-27).
+  var folded = !none && !formOpen && !!loadedQ && !search.state;
+  var was = document.body.classList.contains('ctx-folded'), held = form.contains(document.activeElement);
+  document.body.classList.toggle('ctx-folded', folded);
+  line.hidden = !folded;
+  form.hidden = folded;
+  if (folded && held) ch.focus({ preventScroll: true });
+  if (was !== folded && typeof refitMap === 'function') setTimeout(refitMap, 60);
+  ch.setAttribute('aria-expanded', String(!folded));
+  $('ctx-close').hidden = !(formOpen && loadedQ && !search.state);
+  $('addressGoBtn').textContent = 'Search';
   while (text.firstChild) text.removeChild(text.firstChild);
   if (homePending && !loadedQ) text.appendChild(document.createTextNode('Opening your market'));
   else if (!none) [el('b', {}, sharedSpec() || 'All specialties'), ' in ', el('b', {}, placeWords())].forEach(function (x) { text.appendChild(x instanceof Node ? x : document.createTextNode(x)); });
+  if (folded) fitCtxLine();
 }
 window.ppCtx = {
   open: function () {
@@ -665,22 +717,26 @@ window.ppCtx = {
     var i = $('addressInput'); if (loadedQ && !search.state) i.value = loadedQ;
     i.focus(); i.select();
   },
-  close: function () { formOpen = false; paintCtx(); }
+  close: function () { formOpen = typing = false; paintCtx(); }
 };
 (function ctxForm() {
   var form = $('ctx-form');
   if (!form) return;
-  $('ctx-change').addEventListener('click', function () { if (formOpen) window.ppCtx.close(); else window.ppCtx.open(); });
+  $('ctx-text').addEventListener('click', function () { window.ppCtx.open(); });
+  $('ctx-change').addEventListener('click', function () { window.ppCtx.open(); });
+  $('ctx-close').addEventListener('click', function () { window.ppCtx.close(); });
+  $('addressInput').addEventListener('input', function () { typing = true; });
   form.addEventListener('keydown', function (e) { if (e.key === 'Escape' && formOpen) { window.ppCtx.close(); $('ctx-change').focus(); } });
   form.addEventListener('submit', function (e) {
     e.preventDefault();
     var q = $('addressInput').value.trim();
     if (!q) { $('addressInput').focus(); return; }
+    typing = false;
     // Same place: the specialty has already been applied, so there is nothing to load.
     if (q === loadedQ && !search.state) { window.ppCtx.close(); $('ctx-change').focus(); return; }
     if (!loadedQ) openPlace('answer');
     omniSearch(q);
-    if (search.state === 'loading') $('ctx-change').focus();
+    if (search.state === 'loading') $('addressGoBtn').focus();   // puts a phone's keyboard away; it moves to Change when the form folds
   });
 })();
 
@@ -938,7 +994,7 @@ function procCard(M) {
 }
 // Children's care: Medicaid leads, with the reason, and Medicare is one line.
 function drawProcMedicaidFirst(card, s) {
-  var d = s.medicaid, m = s.medicare, lower = s.label.toLowerCase();
+  var d = s.medicaid, m = s.medicare, lower = MarketModel.lowerName(s.label);
   card.appendChild(el('p', { class: 'ins-help' }, MEDICAID_FIRST_WHY));
   if (!d) {
     card.appendChild(el('p', {}, s.medicaidSkipped ? 'This area is large. The list below loads its Medicaid billing.' : 'Medicaid billing did not load for this area.'));
@@ -969,7 +1025,7 @@ function drawProcMedicaidFirst(card, s) {
     } }, 'Ask AI about these')));
 }
 function drawProc(card, s) {
-  var m = s.medicare, lower = s.label.toLowerCase();
+  var m = s.medicare, lower = MarketModel.lowerName(s.label);
   var kids = typeof MEDICAID_FIRST !== 'undefined' && MEDICAID_FIRST.indexOf(s.label) !== -1;
   if (kids) { drawProcMedicaidFirst(card, s); return; }
   if (m && m.summaryOnly) {
@@ -1008,7 +1064,7 @@ function drawProc(card, s) {
   }
   card.appendChild(el('p', { class: 'ins-src' }, 'CMS Medicare Physician & Other Practitioners 2024 (traditional Medicare only; codes under 11 patients left out) and HHS Medicaid Provider Spending 2024 (provider-months under 12 patients withheld, so Medicaid counts are floors). ' +
     'Patients are summed across clinicians.' + (m && m.partial ? ' Some ZIP batches did not load, so totals are incomplete.' : '') +
-    (typeof loadWarningFor === 'function' && document.getElementById('load-warning') && document.getElementById('load-warning').textContent ? ' The map holds only part of this area’s listings, so these are floors.' : '')));
+    (typeof partLoaded !== 'undefined' && partLoaded ? ' The map holds only part of this area’s listings, so these are floors.' : '')));
   card.appendChild(el('div', { class: 'ins-actions' },
     el('button', { type: 'button', class: 'ins-btn', onclick: function () {
       switchTab('ai');
@@ -1050,7 +1106,7 @@ function facilitiesCard(d) {
 
 // How many kinds of place fall in each verdict, as one stacked bar.
 function facBar(f) {
-  var ORDER = [['none', 'None here', '#D9E3E5'], ['thin', 'Thin', '#B8DDD7'], ['below', 'Below US', '#8FCFC6'], ['typical', 'Typical', '#4FA89D'], ['above', 'Above US', '#115E59']];
+  var ORDER = [['none', 'None here', '#D9E3E5'], ['thin', 'Thin', '#CAD3FF'], ['below', 'Below US', '#A3B3FF'], ['typical', 'Typical', '#6F85F5'], ['above', 'Above US', '#1D2F9E']];
   var n = {}, tot = 0; f.forEach(function (x) { if (x.verdict) { n[x.verdict] = (n[x.verdict] || 0) + 1; tot++; } });
   if (!tot) return null;
   var parts = ORDER.filter(function (o) { return n[o[0]]; });
@@ -1336,7 +1392,7 @@ function standBody(d) {
   if (g) {
     var acc = (g.evidence && g.evidence.access) || {};
     out.push(el('p', {}, el('b', {}, myLabel + ' in ZIP ' + d.zip + ': ' + labelOf(g) + ', ' + (g.score == null ? 'no score' : g.score + ' of 100') + '.')));
-    out.push(el('p', {}, fmtN(g.clinicians) + ' ' + myLabel.toLowerCase() + ' listings in ' + catchWords(d) + ' serve about ' + fmtN(d.catchment && d.catchment.adults_18plus) + ' adults.' +
+    out.push(el('p', {}, fmtN(g.clinicians) + ' ' + MarketModel.lowerName(myLabel) + ' listings in ' + catchWords(d) + ' serve about ' + fmtN(d.catchment && d.catchment.adults_18plus) + ' adults.' +
       (acc.per_1k != null && acc.national_per_1k != null
         ? ' That is ' + Number(acc.per_1k).toFixed(2) + ' per 1,000 adults' + (acc.basis === 'e2sfca' ? ' within about ' + acc.catchment_minutes + ' minutes by car' : '') + ', against ' + Number(acc.national_per_1k).toFixed(2) + ' nationally.' : '')));
   } else out.push(el('p', {}, myLabel ? myLabel + ' is searchable but not scored as a market.' : 'Your specialty could not be matched to one we score.'));
@@ -1379,7 +1435,7 @@ function whatIfCard(d, h) {
       el('i', { 'aria-hidden': 'true' }, '→'), el('b', {}, String(after == null ? 'n/a' : after)));
   };
   var out = el('div', { class: 'wi' },
-    el('p', { class: 'wi-ask' }, 'How would ' + h.specialty.toLowerCase() + ' in ZIP ' + d.zip + ' score if more opened here?'),
+    el('p', { class: 'wi-ask' }, 'How would ' + MarketModel.lowerName(h.specialty) + ' in ZIP ' + d.zip + ' score if more opened here?'),
     el('div', { class: 'wi-btns' }, [1, 2, 3].map(function (n) {
       return el('button', { type: 'button', class: 'wi-btn' + (mine && mine.n === n ? ' on' : ''),
         onclick: function () { runScenario(d.zip, h.specialty, n); } }, n === 1 ? '1 more' : n + ' more');
@@ -1420,7 +1476,7 @@ if (isProviderAcct) {
       // Opening home keeps "Loading your market" up until the map covers it.
       var openingHome = !location.hash && zip;
       if (openingHome) {
-        var i = $('addressInput'); if (i) i.value = zip;
+        var i = $('addressInput'); if (i && !typing) i.value = zip;
         location.hash = homeHash();
       } else {
         homePending = false;
@@ -1499,7 +1555,7 @@ if (isProviderAcct) {
   }
 
   function suggestions() {
-    var z = lastZip, sp = currentSpec() || 'primary care', spl = String(sp).toLowerCase();
+    var z = lastZip, sp = currentSpec() || 'primary care', spl = MarketModel.lowerName(sp);
     if (!z) return ['Which specialties are underserved around 38017?', 'Compare 38017 and 38138 for dermatology', 'How many cardiologists are in Tennessee?'];
     var arch = null;
     if (lastScore && lastScore.model && lastScore.model.specialties) {
@@ -1967,7 +2023,7 @@ if (isProviderAcct) {
   function pinIcon() {
     var NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('width', '20'); svg.setAttribute('height', '20'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
-    svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', '#115E59'); svg.setAttribute('stroke-width', '2'); svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('fill', 'none'); svg.setAttribute('stroke', '#1D2F9E'); svg.setAttribute('stroke-width', '2'); svg.setAttribute('stroke-linecap', 'round'); svg.setAttribute('stroke-linejoin', 'round');
     var p1 = document.createElementNS(NS, 'path'); p1.setAttribute('d', 'M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z');
     var c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', '12'); c.setAttribute('cy', '9'); c.setAttribute('r', '2.5');
     svg.appendChild(p1); svg.appendChild(c); return svg;
@@ -2196,10 +2252,10 @@ if (isProviderAcct) {
       var lead = ids.map(function (id) { return state.meas[id]; }).filter(Boolean);
       var missing = ids.filter(function (id) { return !state.meas[id]; });
       if (sp) {
-        var note = !ids.length ? 'CDC PLACES has no measure tied to ' + sp.toLowerCase() + ', so the market model scores its need on age alone, or not at all.'
+        var note = !ids.length ? 'CDC PLACES has no measure tied to ' + MarketModel.lowerName(sp) + ', so the market model scores its need on age alone, or not at all.'
           : 'The measures the market model uses for this specialty\'s need.' + (missing.length ? ' Not published for these ZIPs: ' + missing.join(', ') + '.' : '');
         // With no measure to show, the note is one line, not a box of its own.
-        root.appendChild(lead.length ? group('hl-lead', 'Most relevant to ' + sp.toLowerCase(), note, lead) : el('p', { class: 'pp-help' }, note));
+        root.appendChild(lead.length ? group('hl-lead', 'Most relevant to ' + MarketModel.lowerName(sp), note, lead) : el('p', { class: 'pp-help' }, note));
       } else root.appendChild(el('p', { class: 'pp-help' }, 'Pick a specialty to see the measures that matter for it.'));
       var chronic = CHRONIC.filter(function (id) { return ids.indexOf(id) < 0; }).map(function (id) { return state.meas[id]; }).filter(Boolean);
       if (chronic.length) root.appendChild(group('hl-chronic', 'Chronic conditions', '', chronic));

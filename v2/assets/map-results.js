@@ -11,9 +11,9 @@
   // Checked for color blindness as a set (the grey is the background answer).
   // "word" is what the key says; the exact label is always given in words too.
   var GROUPS = [
-    { key: 'open', word: 'Opening', color: '#00806B', opacity: 0.7 },
-    { key: 'maybe', word: 'Possible opening, not tested', color: '#3B6FD4', opacity: 0.65 },
-    { key: 'few', word: 'Few clinicians, less need', color: '#C77700', opacity: 0.6 },
+    { key: 'open', word: 'Opening', color: '#2F4DEB', opacity: 0.68 },
+    { key: 'maybe', word: 'Possible opening, not tested', color: '#93A5FF', opacity: 0.7 },
+    { key: 'few', word: 'Few clinicians, less need', color: '#E08A00', opacity: 0.5 },
     { key: 'not', word: 'Not an opening', color: '#8A979D', opacity: 0.4 },
     { key: 'nodata', word: 'Not enough data', color: '#FFFFFF', opacity: 0.15 }
   ];
@@ -79,7 +79,7 @@
   // The sentence above the list.
   function summary(list, spec, miles, runWords) {
     var open = list.filter(function (x) { return !unchecked(x) && isOpening(x.group); }).length, wait = list.filter(unchecked);
-    var name = spec.toLowerCase(), tested = !!M.EVIDENCE[spec], what = function (n) { return tested ? (n === 1 ? 'an opening' : 'openings') : (n === 1 ? 'a possible opening, not tested' : 'possible openings, not tested'); };
+    var name = M.lowerName(spec), tested = !!M.EVIDENCE[spec], what = function (n) { return tested ? (n === 1 ? 'an opening' : 'openings') : (n === 1 ? 'a possible opening, not tested' : 'possible openings, not tested'); };
     var s = open ? open + ' nearby ZIP' + (open === 1 ? ' is ' : 's are ') + what(open) + ' for ' + name + '.' : '';
     if (!wait.length) return open ? s : 'No ZIP within ' + miles + ' miles is an opening for ' + name + '.';
     var busy = wait.filter(function (x) { return x.state === 'loading'; }).length, n = wait.length;

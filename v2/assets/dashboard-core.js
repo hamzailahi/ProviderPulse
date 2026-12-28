@@ -33,17 +33,29 @@
         function freeMapArea() {
             map.invalidateSize({ pan: false });
             const el = map.getContainer(), m = el.getBoundingClientRect(), size = map.getSize();
-            const boxes = ['#filters-toggle', '#nl-toggle', '#map-notes', '#map .leaflet-control-zoom']
+            const boxes = ['#filters-toggle', '#nl-toggle', '#map-notes', '#map .leaflet-control-zoom', '#map-key', '.place.on']
                 .map(s => {
                     const e = document.querySelector(s), r = e && e.getBoundingClientRect();
-                    if (!r || !r.width || !r.height || getComputedStyle(e).display === 'none') return null;
+                    if (!r || !r.width || !r.height || getComputedStyle(e).display === 'none' || (s === '.place.on' && (window.innerWidth < 1000 || document.body.classList.contains('map-only')))) return null;
                     return { l: r.left - m.left, t: r.top - m.top, r: r.right - m.left, b: r.bottom - m.top };
                 });
-            // On a short map (a phone) the status line may lie over an edge: keeping
-            // clear of it too would leave a strip and zoom out to half a state.
-            if (size.y < 420) boxes[2] = null;
+            // On a short map (a phone) the status line and the key may lie over an edge: keeping
+            // clear of them too would leave a strip and zoom out to half a state.
+            if (size.y < 420) boxes[2] = boxes[4] = null;
             return MapFit.free(size.x, size.y, boxes.filter(Boolean));
         }
+        // A popup moves the map until it is clear of the words and the open key. Read each
+        // time one opens, since the divider, the arrow and the key all change the room.
+        function popupRoom(o) {
+            const zip = o.className === 'zip-pop', room = { tl: zip ? [12, 64] : [5, 5], br: zip ? [52, 12] : [5, 5] };
+            if (window.innerWidth < 1000) return room;
+            const m = map.getContainer().getBoundingClientRect(), box = s => { const e = document.querySelector(s); return e && getComputedStyle(e).visibility !== 'hidden' ? e.getBoundingClientRect() : null; };
+            const words = box('.place.on'), key = box('#map-key:not(.shut)'), left = words && words.width ? words.right - m.left + 36 : 40;
+            const right = key && key.width ? m.right - key.left + 12 : 52;
+            return { tl: [left, 64], br: [m.width - left - right >= 330 ? right : 12, 12] };
+        }
+        [['autoPanPaddingTopLeft', 'tl'], ['autoPanPaddingBottomRight', 'br']].forEach(([name, side]) =>
+            Object.defineProperty(L.Popup.prototype.options, name, { configurable: true, enumerable: true, get() { return popupRoom(this)[side]; } }));
         // Zoom to points or an area, and to one point, inside that part.
         let lastFit = null;
         // One searched ZIP is shown with the ZIPs around it, so the colors beside it
@@ -56,26 +68,46 @@
             const la = mid(0), ln = mid(1), d = 0.12, e = d / Math.cos(la * Math.PI / 180);
             return pts.concat([[la - d, ln - e], [la + d, ln + e]]);
         }
+        // A city is zoomed to without the few pins plotted far from the rest of it.
+        // They stay on the map, in the lists and in every count.
+        let oneCity = false, cityArea = null;
+        function areaPoints(pts) {
+            const inTown = cityArea ? pts.filter(p => MapFit.near(cityArea, p)) : pts;
+            return withNeighbors(inTown.length ? inTown : pts);
+        }
+        function farPinNote() {
+            let n = 0;
+            if (cityArea) Object.values(groupedData).forEach(g => {
+                if (g.lat === null || g.lng === null || MapFit.near(cityArea, [g.lat, g.lng])) return;
+                n += g.practices.filter(p => { const t = taxEntry(p); return t && t.showOnMap; }).length;
+            });
+            if (!n) return;
+            const w = document.getElementById('load-warning'), was = w && !w.hidden ? w.textContent + ' ' : '';
+            setLoadWarning(was + `${n.toLocaleString()} listing${n === 1 ? ' is' : 's are'} plotted far from the rest of this city, so the map does not zoom out to ${n === 1 ? 'it' : 'them'}. ${n === 1 ? 'It is' : 'They are'} still counted.`);
+        }
         function fitMap(bounds, opts) {
             map.fitBounds(bounds, Object.assign({ maxZoom: 12, animate: false }, opts, MapFit.padding(map.getSize(), freeMapArea())));
-            lastFit = { bounds, opts, at: Date.now(), c: map.getCenter(), z: map.getZoom() };
+            lastFit = { bounds, opts, at: Date.now(), c: map.containerPointToLatLng([0, 0]), z: map.getZoom() };
         }
+        // Has the reader moved the map since? Told by its top left corner: a map that only grew
+        // (the search folded, the key opened) keeps that corner, but its center shifts.
+        function asFitted(f) { return map.getZoom() === f.z && map.latLngToContainerPoint(f.c).distanceTo([0, 0]) < 3; }
         // Fit the same results again, unless the reader has moved the map since.
         function refitMap() {
             const f = lastFit;
-            if (!f || map.getZoom() !== f.z || !map.getCenter().equals(f.c, 1e-6)) return;
+            if (!f || !asFitted(f)) return;
             fitMap(f.bounds, f.opts); lastFit.at = f.at;
         }
         // The notes fill in just after a zoom and can grow over the results.
         document.addEventListener('DOMContentLoaded', () => {
             if (typeof ResizeObserver !== 'function') return;
             const ro = new ResizeObserver(() => { if (lastFit && Date.now() - lastFit.at < 5000) refitMap(); });
-            ['map-legend', 'map-notes'].forEach(id => { const e = document.getElementById(id); if (e) ro.observe(e); });
+            ['map-legend', 'map-notes', 'map-key'].forEach(id => { const e = document.getElementById(id); if (e) ro.observe(e); });
         });
         // Change the map's place or size without losing what it was showing.
         // Call it before the change and the function it returns after; a drag has time between.
         function holdMapView() {
-            const c = map.getCenter(), z = map.getZoom(), f = lastFit, untouched = f && z === f.z && c.equals(f.c, 1e-6);
+            const c = map.getCenter(), z = map.getZoom(), f = lastFit, untouched = f && asFitted(f);
             return () => { if (untouched) fitMap(f.bounds, f.opts); else { map.invalidateSize({ pan: false }); map.setView(c, z, { animate: false }); } };
         }
         function resizeMapKeepingView(change) { const settle = holdMapView(); change(); settle(); }
@@ -432,6 +464,30 @@
             return by;
         }
 
+        // Listings in the shape processData() reads. A ZIP's census figures go on its first
+        // listing only, which is where processData looks: copying 100 columns onto each of
+        // Houston's 61,515 held the page up for seconds (2026-12-27).
+        const NOT_FIGURES = new Set(['zip', 'state', 'id', 'created_at', 'ZIP Code', 'State', 'Latitude', 'Longitude']);
+        function listingRows(clinicData, demByZip) {
+            const given = new Set();
+            return clinicData.map(c => {
+                const row = {
+                    'NPI': c.npi || '', 'Name': c.name || '',
+                    'Primary Practice Address': c.address || '',
+                    'Primary Taxonomy': c.primary_taxonomy || '',
+                    'Taxonomy Code': c.taxonomy_code || '',
+                    'ZIP Code': c.zip || '', 'State': c.state || '', 'City': c.city || '',
+                    'Latitude': c.latitude || '', 'Longitude': c.longitude || '', '_src': c._src
+                };
+                if (!given.has(c.zip)) {
+                    given.add(c.zip);
+                    const dem = demByZip[c.zip] || {};
+                    Object.keys(dem).forEach(k => { if (!NOT_FIGURES.has(k)) row[k] = dem[k]; });
+                }
+                return row;
+            });
+        }
+
         document.getElementById('dbSearchBtn').addEventListener('click', async () => {
             const searchTerm = document.getElementById('dbSearchInput').value.trim();
             const searchUpper = searchTerm.toUpperCase();
@@ -439,7 +495,8 @@
             if (!searchTerm) { statusEl.textContent = 'Enter ZIP, State, or City'; return; }
             statusEl.textContent = 'Searching...';
             setLoadWarning('');
-            strayAreaZips = new Set();
+            strayAreaZips = new Set(); cityArea = null; oneCity = false;
+            ensureClusterLib();     // ready by the time the listings are
 
             // Check for comma-separated ZIPs like "38017, 38654"
             const commaParts = searchTerm.split(',').map(s => s.trim()).filter(Boolean);
@@ -490,7 +547,8 @@
                     return;
                 }
                 let strayNote = '';
-                if (filter.startsWith('or=(city.')) ({ rows: clinicData, note: strayNote } = await dropStrayZips(clinicData));
+                oneCity = filter.startsWith('or=(city.');
+                if (oneCity) ({ rows: clinicData, note: strayNote } = await dropStrayZips(clinicData));
                 setLoadWarning([loadWarningFor(clinicData), strayNote].filter(Boolean).join(' '));
 
                 // Fetch demographics for these ZIPs from demographics_raw table in batches
@@ -500,29 +558,9 @@
                 const demByZip = await demographicsByZip(zips, ahead);
 
                 // Convert clinic rows to format processData() expects, merged with demographics
-                const converted = clinicData.map(c => {
-                    const dem = demByZip[c.zip] || {};
-                    return {
-                        'NPI': c.npi || '',
-                        'Name': c.name || '',
-                        'Primary Practice Address': c.address || '',
-                        'Primary Taxonomy': c.primary_taxonomy || '',
-                        'Taxonomy Code': c.taxonomy_code || '',
-                        'ZIP Code': c.zip || '',
-                        'State': c.state || '', 'City': c.city || '',
-                        'Latitude': c.latitude || '',
-                        'Longitude': c.longitude || '',
-                        '_src': c._src,
-                        // Demographics — spread all raw columns except keys that would overwrite clinic fields
-                        ...Object.fromEntries(
-                            Object.entries(dem).filter(([k]) =>
-                                !['zip','state','id','created_at','ZIP Code','State','Latitude','Longitude'].includes(k)
-                            )
-                        )
-                    };
-                });
+                const converted = listingRows(clinicData, demByZip);
 
-                statusEl.textContent = (clinicData.failed.length ? 'Partly loaded ' : 'Loaded ') + clinicData.length.toLocaleString() + ' providers';
+                countWhenDrawn(clinicData);
                 document.getElementById('welcome-overlay').style.opacity = '0';
                 setTimeout(() => document.getElementById('welcome-overlay').style.display = 'none', 500);
                 processData(converted);
@@ -798,18 +836,9 @@
                 const allZips = [...new Set(clinicData.map(c => c.zip).filter(z => z && !strayAreaZips.has(String(z).split('-')[0].trim())))];
                 const demByZip = await demographicsByZip(allZips);
 
-                const converted = clinicData.map(c => ({
-                    'NPI': c.npi || '', 'Name': c.name || '',
-                    'Primary Practice Address': c.address || '',
-                    'Primary Taxonomy': c.primary_taxonomy || '',
-                    'Taxonomy Code': c.taxonomy_code || '',
-                    'ZIP Code': c.zip || '', 'State': c.state || '', 'City': c.city || '',
-                    'Latitude': c.latitude || '', 'Longitude': c.longitude || '', '_src': c._src,
-                    ...Object.fromEntries(Object.entries(demByZip[c.zip] || {}).filter(([k]) =>
-                        !['zip','state','id','created_at','ZIP Code','State','Latitude','Longitude'].includes(k)))
-                }));
+                const converted = listingRows(clinicData, demByZip);
 
-                statusEl.textContent = `Loaded ${clinicData.length} providers across ${zips.length} ZIPs`;
+                countWhenDrawn(clinicData);
                 document.getElementById('welcome-overlay').style.opacity = '0';
                 setTimeout(() => document.getElementById('welcome-overlay').style.display = 'none', 500);
                 processData(converted);
@@ -850,17 +879,8 @@
 
                 const allZips = [...new Set(clinicData.map(c => c.zip).filter(z => z && !strayAreaZips.has(String(z).split('-')[0].trim())))];
                 const demByZip = await demographicsByZip(allZips);
-                const converted = clinicData.map(c => ({
-                    'NPI': c.npi || '', 'Name': c.name || '',
-                    'Primary Practice Address': c.address || '',
-                    'Primary Taxonomy': c.primary_taxonomy || '',
-                    'Taxonomy Code': c.taxonomy_code || '',
-                    'ZIP Code': c.zip || '', 'State': c.state || '', 'City': c.city || '',
-                    'Latitude': c.latitude || '', 'Longitude': c.longitude || '', '_src': c._src,
-                    ...Object.fromEntries(Object.entries(demByZip[c.zip] || {}).filter(([k]) =>
-                        !['zip','state','id','created_at','ZIP Code','State','Latitude','Longitude'].includes(k)))
-                }));
-                statusEl.textContent = `Loaded ${clinicData.length} providers across ${cityStateList.length} cities`;
+                const converted = listingRows(clinicData, demByZip);
+                countWhenDrawn(clinicData);
                 document.getElementById('welcome-overlay').style.opacity = '0';
                 setTimeout(() => document.getElementById('welcome-overlay').style.display = 'none', 500);
                 processData(converted);
@@ -952,32 +972,6 @@
 
             buildTaxDropdown(taxArray); updateLegend();
 
-            // Clustering loads lazily on first search.
-            ensureClusterLib().then(function (ok) {
-                if (!ok || window.clusterLayer) { renderMap(); return; }
-                window.clusterLayer = L.markerClusterGroup({
-                    iconCreateFunction: clusterIcon,
-                    showCoverageOnHover: false,
-                    maxClusterRadius: 55,
-                    // disableClusteringAtZoom used to turn clustering off at zoom 15+, which is exactly
-                    // street level -- so a handful of distinct-but-nearby addresses (e.g. buildings on
-                    // the same block) rendered as a shapeless pile of overlapping raw dots instead of a
-                    // numbered cluster bubble. Clustering now stays on at every zoom; spiderfy (built in,
-                    // on by default) fans a cluster's markers out into a clickable ring once it can't be
-                    // split by zooming in any further, which is what actually makes a dense pile browsable.
-                    spiderfyDistanceMultiplier: 1.5,
-                    // provider_individuals now outnumbers clinics 5-10x in most areas (more so
-                    // since the national rollout finished, 2026-08-15), so unchecking "Clinics"
-                    // and leaving only Individual Physicians / Secondary Locations can hand the
-                    // cluster engine several thousand markers in one call. Without chunkedLoading
-                    // that add runs synchronously on the main thread and can block the tab for
-                    // long enough to look like the map silently failed to render anything.
-                    // chunkedLoading spreads the add across animation frames instead.
-                    chunkedLoading: true
-                }).addTo(map);
-                renderMap();
-            });
-            
             // --- DATA-DRIVEN BOUNDARY LOADING ---
             // Clears any old states/polygons to ensure clean slate if hot-swapping files
             if (zipGeoJSONLayer) {
@@ -988,7 +982,7 @@
                     onEachFeature: attachZipHover 
                 }).addTo(map);
             }
-            loadedStates.clear();
+            loadedStates.clear(); outlineRun++;
 
             // Init county layer
             if (countyGeoJSONLayer) {
@@ -1003,6 +997,11 @@
             loadedCountyStates.clear();
             countyNameMap = {};
 
+            const latLngs = Object.values(groupedData).filter(g => g.lat !== null && g.lng !== null).map(g => [g.lat, g.lng]);
+            const mid = MapFit.middle(latLngs);
+            cityArea = oneCity ? mid : null;
+            outlinesNear = mid && mid.at;
+
             // Load strictly what's in the CSV - prevents 50-state download crashes
             activeStatesInCSV.forEach(stateCode => {
                 loadState(stateCode);
@@ -1010,10 +1009,8 @@
             });
 
             // Auto-zoom map
-            const latLngs = Object.values(groupedData).filter(g => g.lat !== null && g.lng !== null).map(g => [g.lat, g.lng]);
-            if (latLngs.length > 0) {
-                fitMap(withNeighbors(latLngs));
-            }
+            if (latLngs.length > 0) fitMap(areaPoints(latLngs));
+            farPinNote();
 
             renderMap();
 
@@ -1032,6 +1029,37 @@
 
             // Claimed-listing details; re-renders itself if any are found
             loadRegisteredProviders();
+        }
+
+        // One state's outlines, read by a background worker (assets/outlines.js) and kept for
+        // the next search. A browser without workers reads them on the page, as before.
+        // One retry: the 2026-10-20 audit saw Texas's download cut off mid-stream, which
+        // left the state with no ZIP outlines to click.
+        const outlineJobs = {};
+        let outlineRun = 0, outlinesNear = null;
+        function stateOutlines(code, url) {
+            const c = map.getCenter(), near = outlinesNear || [c.lat, c.lng], had = outlineJobs[code];
+            if (had && had.over === 'done') { had.parts = Outlines.parts(had.parts.flat(), near); return had; }
+            if (had) return had;
+            let wake = [];
+            const job = outlineJobs[code] = { parts: [], over: '', more: () => new Promise(res => wake.push(res)) };
+            const tell = () => { const w = wake; wake = []; w.forEach(f => f()); };
+            const end = how => { job.over = how; if (how !== 'done') delete outlineJobs[code]; tell(); };
+            const onPage = () => Outlines.read(url).then(d => { job.parts = Outlines.parts(d.features || [], near); end('done'); }, e => end(String((e && e.message) || e)));
+            const start = tries => {
+                let w;
+                try { w = new Worker('assets/outlines.js'); } catch (e) { onPage(); return; }
+                const again = why => { w.terminate(); if (job.parts.length) end(why); else if (tries) setTimeout(() => start(tries - 1), 1500); else end(why); };
+                w.onmessage = e => {
+                    if (e.data.part) { job.parts.push(e.data.part); tell(); }
+                    else if (e.data.done) { w.terminate(); end('done'); }
+                    else again(e.data.error);
+                };
+                w.onerror = e => { e.preventDefault(); w.terminate(); if (job.parts.length) end('worker stopped'); else onPage(); };
+                w.postMessage({ url, near });
+            };
+            start(1);
+            return job;
         }
 
         // Dedicated state loader bypassing map movement logic
@@ -1059,17 +1087,21 @@
                     });
             }
 
-            // One retry: Texas's file is tens of megabytes and the 2026-10-20
-            // audit saw its download cut off mid-stream (ERR_HTTP2_PROTOCOL_ERROR),
-            // which left the state with no ZIP outlines to click.
-            const url = `${BASE_URL}${filename}_zip_codes_geo.min.json`;
-            const getJson = () => fetch(url).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
-            return getJson()
-                .catch(() => new Promise(res => setTimeout(res, 1500)).then(getJson))
-                .then(data => { 
-                    zipGeoJSONLayer.addData(data); 
-                    if (window.ppOutlines) window.ppOutlines();
-                })
+            // Each part is drawn on its own, with a pause for the page between them. A part
+            // for an area that has been searched away from is dropped.
+            const run = outlineRun, job = stateOutlines(code, `${BASE_URL}${filename}_zip_codes_geo.min.json`);
+            const draw = async () => {
+                for (let i = 0; run === outlineRun; i++) {
+                    while (i >= job.parts.length && !job.over) await job.more();
+                    if (i >= job.parts.length) { if (job.over !== 'done') throw new Error(job.over); break; }
+                    if (run !== outlineRun) return;
+                    zipGeoJSONLayer.addData({ type: 'FeatureCollection', features: job.parts[i] });
+                    if (i === 0 && window.ppOutlines) window.ppOutlines();
+                    await new Promise(res => setTimeout(res, 20));
+                }
+                if (run === outlineRun && window.ppOutlines) window.ppOutlines();
+            };
+            return draw()
                 .catch(err => console.warn(`Boundary load failed for ${code}`, err))
                 .finally(() => {
                     activeFetches--;

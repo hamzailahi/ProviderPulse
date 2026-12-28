@@ -75,9 +75,9 @@ function library(u) {
 // admin: true opens the portal's read-only demo practice and the dashboard.
 const PAGES = [
   ['patient', '/'], ['providers', '/providers'], ['signin', '/signin'], ['join', '/join?role=provider'],
-  ['portal', '/portal', 'admin'], ['dashboard', '/dashboard', 'admin'], ['status', '/status', 'admin'],
+  ['portal', '/portal', 'admin'], ['dashboard', '/dashboard', 'admin'], ['dashboard-noportal', '/dashboard', 'staff'], ['status', '/status', 'admin'],
   ['review', '/admin-review.html', 'admin'], ['notfound', '/no-such-page'],
-].filter(([n]) => !only.length || only.includes(n));
+].filter(([n]) => !only.length || only.includes(n) || only.includes(n.split('-')[0]));
 if (!PAGES.length) { console.error('No page by that name.'); process.exit(2); }
 
 const { chromium, devices } = playwright;
@@ -89,8 +89,9 @@ const lines = [];
 async function check([size, name, url, role]) {
   const found = [];
   const ctx = await browser.newContext(SIZES[size]);
-  if (role) await ctx.addInitScript(() => sessionStorage.setItem('pp.session.v1', JSON.stringify({
-    access_token: 'check', refresh_token: 'check', role: 'provider', staff: true, admin: true, expiresAt: Date.now() + 36e5 })));
+  // 'staff' is an account with no portal: the bar has no "Back to my portal".
+  if (role) await ctx.addInitScript(role => sessionStorage.setItem('pp.session.v1', JSON.stringify({
+    access_token: 'check', refresh_token: 'check', role: role === 'staff' ? 'staff' : 'provider', staff: true, admin: true, expiresAt: Date.now() + 36e5 })), role);
   await ctx.route(u => u.origin !== base, r => {
     const f = library(new URL(r.request().url()));
     if (f) return r.fulfill({ body: readFileSync(f), contentType: TYPES[path.extname(f)], headers: { 'access-control-allow-origin': '*' } });
@@ -115,6 +116,12 @@ async function check([size, name, url, role]) {
       wide: document.documentElement.scrollWidth - document.documentElement.clientWidth,
     }));
     if (seen.text < 40) found.push('page looks blank');
+    // Words in the top bar never sit on each other (Sign out under Answer, 2026-12-27).
+    const hits = await page.evaluate(() => {
+      const box = [...document.querySelectorAll('#topbar-v2 .brand-link, #topbar-v2 .right > *, #back-portal, #places button')].map(e => [e.textContent.trim(), e.getBoundingClientRect(), getComputedStyle(e).visibility]).filter(x => x[1].width && x[1].height && x[2] !== 'hidden');
+      return box.flatMap(([a, r], i) => box.slice(i + 1).filter(([, s]) => Math.min(r.right, s.right) - Math.max(r.left, s.left) > 1 && Math.min(r.bottom, s.bottom) - Math.max(r.top, s.top) > 1).map(([b]) => a + ' / ' + b));
+    });
+    if (hits.length) found.push('overlap in the top bar: ' + hits.join(', '));
     if (seen.wide > 1) found.push(`scrolls sideways by ${seen.wide}px`);
     await page.screenshot({ path: path.join(out, `${name}-${size}.png`) });
   } catch (e) { found.push('did not open: ' + e.message.split('\n')[0]); }

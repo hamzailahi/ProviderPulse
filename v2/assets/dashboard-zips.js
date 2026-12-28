@@ -250,6 +250,7 @@
                 const zipVariants = [...new Set(neighborZipList.flatMap(z => [z, String(parseInt(z, 10))]))];
                 const clinicData = await fetchProviderRows(() => `zip=in.(${zipVariants.join(',')})`);
                 setLoadWarning(loadWarningFor(clinicData));
+                if (clinicData.failed.length || clinicData.capped.length) partLoaded = true;
 
                 // Fetch demographics for neighbor ZIPs
                 const demData = await demographicRows(zipVariants) || [];
