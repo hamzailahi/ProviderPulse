@@ -116,12 +116,12 @@
     /* one listing */
     function card(p, rates, payer) {
       var reg = p.registered ? registeredNpis[p.npi] : null, day = reg && EnhancedListing.longDate(EnhancedListing.confirmedOn(reg, p.address, p.zip));
-      var rate = medicareRates(rates.by[p.npi]), where = [[p.address, p.city].filter(Boolean).join(', '), [p.state, p.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+      var rate = medicareRates(rates.by[p.npi]), hid = noStreet(p) && !p.missing, where = [[p.address, p.city].filter(Boolean).join(', '), [p.state, p.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
       if (p.missing) return h('article', { class: 'res' }, h('div', { class: 'res-main' }, h('h3', {}, 'NPI ' + p.npi), h('div', { class: 'res-addr' }, p.failed ? 'This listing could not be loaded.' : 'No longer in the directory.'), h('div', { class: 'actions' }, saveBtn(p))));
       return h('article', { class: 'res', 'data-npi': p.npi }, h('div', { class: 'res-main' },
-        h('div', { class: 'res-top' }, h('h3', {}, p.name), p.miles != null ? h('span', { class: 'dist' }, p.miles.toFixed(1) + ' mi') : null),
+        h('div', { class: 'res-top' }, h('h3', {}, p.name), p.miles != null && !hid ? h('span', { class: 'dist' }, p.miles.toFixed(1) + ' mi') : null),
         h('div', { class: 'res-spec' }, p.specialty || 'Specialty not listed'),
-        h('div', { class: 'res-addr' }, where || 'Address not listed'),
+        h('div', { class: 'res-addr' }, where || 'Address not listed', hid ? h('span', { class: 'muted' }, ' · ' + NO_STREET) : null),
         h('div', { class: 'badges' }, p.registered ? trustBadge('claimed', 'verified', true) : null,
           !payer ? null : takesPlan(p) ? h('span', { class: 'badge good' }, planWords(payer).takes) : h('span', { class: 'badge unknown' }, 'Insurance not confirmed, call to check')),
         rate ? h('div', { class: 'res-addr' }, 'Medicare\'s rates: ' + rate) : null,

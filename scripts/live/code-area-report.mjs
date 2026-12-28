@@ -66,11 +66,11 @@ const codeList = codes.map(encodeURIComponent).join(',');
 const med = [];
 for (const group of chunks(zips, 10)) {
   med.push(...await paged(`cms_procedures_full?zip=in.(${group.join(',')})&hcpcs_cd=in.(${codeList})` +
-    '&select=npi,provider_name,first_name,credentials,entity_code,address1,city,zip,specialty,hcpcs_cd,hcpcs_desc,place_of_service,tot_benes,tot_srvcs,avg_sbmtd_chrg,avg_mdcr_alowd_amt,avg_mdcr_pymt_amt' +
+    '&select=npi,provider_name,first_name,credentials,entity_code,city,zip,specialty,hcpcs_cd,hcpcs_desc,place_of_service,tot_benes,tot_srvcs,avg_sbmtd_chrg,avg_mdcr_alowd_amt,avg_mdcr_pymt_amt' +
     '&order=npi,hcpcs_cd,place_of_service,id'));
 }
 med.forEach(r => { r.miles = zipMiles[r.zip]; });
-csv('medicare_rows', med, ['hcpcs_cd', 'hcpcs_desc', 'npi', 'provider_name', 'first_name', 'credentials', 'entity_code', 'specialty', 'address1', 'city', 'zip', 'miles', 'place_of_service', 'tot_benes', 'tot_srvcs', 'avg_sbmtd_chrg', 'avg_mdcr_alowd_amt', 'avg_mdcr_pymt_amt']);
+csv('medicare_rows', med, ['hcpcs_cd', 'hcpcs_desc', 'npi', 'provider_name', 'first_name', 'credentials', 'entity_code', 'specialty', 'city', 'zip', 'miles', 'place_of_service', 'tot_benes', 'tot_srvcs', 'avg_sbmtd_chrg', 'avg_mdcr_alowd_amt', 'avg_mdcr_pymt_amt']);
 
 // ---- Medicaid
 const mcd = [];

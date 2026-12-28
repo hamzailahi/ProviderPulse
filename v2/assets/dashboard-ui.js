@@ -563,7 +563,7 @@
                 (rp.locations || []).forEach(loc => {
                     // No coordinates means geocoding never ran or failed. There
                     // is nowhere to put the pin, so skip rather than guess.
-                    if (!loc.latitude || !loc.longitude) return;
+                    if (!loc.latitude || !loc.longitude || !loc.address_line) return;   // no street shown, no pin
                     const key = (+loc.latitude).toFixed(4) + ',' + (+loc.longitude).toFixed(4);
                     if (pinnedAt.has(key)) return;   // the clinics row already covers it
                     pinnedAt.add(key);

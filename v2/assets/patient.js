@@ -586,7 +586,7 @@ function runProviderSearch() {
 // filtered to the procedure's codes, and each NPI is placed at its directory
 // listing (else its ZIP's centre). A failed request marks the list partial,
 // never short.
-var PROC_SELECT = 'npi,entity_code,provider_name,first_name,credentials,specialty,address1,city,state,zip,hcpcs_cd,tot_benes,tot_srvcs';
+var PROC_SELECT = 'npi,entity_code,provider_name,first_name,credentials,specialty,city,state,zip,hcpcs_cd,tot_benes,tot_srvcs';
 function runProcedureSearch(s, seq, claimed) {
   var proc = s.procedure, c = s.center;
   return zipsNear(c, s.miles).then(function (zips) {
@@ -615,7 +615,7 @@ function runProcedureSearch(s, seq, claimed) {
           var lat = d ? +d.latitude : z.lat, lng = d ? +d.longitude : z.lng;
           var p = { npi: w.npi, name: displayName((d && d.name) || w.name) + (!d && !w.org && w.credentials ? ', ' + w.credentials : ''),
             specialty: (d && d.primary_taxonomy) || titleCase(w.specialty), code: (d && d.taxonomy_code) || '',
-            phone: fmtPhone(d && d.phone), address: titleCase((d && d.address) || w.address), city: cityName((d && d.city) || w.city),
+            phone: fmtPhone(d && d.phone), address: titleCase(d && d.address), city: cityName((d && d.city) || w.city),
             state: (d && d.state) || w.state, zip: (d && d.zip) || w.zip, lat: lat, lng: lng, src: d ? d._src : (w.org ? 'clinic' : 'individual'),
             miles: milesBetween(c.lat, c.lng, lat, lng), sites: 1,
             volume: { services: w.services, patients: w.patients, codes: w.codes, specialty: titleCase(w.specialty) } };
@@ -1359,14 +1359,14 @@ function kindOf(p) {
 // address in the street field ("1001 N Waldrop Dr, Ste 705, Arlington, TX").
 // Directions (UX plan 2.2, 2026-12-15): hand off to the phone's own maps app
 // instead of routing in-app. The destination is the listing's street address
-// (its pin can be a ZIP-level guess); only a listing with no street address
-// falls back to its pin. The patient's own location never goes in the link:
+// (its pin can be a ZIP-level guess). With no street there is no link: the pin is
+// only the middle of the ZIP, and the street may be a home (noStreet). The patient's own location never goes in the link:
 // the maps app uses the device's. Apple Maps on iPhone and iPad, Google Maps
 // elsewhere. Null when there is nothing to send.
 function directionsHref(p, ua) {
   var parts = [p.address, p.city, p.state, p.zip].filter(Boolean).map(String);
-  var dest = p.address ? parts.join(', ') : (p.lat && p.lng ? (+p.lat).toFixed(6) + ',' + (+p.lng).toFixed(6) : '');
-  if (!dest) return null;
+  if (!p.address) return null;
+  var dest = parts.join(', ');
   var apple = /iPhone|iPad|iPod/.test(ua || (typeof navigator !== 'undefined' ? navigator.userAgent : ''));
   return apple ? 'https://maps.apple.com/?daddr=' + encodeURIComponent(dest)
     : 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(dest);
@@ -1374,8 +1374,11 @@ function directionsHref(p, ua) {
 
 function addrLine(p) {
   var a = String(p.address || ''), c = String(p.city || '');
+  if (noStreet(p)) return [c, [p.state, String(p.zip || '').slice(0, 5)].filter(Boolean).join(' ')].filter(Boolean).join(', ');
   return c && a.toLowerCase().indexOf(c.toLowerCase()) !== -1 ? a : [a, c].filter(Boolean).join(', ');
 }
+// "Exact address not shown", a node of its own so it translates.
+function noStreetNote(p) { return noStreet(p) ? h('span', { class: 'muted' }, ' · ', h('span', {}, NO_STREET)) : null; }
 
 // Enhanced listings (2026-12-22, a trial): the server marks them in
 // providers-public (ENHANCED_LISTINGS). Read here, at the moment a card or
@@ -1451,7 +1454,7 @@ function resultCard(p, n) {
     h('div', { class: 'res-main' }, rich ? enhancedCard() : [
       cardTop(),
       h('div', { class: 'res-spec' }, plainType(p)),
-      h('div', { class: 'res-addr' }, addrLine(p),
+      h('div', { class: 'res-addr' }, addrLine(p), noStreetNote(p),
         p.sites > 1 ? h('span', { class: 'muted' }, ' · ', h('span', {}, (p.sites - 1) + ' more location' + (p.sites > 2 ? 's' : ''))) : null,   // a node of its own, so it translates
         p.phone ? h('span', { class: 'res-phone' }, ' · ', h('a', { href: telHref(p.phone), 'data-lead-npi': leadNpi(p), 'data-maybe-npi': maybeNpi(p), onclick: function (e) { e.stopPropagation(); } }, p.phone)) : null),
       p.volume ? h('div', { class: 'res-vol' }, 'Billed Medicare ' + p.volume.services.toLocaleString() + ' time' + (p.volume.services === 1 ? '' : 's') +
@@ -1467,13 +1470,13 @@ function resultCard(p, n) {
     return h('div', { class: 'res-top' },
       n ? h('span', { class: 'res-num', 'aria-hidden': 'true' }, String(n)) : null,
       h('h3', {}, p.name || 'Provider'),
-      p.miles != null ? h('span', { class: 'dist' }, fmtMiles(p.miles) + (driveFor(p, s.zip) ? ' · ' + driveFor(p, s.zip) + ' min' : '')) : h('span', { class: 'dist' }, [p.city, p.state].filter(Boolean).join(', ')));
+      p.miles != null && !noStreet(p) ? h('span', { class: 'dist' }, fmtMiles(p.miles) + (driveFor(p, s.zip) ? ' · ' + driveFor(p, s.zip) + ' min' : '')) : noStreet(p) ? null : h('span', { class: 'dist' }, [p.city, p.state].filter(Boolean).join(', ')));
   }
   function enhancedCard() {
     if (p.accepting_new_patients === false) badges.push(h('span', { class: 'badge unknown' }, 'Not taking new patients'));
     return EnhancedListing.cardParts(h, {
       top: cardTop(), type: plainType(p),
-      address: [addrLine(p), p.sites > 1 ? h('span', { class: 'muted' }, ' · ', h('span', {}, (p.sites - 1) + ' more location' + (p.sites > 2 ? 's' : ''))) : null],
+      address: [addrLine(p), noStreetNote(p), p.sites > 1 ? h('span', { class: 'muted' }, ' · ', h('span', {}, (p.sites - 1) + ' more location' + (p.sites > 2 ? 's' : ''))) : null],
       bio: rich.bio, badges: badges, payers: rich.payers, hours: EnhancedListing.hoursAt(rich, p.address, p.zip).hours,
       actions: enhancedActions(p, rich).concat(h('button', { class: 'act', type: 'button', onclick: function (e) { e.stopPropagation(); location.hash = '#/p/' + p.npi; } }, 'Details')),
       extra: [
@@ -1558,7 +1561,7 @@ function paintMarkers(list, refit) {
   var shown = Math.min(s.shown, list.length);
   // Listings with no pin (no geocoded location) are in the list, not the map;
   // numbers still follow the cards.
-  function pinned(p) { return p.lat != null && p.lng != null && !isNaN(p.lat) && !isNaN(p.lng); }
+  function pinned(p) { return !noStreet(p) && p.lat != null && p.lng != null && !isNaN(p.lat) && !isNaN(p.lng); }
   list.slice(shown).reverse().forEach(function (p) {
     if (!pinned(p)) return;
     var mk = L.circleMarker([p.lat, p.lng], dotStyle(p, s.active === p.npi));
@@ -2135,14 +2138,14 @@ function detailSheet(npi) {
   // Who else lists this spot (any specialty), from a tiny box around the pin.
   // Same coordinates are a hint, not an affiliation: NPPES records none.
   var here = h('div', { class: 'here' });
-  if (p.lat && p.lng) {
+  if (p.lat && p.lng && !noStreet(p)) {
     here.appendChild(h('p', { class: 'muted' }, h('span', { class: 'spin' }), ' Looking for other listings here…'));
     var e = 0.0004;   // about 40 m
     providerBoxQuery({ s: p.lat - e, n: p.lat + e, w: p.lng - e, e: p.lng + e }).then(function (rows) {
       clear(here);
       var seen = {}, list = [];
       rows.forEach(function (r) {
-        if (!r.npi || String(r.npi) === p.npi || seen[r.npi]) return;
+        if (!r.npi || !r.address || String(r.npi) === p.npi || seen[r.npi]) return;
         if (milesBetween(p.lat, p.lng, +r.latitude, +r.longitude) > 0.02) return;   // within about 30 m
         seen[r.npi] = true;
         list.push({ name: displayName(r.name), code: r.taxonomy_code, specialty: r.primary_taxonomy, phone: fmtPhone(r.phone), src: r._src,
@@ -2174,7 +2177,7 @@ function detailSheet(npi) {
       if (rows.failed || !rows.length) return;
       offices.appendChild(h('div', { class: 'sec-label' }, 'Also practises at'));
       offices.appendChild(h('ul', { class: 'here-list' }, rows.slice(0, 6).map(function (x) {
-        return h('li', {}, h('span', { class: 'here-name' }, [titleCase(x.address), cityName(x.city), x.state, x.zip].filter(Boolean).join(', ')),
+        return h('li', {}, h('span', { class: 'here-name' }, [x.address === NO_STREET ? null : titleCase(x.address), cityName(x.city), x.state, x.zip].filter(Boolean).join(', ')),
           x.facility ? h('span', { class: 'here-type' }, displayName(x.facility)) : null);
       })));
       offices.appendChild(h('p', { class: 'muted', style: 'font-size:13px' }, 'From Medicare enrollment. Call to confirm which office they see patients at.'));
@@ -2191,7 +2194,7 @@ function detailSheet(npi) {
   // An enhanced listing opens with the practice's own details, contact actions
   // last; the registry facts and records below are the same for everyone.
   var rich = enhancedOf(p), at = rich ? EnhancedListing.hoursAt(rich, p.address, p.zip) : null;
-  var showOnMap = (p.lat && p.lng) ? h('button', { class: 'act', type: 'button', onclick: function () {
+  var showOnMap = (p.lat && p.lng && !noStreet(p)) ? h('button', { class: 'act', type: 'button', onclick: function () {
     location.hash = ''; setTimeout(function () { focusResult(p.npi, false); }, 0);
   } }, 'Show on map') : null;
   return sheet(p.name || 'Provider', [
@@ -2227,17 +2230,61 @@ function detailSheet(npi) {
       h('dt', {}, 'Specialty'), h('dd', {}, plainType(p) || '—'),
       h('dt', {}, 'NPI'), p.campus ? h('dd', {}, p.campus.note ? 'Registered under NPI ' + p.campus.billing_npi + ', ' + p.campus.billing_name + ', with a non-hospital code.' : 'None of its own. It bills under NPI ' + p.campus.billing_npi + ', ' + p.campus.billing_name + '.')
         : h('dd', {}, p.npi),
-      h('dt', {}, 'Address'), h('dd', {}, [p.address, p.city, p.state, p.zip].filter(Boolean).join(', ') || '—'),
-      p.miles != null ? h('dt', {}, 'Distance') : null, p.miles != null ? h('dd', {}, fmtMiles(p.miles) + ' from ' + placeWords(state.search) + (state.search.origin ? ' (straight line)' : '') +
+      h('dt', {}, 'Address'), h('dd', {}, noStreet(p) ? [addrLine(p), noStreetNote(p)] : [p.address, p.city, p.state, p.zip].filter(Boolean).join(', ')),
+      p.miles != null && !noStreet(p) ? h('dt', {}, 'Distance') : null, p.miles != null && !noStreet(p) ? h('dd', {}, fmtMiles(p.miles) + ' from ' + placeWords(state.search) + (state.search.origin ? ' (straight line)' : '') +
         (driveFor(p, state.search.zip) ? ', ' + driveWords(driveFor(p, state.search.zip)) + ' (ZIP to ZIP estimate)' : '')) : null,
       h('dt', {}, 'Phone'), phoneDd,
       (!rich && p.registered && p.payers && p.payers.length) ? h('dt', {}, 'Accepts') : null,
       (!rich && p.registered && p.payers && p.payers.length) ? h('dd', {}, p.payers.join(', ')) : null),
     medicare,
     offices,
-    p.lat && p.lng ? h('div', { class: 'sec-label' }, 'Also at this address') : null, p.lat && p.lng ? here : null,
-    p.campus ? null : reportEl(p)
+    p.lat && p.lng && !noStreet(p) ? h('div', { class: 'sec-label' }, 'Also at this address') : null, p.lat && p.lng && !noStreet(p) ? here : null,
+    p.campus ? null : homeEl(p), p.campus ? null : reportEl(p)
   ]);
+}
+
+// "This is my home address" (2026-12-28, home-address): no sign-in. The street, pin,
+// phone and fax go at once and stay gone after every registry update; the owner
+// reviews each one. Asked twice, so a stray tap hides nothing.
+function homeEl(p) {
+  var box = h('div', { class: 'report home-mark' });
+  function say(cls, text) { clear(box); box.appendChild(h('p', { class: cls, role: 'status' }, text)); }
+  function opener() {
+    clear(box);
+    box.appendChild(h('button', { class: 'linkbtn report-open', type: 'button', onclick: ask }, 'This is my home address'));
+  }
+  function ask() {
+    clear(box);
+    box.appendChild(h('p', { class: 'muted' }, 'We will stop showing the street, map pin, phone and fax for this listing. The name, specialty, city and ZIP stay. We don\'t ask who you are, and we check every request.'));
+    box.appendChild(h('div', { class: 'report-opts' }, h('button', { class: 'act primary', type: 'button', onclick: send }, 'Hide it now'),
+      h('button', { class: 'linkbtn', type: 'button', onclick: opener }, 'Cancel')));
+  }
+  function send() {
+    clear(box);
+    box.appendChild(h('p', { class: 'muted' }, h('span', { class: 'spin' }), ' Sending…'));
+    api('/home-address', { method: 'POST', auth: false, timeout: 15000, body: { npi: p.npi } }).then(function (d) {
+      if (!d.hidden) return say('report-done', '✓ Thanks. This looks like a workplace, so we will check it before changing the listing.');
+      hideHere(p);
+      // The open page too: its phone, buttons and address go, and the result stays.
+      var page = box; while (page && !(page.classList && page.classList.contains('sheet'))) page = page.parentNode;
+      if (page) { while (page.childNodes.length > 1) page.removeChild(page.childNodes[1]); page.appendChild(h('p', {}, [p.city, p.state, p.zip].filter(Boolean).join(', '))); page.appendChild(box); }
+      say('report-done', '✓ Done. The address and phone are no longer shown.');
+    }).catch(function (e) {
+      say('report-done', e && e.status === 429 ? 'You have sent several requests. Please try again in an hour.' : 'That didn\'t go through. Please try again.');
+    });
+  }
+  opener();
+  return box;
+}
+// The page already open forgets the address too, without a new search.
+function hideHere(p) {
+  var s = state.search;
+  (s.all || []).concat((s.held && s.held.all) || []).forEach(function (x) {
+    if (String(x.npi) !== String(p.npi)) return;
+    x.address = ''; x.phone = ''; 
+    if (registeredNpis[x.npi]) { registeredNpis[x.npi].address_line = null; registeredNpis[x.npi].phone = null; registeredNpis[x.npi].locations = []; }
+  });
+  paintFind();
 }
 
 // "Report a wrong listing" (2026-10-25, listing-report): one tap from a fixed

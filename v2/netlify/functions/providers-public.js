@@ -15,6 +15,7 @@
 //   included; a listing without it carries no such field.
 
 const Enhanced = require('../../assets/enhanced-listing.js');
+const { classesOf, zipPoints } = require('./lib/shown-address');
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -25,9 +26,8 @@ const CORS = {
 
 // Safe to publish. `id` is deliberately absent: it is the auth user id.
 // taxonomy_code is the NUCC code NPPES gave at sign-up, public in the registry.
-// address_line is the PRACTICE street address. It is already public in the
-// federal NPPES registry, and without it the map could show a claimed listing's
-// city but not where it actually is. Still business data, never PHI.
+// address_line, phone and a location's coordinates are read here but published only
+// through hideHomes below: a street needs evidence of a workplace (migration 072).
 const PUBLIC_COLUMNS = 'npi,npi_verified,accepting_new_patients,telehealth,bio,org_name,first_name,last_name,address_line,city,state,zip,phone,taxonomy_code,taxonomy_desc,office_hours,hours_note,booking_mode,booking_url';
 // Availability columns arrive with migration 005. Until it runs, selecting them
 // 400s and would take the whole endpoint down with it — including the verified
@@ -124,6 +124,28 @@ async function loadAdded(env, svc, npis) {
   }
   // `id` is only for the confirmed date below; the handler never publishes it.
   return rows;
+}
+
+// Takes the street, pin and (at a home) phone off every address with no evidence of
+// a workplace. The practice confirms one in the portal. A hidden place keeps its city
+// and ZIP, and the middle of that ZIP so area searches still find it.
+async function hideHomes(env, providers) {
+  const spots = [];
+  for (const p of Object.values(providers)) {
+    spots.push({ npi: p.npi, address: p.address_line, zip: p.zip, on: p });
+    for (const l of p.locations) spots.push({ npi: p.npi, address: l.address_line, zip: l.zip, on: l });
+  }
+  const cls = await classesOf(env, spots);
+  const at = await zipPoints(env, spots.filter((s, i) => cls[i] !== 'workplace' && 'latitude' in s.on).map(s => s.zip));
+  spots.forEach((s, i) => {
+    if (cls[i] === 'workplace') return;
+    s.on.address_line = null; s.on.address_hidden = true;
+    if ('latitude' in s.on) {
+      const c = s.on.latitude != null && at[String(s.zip || '').slice(0, 5)];
+      s.on.latitude = c ? c.lat : null; s.on.longitude = c ? c.lng : null;
+    }
+    if (cls[i] === 'home') s.on.phone = null;
+  });
 }
 
 exports.handler = async (event) => {
@@ -350,6 +372,8 @@ exports.handler = async (event) => {
       };
       if (confirmed[a.id]) providers[a.npi].confirmed_on = confirmed[a.id];
     }
+
+    await hideHomes(env, providers);
 
     // Added NPIs are read with review_status=eq.clear and no fallback, so they
     // are cleared either way.

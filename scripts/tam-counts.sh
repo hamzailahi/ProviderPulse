@@ -25,6 +25,13 @@ run_copy() {   # name, select
 # Proof the session is read only, recorded in the report.
 psql "$SUPABASE_DB_URL" -At -c "set default_transaction_read_only = on" -c "show default_transaction_read_only" > "$WORK/readonly.txt"
 
+# Streets held back since migration 072: this job counts addresses, so it reads the
+# originals. Nothing but counts leaves it.
+orig() {   # table, key expression, column
+  if [ "$HAS" = t ]; then echo "coalesce($1.$3, (select h.$3 from public.listing_private h where h.tbl = '$1' and h.key = $2)) as $3"; else echo "$1.$3"; fi; }
+HAS=$(psql "$SUPABASE_DB_URL" -At -c "select to_regclass('public.listing_private') is not null")
+PI() { orig provider_individuals provider_individuals.npi "$1"; }; CS() { orig clinic_secondary_locations clinic_secondary_locations.id::text "$1"; }
+
 run_copy data_dates "select 'provider_individuals' as tbl, max(refreshed_at)::text as newest, count(*)::text as n from provider_individuals
  union all select 'clinics', max(created_at)::text, count(*)::text from clinics
  union all select 'clinic_secondary_locations', max(refreshed_at)::text, count(*)::text from clinic_secondary_locations
@@ -36,17 +43,19 @@ run_copy data_dates "select 'provider_individuals' as tbl, max(refreshed_at)::te
 
 run_copy taxonomy_map "select nucc_code, grouping, classification, specialization, section from taxonomy_map"
 
-run_copy individuals "select npi, taxonomy_code, address, zip, state, address_source, nppes_address, nppes_zip, nppes_state from provider_individuals"
+run_copy individuals "select npi, taxonomy_code, $(PI address), zip, state, address_source, $(PI nppes_address), nppes_zip, nppes_state from provider_individuals"
 
-run_copy clinics "select npi, name, taxonomy_code, address, zip, state from clinics"
+run_copy clinics "select npi, name, taxonomy_code, $(orig clinics clinics.npi address), zip, state from clinics"
 
-run_copy secondary "select parent_npi, entity_type, taxonomy_code, address, address2, zip, state from clinic_secondary_locations"
+run_copy secondary "select parent_npi, entity_type, taxonomy_code, $(CS address), $(CS address2), zip, state from clinic_secondary_locations"
 
 run_copy npi_activity "select npi, last_medicare_activity_year, pecos_enrolled from npi_activity"
 
 run_copy clinician_status "select npi, cardinality(org_pac_ids) as n_groups, sites, release_date from clinician_status"
 
-run_copy clinician_medicare_sites "select npi, address, zip, state from clinician_medicare_sites"
+SITES="select npi, address, zip, state from clinician_medicare_sites"
+[ "$HAS" = t ] && SITES="select npi, address, zip, state from clinician_medicare_sites where address <> 'Exact address not shown' union all select h.npi, h.address, s.zip, s.state from public.listing_private h join clinician_medicare_sites s on s.npi = h.npi and s.zip = split_part(h.key, '|', 2) and s.address = 'Exact address not shown' where h.tbl = 'clinician_medicare_sites'"
+run_copy clinician_medicare_sites "$SITES"
 
 # CMS Doctors and Clinicians national file (Provider Data Catalog mj5m-pzi6),
 # found the way scripts/dac-load.mjs finds it.

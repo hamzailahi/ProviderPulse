@@ -23,7 +23,7 @@ let items = rows.map((r, i) => ({ id: String(i), tbl: r[col.tbl], key: r[col.key
 const sample = Number(arg('sample', 0)) || 0;
 if (sample) items = items.slice(0, sample);
 
-const { coords, failed, stats, examples, misses } = await geocodeAll(items, { googleKey: process.env.GOOGLE_GEOCODING_KEY || null, log: m => console.error(m) });
+const { coords, failed, stats, misses } = await geocodeAll(items, { googleKey: process.env.GOOGLE_GEOCODING_KEY || null, log: m => console.error(m) });
 const out = ['tbl,key,lat,lng'];
 const per = {};
 for (const it of items) {
@@ -39,13 +39,12 @@ if (arg('misses')) {
   for (const it of items) { const m = misses.get(it.id); if (m && !coords.has(it.id)) ms.push([it.tbl, it.key, m.exact ? 1 : 0, m.near ? 1 : 0, m.zip || '', m.lat.toFixed(7), m.lng.toFixed(7)].join(',')); }
   writeFileSync(arg('misses'), ms.join('\n') + '\n');
 }
+// Counts only: this report and its log are public, and a street here may be a home (072).
 const lines = [`## Geocoding${sample ? ` (a sample of ${fmt(sample)})` : ''}`, '',
   '| Table | Tried | Placed | Left unplaced | Geocoder failed |', '|---|---|---|---|---|',
   ...Object.entries(per).map(([t, v]) => `| ${t} | ${fmt(v.asked)} | ${fmt(v.placed)} | ${fmt(v.asked - v.placed - v.failed)} | ${fmt(v.failed)} |`), '',
   `Census exact ${fmt(stats.census_exact)}, Census same address written another way ${fmt(stats.census_near)} (one direction word, an ordinal, a state route's spelling or a space; same house number and ZIP), Google ${fmt(stats.google)} (off unless a key is passed); anything else keeps no coordinates.`, '',
-  `Why the rest were not placed: no match ${fmt(stats.census_no_match)}, a fuzzy (non-exact) match ${fmt(stats.census_non_exact)}, matched in another ZIP ${fmt(stats.census_other_zip)}, several equal matches ${fmt(stats.census_tie)}.`,
-  ...(examples.length ? ['', 'Examples (public listing addresses):', '', '| Why | Listed | Census matched |', '|---|---|---|',
-    ...examples.map(e => `| ${e.why} | ${e.input.replace(/\|/g, '/')} | ${e.matched.replace(/\|/g, '/')} |`)] : [])];
+  `Why the rest were not placed: no match ${fmt(stats.census_no_match)}, a fuzzy (non-exact) match ${fmt(stats.census_non_exact)}, matched in another ZIP ${fmt(stats.census_other_zip)}, several equal matches ${fmt(stats.census_tie)}.`];
 writeFileSync(arg('summary'), lines.join('\n') + '\n');
 console.log(lines.join('\n'));
 // A geocoder outage is not "no match": say so, and fail the run so it shows red.

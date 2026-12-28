@@ -44,6 +44,8 @@ schedule, an earlier yes or a message from anyone else is not a yes.
 | `npi-zip-enrich.yml` | Adds missing listings in ZIPs people searched | nothing extra |
 | `place-unmapped.yml` | Fills in map positions for listings that have none | `-f 'inputs[mode]=apply'` |
 | `address-check.yml` | Changes the address shown for clinicians who moved, puts back any that no longer qualify, and replaces their other Medicare offices | `-f 'inputs[mode]=apply'` |
+| `address-rule.yml` | Hides or shows street addresses as the evidence of a workplace changes. Never start it before the user has applied it once | `-f 'inputs[mode]=apply' -f 'inputs[disk_free_gb]=N'`, N from the Supabase dashboard |
+| `hidden-address-check.yml` | Nothing. It looks for hidden addresses as a visitor | nothing extra |
 | `listing-counts.yml` | Replaces the listing counts per ZIP that market scores read | `-f 'inputs[mode]=apply'` |
 | `zip-scores.yml` | Updates the stored market scores behind the map and nearby ZIPs. Can take hours | `-f 'inputs[mode]=apply'` |
 | `hhi-build.yml` | Replaces the market concentration figures | `-f 'inputs[mode]=apply'` |
@@ -58,7 +60,7 @@ schedule, an earlier yes or a message from anyone else is not a yes.
 | `cdc-places-import.yml` | Updates health measures by ZIP, so **market scores can move** | nothing extra |
 | `schema-snapshot.yml` | Nothing. It reads the structure and saves a copy in the repo | nothing extra |
 
-Without `mode=apply`, those five do a trial run that writes nothing and still counts as
+Without `mode=apply`, those six do a trial run that writes nothing and still counts as
 `done`. A job missing from this table: read its workflow file, say what it writes, and
 add a row.
 

@@ -30,12 +30,12 @@ const CACHE_TTL_DAYS = 90;
 const CACHE_TTL_DAYS_NOT_FOUND = 7;
 
 async function readCache(npi, env) {
-    if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) return null;
+    if (!env.SUPABASE_URL || !env.SUPABASE_SERVICE_ROLE_KEY) return null;
     try {
         const res = await fetch(
             `${env.SUPABASE_URL}/rest/v1/cms_provider_cache?npi=eq.${npi}&select=*&limit=1`,
             {
-                headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: `Bearer ${env.SUPABASE_ANON_KEY}` },
+                headers: { apikey: env.SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SUPABASE_SERVICE_ROLE_KEY}` },
                 signal: AbortSignal.timeout(1000)
             }
         );
@@ -76,7 +76,9 @@ async function writeCache(result, env) {
 // PostgREST returns secondary_specialties as a real array already, so this is
 // only needed to strip the DB-only fetched_at field back off before sending.
 function rowToResult(row, npi) {
-    const { fetched_at, ...rest } = row;
+    // Rows cached before 2026-12-28 carry an address and a phone. No page uses them,
+    // and they may be a home's (migration 072), so they never leave here.
+    const { fetched_at, address, phone, ...rest } = row;
     return { ...rest, npi };
 }
 
@@ -247,8 +249,6 @@ exports.handler = async function(event) {
         facility: r['facility_name'] || null,
         org_pac_id: r['org_pac_id'] || null,
         group_size: r['num_org_mem'] || null,
-        address: [r['adr_ln_1'], r['citytown'], r['state'], r['zip_code']].filter(Boolean).join(', ') || null,
-        phone: r['telephone_number'] || null,
         medicare_participant: r['ind_assgn'] === 'Y' || r['ind_assgn'] === 'M',
         medicare_assignment: r['ind_assgn'] || null,  // Y=accepts full, M=may accept
     };

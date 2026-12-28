@@ -30,7 +30,7 @@ function fakeDb(handlers) {
 }
 const centre = [/cdc_places\?zip=eq\./, [{ zip: '76117', lat: 32.80, lon: -97.27 }]];
 const mapCentres = [/cdc_places\?measureid=eq\.DENTAL&zip=in/, [{ zip: '76117', lat: 32.80, lon: -97.27 }, { zip: '76180', lat: 32.86, lon: -97.22 }, { zip: '76104', lat: 32.73, lon: -97.32 }]];
-const L = (npi, name, code, zip, lat, lon) => ({ npi, name, city: 'FORT WORTH', zip, primary_taxonomy: 'x', taxonomy_code: code, latitude: lat, longitude: lon });
+const L = (npi, name, code, zip, lat, lon) => ({ npi, name, address: '1 SAMPLE ST', city: 'FORT WORTH', zip, primary_taxonomy: 'x', taxonomy_code: code, latitude: lat, longitude: lon });
 const ORGS = [L('1', 'FORT WORTH ENDOSCOPY CENTERS', ENDO, '76104', 32.73, -97.32), L('2', 'TARRANT GASTROENTEROLOGY', GI, '76104', 32.731, -97.321), L('3', 'FAR GI', GI, '75201', 32.78, -96.80)];
 const PEOPLE = [L('10', 'DR NEAR', GI, '76180', 32.86, -97.22), L('11', 'DR CITY', GI, '76104', 32.73, -97.32), L('12', 'DR FAMILY', FP, '76117', 32.80, -97.27)];
 const page = rows => u => (u.includes('offset=0') ? rows : []);

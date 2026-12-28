@@ -224,7 +224,7 @@
                 // Add clinics to groupedData
                 clinicData.forEach(c => {
                     if (!c.latitude || !c.longitude) return;
-                    const key = c.address || `${c.latitude},${c.longitude}`;
+                    const key = streetOr(c);
                     if (!groupedData[key]) {
                         groupedData[key] = { lat: parseFloat(c.latitude), lng: parseFloat(c.longitude), practices: [] };
                     }
@@ -232,7 +232,7 @@
                     if (!exists) {
                         groupedData[key].practices.push({
                             'NPI': c.npi, 'Name': c.name,
-                            'Primary Practice Address': c.address,
+                            'Primary Practice Address': key,
                             'Primary Taxonomy': c.primary_taxonomy,
                             'Taxonomy Code': c.taxonomy_code || '', 'Entity': c.entity_type || '',
                             'ZIP Code': c.zip, 'State': c.state,

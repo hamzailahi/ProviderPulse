@@ -18,6 +18,8 @@
 // POST {password, request_id, action: 'approve_name' | 'reject_name'} -> a new
 //                                  public name (kind 'name', migration 068). The
 //                                  listing itself is never touched but for its name
+// POST {password, mark_id, action: 'keep_hidden' | 'show_again'} -> a "This is my
+//                                  home address" mark (kind 'home', migration 072)
 // Rows come oldest first, each with reason_codes (assets/review-codes.js,
 // shared with the portal's banner) and waiting_since.
 //
@@ -57,6 +59,27 @@ async function audit(env, row) {
       body: JSON.stringify(row)
     });
   } catch (e) { /* never block on audit */ }
+}
+
+// Listings a visitor said show a home (home-address.js). The street is never sent
+// here: the listing's name, specialty and town are enough to look it up. A table
+// that is not there yet (before 072) means none.
+async function waitingHomes(env, svc) {
+  const get = async (path) => {
+    const r = await fetch(`${env.SUPABASE_URL}/rest/v1/${path}`, { headers: svc, signal: AbortSignal.timeout(6000) });
+    if (r.status === 404 && path.startsWith('address_marks')) return [];
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  };
+  const marks = await get('address_marks?status=eq.open&select=id,npi,hid,why,created_at&order=created_at&limit=200');
+  if (!marks.length) return [];
+  const list = [...new Set(marks.map(m => m.npi))].join(',');
+  const rows = (await Promise.all(['provider_individuals', 'clinics'].map(t => get(`${t}?npi=in.(${list})&select=npi,name,primary_taxonomy,city,state,zip`)))).flat();
+  return marks.map(m => {
+    const r = rows.find(x => x.npi === m.npi) || {};
+    return { kind: 'home', mark_id: m.id, npi: m.npi, name: r.name || null, specialty: r.primary_taxonomy || null, city: r.city, state: r.state, zip: r.zip,
+      hidden: m.hid, why: m.why, waiting_since: m.created_at, reason_codes: [] };
+  });
 }
 
 exports.handler = async (event) => {
@@ -160,9 +183,11 @@ exports.handler = async (event) => {
     // New public names wait in the same queue. A failed read is said, never "none".
     let names_failed = false;
     try { pending.push(...await waitingNames(env)); } catch { names_failed = true; }
+    let homes_failed = false;
+    try { pending.push(...await waitingHomes(env, svc)); } catch { homes_failed = true; }
     // Oldest first: the longest wait is the next decision. No date sorts last.
     pending.sort((a, b) => (a.waiting_since ? Date.parse(a.waiting_since) : Infinity) - (b.waiting_since ? Date.parse(b.waiting_since) : Infinity));
-    return { statusCode: 200, headers: CORS, body: JSON.stringify({ pending, names_failed, reason_labels: ReviewCodes.LABELS }) };
+    return { statusCode: 200, headers: CORS, body: JSON.stringify({ pending, names_failed, homes_failed, reason_labels: ReviewCodes.LABELS }) };
   }
 
   // ----------------------------------------------------------------- POST ---
@@ -179,6 +204,17 @@ exports.handler = async (event) => {
     const r = await decideName(env, request, action === 'approve_name');
     if (r.statusCode === 200) await audit(env, { actor_role: 'admin', action: 'provider_name_' + (action === 'approve_name' ? 'approved' : 'rejected'), target: String(r.body.npi).trim(), ip, detail: { listing: r.listing } });
     return { statusCode: r.statusCode, headers: CORS, body: JSON.stringify(r.body) };
+  }
+  if (action === 'keep_hidden' || action === 'show_again') {
+    const id = Number(body.mark_id);
+    if (!Number.isInteger(id) || id < 1) return { statusCode: 400, headers: CORS, body: JSON.stringify({ error: 'Valid mark required' }) };
+    const res = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/address_review`, { method: 'POST', headers: svc,
+      body: JSON.stringify({ p_id: id, p_action: action === 'keep_hidden' ? 'keep' : 'undo' }), signal: AbortSignal.timeout(8000) }).catch(() => null);
+    const out = res && res.ok ? await res.json().catch(() => null) : null;
+    if (!out) return { statusCode: 503, headers: CORS, body: JSON.stringify({ error: 'That did not save. Try again.' }) };
+    if (!out.found) return { statusCode: 409, headers: CORS, body: JSON.stringify({ error: 'Already decided.' }) };
+    await audit(env, { actor_role: 'admin', action: action === 'keep_hidden' ? 'home_address_kept' : 'home_address_undone', target: String(out.npi), ip });
+    return { statusCode: 200, headers: CORS, body: JSON.stringify({ ok: true }) };
   }
   if (action !== 'clear' && action !== 'block') {
     return { statusCode: 400, headers: CORS, body: JSON.stringify({ error: "action must be 'clear' or 'block'" }) };

@@ -27,7 +27,7 @@ jobs:
         run: |
           curl -s "https://npiregistry.cms.hhs.gov/api/?version=2.1&limit=200&$P" -o /tmp/r.json
           python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
-          import json
+          import json   # towns only: this log is public, and a street may be a home
           d = json.load(open('/tmp/r.json'))
           if d.get('Errors'): print('Errors:', d['Errors'])
           rs = d.get('results') or []
@@ -37,7 +37,7 @@ jobs:
               name = b.get('organization_name') or ' '.join(x for x in [b.get('first_name'), b.get('last_name')] if x)
               tax = next((t for t in r.get('taxonomies', []) if t.get('primary')), (r.get('taxonomies') or [{}])[0])
               loc = next((a for a in r.get('addresses', []) if a.get('address_purpose') == 'LOCATION'), {})
-              other = [f"{a.get('address_1')}, {a.get('city')} {a.get('postal_code','')[:5]}" for a in r.get('practiceLocations', [])][:5]
+              other = [f"{a.get('city')} {a.get('postal_code','')[:5]}" for a in r.get('practiceLocations', [])][:5]
               print(f"- {r.get('number')} {r.get('enumeration_type')} {name} | status {b.get('status')} | {tax.get('code')} {tax.get('desc')} | "
-                    f"{loc.get('address_1')}, {loc.get('city')} {loc.get('postal_code','')[:5]}" + (f" | other sites: {'; '.join(other)}" if other else ''))
+                    f"{loc.get('city')} {loc.get('postal_code','')[:5]}" + (f" | other sites: {'; '.join(other)}" if other else ''))
           PY

@@ -552,6 +552,8 @@ by hand from the Actions tab (`workflow_dispatch`).
 | `market-benchmarks.yml` | quarterly, the 27th of Jan/Apr/Jul/Oct | builds the market model's benchmarks from CDC PLACES and the provider tables: national health-measure percentiles, national listings per specialty, and each state's listings per 1,000 residents, by the older count and by all residents. `residents_only` writes just the all-residents averages |
 | `cdc-places-import.yml` | yearly, September 20 | CDC PLACES health measures by ZCTA |
 | `nppes-refresh.yml` | weekly, Wednesdays | NPPES weekly files: adds new organizations, clinicians and secondary sites, updates moved or changed listings, and removes deactivated NPIs across the directory. New and moved addresses are placed only by an exact Census match; anything else is stored unplaced, never at a guessed point (a Google tier is built in but off). Falls back to the NPI Registry API when CMS's download site is down, refuses to write when a week's totals look abnormal, and commits its summary to `supabase/reference/nppes-refresh/`. a daily check starts the one-time March-to-now catch-up from the monthly file the day CMS offers it again (`mode: full` runs it by hand) |
+| `address-rule.yml` | weekly, Thursdays, once it has been applied by hand | finds which addresses have evidence of a workplace and hides the street of every other listing; `dry_run` only counts, `undo` puts the originals back |
+| `hidden-address-check.yml` | weekly, Thursdays, read only | reads the live site as a visitor and fails if a hidden street, pin, phone or fax appears anywhere |
 | `place-unmapped.yml` | weekly, Thursdays | gives listings that have no map coordinates an exact location from the Census geocoder (up to 60,000 a week), filling in only what is missing; an address without an exact match stays off the map |
 | `hospital-campus-candidates.yml` | manual, read only | lists likely hospital campuses missing from patient search (a hospital-named organization under a pharmacy, lab or similar code, no hospital listing nearby) for review before any are added |
 | `npi-zip-enrich.yml` | hourly | incremental NPPES backfill, limited to ZIPs someone has actually searched |
@@ -635,6 +637,8 @@ node scripts/test-dashboard-openings.mjs  # the dashboard\'s "Biggest opening" l
 node scripts/test-listing-leads.mjs       # leads per claimed listing: counting, repeats, claimed and cleared only, day and period edges, a missing table, each physician only their own; booking link clicks, and booked counts a practice keeps
 node scripts/test-name-review.mjs         # a new public name waits for an admin: own and added NPIs, direct writes refused, registration, before 068
 node scripts/test-referral-finder.mjs     # Find a referral: the patient search's order, confirmed plans first, a private saved list, nothing logged
+node scripts/test-home-address.mjs        # no hidden street, pin, phone or fax on any page or lookup; "This is my home address"; the portal and review queue
+python3 scripts/test-address-rule.py      # what counts as evidence of a workplace (needs duckdb)
 node scripts/test-listing-confirm.mjs     # "These details are still right": who may confirm, the server's date, each listing on its own, before 067, 90 days, both languages, search order unchanged
 node scripts/test-enhanced-listing.mjs   # enhanced listings: who qualifies, what the card and page show, https booking links, and identical search order, filters, pins and navigator picks with the setting on or off
 node scripts/test-guided-search.mjs       # guided search: the same requests, results, order and pins as the form for every choice, Back and Edit, 911 and 988, nothing stored or counted, Spanish
@@ -669,6 +673,11 @@ would see. Worth keeping in mind before trusting a passing suite over
 looking at real output.
 
 ## Known limitations
+
+About one listing in five shows "Exact address not shown", because nothing
+proves the address is a workplace. In a hand check of 100 of them, 29 were
+clearly workplaces. A practice can fix its own in the portal
+([docs/home-addresses.md](docs/home-addresses.md)).
 
 `clinics.primary_taxonomy` still holds three vocabularies for the same
 specialty depending on the import batch, and matching is done with the
@@ -716,6 +725,11 @@ browser harness, but don't yet have dedicated scripts in `scripts/`.
 ## Changelog
 
 ### 2026-12-28
+
+- **Home addresses are no longer published (ready, not switched on).** A street appears only where there is evidence that it is a workplace. Other listings show the name, specialty, city, state and ZIP with "Exact address not shown", and no pin, distance or directions. If it looks like a home, the phone and fax go too. The database enforces this for every page, download, AI answer and lookup.
+- **Every listing has "This is my home address".** No sign-in is needed. It hides the street, pin, phone and fax at once and sends the owner a review. Hospitals and other busy workplaces wait for the review instead. In the portal, a practice can confirm its workplace or hide the address.
+- **Hidden listings still count.** They are placed by ZIP, so counts and scores stay the same. They do not jump ahead in a search because of it.
+- **Two jobs for this:** one applies the rule each week, and one reads the live site as a visitor and fails if a hidden address shows. Other jobs no longer print streets in their public logs.
 
 - **A place without a specialty now gets a question, not one specialty's score.** Typing "houston" asks "What kind of care?" with a list to choose from, and offers up to five of the strongest openings there as buttons. Where asks the same question, and a report cannot be written until a specialty is chosen. The map and its counts are unchanged, and saved links that name a specialty open as before.
 - **An empty ZIP offers a wider search.** When a ZIP has no listing of the kind searched, a button runs the same search within 10 miles.

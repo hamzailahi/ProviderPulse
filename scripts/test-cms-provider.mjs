@@ -45,7 +45,7 @@ cms = [{ status: 200, body: JSON.stringify({ results: [{ provider_first_name: 'A
   const b = await get('1234567893');
   ok(b.found && b.first_name === 'ANA' && b.primary_specialty === 'CARDIOLOGY', 'lowercase CMS keys map to the sheet fields');
   ok(b.secondary_specialties.length === 1 && b.telehealth === true && b.medicare_participant === true, 'specialties, telehealth and assignment read');
-  ok(b.address === '1 MAIN ST, MEMPHIS, TN, 38103', 'address joined');
+  ok(!('address' in b) && !('phone' in b) && !/MAIN ST/.test(JSON.stringify(b)), 'the Medicare street and phone are not in the answer (migration 072)');
 }
 cacheRows = [{ npi: '1234567893', found: true, first_name: 'CACHED', fetched_at: new Date().toISOString() }];
 cms = [];

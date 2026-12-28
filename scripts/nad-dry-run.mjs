@@ -51,7 +51,6 @@ if (cmd === 'keys') {
   // ---- unplaced listings
   const un = run(readRows(one('unplaced')));
   const st = {}, byState = {}, byTbl = {}, placement = {};
-  const examples = { no_street: [], tie: [] };
   for (const m of un) {
     const s = String(m.row.state || '').toUpperCase() || '?';
     const excluded = NOT_PUBLIC.has(s);
@@ -62,7 +61,6 @@ if (cmd === 'keys') {
     const t = byTbl[m.row.tbl] || (byTbl[m.row.tbl] = { rows: 0, placed: 0 });
     t.rows++; if (status === 'placed') t.placed++;
     if (status === 'placed') placement[m.placement] = (placement[m.placement] || 0) + 1;
-    if (examples[m.status] && examples[m.status].length < 10) examples[m.status].push(`${m.row.address}, ${m.row.city}, ${s} ${m.row.zip}`);
   }
   const usable = st.placed || 0;
   // Reviewed public counties of the partly public states (--counties).
@@ -121,10 +119,7 @@ if (cmd === 'keys') {
     '## Agreement with the Census', '',
     sampleRows.length
       ? `Of ${fmt(sampleRows.length)} listings the Census already placed exactly, NAD matched ${fmt(sm.length)}. Distance from the Census pin to the NAD point: median ${q(0.5)} m, 75th percentile ${q(0.75)} m, 90th percentile ${q(0.9)} m, 99th percentile ${q(0.99)} m; ${fmt(d.filter(x => x > 500).length)} more than 500 m apart.`
-      : 'No sample was given.', '',
-    '## Examples (public listing addresses)', '',
-    'Another street at the same number:', '', ...examples.no_street.map(e => '- ' + e), '',
-    'Points far apart:', '', ...examples.tie.map(e => '- ' + e), ''
+      : 'No sample was given.', ''
   ];
   writeFileSync(one('out'), lines.join('\n'));
   console.log(lines.join('\n'));

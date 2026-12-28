@@ -40,6 +40,9 @@ function listingsNear(s) {
   });
 }
 
+// A listing whose street is not shown sits at the middle of its ZIP, which would put
+// it ahead of every real distance there. For order only, it counts as 2 miles further.
+function rankMiles(p) { return p.miles + (noStreet(p) ? 2 : 0); }
 // Rows -> one result per NPI (its nearest site), with claimed-listing detail.
 // `claimed`: the claimed listings to use, all that are loaded unless given. Patient
 // search passes {} while they are on their way, then builds the same rows again.
@@ -58,6 +61,7 @@ function buildResults(rows, s, claimed) {
     // At one address the registry's row stays, with the practice's own phone if
     // it gave one; but a bulk secondary row gives way, as it can't wear the badge.
     if (r.own && cur && r.miles === cur.miles && cur.src !== 'secondary') { if (r.phone) { cur.phone = r.phone; cur.given = true; } return; }
+    if (cur && noStreet(cur) !== noStreet(r)) { if (noStreet(cur)) byNpi[r.npi] = r; return; }   // a workplace we can show, over one we cannot
     if (!cur || r.miles < cur.miles || (r.own && r.miles === cur.miles)) byNpi[r.npi] = r;
   }
   var found = {};   // npi -> its registry rows in this search
@@ -199,6 +203,12 @@ function tierOf(p, s) {
   return t.grouping === 'Physician Assistants & Advanced Practice Nursing Providers' ? 1 : 2;
 }
 
+// A listing whose street the directory holds back (2026-12-28, docs/SECURITY.md): no
+// evidence it is a workplace, so it may be a home. Its row sits at the middle of its
+// ZIP, which finds it in a search and must never be drawn or measured as its place.
+var NO_STREET = 'Exact address not shown';
+function noStreet(p) { return !p.address && !p.campus; }
+
 // One building, one result (2026-10-25): listings at the same street address
 // (suite and unit dropped) and ZIP fold into the first of them, which shows
 // "+N more at this address". One Haltom City address held five dental
@@ -224,9 +234,9 @@ function orderListings(list, s) {
     if (byPlan && takesPlan(a) !== takesPlan(b)) return takesPlan(a) ? -1 : 1;
     if (s.sort === 'verified' && !!a.registered !== !!b.registered) return a.registered ? -1 : 1;
     if (!!s.suggested[a.npi] !== !!s.suggested[b.npi]) return s.suggested[a.npi] ? -1 : 1;
-    if (s.procedure && s.sort === 'best') return ((b.volume || {}).services || 0) - ((a.volume || {}).services || 0) || a.miles - b.miles;
+    if (s.procedure && s.sort === 'best') return ((b.volume || {}).services || 0) - ((a.volume || {}).services || 0) || rankMiles(a) - rankMiles(b);
     if (a.tier !== b.tier) return a.tier - b.tier;
-    return a.miles - b.miles;
+    return rankMiles(a) - rankMiles(b);
   });
   var leads = [], byKey = {};
   list.forEach(function (p) {

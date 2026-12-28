@@ -20,6 +20,7 @@
 //
 // Env: SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY
 
+const { classesOf } = require('./lib/shown-address');
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
@@ -101,7 +102,7 @@ exports.handler = async (event) => {
       const inList = `(${otherIds.map(i => `"${i}"`).join(',')})`;
       const q = role === 'provider'
         ? `patient_profiles?id=in.${inList}&select=id,first_name,last_name`
-        : `provider_profiles?id=in.${inList}&select=id,npi,org_name,first_name,last_name,phone,city,state`;
+        : `provider_profiles?id=in.${inList}&select=id,npi,org_name,first_name,last_name,phone,address_line,zip,city,state`;
       const nr = await fetch(`${env.SUPABASE_URL}/rest/v1/${q}`, { headers: svc, signal: AbortSignal.timeout(5000) }).catch(() => null);
       const nrows = nr && nr.ok ? await nr.json().catch(() => []) : [];
       for (const n of (Array.isArray(nrows) ? nrows : [])) names[n.id] = n;
@@ -111,10 +112,16 @@ exports.handler = async (event) => {
     const addedNpis = [...new Set(list.map(r => r.npi).filter(n => /^\d{10}$/.test(String(n || ''))))];
     const addedByNpi = {};
     if (addedNpis.length) {
-      const ar = await fetch(`${env.SUPABASE_URL}/rest/v1/provider_npis?npi=in.(${addedNpis.join(',')})&select=npi,org_name,first_name,last_name,phone,city,state`,
+      const ar = await fetch(`${env.SUPABASE_URL}/rest/v1/provider_npis?npi=in.(${addedNpis.join(',')})&select=npi,org_name,first_name,last_name,phone,address_line,zip,city,state`,
         { headers: svc, signal: AbortSignal.timeout(5000) }).catch(() => null);
       const arows = ar && ar.ok ? await ar.json().catch(() => []) : [];
       for (const a of (Array.isArray(arows) ? arows : [])) addedByNpi[a.npi] = a;
+    }
+    // A phone at what looks like a home is not given out (lib/shown-address.js).
+    if (role === 'patient') {
+      const seen = [...Object.values(names), ...Object.values(addedByNpi)];
+      const cls = await classesOf(env, seen.map(o => ({ npi: o.npi, address: o.address_line, zip: o.zip })));
+      seen.forEach((o, i) => { if (cls[i] === 'home') o.phone = null; });
     }
     const appointments = list.map(r => {
       const listing = r.npi && addedByNpi[r.npi];

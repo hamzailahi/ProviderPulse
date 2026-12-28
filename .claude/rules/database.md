@@ -166,6 +166,11 @@ Tables:
   `listing_booked_step(npi, day, 1|-1)` returns the new count, or null at 0 or
   50. RLS on, no policies, anon/authenticated revoked: written only by
   `booked-count.js`, read only by `listing-leads.js`.
+- Home addresses (072, written 2026-12-28, **not yet applied**): `listing_private` holds the
+  originals of every hidden row; `workplace_addresses`, `home_addresses`,
+  `address_choices`, `address_marks`, `address_rule` and `listing_counts_exact` decide.
+  RLS on, no policies, anon/authenticated revoked. Do not add a policy. Every new
+  function there is revoked from `public` too, as functions start open. Rules: `privacy.md`.
 - `listing_reports` (041, 2026-10-25): one row per patient "report a wrong
   listing" tap (`npi`, `issue` from a fixed list, `source`, `created_at`).
   RLS on, no policies, anon/authenticated revoked: service role only, like

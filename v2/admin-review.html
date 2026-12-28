@@ -45,7 +45,7 @@
 <div class="aurora" aria-hidden="true"></div>
 <div class="card">
   <div class="brand"><h1>Listing review</h1></div>
-  <div class="eyebrow">Held listings, hidden from patients until reviewed · new names, not shown until approved</div>
+  <div class="eyebrow">Held listings, hidden from patients until reviewed · new names, not shown until approved · home addresses, hidden at once</div>
 
   <form id="gate">
     <label for="pw">Admin password</label>
@@ -56,7 +56,7 @@
 
   <div id="queue" class="panel hidden">
     <div class="tools" id="tools">
-      <label>Kind <select id="fKind"><option value="">All</option><option value="account">Own NPI at sign-up</option><option value="added">NPI added to an account</option><option value="name">New public name</option></select></label>
+      <label>Kind <select id="fKind"><option value="">All</option><option value="account">Own NPI at sign-up</option><option value="added">NPI added to an account</option><option value="name">New public name</option><option value="home">Home address</option></select></label>
       <label>Reason <select id="fCode"><option value="">All</option></select></label>
       <span id="count" role="status" aria-live="polite"></span>
       <button class="btn" type="button" id="selAll">Select all approvable shown</button>
@@ -129,8 +129,8 @@ function paint(d) {
     return;
   }
   ROWS = d.pending || [];
-  $('bulkMsg').className = 'msg' + (d.names_failed ? ' err' : '');
-  $('bulkMsg').textContent = d.names_failed ? 'New names could not be loaded. Reload to try again.' : '';
+  $('bulkMsg').className = 'msg' + (d.names_failed || d.homes_failed ? ' err' : '');
+  $('bulkMsg').textContent = [d.names_failed && 'New names could not be loaded.', d.homes_failed && 'Home address requests could not be loaded.'].filter(Boolean).map(t => t + ' Reload to try again.').join(' ');
   const labels = d.reason_labels || (window.ReviewCodes ? ReviewCodes.LABELS : {});
   const sel = $('fCode');
   if (sel.options.length === 1) Object.keys(labels).forEach(k => sel.appendChild(el('option', { value: k }, labels[k])));
@@ -161,7 +161,7 @@ function syncBulk() {
   $('bulk').disabled = !n;
   $('bulk').textContent = n ? 'Approve selected (' + n + ')' : 'Approve selected';
 }
-function approvable(p) { return p.kind !== 'name' && ( window.ReviewCodes ? ReviewCodes.bulkOk(p.review_reason) : !(p.reason_codes || []).includes('oig_name')); }
+function approvable(p) { return p.kind !== 'name' && p.kind !== 'home' && ( window.ReviewCodes ? ReviewCodes.bulkOk(p.review_reason) : !(p.reason_codes || []).includes('oig_name')); }
 function waitText(iso) {
   if (!iso) return 'Waiting since: unknown';
   const days = Math.floor((Date.now() - Date.parse(iso)) / 86400000);
@@ -185,7 +185,7 @@ $('bulk').onclick = async () => {
     if (!r.ok) throw new Error(d.error || 'Failed');
     const okN = (d.results || []).filter(x => x.ok);
     const bad = (d.results || []).filter(x => !x.ok);
-    okN.forEach(x => { picked.delete(x.npi); const p = ROWS.find(q => q.npi === x.npi && q.kind !== 'name'); if (p) p._done = true; });
+    okN.forEach(x => { picked.delete(x.npi); const p = ROWS.find(q => q.npi === x.npi && q.kind !== 'name' && q.kind !== 'home'); if (p) p._done = true; });
     $('bulkMsg').className = bad.length ? 'msg err' : 'msg ok';
     $('bulkMsg').textContent = okN.length + ' approved.' + (bad.length ? ' Not approved: ' + bad.map(x => x.npi + ' (' + x.error + ')').join(', ') : '');
   } catch (err) {
@@ -231,8 +231,45 @@ function nameRow(p) {
   return wrap;
 }
 
+// "This is my home address" from a visitor (migration 072). Nearly always already hidden.
+const HOME_WHY = { strong_workplace: 'Not hidden yet: this is a hospital or another address where many clinicians work.',
+  confirmed_by_owner: 'Not hidden yet: the practice itself confirmed this address is its workplace.',
+  daily_limit: 'Not hidden yet: the daily limit for these requests was reached. Check for abuse.' };
+function homeRow(p) {
+  const msg = el('div', { class: 'msg' });
+  const decide = async (action, btn) => {
+    btn.disabled = true;
+    try {
+      const r = await fetch(FN + '/admin-review', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify({ password: PW || undefined, mark_id: p.mark_id, action })
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'Failed');
+      msg.className = 'msg ok';
+      msg.textContent = action === 'keep_hidden' ? 'The street, pin, phone and fax are hidden.' : 'Done. The request is closed, and the usual rule decides what is shown.';
+      wrap.querySelectorAll('.btn').forEach(b => b.disabled = true);
+      p._done = true;
+      $('count').textContent = ROWS.filter(q => !q._done).length + ' waiting';
+    } catch (err) { msg.className = 'msg err'; msg.textContent = err.message; btn.disabled = false; }
+  };
+  const yes = el('button', { class: 'btn ok', type: 'button' }, p.hidden ? 'Keep it hidden' : 'Hide it');
+  const no = el('button', { class: 'btn no', type: 'button' }, p.hidden ? 'Not a home: undo' : 'Not a home: close');
+  yes.addEventListener('click', () => decide('keep_hidden', yes));
+  no.addEventListener('click', () => decide('show_again', no));
+  const wrap = el('div', { class: 'qrow' },
+    el('div', { class: 'qhead' }, el('h3', {}, p.name || 'Name not found'), el('span', { class: 'npi' }, 'NPI ' + p.npi),
+      el('span', { class: 'npi' }, [p.city, p.state, p.zip].filter(Boolean).join(', ')), el('span', { class: 'wait' }, waitText(p.waiting_since))),
+    el('div', {}, el('span', { class: 'chip' }, 'Home address')),
+    el('div', { class: 'flag' }, p.hidden ? 'A visitor said this listing shows a home. The street, pin, phone and fax are already hidden.' : (HOME_WHY[p.why] || 'Not hidden yet.')),
+    p.specialty ? el('div', { class: 'msg' }, p.specialty) : null,
+    el('div', { class: 'acts' }, yes, no), msg);
+  return wrap;
+}
+
 function row(p) {
   if (p.kind === 'name') return nameRow(p);
+  if (p.kind === 'home') return homeRow(p);
   const name = p.entity_type === 2
     ? (p.org_name || 'Organization')
     : [p.first_name, p.last_name].filter(Boolean).join(' ');

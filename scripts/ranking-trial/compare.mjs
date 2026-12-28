@@ -140,7 +140,7 @@ function claiming(d, planChosen) {
 async function procedure(zip, name, miles) {
   const proc = L.ProcedureFinder.PROCEDURES.find(p => p.label === name), c = await L.locateZip(zip), zips = await L.zipsNear(c, miles);
   if (!zips) throw new Error('ZIPs near ' + zip + ' did not load');
-  const rows = await L.inBatches(Object.keys(zips), 10, 4, g => L.tableQuery('cms_procedures_full', 'npi,entity_code,provider_name,first_name,credentials,specialty,address1,city,state,zip,hcpcs_cd,tot_benes,tot_srvcs',
+  const rows = await L.inBatches(Object.keys(zips), 10, 4, g => L.tableQuery('cms_procedures_full', 'npi,entity_code,provider_name,first_name,credentials,specialty,city,state,zip,hcpcs_cd,tot_benes,tot_srvcs',
     'zip=in.(' + g.join(',') + ')&hcpcs_cd=in.(' + proc.codes.join(',') + ')&order=npi,hcpcs_cd,place_of_service,id'));
   if (rows.failed) throw new Error('procedure records did not load');
   const who = L.ProcedureFinder.summarize(rows), npis = who.map(w => w.npi), place = {};

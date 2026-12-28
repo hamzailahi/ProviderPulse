@@ -43,15 +43,35 @@ This file is public. Never write an unfixed weakness here. Tell the owner direct
 
 ## Where not to be over-cautious
 
-- **The provider directory is public.** Names, NPIs, practice addresses, specialties and
-  Medicare billing totals come from federal files that anyone can download. Do not hide
-  them or add sign-in in front of them.
+- **The provider directory is public.** Names, NPIs, specialties and Medicare billing
+  totals come from federal files that anyone can download. Do not hide them or add
+  sign-in in front of them. Street addresses are the exception: see the next section.
 - **The publishable Supabase key and the map key are meant to be in the page.** The
   database's row rules are the protection.
 - **The market dashboard's sign-in is a business choice,** not a privacy control. The
   tables under it are public data.
 - **Copying our public listings** is not a threat worth slowing real visitors for.
 - **State-level attackers and physical access** are left to our vendors.
+
+## Home addresses
+
+This replaced "do not hide practice addresses" on 2026-12-28. Some clinicians gave the
+federal registry their home, and copying it here makes it easier to find.
+
+- **Publish a street only with evidence that it is a workplace.** Everything else shows
+  the name, specialty, city, state and ZIP, and "Exact address not shown": no street,
+  pin, exact coordinates, directions or distance.
+- **If it looks like a home, hide the phone and fax too.**
+- **Unknown is hidden.** An organization NPI alone is not evidence, since a one-person
+  company can be at home. Two people with one surname are not unrelated.
+- **The database enforces it,** for every table, function and job. A page may never be
+  the only thing hiding an address. Originals sit where only the server can read them.
+- **Anyone may say "This is my home address"** without signing in. It hides at once and
+  the owner reviews it. Showing a street again takes the practice itself or the owner.
+- **Never put an individual's address in this repository,** a job log, a report or a
+  screenshot. Jobs print counts and towns.
+
+The evidence, how it was tested and how often it is wrong: `docs/home-addresses.md`.
 
 ## Extra care
 

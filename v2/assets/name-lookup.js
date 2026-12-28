@@ -91,12 +91,12 @@
       var ph = phone(r.phone), fx = phone(r.fax), ofx = !fx && r.org_fax ? phone(r.org_fax) : '';
       var where = [nice(r.address), [r.city ? nice(r.city) : '', r.state, String(r.zip || '').slice(0, 5)].filter(Boolean).join(' ')].filter(Boolean).join(', ');
       var acts = [];
-      if (o.onShow && r.latitude != null && r.longitude != null) acts.push(el('button', { type: 'button', class: 'nl-act', text: 'Show on map', onclick: function () { o.onShow(r); } }));
+      if (o.onShow && r.address && r.latitude != null && r.longitude != null) acts.push(el('button', { type: 'button', class: 'nl-act', text: 'Show on map', onclick: function () { o.onShow(r); } }));
       if (o.onArea && /^\d{5}/.test(String(r.zip || ''))) acts.push(el('button', { type: 'button', class: 'nl-act', text: 'Load ' + String(r.zip).slice(0, 5) + ' market', onclick: function () { o.onArea(String(r.zip).slice(0, 5), r); } }));
       return el('li', { class: 'nl-row' }, [
         el('div', { class: 'nl-name' }, [el('b', { text: nice(r.name) }), el('span', { class: 'nl-kind', text: ' · ' + r._kind })]),
         el('div', { class: 'nl-type', text: typeOf(r) }),
-        el('div', { class: 'nl-addr', text: where || 'No address on file' }),
+        el('div', { class: 'nl-addr', text: r.address ? where : (where ? where + ' · ' : '') + 'Exact address not shown' }),
         el('div', { class: 'nl-contact', text: ['NPI ' + r.npi, ph ? 'Phone ' + ph : null, fx ? 'Fax ' + fx : ofx ? 'Fax ' + ofx + ' via ' + nice(r.org_fax_name || 'their organization') : null,
           r.latitude == null ? 'No map location' : null].filter(Boolean).join(' · ') }),
         acts.length ? el('div', { class: 'nl-acts' }, acts) : null

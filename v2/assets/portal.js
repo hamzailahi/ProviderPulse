@@ -415,6 +415,11 @@ function loadNpis() {
 function loadConfirm() {
   return api('/listing-confirm').then(function (d) { S.confirm = d; }).catch(function () { S.confirm = { failed: true }; });
 }
+// {ready, can_change, states: {listing id: shown | hidden | home}} (migration 072).
+// ready is false before it is applied, and then nothing about it is shown.
+function loadAddressStates() {
+  return api('/address-choice').then(function (d) { S.addr = d; }).catch(function () { S.addr = { failed: true }; });
+}
 // What a practice confirms, one entry per listing patients can open: the account's
 // own NPI, its other locations, each added NPI. A location in the same building as
 // the listing's own address is that listing, not a second one.
@@ -1384,13 +1389,36 @@ VIEWS.listing = function () {
       }).catch(function (e) { btn.disabled = false; clear(say); say.textContent = e.status && e.message ? e.message : 'That did not save. Try again.'; });
     } }, 'These details are still right');
     when();
+    // Is the street shown? Without evidence of a workplace it may be a home (docs/SECURITY.md).
+    var where = h('div', { class: 'cf-where' });
+    var ADDR = { shown: 'Patients see this street address and its map pin.', hidden: 'Patients see "Exact address not shown". We hide a street until we know it is a workplace.',
+      home: 'Hidden as a home: patients see no street, map pin, phone or fax.' };
+    function paintWhere(failed) {
+      clear(where);
+      var st = ((S.addr || {}).states || {})[String(u.id).toLowerCase()];
+      if (!S.addr || S.addr.ready === false || (!st && !S.addr.failed)) return;
+      if (S.addr.failed) { where.appendChild(h('p', { class: 'muted small' }, 'We could not load whether patients see this street address. Reload to try again.')); return; }
+      function choose(choice, label, cls) {
+        return h('button', { class: 'btn sm' + (cls || ''), type: 'button', onclick: function () {
+          where.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+          api('/address-choice', { method: 'POST', body: { id: u.id, choice: choice } })
+            .then(function (d) { S.addr.states[String(u.id).toLowerCase()] = d.state; return d.state === 'home' ? loadAddressStates() : null; })
+            .then(function () { paintWhere(); var b = where.querySelector('button'); if (b) b.focus(); })
+            .catch(function (e) { paintWhere(e.status && e.message ? e.message : 'That did not save. Try again.'); });
+        } }, label);
+      }
+      where.appendChild(h('p', { class: 'small', role: 'status' }, ADDR[st]));
+      if (S.addr.can_change && !S.demo) where.appendChild(h('div', { class: 'cf-act' }, st !== 'shown' ? choose('workplace', 'This is my workplace: show it', ' primary') : null, st !== 'home' ? choose('home', 'This is my home address: hide it') : null));
+      if (failed) where.appendChild(h('p', { class: 'small', role: 'alert' }, failed));
+    }
+    paintWhere();
     var box = h('div', { class: 'cf-unit' + (saved && saved.due ? ' due' : '') },
       h('dl', { class: 'cf-list' }, row('Name', u.name, 'name'),
         row('Address', at.address_line ? [titleCase(at.address_line), titleCase(at.city || ''), [at.state, at.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ') : null, u.kind === 'location' ? 'locations' : 'address'),
         row('Phone', u.phone ? EnhancedListing.phone(u.phone) : null, 'about'), row('Hours', hrs, 'hours'),
         row('Insurance', u.ins.length ? u.ins.join(', ') : null, 'insurance'),
         row('New patients', acc === true ? 'Accepting new patients' : acc === false ? 'Not taking new patients' : null, 'availability')),
-      h('div', { class: 'cf-act' }, btn, say),
+      where, h('div', { class: 'cf-act' }, btn, say),
       S.demo || !S.confirm.can_confirm ? h('p', { class: 'muted small' }, S.demo ? 'The button is switched off in this demo.' : 'This account is read only, so it cannot confirm details.') : null);
     return box;
   }
@@ -1874,12 +1902,12 @@ function loadCompetition(miles, specOverride) {
         if (cur && cur.miles <= d) { if (!cur.phone) cur.phone = r.phone; if (!cur.fax) cur.fax = r.fax; if (!cur.org_fax) { cur.org_fax = r.org_fax; cur.org_fax_name = r.org_fax_name; } return; }
         var reg = r._src !== 'secondary' ? res[1][String(r.npi)] : null;
         byNpi[r.npi] = { npi: String(r.npi), name: displayName(reg && reg.name || r.name), specialty: r.primary_taxonomy,
-          lat: +r.latitude, lng: +r.longitude, miles: d, registered: !!reg,
+          lat: +r.latitude, lng: +r.longitude, miles: d, hidden: !r.address, registered: !!reg,
           phone: r.phone || (cur && cur.phone), fax: r.fax || (cur && cur.fax),
           org_fax: r.org_fax || (cur && cur.org_fax), org_fax_name: r.org_fax ? r.org_fax_name : (cur && cur.org_fax_name),
           accepting: reg ? reg.accepting_new_patients : undefined, telehealth: reg ? reg.telehealth : undefined };
       });
-      var list = Object.keys(byNpi).map(function (k) { return byNpi[k]; }).sort(function (a, b) { return a.miles - b.miles; });
+      var list = Object.keys(byNpi).map(function (k) { return byNpi[k]; }).sort(function (a, b) { return a.miles + (a.hidden ? 2 : 0) - b.miles - (b.hidden ? 2 : 0); });   // hidden: at its ZIP's middle, as rankMiles in care-search.js
       var out = { center: c, miles: miles, spec: spec, list: list, truncated: !!res[0].truncated, failed: !!res[0].failed };
       if (!out.failed) compCache[key] = out;     // never cache a failed lookup
       return out;
@@ -1887,12 +1915,16 @@ function loadCompetition(miles, specOverride) {
   });
 }
 
+// A street we do not show gives no distance either (docs/SECURITY.md).
+function milesOf(x) { return x.hidden ? NO_STREET.toLowerCase() : x.miles.toFixed(1) + ' mi'; }
+
 function drawCompMap(el, c, opts) {
   loadLeaflet().then(function (ok) {
     if (!ok || !el.isConnected) return;
     var map = baseMap(el, opts || {});
     L.circle([c.center.lat, c.center.lng], { radius: c.miles * 1609.34, color: '#2F4DEB', weight: 1.5, dashArray: '6 6', fillOpacity: 0.03, interactive: false }).addTo(map);
     c.list.forEach(function (x) {
+      if (x.hidden) return;   // the middle of its ZIP, not its place
       L.circleMarker([x.lat, x.lng], { radius: x.registered ? 7 : 5, color: '#fff', weight: 2, fillColor: x.registered ? '#2F4DEB' : '#0B0F28', fillOpacity: 0.9 })
         .bindTooltip(x.name + ' · ' + x.miles.toFixed(1) + ' mi').addTo(map);
     });
@@ -1918,7 +1950,7 @@ function vsCard(c) {
     var w = function (k) { return (floor ? 'at least ' : '') + k.toLocaleString(); };
     var near = b.list[0];
     line.textContent = 'Other ' + c.spec.label.toLowerCase() + ' listings: ' + w(n(5)) + ' within 5 mi, ' + w(n(10)) + ' within 10, ' + w(n(25)) + ' within 25. ' +
-      (near ? 'Nearest: ' + near.name + ', ' + near.miles.toFixed(1) + ' mi.' : 'None within 25 mi.') +
+      (near ? 'Nearest: ' + near.name + ', ' + milesOf(near) + '.' : 'None within 25 mi.') +
       (floor ? ' Part of the directory did not load, so these are floors.' : '');
   }, function () { line.textContent = 'The 25-mile count did not load. Reload to try again.'; });
   loadFootprint().then(function (d) {
@@ -1940,7 +1972,7 @@ function csvCell(v) {
 function competitionCsv(c) {
   var rows = [['name', 'npi', 'specialty', 'miles', 'phone', 'fax', 'verified_on_providerpulse', 'accepting_new_patients']];
   c.list.forEach(function (x) {
-    rows.push([x.name, x.npi, x.specialty, x.miles.toFixed(1), x.phone || '', x.fax || (x.org_fax ? x.org_fax + ' (via ' + (x.org_fax_name || 'organization') + ')' : ''),
+    rows.push([x.name, x.npi, x.specialty, x.hidden ? NO_STREET : x.miles.toFixed(1), x.phone || '', x.fax || (x.org_fax ? x.org_fax + ' (via ' + (x.org_fax_name || 'organization') + ')' : ''),
       x.registered ? 'yes' : 'no', x.accepting === true ? 'yes' : x.accepting === false ? 'no' : '']);
   });
   return rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n') + '\r\n';
@@ -1991,7 +2023,7 @@ VIEWS.competition = function () {
     body.appendChild(h('div', { class: 'stats' + (sd ? '' : ' three') },
       stat(String(c.list.length), 'Same-specialty providers', 'Within ' + c.miles + ' mi', '#/competition'),
       stat(String(ver.length), TRUST.claimed.label, ver.length ? acc.length + ' accepting new patients' : 'You can stand out', '#/competition', ver.length ? '' : 'hot'),
-      stat(near ? near.miles.toFixed(1) + ' mi' : '—', 'Nearest competitor', near ? near.name : 'None in range', '#/competition'),
+      stat(near ? (near.hidden ? 'Nearby' : milesOf(near)) : '—', 'Nearest competitor', near ? near.name : 'None in range', '#/competition'),
       !sd ? null : stat(sd.state === 'count' ? sd.count.toLocaleString() : sd.state === 'hidden' ? 'Under ' + sd.min : 'None', 'Patient searches',
         S.demand.admin_only ? 'Admin only. In ' + sd.zip : sd.state === 'count' ? 'For this specialty in ' + sd.zip : sd.state === 'hidden' ? 'Hidden to protect privacy' : 'None recorded yet', '#/market')));
     body.appendChild(vsCard(c));
@@ -2007,7 +2039,7 @@ VIEWS.competition = function () {
         h('div', { class: 'cbadges' },
           x.registered ? h('span', { class: 'chip ok', title: TRUST.claimed.tip }, TRUST.claimed.short) : null,
           x.accepting === true ? h('span', { class: 'chip' }, 'Accepting') : null),
-        h('span', { class: 'cdist' }, x.miles.toFixed(1) + ' mi')));
+        h('span', { class: 'cdist' }, milesOf(x))));
     });
     if (c.list.length > 60) rows.appendChild(h('p', { class: 'muted small pad' }, '+ ' + (c.list.length - 60) + ' more farther out'));
     if (!c.list.length) rows.appendChild(h('p', { class: 'muted pad' }, c.failed
@@ -2046,7 +2078,7 @@ $('pmain').appendChild(h('div', { class: 'view' }, h('p', { class: 'muted' }, 'L
 if (window.Track) window.Track.view('portal');
 loadProfile().then(function () {
   if (S.noListing) return render();
-  return Promise.all([loadAppointments(), loadCallbacks(), loadLocations(), loadDemand(), loadNpis(), loadConfirm()]).then(render);
+  return Promise.all([loadAppointments(), loadCallbacks(), loadLocations(), loadDemand(), loadNpis(), loadConfirm(), loadAddressStates()]).then(render);
 }).catch(function (e) {
   track('error', 'load_failed');
   clear($('pmain'));

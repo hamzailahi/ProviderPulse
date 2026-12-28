@@ -414,7 +414,8 @@
                 // No stored affiliation link exists yet (migration 015's coordinate-match
                 // stage hasn't been uploaded to production), so a physician sharing this
                 // exact coordinate group with a clinic org is a live inference, not a fact.
-                const clinicHere = items.find(i => i.practice._src === 'clinic');
+                // Listings whose street is not shown only share a ZIP, so nothing is inferred.
+                const clinicHere = items.find(i => i.practice._src === 'clinic' && !noStreet(i.address));
 
                 // Popup content used to be built eagerly for every marker, even though most
                 // popups are never opened -- with thousands of individual-physician markers
@@ -423,7 +424,7 @@
                 // bindPopup() so the HTML is only built the first time a given popup opens.
                 function buildPopupHtml() {
                     let popupHtml = `<div class="popup-content" style="min-width:220px;">
-                    <b style="font-size:12px;">${items.length === 1 ? escHtml(items[0].address) : 'Multiple Practices at this Location'}</b>
+                    <b style="font-size:12px;">${items.length === 1 ? escHtml(items[0].address) : items.every(i => noStreet(i.address)) ? escHtml(items[0].address) + '. This dot is the middle of the ZIP, not where they are.' : 'Multiple Practices at this Location'}</b>
                     <hr style="margin:5px 0;border-color:var(--border);"/>`;
 
                     items.forEach(item => {
@@ -434,7 +435,7 @@
                         const secondaryBadge = item.practice._src === 'secondary'
                             ? `<div style="display:inline-block;margin-bottom:3px;padding:1px 6px;border-radius:8px;background:var(--bg-hover,#21293a);color:var(--text-secondary);font-size:9px;">ADDITIONAL PRACTICE LOCATION</div><br/>`
                             : '';
-                        const affiliationNote = (item.practice._src === 'individual' && clinicHere && clinicHere.practice['Name'] !== item.practice['Name'])
+                        const affiliationNote = (item.practice._src === 'individual' && !noStreet(item.address) && clinicHere && clinicHere.practice['Name'] !== item.practice['Name'])
                             ? `<span style="color:var(--text-muted);font-size:10px;">May practice at ${escHtml(clinicHere.practice['Name'])}</span><br/>`
                             : '';
                         popupHtml += `
@@ -488,7 +489,7 @@
                 .bindTooltip(items.length === 1
                     ? (() => { const e = taxEntry(items[0].practice);
                         return escHtml(items[0].practice['Name'] || '') + (e ? `<br/><span style="font-size:10px;">${escHtml(hierarchyText(e))} · ${escHtml(e.code)}</span>` : ''); })()
-                    : `${items.length} Providers Here`, { direction: 'top', offset: [0, -8], opacity: 0.9 })
+                    : items.every(i => noStreet(i.address)) ? `${items.length} providers in this ZIP. Exact address not shown` : `${items.length} Providers Here`, { direction: 'top', offset: [0, -8], opacity: 0.9 })
                 // maxHeight makes Leaflet add its own .leaflet-popup-scrolled class (overflow-y:auto)
                 // once content exceeds it -- without it a same-coordinate group of 200 individuals
                 // (now routine with provider_individuals merged in) renders a popup taller than the
@@ -628,9 +629,11 @@
             }
             const narrowed = !window.ppEveryone && (!!specialtyCodeSet || selectedTaxonomies.size < taxonomies.size);
             const label = window.ppEveryone ? 'every' : said === 'every' && narrowed ? 'matching' : said;
-            const c = whoShown(), a = markers.filter(m => !m.extraPin).length;
+            const c = whoShown(), hid = currentlyVisiblePractices.filter(p => noStreet(p['Primary Practice Address']));
+            // A ZIP's middle dot holds listings whose street is not shown: it is not an address.
+            const a = markers.filter(m => !m.extraPin).length - new Set(hid.map(p => p['Primary Practice Address'])).size;
             const text = `${atLeast ? 'At least ' : ''}${whoWords(c)}${ofWhat(label)}` +
-                `${currentlyVisiblePractices.length && a ? `, at ${a.toLocaleString()} address${a === 1 ? '' : 'es'}` : currentlyVisiblePractices.length ? ', none of them on the map' : ' on the map'}, ${inPlace()}`;
+                `${currentlyVisiblePractices.length && a ? `, at ${a.toLocaleString()} address${a === 1 ? '' : 'es'}` : currentlyVisiblePractices.length ? (hid.length ? '' : ', none of them on the map') : ' on the map'}, ${inPlace()}${hid.length ? `. ${hid.length.toLocaleString()} listing${hid.length === 1 ? ' has' : 's have'} no exact address shown` : ''}`;
             sayOffices(c.i || c.o ? c.s : 0, unplacedCount);
             countNote = { label: said, atLeast, text };
             document.getElementById('dbStatus').textContent = text;

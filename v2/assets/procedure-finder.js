@@ -76,7 +76,7 @@
       if (!r || !r.npi) return;
       var k = String(r.npi);
       var e = by[k] || (by[k] = { npi: k, services: 0, patients: 0, codes: {}, name: '', credentials: '', org: false,
-        specialty: '', address: '', city: '', state: '', zip: '' });
+        specialty: '', city: '', state: '', zip: '' });
       var sv = num(r.tot_srvcs), pt = num(r.tot_benes), code = String(r.hcpcs_cd || '').toUpperCase();
       e.services += sv;
       if (pt > e.patients) e.patients = pt;
@@ -86,7 +86,7 @@
         e.name = e.org ? String(r.provider_name || '') : [r.first_name, r.provider_name].filter(Boolean).join(' ');
         e.credentials = r.credentials || '';
         e.specialty = r.specialty || '';
-        e.address = r.address1 || ''; e.city = r.city || ''; e.state = r.state || ''; e.zip = String(r.zip || '').slice(0, 5);
+        e.city = r.city || ''; e.state = r.state || ''; e.zip = String(r.zip || '').slice(0, 5);
       }
     });
     return Object.keys(by).map(function (k) { return by[k]; })

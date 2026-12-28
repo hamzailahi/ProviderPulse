@@ -17,12 +17,18 @@ if [ "$MODE" = apply ]; then
   awk -v f="${DISK_FREE_GB:-0}" 'BEGIN { exit !(f + 0 >= 1) }' || fail "Apply needs disk_free_gb of at least 1 (about 150,000 rows are written)."
 fi
 psqlq() { psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -q -X "$@"; }
+# Clinicians are matched to an organization by address. One whose street is held back
+# (migration 072) is matched by the private original; the table hides the result again.
+if [ "$(psqlq -At -c "select to_regclass('public.listing_private') is not null")" = t ]; then
+  AI="coalesce(address, (select h.address from public.listing_private h where h.tbl = 'provider_individuals' and h.key = provider_individuals.npi))"
+  AC="coalesce(address, (select h.address from public.listing_private h where h.tbl = 'clinics' and h.key = clinics.npi))"
+else AI=address; AC=address; fi
 echo "== Exporting (read only)"
 psqlq <<SQL
 begin transaction read only;
 set local statement_timeout = '30min';
-\\copy (select distinct on (npi) npi::text, address, state, zip from public.provider_individuals where npi ~ '^[0-9]{10}\$' and fax is null order by npi) to '$WORK/individuals.csv' with (format csv, header true)
-\\copy (select distinct on (npi) npi::text, name, address, state, zip, fax from public.clinics where npi ~ '^[0-9]{10}\$' and fax is not null order by npi) to '$WORK/clinics.csv' with (format csv, header true)
+\\copy (select distinct on (npi) npi::text, $AI address, state, zip from public.provider_individuals where npi ~ '^[0-9]{10}\$' and fax is null order by npi) to '$WORK/individuals.csv' with (format csv, header true)
+\\copy (select distinct on (npi) npi::text, name, $AC address, state, zip, fax from public.clinics where npi ~ '^[0-9]{10}\$' and fax is not null order by npi) to '$WORK/clinics.csv' with (format csv, header true)
 commit;
 SQL
 echo "   $(($(wc -l < "$WORK/individuals.csv") - 1)) clinicians without a fax, $(($(wc -l < "$WORK/clinics.csv") - 1)) organizations with one"

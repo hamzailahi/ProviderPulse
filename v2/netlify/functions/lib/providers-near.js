@@ -16,6 +16,7 @@
 // from use_map_area). Public NPPES registry data only.
 
 const TaxonomyMap = require('../../../assets/taxonomy-map.js');
+const { HIDDEN_TEXT } = require('./shown-address');
 
 const GEO_MEASURE = 'DENTAL';           // the PLACES rows that carry ZCTA centroids
 const MAX_PAGES = 10;                   // 1,000-row pages per table
@@ -130,12 +131,16 @@ async function findProviders(input, opts) {
       const mi = milesBetween(lat, lon, +r.latitude, +r.longitude);
       if (!inArea(r, mi)) continue;
       const m = TaxonomyMap.get(r.taxonomy_code);
-      hits.push({ name: r.name, type, taxonomy: (m && m.displayName) || r.primary_taxonomy, npi: r.npi, address: r.address || null, city: r.city, state: r.state || null, zip: r.zip, phone: fmtTel(r.phone), fax: fmtTel(r.fax),
+      // No street means it is held back (migration 072): the row sits at the middle
+      // of its ZIP, so it is counted there and its distance is never given.
+      const hidden = !r.address;
+      hits.push({ name: r.name, type, taxonomy: (m && m.displayName) || r.primary_taxonomy, npi: r.npi, address: r.address || HIDDEN_TEXT, city: r.city, state: r.state || null, zip: r.zip, phone: fmtTel(r.phone), fax: fmtTel(r.fax),
         // No own fax: the organization they bill through at this address (048), named.
-        fax_via_org: !fmtTel(r.fax) && fmtTel(r.org_fax) ? fmtTel(r.org_fax) : null, fax_via_org_name: !fmtTel(r.fax) && fmtTel(r.org_fax) ? r.org_fax_name || null : null, miles: Math.round(mi * 10) / 10 });
+        fax_via_org: !fmtTel(r.fax) && fmtTel(r.org_fax) ? fmtTel(r.org_fax) : null, fax_via_org_name: !fmtTel(r.fax) && fmtTel(r.org_fax) ? r.org_fax_name || null : null, miles: hidden ? null : Math.round(mi * 10) / 10, _mi: mi });
     }
   }
-  hits.sort((a, b) => a.miles - b.miles);
+  hits.sort((a, b) => a._mi - b._mi);
+  hits.forEach(h => { delete h._mi; });
   const byZip = {};
   const z5 = z => String(z || '').split('-')[0].trim().padStart(5, '0');
   hits.forEach(h => { byZip[z5(h.zip)] = (byZip[z5(h.zip)] || 0) + 1; });
@@ -144,13 +149,15 @@ async function findProviders(input, opts) {
   // A table whose lookup failed is unknown, never zero.
   const unknownWhen = (t, n) => (t.ok ? n : n || null);
   const incomplete = failed > 0 || outOfTime || capped;
-  const brief = h => ({ name: h.name, type: h.type, taxonomy: h.taxonomy, city: h.city, zip: h.zip, phone: h.phone, fax: h.fax, fax_via_org: h.fax_via_org, fax_via_org_name: h.fax_via_org_name, miles: h.miles });
+  const brief = h => ({ name: h.name, type: h.type, taxonomy: h.taxonomy, city: h.city, zip: h.zip, phone: h.phone, fax: h.fax, fax_via_org: h.fax_via_org, fax_via_org_name: h.fax_via_org_name, miles: h.miles, ...(h.miles == null ? { address_hidden: true } : {}) });
   return {
     zip, specialty: label,
     area: useMap ? { map_zips: mapZips.length } : { radius_miles: radius },
     distance_from: byPeople ? 'where the ZIP\'s residents live (its population-weighted centre), the same point the market score measures from'
       : 'the middle of the ZIP\'s shape, because its population-weighted centre was not available; the market score may measure from a different point',
     total: hits.length,
+    exact_address_not_shown: hits.filter(h => h.miles == null).length,
+    hidden_note: 'A listing with address_hidden has no confirmed workplace address, so its street and distance are not shown. It is counted in its ZIP. Say "Exact address not shown"; never guess a street, a distance or that it is someone\'s home.',
     organizations: unknownWhen(orgs, orgN),
     individuals: unknownWhen(people, indN),
     lookups: { organizations: orgs.ok ? (orgs.capped ? 'capped' : 'complete') : 'failed', individuals: people.ok ? (people.capped ? 'capped' : 'complete') : 'failed' },

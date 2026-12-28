@@ -262,3 +262,18 @@ a coverage hole. **Puerto Rico is loaded** (checked live 2026-11-19: 1,000+
 geocoded rows in each of `clinics` and `provider_individuals` with
 `state=eq.PR`; an earlier note here said it was not); `census_acs_zcta`
 holds 132 Puerto Rico ZCTAs, but `cdc_places` holds none, so ZIP centres and adults come from `zip_centres` (054) and need is scored without PLACES there.
+
+## The home address rule in the jobs (2026-12-28)
+
+- **`address-rule.yml`** (`scripts/address-rule.py`): `dry_run` (default) counts; `apply`
+  loads the evidence, switches the rule on and corrects every row; `undo` puts every
+  original back except where a person said "home". Weekly on Thursday as a refresh, which
+  does nothing until `apply` has run once. Refuses under 400,000 workplace addresses, or
+  with under 4 GB of disk.
+- **`hidden-address-check.yml`** (`scripts/live/hidden-address-check.mjs`): reads the live
+  site as a visitor, looks hidden listings up in the federal registry, and searches every
+  table and lookup for them. Exit 1 is a leak, 2 is a read that failed.
+- The NPPES refresh needs no rule of its own: the trigger applies it as each row is saved.
+- **Order after a change to the rule:** `address-rule.yml` apply, `listing-counts.yml`
+  apply, then the check.
+- Job logs and committed reports are public. Print counts, or a town, never a street.

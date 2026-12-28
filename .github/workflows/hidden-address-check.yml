@@ -1,0 +1,30 @@
+name: Hidden address check
+
+# Reads the live site and database exactly as a visitor can, with the public key, and
+# fails if an address we hide can be found anywhere (scripts/live/hidden-address-check.mjs).
+# Read only. Weekly after the address rule. Prints counts only.
+
+on:
+  schedule:
+    - cron: '41 14 * * 4'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.repository_owner == 'hamzailahi'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Check
+        run: |
+          set -o pipefail
+          node scripts/live/hidden-address-check.mjs | tee -a "$GITHUB_STEP_SUMMARY"

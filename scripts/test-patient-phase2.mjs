@@ -17,7 +17,7 @@ const IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', AND = 'Moz
 const p = { address: '1 Main St Ste 200', city: 'Collierville', state: 'TN', zip: '38017', lat: 35.04, lng: -89.66 };
 ok(d(p, IOS) === 'https://maps.apple.com/?daddr=' + encodeURIComponent('1 Main St Ste 200, Collierville, TN, 38017'), 'iPhone goes to Apple Maps with the street address');
 ok(d(p, AND).startsWith('https://www.google.com/maps/dir/?api=1&destination=1%20Main%20St'), 'elsewhere Google Maps, address first');
-ok(d({ lat: 35.0412345, lng: -89.66 }, AND).endsWith(encodeURIComponent('35.041235,-89.660000')), 'no street address: the pin');
+ok(d({ lat: 35.0412345, lng: -89.66 }, AND) === null, 'no street shown: no link, never the pin (it may be a home)');
 ok(d({ city: 'Memphis' }, AND) === null, 'nothing to send: no link');
 ok(!/origin|saddr/.test(lift('directionsHref')), "the patient's own location never goes in the link");
 ok(/'Directions'\)/.test(src) && /target: '_blank', rel: 'noopener'/.test(src), 'the sheet offers Directions in a new tab');

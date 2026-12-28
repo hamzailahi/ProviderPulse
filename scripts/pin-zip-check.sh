@@ -14,8 +14,7 @@
 #                           changes weekly) and, in one transaction, moves or
 #                           unpins only rows still at the flagged point
 # Env: SUPABASE_DB_URL, MODE, MAX_ROWS, MARGIN_MI, EXAMPLE_ZIP.
-# Writes supabase/reference/pin-zip-check.md (counts and examples of public
-# listing addresses); the per-row list is a workflow artifact.
+# Writes supabase/reference/pin-zip-check.md (counts only); the per-row list is a workflow artifact.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${SUPABASE_DB_URL:?Set SUPABASE_DB_URL}"
@@ -227,9 +226,9 @@ print()
 rows = [r for r in csv.DictReader(open(flagged, newline='')) if r['zip'][:5] == ez]
 print(f'## Listed in {ez}: {len(rows)} away'); print()
 if rows:
-    print('| Table | Address | City | Miles outside |'); print('|---|---|---|---|')
+    print('| Table | City | Miles outside |'); print('|---|---|---|')   # no street: the report is public
     for r in sorted(rows, key=lambda r: -float(r['miles']))[:25]:
-        print(f"| {r['tbl']} | {r['address'].replace('|', '/')} | {r['city']} | {r['miles']} |")
+        print(f"| {r['tbl']} | {r['city']} | {r['miles']} |")
 print()
 try:
     why = json.load(open(dec + '.why.json'))

@@ -104,7 +104,7 @@ if (codes.length) {
 // 5. Across the whole state, does the specialty appear at all? (one page)
 const st = await get(`cms_procedures_full?specialty=eq.${encodeURIComponent(SPEC)}&select=zip,hcpcs_cd&limit=5`);
 log('', `Sample of ${SPEC} anywhere: ${st.status} ${Array.isArray(st.body) ? JSON.stringify(st.body) : st.text}`);
-const cols = await get('cms_procedures_full?limit=1');
+const cols = await get('cms_procedures_full?select=npi,zip,specialty,hcpcs_cd,tot_benes,tot_srvcs&limit=1');
 log(`Columns: ${Array.isArray(cols.body) && cols.body[0] ? Object.keys(cols.body[0]).join(', ') : cols.text}`);
 
 // 6. The other sources the panel can switch to: Medicaid (T-MSIS, HHS).

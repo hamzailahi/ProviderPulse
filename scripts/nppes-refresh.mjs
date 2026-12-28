@@ -25,6 +25,7 @@ import { parseNucc } from './lib/taxonomy-map.mjs';
 import { PAGE, apiError, crawlZip, makePacer } from './lib/nppes-api-phones.mjs';
 import { fileIndex, plIndex, fileRecord, apiRecord, plRecord, planChunk, rowFor, overLimit, tableFor } from './lib/nppes-refresh.mjs';
 import { geocodeAll } from './lib/geocode-batch.mjs';
+import { withOriginals } from './lib/listing-private.mjs';
 
 const args = process.argv.slice(2);
 const arg = (k, d = null) => { const i = args.indexOf('--' + k); return i < 0 ? d : args[i + 1]; };
@@ -81,7 +82,10 @@ async function existingFor(npis) {
   const jobs = [];
   for (const t of Object.keys(out)) for (const c of chunks(npis, 300)) jobs.push([t, c]);
   await pool(jobs, 8, async ([t, c]) => {
-    for (const r of await sb('GET', `${t}?npi=in.(${c.join(',')})&select=${t === 'provider_individuals' ? IND_COLS : COLS}`)) out[t].set(String(r.npi), r);
+    // Hidden listings are compared by their originals (migration 072); what is written
+    // back goes through the table's trigger, which hides a home again.
+    const rows = await sb('GET', `${t}?npi=in.(${c.join(',')})&select=${t === 'provider_individuals' ? IND_COLS : COLS}`);
+    for (const r of await withOriginals(p => sb('GET', p), t, rows, { batch: 300 })) out[t].set(String(r.npi), r);
   });
   return out;
 }
@@ -150,7 +154,7 @@ async function planSites(parents, planOut) {
   }
   const have = new Set();
   await pool(chunks([...new Set(sites.map(s => s.npi))], 150), 6, async c => {
-    for (const r of await sb('GET', `clinic_secondary_locations?parent_npi=in.(${c.join(',')})&select=parent_npi,address,zip`))
+    for (const r of await withOriginals(p => sb('GET', p), 'clinic_secondary_locations', await sb('GET', `clinic_secondary_locations?parent_npi=in.(${c.join(',')})&select=id,parent_npi,address,zip`)))
       have.add(`${r.parent_npi}|${String(r.address).toUpperCase()}|${r.zip}`);
   });
   const seen = new Set();

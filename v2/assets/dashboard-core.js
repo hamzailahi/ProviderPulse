@@ -466,12 +466,18 @@
         // listing only, which is where processData looks: copying 100 columns onto each of
         // Houston's 61,515 held the page up for seconds (2026-12-27).
         const NOT_FIGURES = new Set(['zip', 'state', 'id', 'created_at', 'ZIP Code', 'State', 'Latitude', 'Longitude']);
+        // A street the directory holds back (it may be a home, docs/SECURITY.md) comes as
+        // blank, at the middle of its ZIP. All of a ZIP's share this label, so they are one
+        // dot there and are counted as before.
+        const NO_STREET = 'Exact address not shown';
+        function streetOr(c) { return String(c.address || '').trim() || NO_STREET + ', ZIP ' + String(c.zip || '').split('-')[0].trim().padStart(5, '0'); }
+        const noStreet = address => String(address || '').startsWith(NO_STREET);
         function listingRows(clinicData, demByZip) {
             const given = new Set();
             return clinicData.map(c => {
                 const row = {
                     'NPI': c.npi || '', 'Name': c.name || '',
-                    'Primary Practice Address': c.address || '',
+                    'Primary Practice Address': streetOr(c),
                     'Primary Taxonomy': c.primary_taxonomy || '',
                     'Taxonomy Code': c.taxonomy_code || '', 'Entity': c.entity_type || '',
                     'ZIP Code': c.zip || '', 'State': c.state || '', 'City': c.city || '',

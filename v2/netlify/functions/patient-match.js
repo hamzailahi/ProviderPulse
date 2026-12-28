@@ -9,6 +9,7 @@
 
 const { requestZipEnrichment } = require('./lib/zip-enrichment');
 const { geocode: geocodeAddress } = require('./lib/geocode');
+const { classesOf, zipPoints } = require('./lib/shown-address');
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -183,7 +184,7 @@ function compact(rec, taxonomy) {
     npi: rec.number,
     name,
     specialty: primaryTax.desc || taxonomy,
-    address: addr.address_1 || '',
+    address: addr.address_1 || '', address2: addr.address_2 || '',
     city: addr.city || '',
     state: addr.state || '',
     zip: (addr.postal_code || '').slice(0, 5),
@@ -411,7 +412,16 @@ exports.handler = async (event) => {
       }
     }
     // Geocode the 3 in parallel so exact map coordinates are ready before Claude answers
-    const coords = await Promise.all(providers.map(geocode));
+    // A live registry answer can be someone's home: hide it as the directory does
+    // (lib/shown-address.js). A hidden one is placed at the middle of its ZIP.
+    const cls = await classesOf(env, providers);
+    const mid = await zipPoints(env, providers.filter((x, i) => cls[i] !== 'workplace').map(x => x.zip));
+    providers.forEach((x, i) => {
+      delete x.address2;
+      if (cls[i] !== 'workplace') { x.address = ''; x.address_hidden = true; }
+      if (cls[i] === 'home') x.phone = '';
+    });
+    const coords = await Promise.all(providers.map(x => x.address_hidden ? mid[x.zip] || null : geocode(x)));
     for (let i = 0; i < providers.length; i++) {
       if (coords[i]) { providers[i].lat = coords[i].lat; providers[i].lng = coords[i].lng; }
     }
@@ -451,7 +461,7 @@ Rules:
 ${specialty
   ? `- The patient chose to browse "${specialty}" providers directly and has NOT described any symptoms. Greet them by first name in a few words and go straight to the list. Do not mention health conditions, do not ask what is wrong, and do not ask them to describe symptoms.`
   : '- On the first message, greet the patient by first name and briefly, kindly acknowledge the health concerns they listed. One sentence, no drama.'}
-- Present ALL providers in the list above, in the exact order given. For each: name, specialty, city, and phone.
+- Present ALL providers in the list above, in the exact order given. For each: name, specialty, city, and phone. If the phone is empty, say no phone is listed.
 - After your reply the app shows every matching provider near them on a map and in a list, with these ones marked as suggested. Do not list URLs yourself.
 - If the list is empty AND no ZIP is on file, ask them to share their 5-digit ZIP so you can search.
 - If the list is empty AND a ZIP was provided, tell them there are no matches in that area for that specialty and offer to try a different specialty or nearby area.

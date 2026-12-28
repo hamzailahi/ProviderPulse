@@ -23,6 +23,32 @@ paths:
   builders), never `innerHTML`. Where the dashboard still builds HTML strings,
   values must be escaped.
 
+## Home addresses (2026-12-28, migration 072)
+
+The rule is in `docs/SECURITY.md`, the evidence and numbers in `docs/home-addresses.md`.
+
+- **A hidden listing is one with no `address`.** Pages and functions test that, so they
+  behave the same before and after 072. Its `latitude`/`longitude` are the middle of its
+  ZIP: use them for counts and area reads, never for a pin, distance or directions.
+  `rankMiles` (care-search) adds 2 miles for order only, so a ZIP's middle never wins.
+- **The triggers `hide_address` decide, not the caller.** A job writes the true address
+  and the trigger moves it to `listing_private` (service role only). An update that
+  leaves the address empty keeps the original. New rows start hidden.
+- **A job that needs a true address** (matching, geocoding, counts) reads
+  `listing_private` through `scripts/lib/listing-private.mjs` or a `coalesce`, and
+  prints no street. Anything that compares an address with ours must do the same, or a
+  hidden listing looks changed every week.
+- **Live lookups pass through `lib/shown-address.js`** before anything is returned
+  (`nppes-lookup`, `cms-provider`): a federal answer holds the street we hid. If the
+  check itself fails, the street is left out.
+- `home-address.js`: public `POST {npi}`, 5 an hour per caller, 200 hidden a day in
+  total, then marks wait for review. Hospitals, addresses with ten or more unrelated
+  clinicians and ones the practice confirmed also wait. No name, account or IP is kept.
+- `address-choice.js`: the practice's own answer in the portal, owner only, audited.
+- `admin-review.js` kind `home`: `keep_hidden` or `show_again`, never in bulk.
+- Never select `*`, or filter by `address` or `phone`, for a visitor on
+  `cms_procedures_full` or `cms_provider_cache`: 072 closed both.
+
 ## A language change keeps the search in the tab, once
 
 `pp.lang.search` (sessionStorage, 2026-12-23) holds a search across the reload a

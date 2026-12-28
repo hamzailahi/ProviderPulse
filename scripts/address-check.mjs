@@ -102,7 +102,7 @@ for (const [npi, o] of ours) {
   allSpec.set(sp, (allSpec.get(sp) || 0) + 1);
   if (!isMove && o.medicare && restore) { restore.write(npi + '\n'); nRestore++; }
   if (cls === 'same_state_other_zip' && sites) for (const x of list) if (x.adr && x.zip !== o.zip) { sites.write([npi, q(x.adr), q(x.city), x.st, x.zip, q(x.fac)].join(',') + '\n'); nSites++; }
-  if (check.has(npi)) console.log('CHECK', npi, cls, 'ours', o.st, o.zip, '| Medicare:', (list || []).map(x => [x.adr, x.city, x.st, x.zip, x.fac].filter(Boolean).join(', ')).join(' || ') || 'none');
+  if (check.has(npi)) console.log('CHECK', npi, cls, 'ours', o.st, o.zip, '| Medicare:', (list || []).map(x => [x.city, x.st, x.zip, x.fac].filter(Boolean).join(', ')).join(' || ') || 'none');
 }
 csv.end(); for (const w of [moves, sites, restore]) if (w) w.end();
 if (arg('release-out')) writeFileSync(arg('release-out'), release);

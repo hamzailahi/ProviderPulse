@@ -24,17 +24,23 @@ psqlq() { psql "$SUPABASE_DB_URL" -v ON_ERROR_STOP=1 -q -X "$@"; }
 [ "$MODE" = dry_run ] || [ "$MODE" = apply ] || fail "MODE must be dry_run or apply, got $MODE"
 [[ "$MAX_ROWS" =~ ^[0-9]+$ ]] || fail "MAX_ROWS must be a number"
 
+# A listing whose street is held back (migration 072) is placed by its private
+# original; the table's trigger then shows only the middle of its ZIP.
+HAS=$(psqlq -At -c "select to_regclass('public.listing_private') is not null")
+addr() { if [ "$HAS" = t ]; then echo "coalesce(address, (select h.address from public.listing_private h where h.tbl = '$1' and h.key = $2))"; else echo address; fi; }
+AC=$(addr clinics "clinics.npi"); AI=$(addr provider_individuals "provider_individuals.npi"); AS=$(addr clinic_secondary_locations "clinic_secondary_locations.id::text")
+
 # ---- 1. What is unplaced (read only) -----------------------------------------
 # Only rows with a street address and a 5-digit ZIP can be geocoded at all.
 echo "== Counting unplaced listings"
-psqlq -At -F, > "$WORK/counts.csv" 2> "$WORK/err" <<'SQL' || fail "count failed: $(tr '\n' ' ' < "$WORK/err" | cut -c1-300)"
+psqlq -At -F, > "$WORK/counts.csv" 2> "$WORK/err" <<SQL || fail "count failed: $(tr '\n' ' ' < "$WORK/err" | cut -c1-300)"
 begin transaction read only;
 set local statement_timeout = '20min';
-select 'clinics', count(*), count(*) filter (where address <> '' and zip ~ '^[0-9]{5}$') from public.clinics where latitude is null or longitude is null
+select 'clinics', count(*), count(*) filter (where $AC <> '' and zip ~ '^[0-9]{5}\$') from public.clinics where latitude is null or longitude is null
 union all
-select 'provider_individuals', count(*), count(*) filter (where address <> '' and zip ~ '^[0-9]{5}$') from public.provider_individuals where latitude is null or longitude is null
+select 'provider_individuals', count(*), count(*) filter (where $AI <> '' and zip ~ '^[0-9]{5}\$') from public.provider_individuals where latitude is null or longitude is null
 union all
-select 'clinic_secondary_locations', count(*), count(*) filter (where address <> '' and zip ~ '^[0-9]{5}$') from public.clinic_secondary_locations where latitude is null or longitude is null;
+select 'clinic_secondary_locations', count(*), count(*) filter (where $AS <> '' and zip ~ '^[0-9]{5}\$') from public.clinic_secondary_locations where latitude is null or longitude is null;
 commit;
 SQL
 cat "$WORK/counts.csv"
@@ -45,7 +51,7 @@ echo "== Exporting up to $LIMIT rows"
 psqlq > /dev/null 2> "$WORK/err" <<SQL || fail "export failed: $(tr '\n' ' ' < "$WORK/err" | cut -c1-300)"
 begin transaction read only;
 set local statement_timeout = '20min';
-\\copy (select tbl, key, address, city, state, zip from (select 'clinics' as tbl, npi::text as key, address, city, state, zip from public.clinics where (latitude is null or longitude is null) and address <> '' and zip ~ '^[0-9]{5}\$' union all select 'provider_individuals', npi, address, city, state, zip from public.provider_individuals where (latitude is null or longitude is null) and address <> '' and zip ~ '^[0-9]{5}\$' union all select 'clinic_secondary_locations', id::text, address, city, state, zip from public.clinic_secondary_locations where (latitude is null or longitude is null) and address <> '' and zip ~ '^[0-9]{5}\$') u order by md5(key || to_char(now(), 'IYYY-IW')) limit $LIMIT) to '$WORK/rows.csv' with (format csv, header true)
+\\copy (select tbl, key, address, city, state, zip from (select 'clinics' as tbl, npi::text as key, $AC address, city, state, zip from public.clinics where (latitude is null or longitude is null) and $AC <> '' and zip ~ '^[0-9]{5}\$' union all select 'provider_individuals', npi, $AI address, city, state, zip from public.provider_individuals where (latitude is null or longitude is null) and $AI <> '' and zip ~ '^[0-9]{5}\$' union all select 'clinic_secondary_locations', id::text, $AS address, city, state, zip from public.clinic_secondary_locations where (latitude is null or longitude is null) and $AS <> '' and zip ~ '^[0-9]{5}\$') u order by md5(key || to_char(now(), 'IYYY-IW')) limit $LIMIT) to '$WORK/rows.csv' with (format csv, header true)
 commit;
 SQL
 echo "exported $(($(wc -l < "$WORK/rows.csv") - 1)) rows"

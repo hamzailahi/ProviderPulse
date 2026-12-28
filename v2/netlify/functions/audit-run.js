@@ -22,6 +22,7 @@
 
 const { scoreProvider } = require('./lib/accuracy-signals.js');
 const { geocode } = require('./lib/geocode.js');
+const { HIDDEN_TEXT } = require('./lib/shown-address.js');
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -131,14 +132,20 @@ const inList = npis => `(${npis.map(n => `"${n}"`).join(',')})`;
  */
 async function loadContext(env, npis) {
   const since = new Date(Date.now() - 365 * 86400000).toISOString();
-  const [activity, leieNpi, clinics, profiles, reports] = await Promise.all([
+  const [activity, leieNpi, clinics, profiles, reports, held] = await Promise.all([
     sbGet(env, `npi_activity?npi=in.${inList(npis)}&select=*`),
     sbGet(env, `leie_exclusions?npi=in.${inList(npis)}&select=npi,last_name,first_name,business_name,state,excl_type`),
     sbGet(env, `clinics?npi=in.${inList(npis)}&select=npi,name,address,city,state,zip,latitude,longitude`),
     sbGet(env, `provider_profiles?npi=in.${inList(npis)}&select=id,npi,address_line,city,state,zip,review_status`),
     // Patient "report a wrong listing" taps (migration 041), last 365 days.
-    sbGet(env, `listing_reports?npi=in.${inList(npis)}&created_at=gte.${encodeURIComponent(since)}&select=npi,issue&limit=1000`)
+    sbGet(env, `listing_reports?npi=in.${inList(npis)}&created_at=gte.${encodeURIComponent(since)}&select=npi,issue&limit=1000`),
+    // Streets the directory holds back (migration 072): checked here, never put in the report.
+    sbGet(env, `listing_private?tbl=eq.clinics&key=in.${inList(npis)}&select=npi,address,latitude,longitude`)
   ]);
+  for (const h of (held || [])) {
+    const c = (clinics || []).find(x => String(x.npi) === String(h.npi));
+    if (c && !c.address) Object.assign(c, { address: h.address, latitude: h.latitude, longitude: h.longitude, held: true });
+  }
   const reportsByNpi = new Map();
   for (const r of (reports || [])) {
     const k = String(r.npi), e = reportsByNpi.get(k) || { closed: 0, moved: 0, wrong_phone: 0, other: 0 };
@@ -256,7 +263,7 @@ async function auditOne(npi, ctx, directoryAddress, deadline) {
   return {
     npi,
     provider_name: (nppes && nppes.name) || (clinic && clinic.name) || null,
-    address_checked: audited || null,
+    address_checked: !directoryAddress && clinic && clinic.held ? [HIDDEN_TEXT, clinic.city, clinic.state, clinic.zip].filter(Boolean).join(', ') : audited || null,
     confidence: scored.confidence,
     verdict: scored.verdict,
     signals: scored.signals

@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 671 changes over 87 working days, 2026-05-13 to 2026-12-28.
-- 2026-08-19 onward: from the README changelog (497 entries, written for a reader).
+- 675 changes over 87 working days, 2026-05-13 to 2026-12-28.
+- 2026-08-19 onward: from the README changelog (501 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 204 |
+| December 2026 | 208 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -18,6 +18,11 @@ Every change to the product, newest first, with the date it shipped. Generated f
 | May 2026 | 31 |
 
 ## 2026-12-28
+
+- **Home addresses are no longer published (ready, not switched on).** A street appears only where there is evidence that it is a workplace. Other listings show the name, specialty, city, state and ZIP with "Exact address not shown", and no pin, distance or directions. If it looks like a home, the phone and fax go too. The database enforces this for every page, download, AI answer and lookup.
+- **Every listing has "This is my home address".** No sign-in is needed. It hides the street, pin, phone and fax at once and sends the owner a review. Hospitals and other busy workplaces wait for the review instead. In the portal, a practice can confirm its workplace or hide the address.
+- **Hidden listings still count.** They are placed by ZIP, so counts and scores stay the same. They do not jump ahead in a search because of it.
+- **Two jobs for this:** one applies the rule each week, and one reads the live site as a visitor and fails if a hidden address shows. Other jobs no longer print streets in their public logs.
 
 - **A place without a specialty now gets a question, not one specialty's score.** Typing "houston" asks "What kind of care?" with a list to choose from, and offers up to five of the strongest openings there as buttons. Where asks the same question, and a report cannot be written until a specialty is chosen. The map and its counts are unchanged, and saved links that name a specialty open as before.
 - **An empty ZIP offers a wider search.** When a ZIP has no listing of the kind searched, a button runs the same search within 10 miles.
