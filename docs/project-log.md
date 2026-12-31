@@ -2,13 +2,13 @@
 
 Every change to the product, newest first, with the date it shipped. Generated from the Changelog in README.md by `scripts/build-project-log.mjs`; do not edit by hand.
 
-- 671 changes over 87 working days, 2026-05-13 to 2026-12-28.
-- 2026-08-19 onward: from the README changelog (497 entries, written for a reader).
+- 672 changes over 88 working days, 2026-05-13 to 2026-12-31.
+- 2026-08-19 onward: from the README changelog (498 entries, written for a reader).
 - 2026-05-13 to 2026-08-16: from the code history (174 commit messages), at the end of this file.
 
 | Month | Changes |
 |---|---|
-| December 2026 | 204 |
+| December 2026 | 205 |
 | November 2026 | 132 |
 | October 2026 | 131 |
 | September 2026 | 28 |
@@ -16,6 +16,10 @@ Every change to the product, newest first, with the date it shipped. Generated f
 | July 2026 | 37 |
 | June 2026 | 22 |
 | May 2026 | 31 |
+
+## 2026-12-31
+
+- **A method notice in this README** says how the live platform now differs from the CMS-4214-P comment and its deposit: urban and rural drive-time cut-offs for six specialties, and the ZIP-to-state correction. Nothing in the product, the scores or the deposit changed.
 
 ## 2026-12-28
 

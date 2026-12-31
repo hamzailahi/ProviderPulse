@@ -12,13 +12,14 @@
 
 Live at **https://providerpulse-v2.netlify.app**
 
-*Last updated 2026-12-28. See the [Changelog](#changelog) for what changed and when.*
+*Last updated 2026-12-31. See the [Changelog](#changelog) for what changed and when.*
 
 ## Contents
 
 - [Background](#background)
 - [What's in the product](#whats-in-the-product)
 - [The market opportunity model](#the-market-opportunity-model)
+- [Method notice](#method-notice-as-of-2026-12-31)
 - [Data](#data)
 - [How the AI pieces are scoped](#how-the-ai-pieces-are-scoped)
 - [Access control](#access-control)
@@ -256,6 +257,24 @@ Three rules keep it honest:
 The provider's own listing is never counted as their competitor. National
 benchmarks (percentiles per health measure, listings per 1,000 adults per
 specialty) are built by a quarterly job into `market_benchmarks`.
+
+## Method notice (as of 2026-12-31)
+
+The CMS-4214-P comment and its deposit (v1.1, doi:10.5281/zenodo.25022549)
+describe the method as of December 9, 2026, with one drive-time cut-off
+per specialty. Since December 21-22, 2026, the live platform has used
+separate urban and rural cut-offs for primary care, mental health,
+orthopedics, cardiology, rheumatology, and neurology. These cut-offs are
+grounded in published patient-travel studies and have not been
+outcome-validated. The deposit is unchanged and still reproduces every
+figure in the comment.
+
+On December 23, 2026, a ZIP-to-state assignment bug was corrected.
+144 ZIPs moved to their correct state. The correction does not affect
+any figure cited in the CMS comment. Downstream validation reports
+under docs/ that use state rankings (notably sections 1.5 and 1.6 of
+validation_results.md) have not been rerun since the fix and should be
+treated as pre-fix.
 
 ## Data
 
@@ -714,6 +733,10 @@ The appointment and briefing flows are verified by hand and in the
 browser harness, but don't yet have dedicated scripts in `scripts/`.
 
 ## Changelog
+
+### 2026-12-31
+
+- **A method notice in this README** says how the live platform now differs from the CMS-4214-P comment and its deposit: urban and rural drive-time cut-offs for six specialties, and the ZIP-to-state correction. Nothing in the product, the scores or the deposit changed.
 
 ### 2026-12-28
 
